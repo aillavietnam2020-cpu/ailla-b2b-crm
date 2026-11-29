@@ -878,6 +878,8 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
                             ? ` · ${formatVnd(linePrice(line))}`
                             : ''}
                         </span>
+                        {/* Điện thoại: ô Hàng tặng nằm trong phần mở ra, phải nói rõ để người dùng biết bấm (Thảo báo 29/11 không tích được quà) */}
+                        <span className="mo-edit-hint">{open ? 'Thu gọn ⌃' : 'Đơn vị · giá · hàng tặng ›'}</span>
                       </button>
                       <div className="mo-qty">
                         <button
