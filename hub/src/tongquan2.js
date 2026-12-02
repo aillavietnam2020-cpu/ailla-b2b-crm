@@ -28,7 +28,7 @@ function tq2Health(N){const T=N.T,P=N.P,ng=dhGet().nguong||{},out=[],add=(go,l,v
   let SK=[];try{SK=typeof skTiles==="function"?skTiles():[]}catch(e){}const sk=l=>SK.find(x=>x.l===l);
   if(!T){add("pl","Doanh thu thực","—","đang tải","gry");return out}
   const KH=mtGet(N.ym),run=N.A.R.partial;
-  /* Tháng đang chạy: ô đầu theo đơn đã lên, cập nhật liên tục (chị Hoa 06/11), mọi kênh = bán lẻ theo đơn + Kênh phân phối, OEM (đơn đã duyệt).
+  /* Tháng đang chạy: ô đầu theo đơn đã lên, cập nhật liên tục (chị Hoa 06/11), mọi kênh = bán lẻ theo đơn + Kênh phân phối, OEM (đơn đã xuất kho).
      Doanh thu thực (P&L) ghi dòng dưới; tháng đã qua giữ doanh thu thực. */
   if(run){const LD=tq2Don(N.A.R.from,N.A.R.to),b=((N.A.cols.b2b||{}).dt||0)+((N.A.cols.gc||{}).dt||0),v=LD.dt+b;
     add("pl","Doanh số theo đơn",tr(v),(KH&&KH.tong?"đạt "+Math.round(v/KH.tong*100)+"% kế hoạch · ":"")+"doanh thu thực đã giao "+tr(T.dt)+", chốt cuối tháng",KH&&KH.tong?(v/KH.tong>=.95?"grn":v/KH.tong>=.8?"amb":"red"):"gry")}

@@ -147,7 +147,7 @@ function dhTongQuan(){
    <section class="card"><div class="card-h"><h2>Tiền</h2><button class="lnk" data-sub="tien">Chi tiết →</button></div>
     ${[["Đang có (ngân hàng, tiền mặt, ví sàn)",T.last?tr(T.R.co):"chưa nhập"],["Khách còn nợ",T.thu==null?"—":tr(T.thu)],["Nợ nhà cung cấp",tr(T.tra)],["Tiền nằm trong hàng tồn",T.ton?tr(T.ton):"—"],["Số ngày dự trữ tiền mặt",T.R.ngay==null?"— ngày":nf(T.R.ngay)+" ngày"]].map(([l,v])=>`<div class="xal1 ok" style="display:flex;justify-content:space-between"><span>${l}</span><b style="color:#14213d">${v}</b></div>`).join("")}</section>
   </div>
-  <p class="hint">${esc(pLabel())} · so với ${vnd(pr.from)} – ${vnd(pr.to)}. Bán lẻ: doanh thu dự kiến sau hủy/hoàn và lãi tạm tính${ttM?"; TikTok dùng số tháng đã chốt":""}. Phân phối, gia công: đơn đã duyệt trong CRM, lãi sau giá vốn (chưa trừ chi phí chung). Bấm từng mảng để xem chi tiết.</p>`;
+  <p class="hint">${esc(pLabel())} · so với ${vnd(pr.from)} – ${vnd(pr.to)}. Bán lẻ: doanh thu dự kiến sau hủy/hoàn và lãi tạm tính${ttM?"; TikTok dùng số tháng đã chốt":""}. Phân phối, gia công: đơn đã xuất kho trong CRM (theo ngày xuất), lãi sau giá vốn (chưa trừ chi phí chung). Bấm từng mảng để xem chi tiết.</p>`;
 }
 const DH_TABS=[["tongquan","Tổng quan"],["homnay","Lãi tạm tính theo kênh"],["gia","Giá thành & cảnh báo"],["tien","Tiền & cảnh báo"],["batang","Lãi theo kênh 3 tầng"],["thang","Tháng chốt"],["caidat","Thiết lập"]];
 function dhNeed(t,ai){return `<div class="note amb"><b>Chưa có số:</b> ${t}${ai?` <span class="hint">· ${ai}</span>`:""}</div>`}

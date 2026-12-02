@@ -5,6 +5,7 @@ import { customerScopeClause, requirePermission } from '../middleware/rbac';
 import { loadConfig } from '../lib/settings';
 import { ceoDashboard, managerDashboard, salesPerformance } from '../services/dashboards';
 import { salesDashboard } from '../services/reports';
+import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
 
 export const dashboardRoutes = new Hono<AppEnv>();
 
@@ -44,8 +45,9 @@ dashboardRoutes.get('/me', async (c) => {
  */
 const CHANNEL_EXPR = "CASE WHEN c.price_mode = 'CUSTOM' AND c.tier_id IS NULL THEN 'GIA_CONG' ELSE 'B2B' END";
 
+
 /**
- * Doanh thu B2B theo từng mã sản phẩm và tháng (đơn đã duyệt), để trang quản trị ghép giá vốn và chi phí ra lãi lỗ.
+ * Doanh thu B2B theo từng mã sản phẩm và tháng xuất kho (đơn đã xuất kho / đã giao, B2B_SHIP_DAY), để trang quản trị ghép giá vốn và chi phí ra lãi lỗ.
  * Chỉ CEO và kế toán (quyền xem công nợ toàn công ty) gọi được, giống các số tài chính khác.
  * Doanh thu một dòng = tiền hàng của dòng đó; phần chiết khấu / trừ thưởng cấp đơn nằm riêng ở `order_adjust`.
  * Doanh thu thực của tháng (`revenue`) = tiền hàng − chiết khấu. Thưởng cấp đơn (`bonus`) là CHI PHÍ kênh, không trừ vào doanh thu
@@ -61,7 +63,7 @@ dashboardRoutes.get('/b2b-sku', async (c) => {
   const ok10 = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   if (!ok10(from) || !ok10(to)) throw badRequest('BAD_RANGE', 'Cần chọn ngày bắt đầu và kết thúc');
   const lines = await c.env.DB.prepare(
-    `SELECT substr(o.order_date, 1, 7) AS month, ${CHANNEL_EXPR} AS channel, p.sku AS sku, p.name AS name,
+    `SELECT substr(${B2B_SHIP_DAY}, 1, 7) AS month, ${CHANNEL_EXPR} AS channel, p.sku AS sku, p.name AS name,
             COALESCE(g.name, 'Chưa phân nhóm') AS group_name,
             SUM(i.qty) AS qty, SUM(i.line_total) AS revenue
      FROM order_items i
@@ -69,7 +71,7 @@ dashboardRoutes.get('/b2b-sku', async (c) => {
      JOIN customers c ON c.id = o.customer_id
      JOIN products p ON p.id = i.product_id
      LEFT JOIN product_groups g ON g.id = p.group_id
-     WHERE o.order_date BETWEEN ? AND ?
+     WHERE ${B2B_SHIPPED} AND ${B2B_SHIP_DAY} BETWEEN ? AND ?
      GROUP BY month, channel, p.sku, p.name, group_name
      ORDER BY month, revenue DESC
      LIMIT 6000`,
@@ -77,13 +79,13 @@ dashboardRoutes.get('/b2b-sku', async (c) => {
     .bind(from, to)
     .all();
   const months = await c.env.DB.prepare(
-    `SELECT substr(o.order_date, 1, 7) AS month, ${CHANNEL_EXPR} AS channel, COUNT(*) AS orders,
+    `SELECT substr(${B2B_SHIP_DAY}, 1, 7) AS month, ${CHANNEL_EXPR} AS channel, COUNT(*) AS orders,
             COALESCE(SUM(o.subtotal), 0) AS subtotal,
             COALESCE(SUM(o.discount_amount + o.bonus_deduction), 0) AS order_adjust,
             COALESCE(SUM(o.bonus_deduction), 0) AS bonus,
             COALESCE(SUM(o.subtotal - o.discount_amount), 0) AS revenue
      FROM orders o JOIN customers c ON c.id = o.customer_id
-     WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND o.order_date BETWEEN ? AND ?
+     WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${B2B_SHIP_DAY} BETWEEN ? AND ?
      GROUP BY month, channel ORDER BY month`,
   )
     .bind(from, to)
@@ -93,11 +95,12 @@ dashboardRoutes.get('/b2b-sku', async (c) => {
 
 /**
  * Trang Kênh phân phối và Kênh OEM (hai web): đơn, khách và sản phẩm của một kênh (`channel` = B2B mặc định, hoặc GIA_CONG).
- * - lines (chỉ Kênh OEM): từng dòng hàng của đơn đã duyệt trong [from, to].
+ * - lines (chỉ Kênh OEM): từng dòng hàng của đơn đã xuất kho / đã giao có ngày xuất (ship_day) trong [from, to].
  * Nhân viên chỉ thấy khách mình phụ trách (customerScopeClause). Không có giá vốn, lãi: giá vốn ghép ở trang quản trị.
- * - orders: mọi đơn chưa xoá từ `since` (mặc định 92 ngày trước `from`) tới `to`, kèm tiền đã thu (phân bổ phiếu thu chưa huỷ).
+ * - orders: mọi đơn chưa xoá đặt từ `since` (mặc định 92 ngày trước `from`) tới `to` hoặc xuất kho trong khoảng đó, kèm tiền đã thu
+ *   (phân bổ phiếu thu chưa huỷ) và ship_day (ngày tính doanh thu, chỉ có khi đã xuất kho / đã giao).
  * - customers: khách Kênh phân phối, cấp giá, người phụ trách, ngày tạo, chu kỳ đặt, đơn đầu tiên / số đơn đã duyệt mọi lúc.
- * - items: tiền hàng, số lượng theo mã trong [from, to], đơn đã duyệt.
+ * - items: tiền hàng, số lượng theo mã của đơn đã xuất kho / đã giao có ngày xuất trong [from, to].
  */
 dashboardRoutes.get('/kenh-pp', requirePermission('customer.read.own'), async (c) => {
   const from = c.req.query('from');
@@ -112,12 +115,14 @@ dashboardRoutes.get('/kenh-pp', requirePermission('customer.read.own'), async (c
   const orders = await c.env.DB.prepare(
     `SELECT o.id, o.order_no, o.order_date, o.customer_id, o.subtotal, o.discount_amount, o.bonus_deduction, o.total_amount,
             o.approval_status, o.delivery_status, o.accounting_status, o.payment_status, o.kho_status, o.need_date, o.delivered_at,
+            CASE WHEN ${B2B_SHIPPED} THEN ${B2B_SHIP_DAY} END AS ship_day,
             COALESCE((SELECT SUM(a.amount) FROM payment_allocations a WHERE a.order_id = o.id AND a.reversed_at IS NULL), 0) AS received
      FROM orders o JOIN customers c ON c.id = o.customer_id
-     WHERE o.deleted_at IS NULL AND o.order_date BETWEEN ? AND ? AND ${ch} AND ${scope.sql}
+     WHERE o.deleted_at IS NULL AND (o.order_date BETWEEN ? AND ? OR (${B2B_SHIPPED} AND ${B2B_SHIP_DAY} BETWEEN ? AND ?))
+       AND ${ch} AND ${scope.sql}
      ORDER BY o.order_date LIMIT 5000`,
   )
-    .bind(since, to, ...scope.params)
+    .bind(since, to, since, to, ...scope.params)
     .all();
   const customers = await c.env.DB.prepare(
     `SELECT c.id, c.name, c.created_at, c.reorder_cycle_days, t.name AS tier, u.display_name AS owner_name,
@@ -136,7 +141,7 @@ dashboardRoutes.get('/kenh-pp', requirePermission('customer.read.own'), async (c
      JOIN customers c ON c.id = o.customer_id
      JOIN products p ON p.id = i.product_id
      LEFT JOIN product_groups g ON g.id = p.group_id
-     WHERE o.order_date BETWEEN ? AND ? AND ${ch} AND ${scope.sql}
+     WHERE ${B2B_SHIPPED} AND ${B2B_SHIP_DAY} BETWEEN ? AND ? AND ${ch} AND ${scope.sql}
      GROUP BY p.sku, p.name, group_name ORDER BY revenue DESC LIMIT 2000`,
   )
     .bind(from, to, ...scope.params)
@@ -145,13 +150,13 @@ dashboardRoutes.get('/kenh-pp', requirePermission('customer.read.own'), async (c
     channel === 'GIA_CONG'
       ? ((
           await c.env.DB.prepare(
-            `SELECT o.order_no, o.order_date, o.customer_id, p.sku AS sku, p.name AS name, SUM(i.qty) AS qty, SUM(i.line_total) AS revenue
+            `SELECT o.order_no, o.order_date, ${B2B_SHIP_DAY} AS ship_day, o.customer_id, p.sku AS sku, p.name AS name, SUM(i.qty) AS qty, SUM(i.line_total) AS revenue
              FROM order_items i
              JOIN orders o ON o.id = i.order_id AND o.deleted_at IS NULL AND o.approval_status = 'APPROVED'
              JOIN customers c ON c.id = o.customer_id
              JOIN products p ON p.id = i.product_id
-             WHERE o.order_date BETWEEN ? AND ? AND ${ch} AND ${scope.sql}
-             GROUP BY o.order_no, o.order_date, o.customer_id, p.sku, p.name ORDER BY revenue DESC LIMIT 2000`,
+             WHERE ${B2B_SHIPPED} AND ${B2B_SHIP_DAY} BETWEEN ? AND ? AND ${ch} AND ${scope.sql}
+             GROUP BY o.order_no, o.order_date, ship_day, o.customer_id, p.sku, p.name ORDER BY revenue DESC LIMIT 2000`,
           )
             .bind(from, to, ...scope.params)
             .all()

@@ -18,6 +18,8 @@ const kpAdd=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*864e5).toISOString().sl
 const kpDays=(a,b)=>Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5);
 const kpRev=o=>(+o.subtotal||0)-(+o.discount_amount||0);
 const kpOk=o=>o.approval_status==="APPROVED";
+/* Doanh thu tính đơn đã xuất kho / đã giao theo ngày xuất (ship_day từ máy chủ), chị Hoa chốt 02/12/2026; đơn chưa xuất chưa vào tháng nào. */
+const kpShip=o=>kpOk(o)&&!!o.ship_day;
 async function kpLoad(){const key=PERIOD.from+"|"+PERIOD.to;if(KP.busy||(KP.key===key&&(KP.d||KP.err)))return;
   KP.busy=true;KP.key=key;KP.err="";
   const pf=plYmAdd(PERIOD.from.slice(0,7),-1)+"-01",since=kpAdd(PERIOD.from,-92)<pf?kpAdd(PERIOD.from,-92):pf;
@@ -29,20 +31,20 @@ function kpCalc(d){
   const today=typeof dtToday==="function"?dtToday():new Date().toISOString().slice(0,10),ref=PERIOD.to<today?PERIOD.to:today;
   const pym=plYmAdd(PERIOD.from.slice(0,7),-1),pf=pym+"-01",pt=plYmEnd(pym);
   const C=new Map((d.customers||[]).map(c=>[c.id,c])),O=d.orders||[],ok=O.filter(kpOk);
-  const inP=o=>o.order_date>=PERIOD.from&&o.order_date<=PERIOD.to,inPrev=o=>o.order_date>=pf&&o.order_date<=pt;
-  const cur=ok.filter(inP),prev=ok.filter(inPrev),sumR=a=>a.reduce((t,o)=>t+kpRev(o),0);
+  const sh=O.filter(kpShip),inP=o=>o.ship_day>=PERIOD.from&&o.ship_day<=PERIOD.to,inPrev=o=>o.ship_day>=pf&&o.ship_day<=pt;
+  const cur=sh.filter(inP),prev=sh.filter(inPrev),sumR=a=>a.reduce((t,o)=>t+kpRev(o),0);
   const buyers=[...new Set(cur.map(o=>o.customer_id))],pBuyers=[...new Set(prev.map(o=>o.customer_id))];
   const fo=id=>(C.get(id)||{}).first_order||"";
   const re=buyers.filter(id=>fo(id)&&fo(id)<PERIOD.from),pRe=pBuyers.filter(id=>fo(id)&&fo(id)<pf);
   const moi=buyers.filter(id=>fo(id)>=PERIOD.from),pMoi=pBuyers.filter(id=>fo(id)>=pf&&fo(id)<=pt);
   /* tuần: thứ Hai → Chủ nhật, tuần này tính đến ngày tham chiếu */
   const dow=(new Date(ref+"T00:00:00Z").getUTCDay()+6)%7,w0=kpAdd(ref,-dow);
-  const wk=i=>{const a=kpAdd(w0,-7*i),b=i?kpAdd(a,6):ref,L=ok.filter(o=>o.order_date>=a&&o.order_date<=b);return {a,b,n:L.length,v:sumR(L)}};
-  const W=[wk(0),wk(1),wk(2)],hn=ok.filter(o=>o.order_date===ref);
+  const wk=i=>{const a=kpAdd(w0,-7*i),b=i?kpAdd(a,6):ref,L=sh.filter(o=>o.ship_day>=a&&o.ship_day<=b);return {a,b,n:L.length,v:sumR(L)}};
+  const W=[wk(0),wk(1),wk(2)],hn=sh.filter(o=>o.ship_day===ref);
   /* khách quá chu kỳ đặt hàng (mặc định 30 ngày) */
   const spent=new Map();ok.forEach(o=>spent.set(o.customer_id,(spent.get(o.customer_id)||0)+kpRev(o)));
   const late=[...C.values()].filter(c=>c.last_order&&+c.n_orders>0).map(c=>({...c,cyc:+c.reorder_cycle_days||30,days:kpDays(c.last_order,ref),spent:spent.get(c.id)||0})).filter(c=>c.days>c.cyc).sort((a,b)=>b.spent-a.spent||b.days-a.days);
-  /* đơn chưa thu đủ tiền (đơn đã duyệt trong kỳ) */
+  /* đơn chưa thu đủ tiền (đơn đã xuất kho trong kỳ) */
   const owe=cur.map(o=>({...o,left:(+o.total_amount||0)-(+o.received||0)})).filter(o=>o.left>0);
   const wait={cho:O.filter(o=>o.approval_status==="PENDING_APPROVAL").length,xuat:ok.filter(o=>o.delivery_status==="CHUA_XUAT").length,kt:ok.filter(o=>o.accounting_status==="CHUA_XAC_NHAN").length};
   /* theo cấp khách */
@@ -113,13 +115,13 @@ function kpAdm(m,K,X,r,D2){
   const side=`<aside><section class="card"><div class="card-h"><h2>⚠️ Cảnh báo & đề xuất</h2></div>
     <div class="chips" style="margin:0 0 8px"><button class="chip${KP.al==="tuan"?" on":""}" data-kpal="tuan">Tuần ${kpVn(W[1].a)}–${kpVn(W[1].b)}</button><button class="chip${KP.al==="thang"?" on":""}" data-kpal="thang">${one?"Tháng "+ym.slice(5):"Cả kỳ"}</button></div>
     ${AL.c.length?`<h4 class="kp-h4">Cảnh báo</h4>${AL.c.map(kpAl).join("")}`:`<p class="hint">Không có cảnh báo.</p>`}${AL.d.length?`<h4 class="kp-h4">Đề xuất</h4>${AL.d.map(kpAl).join("")}`:""}</section>
-    <div class="note dt-ban" style="margin-top:12px"><b>Doanh thu thực ${esc(pLabel())}: ${tr(dt)}</b> ${pill(chot?"đã chốt":one?"chưa chốt · chốt 10/"+nx.slice(5):"chưa chốt",chot?"grn":"amb")}<br><small class="hint">đơn đã duyệt trên CRM, chưa trừ thưởng cấp đơn (thưởng tính vào chi phí) · cùng số với Tổng quan công ty, Lãi lỗ, Đối chiếu doanh thu</small></div></aside>`;
+    <div class="note dt-ban" style="margin-top:12px"><b>Doanh thu thực ${esc(pLabel())}: ${tr(dt)}</b> ${pill(chot?"đã chốt":one?"chưa chốt · chốt 10/"+nx.slice(5):"chưa chốt",chot?"grn":"amb")}<br><small class="hint">đơn đã xuất kho / đã giao trên CRM theo ngày xuất, chưa trừ thưởng cấp đơn (thưởng tính vào chi phí) · cùng số với Tổng quan công ty, Lãi lỗ, Đối chiếu doanh thu</small></div></aside>`;
   /* cơ cấu doanh thu theo cấp khách */
   const TT=K.tiers.reduce((a,t)=>a+t.v,0)||1;let acc=0;const cg=K.tiers.map((t,i)=>{const a=acc;acc+=t.v/TT*100;return `${KP_C[i%KP_C.length]} ${a}% ${acc}%`}).join(",");
   const tRows=K.tiers.map((t,i)=>{const c=KP_C[i%KP_C.length],k="t"+i,kh=[...t.kh.entries()].sort((a,b)=>b[1]-a[1]),nT=kh.length;
     return `<tr class="tb-tg" data-kptg="${k}"><td><span class="tb-car" data-kpcar="${k}">${KP.open[k]?"▾":"▸"}</span><span class="tb-dot" style="background:${c}"></span><b>${esc(t.n)}</b></td><td class="n">${tr(t.v)}</td><td><div class="tb-mini"><i style="width:${(t.v/(K.tiers[0].v||1)*100).toFixed(1)}%;background:${c}"></i></div><b>${kpP(t.v,TT)}</b></td><td class="n">${nT}</td><td class="n ${t.pv>t.v*1.5?"t-red":""}">${t.pv?tr(t.pv):"—"}</td></tr>`
      +kh.slice(0,12).map(([id,v])=>`<tr class="tb-sub" data-kps="${k}" style="${KP.open[k]?"":"display:none"}"><td>${esc((K.C.get(id)||{}).name||"")}</td><td class="n">${tr(v)}</td><td></td><td></td><td></td></tr>`).join("")}).join("");
-  const coDt=`<div><h2 class="kp-h2">Cơ cấu doanh thu</h2><div class="hint">theo cấp khách · đơn đã duyệt ${esc(pLabel())} · bấm cấp để xem khách</div>
+  const coDt=`<div><h2 class="kp-h2">Cơ cấu doanh thu</h2><div class="hint">theo cấp khách · đơn đã xuất kho ${esc(pLabel())} · bấm cấp để xem khách</div>
     <div style="display:flex;gap:16px;align-items:center;flex-direction:column;margin-top:8px"><div class="tb-donut" style="background:conic-gradient(${cg||"#ddd 0 100%"})"><div class="ct">Doanh thu<b>${tr(K.dt)}</b></div></div>
     <table class="tb-src"><colgroup><col style="width:32%"><col style="width:16%"><col style="width:24%"><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>Cấp khách</th><th class="n">Doanh thu</th><th>Tỷ trọng</th><th class="n">Khách</th><th class="n">Tháng ${K.pym.slice(5)}</th></tr></thead><tbody>${tRows}</tbody></table></div>
     ${K.noTier.length?`<p class="hint">${K.noTier.length} khách (${tr(K.noTierV)}) chưa xếp cấp nên chưa áp đúng bảng giá và thưởng cấp.</p>`:""}</div>`;
@@ -152,9 +154,9 @@ function kpAdm(m,K,X,r,D2){
   const sale=`<section class="card"><div class="card-h"><h2>Top nhân viên sale</h2><span class="hint">xếp theo doanh số · theo người phụ trách khách trên CRM · so tháng ${K.pym.slice(5)}${D2?" · nợ tính đến "+kpVn(D2.asOf):""}</span></div>
     ${tbl(["Người",`Doanh số`,`Tháng ${K.pym.slice(5)}`,"Đơn","Khách mua · mới","Đã thu / còn nợ (đơn trong kỳ)","Khách phụ trách · quá chu kỳ","Nợ đang giữ · quá 30 ngày","Đánh giá"],ow.map(saleRow))}
     ${K.topOwn&&K.conc>=.8?`<p class="hint"><b>${kpPct(K.conc)} doanh số đang gắn tài khoản ${esc(K.topOwn.n)}</b> nên chưa đánh giá được từng sale. Gán đúng người phụ trách cho từng khách trên CRM thì bảng tự tách doanh số, thu tiền, khách quá chu kỳ, nợ theo từng người.</p>`:""}</section>`;
-  m.innerHTML=H("Kênh phân phối","Đại lý, NPP · đơn đã duyệt trên CRM · "+pLabel())+kp+
+  m.innerHTML=H("Kênh phân phối","Đại lý, NPP · đơn đã xuất kho trên CRM · "+pLabel())+kp+
     `<div class="kp-lay"><div>${no}</div>${side}</div><section class="card"><div class="kp-halves">${coDt}${coCp}</div></section>${top}${sale}`+
-    srcNote("Đơn đã duyệt trên CRM · giá vốn SKU tháng gần nhất không sau tháng bán (không ước phần chưa có) · chi phí kênh và chi chung từ Sổ chi phí · công nợ đã kế toán xác nhận.");
+    srcNote("Đơn đã xuất kho / đã giao trên CRM, tính theo ngày xuất · giá vốn SKU tháng gần nhất không sau tháng bán (không ước phần chưa có) · chi phí kênh và chi chung từ Sổ chi phí · công nợ đã kế toán xác nhận.");
 }
 
 /* ---------- Vận hành (team Sale): không có giá vốn, lãi ---------- */
@@ -178,7 +180,7 @@ function kpOps(m,K,D2){
   const sale=`<section class="card" style="margin-top:12px"><div class="card-h"><h2>Top nhân viên sale</h2><span class="hint">xếp theo doanh số kỳ này</span></div>${tbl(["#","Nhân viên",`Doanh số · T${pm}`,"Đơn","Khách mua · mới","Còn phải thu (đơn trong kỳ)","Khách quá chu kỳ","Nợ quá 30 ngày"],K.owners.map((x,i)=>{const d30=dRow(x.n).reduce((a,y)=>a+y.b60+y.b90+y.b90p,0);return `<tr${x.n?"":` style="background:rgba(240,160,32,.08)"`}><td>${x.n?`<span class="tb-rk">${i+1}</span>`:""}</td><td><b>${esc(x.n||"Khách chưa gán người")}</b></td><td class="n">${tr(x.v)} · ${tr(x.pv)}</td><td class="n">${x.don}</td><td class="n">${x.kh.size} · ${x.moi.size}</td><td class="n ${x.no?"t-red":""}">${tr(x.no)}</td><td class="n ${x.late?"t-red":""}">${x.late}</td><td class="n ${d30?"t-red":""}">${D2?tr(d30):"—"}</td></tr>`}))}
     ${K.topOwn&&K.conc>=.8?`<p class="hint">${kpPct(K.conc)} đơn đang gắn tài khoản ${esc(K.topOwn.n)}: gán đúng người phụ trách khách trên CRM để tính đúng từng sale.</p>`:""}</section>`;
   const IT=(KP.d.items||[]),IV=IT.reduce((a,x)=>a+(+x.revenue||0),0);
-  const sp=`<section class="card" style="margin-top:12px"><div class="card-h"><h2>Top sản phẩm bán chạy</h2><span class="hint">theo doanh thu đơn đã duyệt</span></div>${tbl(["#","Sản phẩm","Số bán","Doanh thu","% kênh","Nhóm"],IT.slice(0,8).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.name||x.sku)}</td><td class="n">${nf(x.qty)}</td><td class="n">${tr(x.revenue)}</td><td class="n">${kpP(+x.revenue||0,IV)}</td><td>${esc(x.group_name||"")}</td></tr>`))}</section>`;
+  const sp=`<section class="card" style="margin-top:12px"><div class="card-h"><h2>Top sản phẩm bán chạy</h2><span class="hint">theo doanh thu đơn đã xuất kho</span></div>${tbl(["#","Sản phẩm","Số bán","Doanh thu","% kênh","Nhóm"],IT.slice(0,8).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.name||x.sku)}</td><td class="n">${nf(x.qty)}</td><td class="n">${tr(x.revenue)}</td><td class="n">${kpP(+x.revenue||0,IV)}</td><td>${esc(x.group_name||"")}</td></tr>`))}</section>`;
   m.innerHTML=H("Kênh phân phối · Việc của team Sale",pLabel())+kp+
     (todo.length?`<section class="card" style="padding:10px 14px"><div class="tb-todo"><b>Việc cần làm (${todo.length}):</b>${todo.map(t=>pill(t[1],t[0])).join("")}</div></section>`:"")+
     `<div class="tb-teams">${c1}${c2}${c3}${c4}</div>${kh}${sale}${sp}`;
@@ -199,7 +201,7 @@ function kpPage(m){
   if(!adm){kpOps(m,K,D2);kpBind(m);return}
   if(B2BR.err){m.innerHTML=H("Kênh phân phối",pLabel())+`<div class="note red">${esc(B2BR.err)}</div>`;return}
   const X=b2bChannel("B2B");if(!X){m.innerHTML=head("Đang tải doanh thu…");return}
-  if(!X.has){m.innerHTML=head("Kỳ này chưa có đơn Kênh phân phối đã duyệt.");return}
+  if(!X.has){m.innerHTML=head("Kỳ này chưa có đơn Kênh phân phối đã xuất kho.");return}
   const r=tqKenhRows().find(z=>z.k==="B2B");if(!r||r.dt==null){m.innerHTML=head("Đang tải doanh thu…");return}
   kpAdm(m,K,X,r,D2);kpBind(m);
 }

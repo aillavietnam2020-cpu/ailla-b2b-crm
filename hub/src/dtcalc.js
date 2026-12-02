@@ -1,7 +1,7 @@
 /* =====================================================================
    LUẬT DOANH THU THỰC (chị Hoa chốt 25–26/10/2026), phần tính thuần, không đụng trang (có test: tests/unit/dtcalc.test.ts).
    - Doanh thu = doanh thu THỰC: TikTok doanh thu thuần theo quyết toán, Facebook đơn giao thành công (Pancake),
-     Kênh phân phối / Kênh OEM đơn đã duyệt trên CRM. GMV, doanh thu chốt đơn chỉ là chỉ số hiệu suất.
+     Kênh phân phối / Kênh OEM đơn đã xuất kho trên CRM theo ngày xuất. GMV, doanh thu chốt đơn chỉ là chỉ số hiệu suất.
    - Đơn xác nhận tháng nào tính doanh thu tháng đó. Số tháng trước chốt vào NGÀY 10 THÁNG SAU:
      trước ngày 10 là "chưa chốt – dự kiến", từ ngày 10 là "đã chốt" và số đã chốt không đổi nữa.
    - Dự kiến = số thật đến lúc đó + đơn đang giao × (1 − tỷ lệ hoàn dự kiến).

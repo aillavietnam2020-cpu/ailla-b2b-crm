@@ -5,6 +5,7 @@ import { auditStatement, nowIso } from '../lib/audit';
 import { badRequest, forbidden, ok } from '../lib/http';
 import { loadFbMoney, syncFbMoney } from '../services/fbCost';
 import { fbSaleTotals } from '../services/fbSales';
+import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
 
 /**
  * Doanh thu thực theo kênh × tháng (trang quản trị › Đối chiếu doanh thu, chị Hoa chốt 26/10/2026).
@@ -121,19 +122,19 @@ doanhthuRoutes.put('/ketoan', async (c) => {
   return ok(c, { ok: true });
 });
 
-/** Từng đơn đã duyệt tạo nên doanh thu Kênh phân phối / Kênh OEM của một tháng (cùng điều kiện với /api/dashboards/b2b-sku). */
+/** Từng đơn đã xuất kho / đã giao tạo nên doanh thu Kênh phân phối / Kênh OEM của một tháng xuất kho (cùng điều kiện với /api/dashboards/b2b-sku). */
 doanhthuRoutes.get('/b2b-orders', async (c) => {
   if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem');
   const ym = c.req.query('ym');
   const ch = c.req.query('channel');
   if (!isYm(ym) || (ch !== 'B2B' && ch !== 'GIA_CONG')) throw badRequest('BAD_RANGE', 'Tháng hoặc kênh không hợp lệ');
   const r = await c.env.DB.prepare(
-    `SELECT o.order_no, o.order_date, c.name AS customer,
+    `SELECT o.order_no, o.order_date, ${B2B_SHIP_DAY} AS ship_day, c.name AS customer,
             (o.subtotal - o.discount_amount) AS revenue, o.bonus_deduction AS bonus
      FROM orders o JOIN customers c ON c.id = o.customer_id
-     WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND substr(o.order_date, 1, 7) = ?
+     WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND substr(${B2B_SHIP_DAY}, 1, 7) = ?
        AND (CASE WHEN c.price_mode = 'CUSTOM' AND c.tier_id IS NULL THEN 'GIA_CONG' ELSE 'B2B' END) = ?
-     ORDER BY o.order_date, o.order_no LIMIT 2000`,
+     ORDER BY ship_day, o.order_no LIMIT 2000`,
   )
     .bind(ym, ch)
     .all();

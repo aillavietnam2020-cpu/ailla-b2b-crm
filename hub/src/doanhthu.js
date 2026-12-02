@@ -3,7 +3,7 @@
    - Facebook: đơn giao thành công theo ngày tạo đơn, lấy từ Pancake (blob fb_sale_days, cập nhật mỗi sáng).
      Ghi đè vào DAYD.fb để mọi trang cộng cột [5] ra cùng một số. Trước đây DAYD.fb là Sheet tải lên khoảng 26/9:
      các ngày 26–29/9 còn 0 vì đơn chưa giao xong, ngày 30/9 bù bằng số ước (adsday.js) nên hai web lệch nhau.
-   - TikTok, Shopee: như tqRevB2C (tqgop.js). Kênh phân phối, Kênh OEM: đơn đã duyệt trên CRM (b2bpl.js).
+   - TikTok, Shopee: như tqRevB2C (tqgop.js). Kênh phân phối, Kênh OEM: đơn đã xuất kho / đã giao trên CRM theo ngày xuất (b2bpl.js).
    - Số đã chốt (từ ngày 10 tháng sau) lưu ở máy chủ (/api/hub/dieuhanh/doanhthu), trang nào cũng lấy số đó cho tháng đã chốt.
    - Trang Đối chiếu doanh thu (dt_dc): số web, số file nguồn, số kế toán nhập tay, chênh lệch, xem từng ngày / từng đơn.
    Nạp sau tqgop.js, b2bpl.js, fbpl.js, tiktok.js và trước menubang.js.
@@ -176,8 +176,8 @@ function dtChiTiet(ch,ym){
     return `<div class="tbl"><table><thead><tr><th>Ngày</th><th class="n">Doanh thu (file Shopee)</th><th class="n">Đơn</th></tr></thead><tbody>${ks.map(k=>`<tr><td>${vn(k)}</td><td class="n">${nf(D0[k][0])}</td><td class="n">${nf(D0[k][4])}</td></tr>`).join("")}</tbody></table></div>`}
   if(ch==="b2b"||ch==="gc"){const c=ch==="b2b"?"B2B":"GIA_CONG",key=ym+"|"+c,L=DTD.orders[key];
     if(L===undefined){if(!DTD.busy[key]){DTD.busy[key]=1;svApi(`/api/hub/dieuhanh/doanhthu/b2b-orders?ym=${ym}&channel=${c}`).then(r=>{DTD.orders[key]=r||[]}).catch(e=>{DTD.orders[key]={err:e.message}}).finally(()=>{DTD.busy[key]=0;if(PAGE==="dt_dc")renderMain()})}return `<p class="hint pad">Đang tải đơn…</p>`}
-    if(L.err)return `<div class="note red">${esc(L.err)}</div>`;if(!L.length)return `<p class="hint pad">Không có đơn đã duyệt trong tháng.</p>`;
-    return `<div class="tbl"><table><thead><tr><th>Mã đơn</th><th>Ngày đơn</th><th>Khách</th><th class="n">Doanh thu (sau chiết khấu, trừ thưởng)</th></tr></thead><tbody>${L.map(o=>`<tr><td>${esc(o.order_no)}</td><td>${vn(String(o.order_date).slice(0,10))}</td><td>${esc(o.customer)}</td><td class="n">${nf(o.revenue)}</td></tr>`).join("")}
+    if(L.err)return `<div class="note red">${esc(L.err)}</div>`;if(!L.length)return `<p class="hint pad">Không có đơn xuất kho trong tháng.</p>`;
+    return `<div class="tbl"><table><thead><tr><th>Mã đơn</th><th>Ngày xuất kho</th><th>Ngày đơn</th><th>Khách</th><th class="n">Doanh thu (sau chiết khấu, trừ thưởng)</th></tr></thead><tbody>${L.map(o=>`<tr><td>${esc(o.order_no)}</td><td>${vn(String(o.ship_day||"").slice(0,10))}</td><td>${vn(String(o.order_date).slice(0,10))}</td><td>${esc(o.customer)}</td><td class="n">${nf(o.revenue)}</td></tr>`).join("")}
       <tr class="tot"><td colspan="3">Cộng ${nf(L.length)} đơn</td><td class="n">${nf(L.reduce((a,o)=>a+(+o.revenue||0),0))}</td></tr></tbody></table></div>`}
   return `<p class="hint pad">Mảng CSKH cũ chưa chạy nên chưa có số.</p>`}
 function pDtDoiChieu(m){
@@ -213,7 +213,7 @@ function pDtDoiChieu(m){
    <li><b>TikTok Shop:</b> cột "Tổng doanh thu" file Tài chính TikTok của đơn tạo trong tháng (cách chị Huệ). GMV chỉ là chỉ số hiệu suất.</li>
    <li><b>Shopee:</b> theo file Tài chính Shopee từng shop (cách chị Huệ); chưa tải thì để trống.</li>
    <li><b>Facebook:</b> tháng đã đối soát tiền về (trang Facebook › Đối soát tiền về SPX, Best): tiền hãng vận chuyển đã trả của đơn tạo trong tháng. Chưa đối soát: tạm theo đơn giao thành công trên Pancake.</li>
-   <li><b>Kênh phân phối, Kênh OEM:</b> đơn đã duyệt trên CRM theo ngày đơn (sau chiết khấu, trừ thưởng).</li>
+   <li><b>Kênh phân phối, Kênh OEM:</b> đơn đã xuất kho hoặc đã giao trên CRM, tính theo ngày xuất kho; đơn chưa xuất chưa tính vào tháng nào (sau chiết khấu, trừ thưởng).</li>
    <li><b>Chốt số:</b> đơn tháng nào tính tháng đó. Từ ngày 10 tháng sau số web được lưu lại, mọi trang hiện đúng số đã lưu; số sai thì CEO bấm "Chốt lại" trong cửa sổ chi tiết.</li></ul></section>`;
   m.querySelectorAll("[data-dtym]").forEach(b=>b.onclick=()=>{DTD.ym=b.dataset.dtym;DTD.open="";renderMain()});
   m.querySelectorAll("[data-dtopen]").forEach(tr=>tr.onclick=()=>{DTD.open=tr.dataset.dtopen;dtDlg(ym)});

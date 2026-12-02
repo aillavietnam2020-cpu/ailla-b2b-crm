@@ -5,6 +5,7 @@ import type { CustomerStage } from '@shared/enums';
 import { listDebts, totalDebts } from './debts';
 import { listAlerts } from './alerts';
 import { listApprovals } from './approvals';
+import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
 
 export async function managerDashboard(
   db: D1Database,
@@ -66,8 +67,8 @@ export async function ceoDashboard(
   const money = await db
     .prepare(
       `SELECT
-        (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE deleted_at IS NULL
-           AND approval_status = 'APPROVED' AND substr(order_date, 1, 10) BETWEEN ? AND ?) AS revenue_month,
+        (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o WHERE o.deleted_at IS NULL
+           AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${B2B_SHIP_DAY} BETWEEN ? AND ?) AS revenue_month,
         (SELECT COALESCE(SUM(CASE WHEN is_adjustment = 1 THEN -amount ELSE amount END), 0)
            FROM payments WHERE substr(paid_at, 1, 10) BETWEEN ? AND ?
            AND accounting_status = 'DA_XAC_NHAN') AS collected_month,

@@ -33,7 +33,7 @@ function koCalc(d){
     bb30=AG.reduce((a,r)=>a+r.b30,0);bb60=AG.reduce((a,r)=>a+r.b60,0);bbx=AG.reduce((a,r)=>a+r.b90+r.b90p,0);old=AG.reduce((a,r)=>a+r.old,0);
     debt=AG.reduce((a,r)=>a+r.official_debt,0);dso0=KO.aging.by_kenh&&KO.aging.by_kenh.GIA_CONG?KO.aging.by_kenh.GIA_CONG.dso:null}
   const first=[...K.C.values()].map(c=>c.first_order).filter(Boolean).sort()[0]||"",d90=kpAdd(ref,-90);
-  const rev90=ok.filter(o=>KO_XUAT(o)&&o.order_date>=d90&&o.order_date<=ref).reduce((a,o)=>a+(+o.total_amount||0),0);
+  const rev90=ok.filter(o=>o.ship_day&&o.ship_day>=d90&&o.ship_day<=ref).reduce((a,o)=>a+(+o.total_amount||0),0);
   const dso=AG?dso0:first&&first<=d90&&rev90?Math.round(debt/rev90*90):null;
   /* sản xuất, hạn giao */
   const open=ok.filter(o=>!KO_XUAT(o)),d7=kpAdd(ref,7);
@@ -120,8 +120,8 @@ function koAdm(m,K,X,r){
   const tTP=[...tPM.values()].sort((p,q)=>tby==="sl"?q.qty-p.qty||q.rev-p.rev:q.rev-p.rev||q.qty-p.qty);
   const ttg=(k,t)=>`<button class="btn sm${tby===k?" pri":""}" data-kotop="${k}">${t}</button>`;
   const top=`<section class="card"><div class="card-h"><h2>Top 5 sản phẩm bán chạy</h2><span class="hint">${esc(pLabel())} · ${tPM.size} sản phẩm</span><span style="margin-left:auto;display:flex;gap:6px">${ttg("dt","Theo doanh thu")}${ttg("sl","Theo số lượng")}</span></div><div class="ko-w">${tTP.length?tbl(["#","Sản phẩm","Số lượng","Doanh thu","Giá vốn","Lãi gộp","Khách mua"],tTP.slice(0,5).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.name)} <small class="hint mono">${esc(x.sku)}</small></td><td class="n">${tby==="sl"?`<b>${nf(x.qty)}</b>`:nf(x.qty)}</td><td class="n">${tby==="dt"?`<b>${tr(x.rev)}</b>`:tr(x.rev)}</td><td class="n">${x.noCost?`<span class="pill p-gry">chưa có giá vốn</span>`:tr(x.cost)}</td><td class="n">${x.noCost?"—":tr(x.rev-x.cost)}</td><td>${esc([...x.kh].map(K.name).join(", "))}</td></tr>`)):`<p class="hint">Kỳ này chưa có đơn OEM đã duyệt.</p>`}</div></section>`;
-  m.innerHTML=H("Kênh OEM","Khách dùng bảng giá riêng · đơn OEM đã duyệt trên CRM · "+pLabel())+kp+`<div class="ko-lay"><div>${no}${coCp}</div>${side}</div>${doiTac}${top}`+
-    srcNote("Đơn OEM đã duyệt trên CRM (khách chỉ dùng bảng giá riêng, không có cấp giá) · giá vốn SKU / định mức, không ước phần chưa có · chi phí từ Sổ chi phí.");
+  m.innerHTML=H("Kênh OEM","Khách dùng bảng giá riêng · đơn OEM đã xuất kho trên CRM · "+pLabel())+kp+`<div class="ko-lay"><div>${no}${coCp}</div>${side}</div>${doiTac}${top}`+
+    srcNote("Đơn OEM đã xuất kho / đã giao trên CRM, tính theo ngày xuất (khách chỉ dùng bảng giá riêng, không có cấp giá) · giá vốn SKU / định mức, không ước phần chưa có · chi phí từ Sổ chi phí.");
   m.querySelectorAll("[data-kotop]").forEach(b=>b.onclick=()=>{KO.topBy=b.dataset.kotop;renderMain()});
 }
 
@@ -141,7 +141,7 @@ function koOps(m,K){
     ${K.no.length?kpAl(["b","Đề xuất",`Gửi đối chiếu, hẹn ngày thanh toán${K.no.length===1?" đơn "+kpVn(K.no[0].order_date):""}.`]):""}</div>`;
   const spm=new Map();LN.forEach(l=>{const k=l.sku+"|"+l.customer_id,x=spm.get(k)||{n:l.name,kh:K.name(l.customer_id),q:0,v:0};x.q+=+l.qty||0;x.v+=+l.revenue||0;spm.set(k,x)});
   const SP=spm.size?[...spm.values()].sort((a,b)=>b.v-a.v):L.map(x=>({n:x.name,kh:"",q:+x.qty||0,v:+x.revenue||0}));
-  const sp=`<section class="card" style="margin-top:12px"><div class="card-h"><h2>Sản phẩm OEM bán ra</h2><span class="hint">theo đơn đã duyệt</span></div><div class="ko-w">${SP.length?tbl(["#","Sản phẩm","Khách","Số lượng","Doanh thu"],SP.slice(0,5).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.n)}</td><td>${esc(x.kh)}</td><td class="n">${nf(x.q)}</td><td class="n">${tr(x.v)}</td></tr>`)):`<p class="hint">Kỳ này chưa có đơn OEM.</p>`}</div></section>`;
+  const sp=`<section class="card" style="margin-top:12px"><div class="card-h"><h2>Sản phẩm OEM bán ra</h2><span class="hint">theo đơn đã xuất kho</span></div><div class="ko-w">${SP.length?tbl(["#","Sản phẩm","Khách","Số lượng","Doanh thu"],SP.slice(0,5).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.n)}</td><td>${esc(x.kh)}</td><td class="n">${nf(x.q)}</td><td class="n">${tr(x.v)}</td></tr>`)):`<p class="hint">Kỳ này chưa có đơn OEM.</p>`}</div></section>`;
   m.innerHTML=H("Kênh OEM · Việc của phụ trách OEM và sản xuất",pLabel())+kp+(todo.length?`<section class="card" style="padding:10px 14px"><div class="tb-todo"><b>Việc cần làm (${todo.length}):</b>${todo.map(t=>pill(t[1],t[0])).join("")}</div></section>`:"")+`<div class="tb-teams">${c1}${c2}${c3}${c4}</div>${sp}`;
 }
 function koBind(m){

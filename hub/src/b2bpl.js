@@ -1,5 +1,5 @@
 /* =====================================================================
-   Kênh B2B (đại lý, NPP) và Gia công: doanh thu thật từ đơn đã duyệt trong CRM, ghép giá vốn SKU (qua bảng đồng bộ mã
+   Kênh B2B (đại lý, NPP) và Gia công: doanh thu thật từ đơn đã xuất kho / đã giao trong CRM theo ngày xuất (chị Hoa chốt 02/12/2026), ghép giá vốn SKU (qua bảng đồng bộ mã
    CRM → MISA) và chi phí phân bổ ra lãi lỗ. Gia công = khách chỉ dùng bảng giá riêng (không có cấp giá).
    Trang quản trị xem đủ giá vốn, chi phí, lãi; bên vận hành chỉ thấy doanh thu và đơn (opsview.js bỏ cột chi phí).
    Số liệu quản trị nội bộ; sổ sách chính thức vẫn ở MISA.
@@ -60,14 +60,14 @@ function b2bChannel(ch){
 }
 function b2bChannelPage(m,ch){
   b2bLoad();
-  const nm=B2B_CH[ch],head=H(nm,ch==="GIA_CONG"?"Khách gia công: chỉ dùng bảng giá riêng (không có cấp giá) · doanh thu thật từ CRM":"Đại lý, NPP: doanh thu thật từ đơn đã duyệt trong CRM · giá vốn từ bảng giá vốn SKU · chi phí phân bổ");
+  const nm=B2B_CH[ch],head=H(nm,ch==="GIA_CONG"?"Khách gia công: chỉ dùng bảng giá riêng (không có cấp giá) · doanh thu thật từ CRM":"Đại lý, NPP: doanh thu thật từ đơn đã xuất kho trong CRM · giá vốn từ bảng giá vốn SKU · chi phí phân bổ");
   if(B2BR.err){m.innerHTML=head+`<div class="note red">${esc(B2BR.err)}</div>`;return}
   const S=b2bChannel(ch);
   if(!S){m.innerHTML=head+`<section class="card"><p class="hint pad">Đang tải doanh thu…</p></section>`;return}
-  if(!S.has){m.innerHTML=head+`<section class="card"><p class="pad">${ch==="GIA_CONG"?"Kỳ này chưa có đơn gia công. Khách được tính là gia công khi chỉ dùng <b>bảng giá riêng</b> (Sản phẩm & giá › Bảng giá riêng từng khách) và không có cấp giá.":"Kỳ này chưa có đơn Kênh phân phối đã duyệt."}</p></section>`;return}
+  if(!S.has){m.innerHTML=head+`<section class="card"><p class="pad">${ch==="GIA_CONG"?"Kỳ này chưa có đơn gia công. Khách được tính là gia công khi chỉ dùng <b>bảng giá riêng</b> (Sản phẩm & giá › Bảng giá riêng từng khách) và không có cấp giá.":"Kỳ này chưa có đơn Kênh phân phối đã xuất kho."}</p></section>`;return}
   const {net,orders,adj,revLines,covRev,uncovRev,estCost,costAll,cover,gross,cp,cpRows,share,lai,miss,grp,byMonth}=S;
   const miss10=[...miss.values()].sort((a,b)=>b.rev-a.rev).slice(0,10),b2c=b2cNet();
-  const P=[["Doanh thu hàng (đơn đã duyệt)",revLines,""],["− Chiết khấu, trừ thưởng cấp đơn",-adj,""],["= Doanh thu thuần",net,"tot"],
+  const P=[["Doanh thu hàng (đơn đã xuất kho)",revLines,""],["− Chiết khấu, trừ thưởng cấp đơn",-adj,""],["= Doanh thu thuần",net,"tot"],
     ["− Giá vốn hàng bán",-costAll,cover<1&&uncovRev>0?"đã ước tính "+tr(estCost)+" cho "+pc(uncovRev,revLines)+" doanh thu chưa có giá vốn":"đủ giá vốn"],
     ["= Lãi gộp",gross,"tot"]].concat(cpRows.map(r=>["− "+r.n,-r.v,r.cach])).concat(cpRows.length?[]:[["− Chi phí phân bổ",0,"chưa có khoản chi nào trong kỳ (nhập ở Tài chính › Chi phí)"]]).concat([["= Lãi ròng "+nm,lai,"tot"]]);
   const mrow=[...byMonth.values()].sort((a,b)=>a.m.localeCompare(b.m));
@@ -77,7 +77,7 @@ function b2bChannelPage(m,ch){
   <section class="card flush"><div class="card-h pad"><h2>Theo nhóm sản phẩm</h2></div>${tbl(["Nhóm sản phẩm","Số lượng","Doanh thu","Giá vốn","Lãi gộp","Biên gộp","Phủ giá vốn"],[...grp.values()].sort((a,b)=>b.rev-a.rev).map(g=>{const ec=g.cov?g.cost+(g.rev-g.cov)*(g.cost/g.cov):0,lg=g.rev-ec;return `<tr><td><b>${esc(g.n)}</b></td><td class="n">${nf(g.qty)}</td><td class="n">${tr(g.rev)}</td><td class="n">${g.cov?tr(ec):"—"}</td><td class="n">${g.cov?(lg<0?`<span class="t-red">${tr(lg)}</span>`:tr(lg)):"—"}</td><td class="n">${g.cov&&g.rev?pill(Math.round(lg/g.rev*100)+"%",lg/g.rev>=.3?"grn":lg/g.rev>=.15?"amb":"red"):"—"}</td><td class="n">${pc(g.cov,g.rev)}</td></tr>`}))}</section>
   ${mrow.length>1?`<section class="card flush"><div class="card-h pad"><h2>Theo tháng</h2></div>${tbl(["Tháng","Doanh thu","Giá vốn","Lãi gộp","Biên gộp"],mrow.map(r=>{const ec=r.cov?r.cost+(r.rev-r.cov)*(r.cost/r.cov):0,lg=r.rev-ec;return `<tr><td>${esc(r.m)}</td><td class="n">${tr(r.rev)}</td><td class="n">${r.cov?tr(ec):"—"}</td><td class="n">${r.cov?tr(lg):"—"}</td><td class="n">${r.cov&&r.rev?pc(lg,r.rev):"—"}</td></tr>`}))}</section>`:""}
   ${miss10.length?`<section class="card flush"><div class="card-h pad"><h2>Mã chưa có giá vốn</h2><span class="hint">${miss.size} mã · ${pc(uncovRev,revLines)} doanh thu · hiện 10 mã lớn nhất</span></div>${tbl(["Mã CRM","Tên","Số lượng","Doanh thu"],miss10.map(x=>`<tr><td class="mono">${esc(x.sku)}</td><td>${esc(x.name)}</td><td class="n">${nf(x.qty)}</td><td class="n">${tr(x.rev)}</td></tr>`))}<p class="hint pad">Mã CRM nối với mã MISA ở Sản phẩm › Đồng bộ mã Kênh phân phối, giá vốn nhập ở Giá vốn SKU.</p></section>`:""}
-  ${srcNote("CRM Kênh phân phối (đơn đã duyệt) + bảng giá vốn SKU + chi phí theo tháng. Giá vốn lấy tháng gần nhất không sau tháng bán.")}`;
+  ${srcNote("CRM Kênh phân phối (đơn đã xuất kho, theo ngày xuất) + bảng giá vốn SKU + chi phí theo tháng. Giá vốn lấy tháng gần nhất không sau tháng bán.")}`;
 }
 PAGES.bc_b2b=m=>{if(typeof kpPage!=="function")return b2bChannelPage(m,"B2B");try{kpPage(m)}catch(e){console.error(e);b2bChannelPage(m,"B2B")}};
 PAGES.bc_gc=m=>b2bChannelPage(m,"GIA_CONG");
@@ -93,7 +93,7 @@ function pKetQuaKenh(m){
    ["Shopee","Doanh thu thuần",N.spDT,C.gvSPE,C.phiSPE,C.adsSPE,0,L.spe,N.spDT?"Có số":"Chưa có số trong kỳ","bc_shopee"],
    ["Facebook","Đơn giao thành công (Pancake)",N.fbDT,C.gvFB,0,C.adsFB,0,L.fb,N.fbDT?"Có số":"Chưa có số trong kỳ","bc_fb"],
    ["CSKH cũ","Mảng chăm sóc khách cũ",null,null,null,null,null,null,"Chờ triển khai","cskh_cu"],
-   ["Kênh phân phối","Đơn đã duyệt trong CRM",B?B.net:null,B?B.costAll:null,0,0,B?B.cp:null,B?B.lai:null,B?(B.has?"Có số":"Chưa có đơn trong kỳ"):"Đang tải…","bc_b2b"],
+   ["Kênh phân phối","Đơn đã xuất kho trong CRM",B?B.net:null,B?B.costAll:null,0,0,B?B.cp:null,B?B.lai:null,B?(B.has?"Có số":"Chưa có đơn trong kỳ"):"Đang tải…","bc_b2b"],
    ["Kênh OEM","Khách dùng bảng giá riêng",G?G.net:null,G?G.costAll:null,0,0,G?G.cp:null,G?G.lai:null,G?(G.has?"Có số":"Chưa có đơn trong kỳ"):"Đang tải…","bc_gc"]];
   const has=r=>r[2]!=null&&r[2]>0,TOT=[0,0,0,0,0,0];
   R.forEach(r=>{if(!has(r))return;TOT[0]+=r[2]||0;TOT[1]+=r[3]||0;TOT[2]+=r[4]||0;TOT[3]+=r[5]||0;TOT[4]+=r[6]||0;if(r[7]!=null)TOT[5]+=r[7]});
@@ -101,7 +101,7 @@ function pKetQuaKenh(m){
   m.innerHTML=head+`<div class="grid kpis">${kpi("Doanh thu tất cả kênh",TOT[0]?tr(TOT[0]):"—",lines.length+" kênh có số trong kỳ")}${kpi("Giá vốn",TOT[1]?tr(TOT[1]):"—","")}${kpi("Lãi",knownLai?tr(laiAll):"—",TOT[0]&&knownLai?pc(laiAll,TOT[0])+" doanh thu":"","var(--green)")}</div>
   <section class="card flush"><div class="card-h pad"><h2>Kết quả từng kênh</h2><span class="hint">bấm tên kênh để xem chi tiết</span></div>${tbl(["Kênh","Doanh thu","Giá vốn","Phí sàn & vận chuyển","Quảng cáo","Chi phí khác","Lãi","Biên lãi","Dữ liệu"],R.map(r=>{const v=has(r),lai=r[7],bien=v&&lai!=null?pc(lai,r[2]):"—";return `<tr class="clk${v?"":" mut"}" data-go="${r[9]}"><td><b>${esc(r[0])}</b><div class="hint">${esc(r[1])}</div></td><td class="n">${v?nf(Math.round(r[2])):"—"}</td><td class="n">${v?dv(r[3],1):"—"}</td><td class="n">${v?dv(r[4],1):"—"}</td><td class="n">${v?dv(r[5],1):"—"}</td><td class="n">${v?dv(r[6],1):"—"}</td><td class="n">${v&&lai!=null?(lai<0?`<span class="t-red">${nf(Math.round(lai))}</span>`:nf(Math.round(lai))):"—"}</td><td class="n">${bien}</td><td>${pill(r[8],r[8]==="Có số"?"grn":r[8]==="Chờ triển khai"?"gry":"amb")}</td></tr>`}).concat([`<tr class="tot"><td><b>Tổng các kênh có số</b></td><td class="n">${nf(Math.round(TOT[0]))}</td><td class="n">${dv(TOT[1],1)}</td><td class="n">${dv(TOT[2],1)}</td><td class="n">${dv(TOT[3],1)}</td><td class="n">${dv(TOT[4],1)}</td><td class="n">${knownLai?nf(Math.round(laiAll)):"—"}</td><td class="n">${knownLai&&TOT[0]?pc(laiAll,TOT[0]):"—"}</td><td></td></tr>`]))}
    <p class="hint pad">Lãi mỗi kênh đã trừ giá vốn, phí sàn, quảng cáo và chi phí phân bổ của kênh đó. Chưa trừ lương, kho, chi phí chung của công ty. Kênh chưa có số trong kỳ thì để trống chứ không tính là 0.</p></section>
-  ${srcNote("TikTok, Shopee: báo cáo quản trị chốt sổ ngày 8 · Facebook: Pancake + Báo cáo Ads · Kênh phân phối, Kênh OEM: CRM (đơn đã duyệt) · giá vốn SKU.")}`;
+  ${srcNote("TikTok, Shopee: báo cáo quản trị chốt sổ ngày 8 · Facebook: Pancake + Báo cáo Ads · Kênh phân phối, Kênh OEM: CRM (đơn đã xuất kho) · giá vốn SKU.")}`;
   m.querySelectorAll("tr[data-go]").forEach(tr0=>tr0.onclick=()=>{PAGE=tr0.dataset.go;MOD="";render();scrollTo(0,0)});
 }
 {const _tong=PAGES.bc_tong;PAGES.bc_tong=function(m){if(IS_ADMIN_HOST())return typeof tqSoSanhKenh==="function"?tqSoSanhKenh(m):pKetQuaKenh(m);return _tong.apply(this,arguments)}}
@@ -121,7 +121,7 @@ function pKetQuaKenh(m){
     const rowB=tb.querySelector('tr[data-href="/admin/ceo"]');
     if(rowB){
       rowB.classList.remove("mut");
-      const b=rowB.querySelector("b");if(b)b.textContent="Kênh phân phối";const sm=rowB.querySelector("small");if(sm)sm.textContent="đơn đã duyệt · "+pLabel();
+      const b=rowB.querySelector("b");if(b)b.textContent="Kênh phân phối";const sm=rowB.querySelector("small");if(sm)sm.textContent="đơn đã xuất kho · "+pLabel();
       set(rowB,B);rowB.removeAttribute("data-href");rowB.onclick=()=>{PAGE="bc_b2b";MOD="";render();scrollTo(0,0)};
       const rowG=rowB.cloneNode(true);rowG.querySelector("b").textContent="Kênh OEM";const sg=rowG.querySelector("small");if(sg)sg.textContent=G.has?"khách dùng bảng giá riêng":"chưa có đơn Kênh OEM trong kỳ";
       if(G.has){set(rowG,G);rowG.classList.remove("mut")}else{[...rowG.children].slice(1).forEach(c=>{c.textContent="—"});rowG.classList.add("mut")}
