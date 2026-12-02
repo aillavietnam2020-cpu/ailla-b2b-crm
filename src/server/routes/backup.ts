@@ -38,7 +38,8 @@ backupRoutes.get('/table/:name', async (c) => {
     .first<{ name: string }>();
   if (!t) throw unauthorized('Không có bảng này');
   const offset = Math.max(0, Number(c.req.query('offset') ?? 0) || 0);
-  const limit = 500;
+  // Bảng chứa file (ảnh hoá đơn, file đính kèm) quá nặng nếu lấy 500 dòng một lần: máy sao lưu tự xin trang nhỏ hơn.
+  const limit = Math.min(500, Math.max(1, Number(c.req.query('limit') ?? 500) || 500));
   const rows = await c.env.DB.prepare(`SELECT * FROM "${t.name}" ORDER BY rowid LIMIT ? OFFSET ?`).bind(limit, offset).all();
   const list = rows.results ?? [];
   return ok(c, { rows: list, next: list.length === limit ? offset + limit : null });

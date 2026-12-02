@@ -23,7 +23,7 @@ const log = (msg) => {
   appendFileSync(join(OUT, 'nhat-ky.txt'), line + '\r\n');
 };
 
-async function get(path) {
+async function get(path, tries = 3) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       const res = await fetch(cfg.url.replace(/\/$/, '') + '/api/backup' + path, {
@@ -34,7 +34,7 @@ async function get(path) {
       if (!res.ok) throw new Error((j.error && j.error.message) || `HTTP ${res.status}`);
       return j.data;
     } catch (e) {
-      if (attempt >= 3) throw e;
+      if (attempt >= tries) throw e;
       await new Promise((r) => setTimeout(r, 20000));
     }
   }
@@ -44,6 +44,8 @@ const lit = (v) => {
   if (v === null || v === undefined) return 'NULL';
   if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
   if (typeof v === 'boolean') return v ? '1' : '0';
+  // Cột BLOB (ảnh hoá đơn) về dạng mảng byte: ghi X'..' để khôi phục đúng file, không thành chuỗi "255,216,...".
+  if (Array.isArray(v)) return "X'" + Buffer.from(v).toString('hex') + "'";
   return "'" + String(v).replace(/'/g, "''") + "'";
 };
 
@@ -54,8 +56,16 @@ try {
   let total = 0;
   for (const s of schema.filter((x) => x.type === 'table')) out.push(s.sql + ';');
   for (const s of schema.filter((x) => x.type === 'table')) {
+    let limit = 500;
     for (let offset = 0; offset !== null; ) {
-      const page = await get(`/table/${encodeURIComponent(s.name)}?offset=${offset}`);
+      let page;
+      try {
+        page = await get(`/table/${encodeURIComponent(s.name)}?offset=${offset}&limit=${limit}`, limit > 1 ? 1 : 3);
+      } catch (e) {
+        if (limit === 1) throw new Error(`${s.name}: ${e.message}`);
+        limit = Math.max(1, Math.floor(limit / 5)); // bảng chứa file nặng: lấy ít dòng hơn mỗi lần
+        continue;
+      }
       for (const row of page.rows) {
         const cols = Object.keys(row);
         out.push(`INSERT INTO "${s.name}" (${cols.map((k) => `"${k}"`).join(',')}) VALUES (${cols.map((k) => lit(row[k])).join(',')});`);
