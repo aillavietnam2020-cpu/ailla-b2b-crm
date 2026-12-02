@@ -266,6 +266,9 @@ export interface OrderListItem {
   ship_date?: string | null;
   need_date?: string | null;
   hold_until?: string | null;
+  /** Tháng tính doanh số (thưởng NPP, doanh số sale) khi Quản lý dời khỏi tháng đặt, 'YYYY-MM'; null = tháng đặt. */
+  sales_month?: string | null;
+  sales_month_note?: string | null;
   received_amount: number;
   remaining_amount: number;
   /** Cho bảng danh sách gọn: giờ cập nhật, SĐT khách, tóm tắt sản phẩm ("TLG125 x 3, M300 x 2"). */
@@ -279,6 +282,8 @@ export interface OrderListItem {
 }
 
 export interface OrderDetail extends OrderListItem {
+  /** Lúc xuất kho / giao (ISO, giờ UTC); doanh thu Kênh phân phối tính theo ngày này (lib/b2bShip.ts). */
+  delivered_at?: string | null;
   customer_phone?: string | null;
   customer_address?: string | null;
   /** Tiền khách đặt cọc đã trừ vào đơn này. */

@@ -5,7 +5,7 @@ import type { CustomerStage } from '@shared/enums';
 import { listDebts, totalDebts } from './debts';
 import { listAlerts } from './alerts';
 import { listApprovals } from './approvals';
-import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
+import { B2B_SHIP_DAY, B2B_SHIPPED, SALES_DAY } from '../lib/b2bShip';
 
 export async function managerDashboard(
   db: D1Database,
@@ -22,9 +22,9 @@ export async function managerDashboard(
         (SELECT COUNT(*) FROM tasks t WHERE t.assignee_id = u.id AND t.status = 'OPEN' AND t.due_at < ?) AS overdue_tasks,
         (SELECT COUNT(*) FROM customer_activities a WHERE a.user_id = u.id AND a.created_at >= ?) AS activities_30d,
         (SELECT COUNT(*) FROM orders o WHERE o.owner_id = u.id AND o.deleted_at IS NULL
-            AND o.approval_status = 'APPROVED' AND substr(o.order_date, 1, 10) BETWEEN ? AND ?) AS orders_month,
+            AND o.approval_status = 'APPROVED' AND ${SALES_DAY} BETWEEN ? AND ?) AS orders_month,
         (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o WHERE o.owner_id = u.id AND o.deleted_at IS NULL
-            AND o.approval_status = 'APPROVED' AND substr(o.order_date, 1, 10) BETWEEN ? AND ?) AS revenue_month,
+            AND o.approval_status = 'APPROVED' AND ${SALES_DAY} BETWEEN ? AND ?) AS revenue_month,
         (SELECT COUNT(DISTINCT o.customer_id) FROM orders o WHERE o.owner_id = u.id
             AND o.approval_status = 'APPROVED' AND o.deleted_at IS NULL) AS customers_with_orders
        FROM users u
@@ -155,8 +155,8 @@ export async function salesPerformance(
         (SELECT COUNT(*) FROM customers WHERE owner_id = ? AND deleted_at IS NULL) AS customers,
         (SELECT COUNT(DISTINCT customer_id) FROM orders WHERE owner_id = ? AND approval_status = 'APPROVED'
            AND deleted_at IS NULL) AS customers_with_orders,
-        (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE owner_id = ? AND approval_status = 'APPROVED'
-           AND deleted_at IS NULL AND substr(order_date, 1, 10) BETWEEN ? AND ?) AS revenue_month,
+        (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o WHERE o.owner_id = ? AND o.approval_status = 'APPROVED'
+           AND o.deleted_at IS NULL AND ${SALES_DAY} BETWEEN ? AND ?) AS revenue_month,
         (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE owner_id = ? AND approval_status = 'APPROVED'
            AND deleted_at IS NULL) AS revenue_total,
         (SELECT COUNT(*) FROM customer_activities WHERE user_id = ? AND substr(created_at, 1, 10) BETWEEN ? AND ?) AS activities_month,

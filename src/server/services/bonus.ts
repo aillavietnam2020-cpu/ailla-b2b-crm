@@ -1,5 +1,6 @@
 import { vnDate } from '@shared/datetime';
 import { resolveEffectivePrice, type PriceRow } from '@shared/pricing';
+import { SALES_DAY } from '../lib/b2bShip';
 
 /**
  * Thưởng NPP / đại lý theo DOANH SỐ LẺ: số lượng × giá niêm yết bán lẻ (cấp "Bán lẻ"), không phải giá cấp thực bán.
@@ -119,18 +120,20 @@ export async function bonusReport(
     (
       await db
         .prepare(
-          `SELECT o.customer_id, substr(o.order_date, 1, 7) AS ym, o.order_date, oi.product_id, (oi.qty - oi.gift_qty) AS qty, oi.line_total
+          `SELECT o.customer_id, substr(${SALES_DAY}, 1, 7) AS ym, ${SALES_DAY} AS order_date, o.order_date AS price_day,
+                  oi.product_id, (oi.qty - oi.gift_qty) AS qty, oi.line_total
            FROM order_items oi
            JOIN orders o ON o.id = oi.order_id
            JOIN products p ON p.id = oi.product_id
            WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND o.delivery_status <> 'HOAN'
-             AND o.order_date >= ? AND o.order_date <= ? AND oi.is_gift = 0 AND oi.applied_price > 0 AND p.bonus_excluded = 0`,
+             AND ${SALES_DAY} >= ? AND ${SALES_DAY} <= ? AND oi.is_gift = 0 AND oi.applied_price > 0 AND p.bonus_excluded = 0`,
         )
         .bind(yearStart, monthEnd)
         .all<{
           customer_id: string;
           ym: string;
           order_date: string;
+          price_day: string;
           product_id: string;
           qty: number;
           line_total: number;
@@ -192,7 +195,7 @@ export async function bonusReport(
   const inRange = (d: string) => d.slice(0, 10) >= monthStart && d.slice(0, 10) <= monthEnd;
   for (const l of lines) {
     const a = get(l.customer_id);
-    const v = l.qty * retailOf(l.product_id, l.order_date);
+    const v = l.qty * retailOf(l.product_id, l.price_day);
     if (l.order_date.slice(0, 10) <= monthEnd) a.retailY += v;
     if (inRange(l.order_date)) {
       a.retailM += v;
@@ -325,7 +328,7 @@ export async function monthRetailByCustomer(
           `SELECT o.customer_id, o.order_date, oi.product_id, (oi.qty - oi.gift_qty) AS qty
          FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id
          WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND o.delivery_status <> 'HOAN'
-           AND o.order_date >= ? AND o.order_date <= ? AND oi.is_gift = 0 AND oi.applied_price > 0 AND p.bonus_excluded = 0`,
+           AND ${SALES_DAY} >= ? AND ${SALES_DAY} <= ? AND oi.is_gift = 0 AND oi.applied_price > 0 AND p.bonus_excluded = 0`,
         )
         .bind(from, to)
         .all<{ customer_id: string; order_date: string; product_id: string; qty: number }>()

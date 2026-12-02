@@ -1,5 +1,6 @@
 import { vnDate } from '@shared/datetime';
 import type { AppConfig } from '../lib/settings';
+import { SALES_DAY } from '../lib/b2bShip';
 
 /**
  * Dashboard kinh doanh, dựng theo đúng sheet DASHBOARD_SALE trong file CRM của công ty:
@@ -95,7 +96,7 @@ export async function salesDashboard(
         COUNT(DISTINCT o.customer_id) AS customers_with_orders
        FROM orders o
        WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED'
-         AND o.order_date BETWEEN ? AND ? ${ownerFilter}`,
+         AND ${SALES_DAY} BETWEEN ? AND ? ${ownerFilter}`,
     )
     .bind(from, to, ...ownerParams)
     .first<{ revenue: number; orders: number; customers_with_orders: number }>();
@@ -128,7 +129,7 @@ export async function salesDashboard(
       `SELECT
         (SELECT COUNT(DISTINCT o.customer_id) FROM orders o
           WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED'
-            AND o.order_date BETWEEN ? AND ? ${ownerFilter}
+            AND ${SALES_DAY} BETWEEN ? AND ? ${ownerFilter}
             AND o.customer_id IN (
               SELECT customer_id FROM orders WHERE deleted_at IS NULL
                 AND approval_status = 'APPROVED' AND order_date < ?)) AS repeated,
@@ -168,7 +169,7 @@ export async function salesDashboard(
              AND p.paid_at BETWEEN ? AND ?) AS collected
        FROM users u
        LEFT JOIN orders o ON o.owner_id = u.id AND o.deleted_at IS NULL
-            AND o.approval_status = 'APPROVED' AND o.order_date BETWEEN ? AND ?
+            AND o.approval_status = 'APPROVED' AND ${SALES_DAY} BETWEEN ? AND ?
        LEFT JOIN (
          SELECT customer_id, MIN(order_date) AS first_date FROM orders
          WHERE deleted_at IS NULL AND approval_status = 'APPROVED' GROUP BY customer_id
@@ -187,9 +188,9 @@ export async function salesDashboard(
   const groups = await db
     .prepare(
       `SELECT COALESCE(g.name, 'Chưa phân nhóm') AS group_name,
-        COALESCE(SUM(CASE WHEN o.order_date BETWEEN ? AND ? THEN i.line_total ELSE 0 END), 0) AS revenue,
-        COALESCE(SUM(CASE WHEN o.order_date BETWEEN ? AND ? THEN i.qty ELSE 0 END), 0) AS quantity,
-        COALESCE(SUM(CASE WHEN o.order_date BETWEEN ? AND ? THEN 1 ELSE 0 END), 0) AS order_lines,
+        COALESCE(SUM(CASE WHEN ${SALES_DAY} BETWEEN ? AND ? THEN i.line_total ELSE 0 END), 0) AS revenue,
+        COALESCE(SUM(CASE WHEN ${SALES_DAY} BETWEEN ? AND ? THEN i.qty ELSE 0 END), 0) AS quantity,
+        COALESCE(SUM(CASE WHEN ${SALES_DAY} BETWEEN ? AND ? THEN 1 ELSE 0 END), 0) AS order_lines,
         COALESCE(SUM(i.line_total), 0) AS revenue_total
        FROM order_items i
        JOIN orders o ON o.id = i.order_id AND o.deleted_at IS NULL AND o.approval_status = 'APPROVED'

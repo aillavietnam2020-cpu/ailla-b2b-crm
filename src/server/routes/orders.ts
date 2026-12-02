@@ -463,6 +463,66 @@ orderRoutes.post('/:id/order-date', requirePermission('order.create', 'order.cre
   return ok(c, { id, order_date: d, changed: true });
 });
 
+/** Tháng liền trước / liền sau của 'YYYY-MM'. */
+const ymShift = (ym: string, n: number): string => {
+  const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+
+/** Tính doanh số vào tháng (chị Hoa duyệt demo 02/12/2026): Quản lý / CEO dời đơn sang tháng liền trước hoặc liền sau tháng đặt,
+ * bắt buộc lý do. Chỉ dùng cho thưởng NPP và doanh số sale (SALES_DAY), doanh thu vẫn theo ngày hàng đi.
+ * Khách đã có phiếu thưởng (tiền hoặc quà, chưa huỷ) ở tháng cũ hoặc tháng mới thì khoá. `sales_month` null = về tháng đặt. */
+orderRoutes.post('/:id/sales-month', requirePermission('order.approve.normal'), async (c) => {
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const b = (await c.req.json().catch(() => null)) as { sales_month?: unknown; note?: unknown } | null;
+  const o = await c.env.DB.prepare(
+    'SELECT id, customer_id, order_date, sales_month, sales_month_note, approval_status FROM orders WHERE id = ? AND deleted_at IS NULL',
+  )
+    .bind(id)
+    .first<{ id: string; customer_id: string; order_date: string; sales_month: string | null; sales_month_note: string | null; approval_status: string }>();
+  if (!o) throw notFound('Không tìm thấy đơn hàng');
+  if (o.approval_status === 'CANCELLED') throw unprocessable('ORDER_CANCELLED', 'Đơn đã huỷ nên không đổi được.');
+  const own = o.order_date.slice(0, 7);
+  const raw = b?.sales_month == null || b.sales_month === '' ? own : String(b.sales_month);
+  if (![ymShift(own, -1), own, ymShift(own, 1)].includes(raw))
+    throw unprocessable('BAD_MONTH', 'Chỉ chọn được tháng đặt đơn, tháng liền trước hoặc liền sau.');
+  const next = raw === own ? null : raw;
+  const note = typeof b?.note === 'string' ? b.note.trim().slice(0, 300) : '';
+  if (next && note.length < 5) throw unprocessable('NEED_NOTE', 'Ghi lý do đổi tháng (ít nhất 5 ký tự).');
+  const cur = o.sales_month ?? own;
+  if (cur === raw) return ok(c, { id, sales_month: next, changed: false });
+  const locked = await c.env.DB.prepare(
+    `SELECT month FROM bonus_cash_vouchers WHERE customer_id = ?1 AND status IN ('CHO_DUYET', 'DA_CHI') AND month IN (?2, ?3)
+     UNION SELECT month FROM bonus_gift_vouchers WHERE customer_id = ?1 AND status IN ('CHO_DUYET', 'DA_DUYET') AND month IN (?2, ?3) LIMIT 1`,
+  )
+    .bind(o.customer_id, cur, raw)
+    .first<{ month: string }>();
+  if (locked)
+    throw unprocessable(
+      'BONUS_LOCKED',
+      `Tháng ${Number(locked.month.slice(5, 7))}/${locked.month.slice(0, 4)} khách này đã chốt thưởng (đã lập phiếu thưởng) nên không đổi được.`,
+    );
+  const now = nowIso();
+  await c.env.DB.batch([
+    c.env.DB
+      .prepare('UPDATE orders SET sales_month = ?, sales_month_note = ?, updated_at = ? WHERE id = ?')
+      .bind(next, next ? note : null, now, id),
+    auditStatement(c.env.DB, {
+      actorId: auth.user.id,
+      action: 'ORDER_SALES_MONTH_EDITED',
+      entityType: 'ORDER',
+      entityId: id,
+      before: { sales_month: cur },
+      after: { sales_month: raw },
+      reason: note || null,
+      requestId: c.get('requestId'),
+      ip: clientIp(c.req.raw.headers),
+    }),
+  ]);
+  return ok(c, { id, sales_month: next, changed: true });
+});
+
 /** Kế toán xác nhận / bỏ xác nhận đơn (mốc ghi công nợ chính thức). */
 orderRoutes.post('/:id/accounting', requirePermission('order.accounting.confirm'), async (c) => {
   const auth = c.get('auth');

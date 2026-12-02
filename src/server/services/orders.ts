@@ -810,7 +810,7 @@ export async function listOrders(
       `SELECT o.id, o.order_no, o.customer_id, c.name AS customer_name, o.owner_id,
               u.display_name AS owner_name, o.order_date, o.total_amount, o.cod_amount,
               o.approval_status, o.delivery_status, o.payment_status, o.accounting_status, o.accounting_auto,
-              o.flow_on, o.kho_status, o.ship_date, o.need_date, o.hold_until, o.updated_at,
+              o.flow_on, o.kho_status, o.ship_date, o.need_date, o.hold_until, o.updated_at, o.sales_month,
               c.phone_text AS customer_phone,
               (SELECT COUNT(DISTINCT pp.id) FROM payment_allocations pa JOIN payments pp ON pp.id = pa.payment_id
                  WHERE pa.order_id = o.id AND pa.reversed_at IS NULL AND pp.accounting_status = 'CHUA_XAC_NHAN' AND pp.is_adjustment = 0) AS pending_pay_n,

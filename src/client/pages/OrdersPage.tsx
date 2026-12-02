@@ -337,6 +337,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                   <th>SĐT</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th>Ngày</th>
+                  <th>Tính doanh số</th>
                   <th className="right">Tổng phải thu (đ)</th>
                   <th className="right">Còn phải thu (đ)</th>
                   <th>Cập nhật</th>
@@ -371,6 +372,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     <td className="nowrap">{order.customer_phone ?? ''}</td>
                     {mode === 'admin' && <td className="nw" title={order.owner_name ?? ''}>{order.owner_name ?? '—'}</td>}
                     <td className="nowrap">{formatVnDate(order.order_date)}</td>
+                    <td className="nowrap"><SalesMonthTag order={order} /></td>
                     <td className="right nowrap">{formatVndNumber(order.total_amount)}</td>
                     <td className="right nowrap">{formatVndNumber(order.remaining_amount)}</td>
                     <td className="nowrap muted">{order.updated_at ? formatVnDateTime(order.updated_at) : ''}</td>
@@ -956,6 +958,7 @@ export function OrderDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
             </div>
           </Card>
 
+          <SalesMonthCard order={o} canEdit={can('order.approve.normal')} onChanged={() => order.reload()} />
           <OrderPayments order={o} onChanged={() => order.reload()} />
           <OrderBills order={o} onChanged={() => order.reload()} />
 
@@ -1888,6 +1891,114 @@ function OrderPayments({ order, onChanged }: { order: OrderDetail; onChanged: ()
           })}
         </tbody>
       </table>
+    </Card>
+  );
+}
+
+/* ---------------- Tính doanh số vào tháng (chị Hoa duyệt demo 02/12/2026) ----------------
+   Chỉ dùng cho thưởng NPP và doanh số sale; doanh thu vẫn theo ngày hàng đi thật. */
+const ymShiftC = (ym: string, n: number) => {
+  const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+const ymLabel = (ym: string) => `Tháng ${Number(ym.slice(5, 7))}${ym.slice(0, 4) !== String(new Date().getFullYear()) ? '/' + ym.slice(0, 4) : ''}`;
+
+function SalesMonthTag({ order }: { order: OrderListItem }) {
+  const own = String(order.order_date).slice(0, 7);
+  const sm = order.sales_month && order.sales_month !== own ? order.sales_month : null;
+  if (!sm) return <span className="muted">{ymLabel(own)}</span>;
+  return (
+    <span className="badge purple" title="Đơn được dời tháng tính doanh số (thưởng NPP, doanh số sale)">
+      {sm > own ? '↪ ' : '↩ '}
+      {ymLabel(sm)}
+    </span>
+  );
+}
+
+function SalesMonthCard({ order, canEdit, onChanged }: { order: OrderDetail; canEdit: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const own = String(order.order_date).slice(0, 7);
+  const cur = order.sales_month && order.sales_month !== own ? order.sales_month : own;
+  const [pick, setPick] = useState(cur);
+  const [note, setNote] = useState(order.sales_month_note ?? '');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setPick(cur);
+    setNote(order.sales_month_note ?? '');
+  }, [cur, order.sales_month_note]);
+  const opts = [ymShiftC(own, -1), own, ymShiftC(own, 1)];
+  const shipped = order.delivery_status === 'DA_XUAT_KHO' || order.delivery_status === 'DA_GIAO';
+  const shipYm = shipped && order.delivered_at ? new Date(Date.parse(order.delivered_at) + 7 * 3600e3).toISOString().slice(0, 7) : null;
+  const dirty = pick !== cur || (pick !== own && note !== (order.sales_month_note ?? ''));
+  const save = async () => {
+    if (pick !== own && note.trim().length < 5) {
+      toast.error('Ghi lý do đổi tháng (ít nhất 5 ký tự).');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.post(`/api/orders/${order.id}/sales-month`, { sales_month: pick, note: note.trim() });
+      toast.success(pick === own ? 'Đơn tính doanh số lại vào tháng đặt' : `Đơn tính doanh số vào ${ymLabel(pick).toLowerCase()}`);
+      onChanged();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Không lưu được');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!canEdit && cur === own) return null;
+  return (
+    <Card title="Tính doanh số vào tháng">
+      <p className="muted" style={{ margin: '0 0 8px', fontSize: 13 }}>
+        Dùng cho thưởng NPP và doanh số sale. Doanh thu vẫn tính theo ngày hàng đi thật.
+      </p>
+      {canEdit ? (
+        <>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            {opts.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={'btn sm' + (pick === m ? ' primary' : '')}
+                disabled={busy || order.approval_status === 'CANCELLED'}
+                onClick={() => setPick(m)}
+              >
+                {ymLabel(m)}
+                {m === own ? ' (tháng đặt)' : ''}
+              </button>
+            ))}
+          </div>
+          {pick !== own && (
+            <Field label="Lý do (bắt buộc khi đổi tháng)">
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: NPP đặt trước cho chỉ tiêu tháng sau" />
+            </Field>
+          )}
+        </>
+      ) : (
+        <div className="stat-row">
+          <span className="muted">Tính doanh số</span>
+          <strong>{ymLabel(cur)}</strong>
+        </div>
+      )}
+      <div className="stat-row">
+        <span className="muted">Doanh số / thưởng NPP</span>
+        <strong>{ymLabel(pick)}</strong>
+      </div>
+      <div className="stat-row">
+        <span className="muted">Doanh thu (lãi lỗ, kế toán)</span>
+        <strong>{shipYm ? ymLabel(shipYm) : 'Chưa tính (chưa đi hàng)'}</strong>
+      </div>
+      {!canEdit && order.sales_month_note && <p className="muted" style={{ fontSize: 13 }}>Lý do: {order.sales_month_note}</p>}
+      {canEdit && dirty && (
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+          <button type="button" className="btn sm" disabled={busy} onClick={() => { setPick(cur); setNote(order.sales_month_note ?? ''); }}>
+            Huỷ
+          </button>
+          <button type="button" className="btn sm primary" disabled={busy} onClick={save}>
+            Lưu
+          </button>
+        </div>
+      )}
     </Card>
   );
 }
