@@ -161,7 +161,7 @@ const adfSheetProd=id=>{id=String(id||"").toUpperCase();return id.startsWith("RU
 const ADF_PAGE_OWNER={"105017945992971":"Việt Anh","61585541043585":"Việt Anh","100089661122548":"Thảo","111142935203280":"Thảo","61592606507215":"Duẩn","61566319940808":"Duẩn","61577468900810":"Duẩn"};
 /* Tên nguồn đơn Pancake (ví dụ "Thảo-TLG-Aibio", "Việt Anh-Muỗi", "TLG Aibio Duẩn") -> người chạy */
 const adfLinkWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":""};
-const ADF_MESS={"Việt Anh":{pages:["105017945992971","61585541043585"],prods:["TLG"]},"Thảo":{pages:["111142935203280"],prods:[],all:true}};/* page AILLA VIỆT NAM (111142935203280) là của Thảo; Ailla Việt Nam Store (105017945992971) là của Việt Anh (chị Hoa 09/11) */
+/* page AILLA VIỆT NAM (111142935203280) là của Thảo; Ailla Việt Nam Store (105017945992971) là của Việt Anh (chị Hoa 09/11) */
 const ADF_MESS_PROD={TLG:"TLG",TLG125:"TLG"};
 const adfWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":"Chưa rõ người"};
 function adfSheetMess(){
@@ -178,9 +178,15 @@ function adfAgg(D,days){
     (d.pos||[]).forEach(p=>{const od=(p.orders||0)-(p.canceled||0);/* don chot = tru don huy, giong Pancake */if(p.campaign_id&&D.names[p.campaign_id]){parts(p.campaign_id,k).forEach(([w,f])=>{const x=get(p.campaign_id,w);x.orders+=od*f;x.rev+=(p.revenue||0)*f})}else{unmatched+=p.revenue||0;unOrders+=od;const sn=p.source||"(chưa rõ nguồn)";const u=US[sn]||(US[sn]={name:sn,orders:0,rev:0});u.orders+=od;u.rev+=p.revenue||0}});
   });
   const SH=adfSheetMess();
-  /* Doanh số tin nhắn: đơn nguồn Facebook, đúng page của người chạy, đúng sản phẩm chạy quảng cáo tin nhắn (quy ước chị Hoa 21/10). */
+  /* Đơn inbox: đơn nguồn Facebook không mang mã chiến dịch tính cho người phụ trách page đó (ADF_PAGE_OWNER, chị Hoa chốt 02/12, mọi sản phẩm).
+     Số đơn, doanh số lấy theo đơn (pos); chia sản phẩm theo tỷ lệ doanh số từng sản phẩm của page đó (fbp, một đơn nhiều sản phẩm nên không đếm đơn theo fbp). */
   let attRev=0,attOrd=0;
-  days.forEach(k=>{const rows=(D.days[k]||{}).fbp;if(!Array.isArray(rows))return;rows.forEach(r=>{Object.entries(ADF_MESS).forEach(([who,cf])=>{const cu=String(r.code).toUpperCase();if(!cf.pages.includes(r.page)||!(cf.all||cf.prods.includes(cu)))return;const prod=ADF_MESS_PROD[cu]||(cf.all?"INBOX":cu),id="__mess_"+who+"_"+prod,x=C[id]||(C[id]={id,name:"Doanh số tin nhắn của "+who+" (Pancake: đơn từ page của "+who+", sản phẩm "+(r.name||r.code)+")",account:"",owner:who,prod,typ:"Tin nhắn",spend:0,msgs:0,orders:0,rev:0});x.orders+=r.orders||0;x.rev+=r.revenue||0;attRev+=r.revenue||0;attOrd+=r.orders||0})})});
+  days.forEach(k=>{const d=D.days[k]||{};if(!Array.isArray(d.fbp))return;const P={};
+    (d.pos||[]).forEach(p=>{if(p.source!=="Facebook"||(p.campaign_id&&D.names[p.campaign_id]))return;const w=ADF_PAGE_OWNER[p.page];if(!w)return;const t=P[w]||(P[w]={rev:0,od:0,pr:{}});t.rev+=p.revenue||0;t.od+=(p.orders||0)-(p.canceled||0)});
+    d.fbp.forEach(r=>{const t=P[ADF_PAGE_OWNER[r.page]];if(!t)return;const prod=ADF_MESS_PROD[String(r.code).toUpperCase()]||"INBOX";t.pr[prod]=(t.pr[prod]||0)+(r.revenue||0)});
+    Object.entries(P).forEach(([w,t])=>{const tot=Object.values(t.pr).reduce((a,b)=>a+b,0),E=tot?Object.entries(t.pr):[["INBOX",1]];
+      E.forEach(([prod,v])=>{const f=v/(tot||1),id="__mess_"+w+"_"+prod,x=C[id]||(C[id]={id,name:"Đơn inbox từ page của "+w+" (Pancake: nguồn Facebook, không mang mã chiến dịch)",account:"",owner:w,prod,typ:"Tin nhắn",spend:0,msgs:0,orders:0,rev:0});x.orders+=t.od*f;x.rev+=t.rev*f});
+      attRev+=t.rev;attOrd+=t.od})});
   if(attRev||attOrd){unmatched=Math.max(0,unmatched-attRev);unOrders=Math.max(0,unOrders-attOrd);if(US.Facebook){US.Facebook.rev=Math.max(0,US.Facebook.rev-attRev);US.Facebook.orders=Math.max(0,US.Facebook.orders-attOrd);if(!US.Facebook.rev&&!US.Facebook.orders)delete US.Facebook}}
   if(SH)days.forEach(k=>{if(Array.isArray((D.days[k]||{}).fbp))return;if(k.slice(0,7)!==SH.mo)return;const di=+k.slice(8)-1;SH.rows.forEach(r=>{const o=r.orders[di]||0,v=r.rev[di]||0;if(!o&&!v)return;const id="__sheet_"+r.who+"_"+r.prod;const x=C[id]||(C[id]={id,name:"Doanh số tin nhắn theo báo cáo Sheet ("+(ADF_PROD[r.prod]||"chưa rõ sản phẩm")+")",account:"",owner:r.who,prod:r.prod,typ:"Tin nhắn",spend:0,msgs:0,orders:0,rev:0});x.orders+=o;x.rev+=v})});
   /* Đơn từ trang bán hàng không mang mã chiến dịch: Pancake vẫn biết trang đó của ai (tên nguồn đơn). Phần chênh giữa doanh số theo trang và doanh số đã gắn chiến dịch của người đó được tính cho người đó. */
@@ -295,8 +301,8 @@ function adfOverview(){
   if(!days.length)return `<div class="note">Chưa có số quảng cáo tự động trong kỳ ${esc(pLabel())}. Số có từ ${vnd(D.keys[0])} đến ${vnd(D.last)}: chọn "Tháng này" hoặc "7 ngày qua" ở thanh trên.</div>`;
   const {C,unmatched,unOrders}=adfAgg(D,days),L=C.filter(x=>x.spend||x.rev),T=adfSum(L);
   const part=adfPartial(D,PERIOD.from,PERIOD.to);
-  const row=(name,sub,s)=>`<tr><td><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:""}</td><td class="n">${s.rev?money(s.rev):"—"}</td><td class="n">${s.spend?money(s.spend):"—"}</td><td class="n">${s.rev?adlPct(s.pct):"—"}</td><td class="n">${s.orders?nf(s.orders):"—"}</td><td class="n">${s.orders?money(s.cpo):"—"}</td><td class="n"><b>${s.spend&&s.rev?adlR(s.roas):"—"}</b></td></tr>`;
-  const HEAD=`<thead><tr><th>{h}</th><th class="n">Doanh số</th><th class="n">Chi Ads</th><th class="n" title="Chi Ads cộng thuế 10% chia doanh số">% CP/DS sau thuế</th><th class="n">Đơn</th><th class="n">Chi/đơn</th><th class="n">ROAS</th></tr></thead>`;
+  const row=(name,sub,s)=>`<tr><td><b>${esc(name)}</b>${sub?`<small>${sub}</small>`:""}</td><td class="n">${s.rev?money(s.rev):"—"}</td><td class="n">${s.spend?money(s.spend):"—"}</td><td class="n">${s.rev?adlPct(s.spend/s.rev):"—"}</td><td class="n">${s.rev?adlPct(s.pct):"—"}</td><td class="n">${s.orders?nf(s.orders):"—"}</td><td class="n">${s.orders?money(s.cpo):"—"}</td><td class="n"><b>${s.spend&&s.rev?adlR(s.roas):"—"}</b></td></tr>`;
+  const HEAD=`<thead><tr><th>{h}</th><th class="n">Doanh số</th><th class="n">Chi Ads</th><th class="n">% CP/DS trước thuế</th><th class="n" title="Chi Ads cộng thuế 10% chia doanh số">% CP/DS sau thuế</th><th class="n">Đơn</th><th class="n">Chi/đơn</th><th class="n">ROAS</th></tr></thead>`;
   const ppl=["Việt Anh","Thảo","Duẩn",ADF_CK_CHUNG,"Chưa rõ người"].map(w=>[w,L.filter(x=>x.owner===w)]).filter(x=>x[1].length).map(([w,a])=>[w,adfSum(a),a.length]).sort((a,b)=>b[1].rev-a[1].rev);
   const pr={};L.forEach(x=>{const k=x.prod||"?";(pr[k]||(pr[k]=[])).push(x)});
   const prods=Object.entries(pr).map(([k,a])=>[ADF_PROD[k]||"Chưa rõ sản phẩm",adfSum(a),a.length]).sort((a,b)=>b[1].rev-a[1].rev);
