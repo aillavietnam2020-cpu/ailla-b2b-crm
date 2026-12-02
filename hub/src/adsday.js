@@ -103,9 +103,9 @@ function adfMergeDays(){
       const fs=(typeof FBS!=="undefined"&&FBS.raw&&FBS.raw.days||{})[k],hoan=fs?Math.min(del,sum(fs,r=>r.hoan)):Math.min(del,Math.round(rt/ADF_RET_AVG)),dtG=Math.max(0,dr-rt);if(!fs)ADF.mgEst=(ADF.mgEst||new Set()).add(k);
       DAYD.fb[k]=[o,Math.max(0,o-can),can,hoan,Math.max(0,del-hoan),dtG,rev,Math.round(dtG*ADF_GV),0,0];ADF.mgFb.add(k)}
     if(!sheetAds.has(k)&&(d.fb||[]).length){const by={};
-      (d.fb||[]).forEach(c=>{const p=adfParse(c.campaign,c.account),ck=adfCkChia(c.account,k),sp=(c.spend||0)*adfCkTl(c.account,k),ms=p.typ==="Tin nhắn"?(c.messages||0):(c.leads!=null?c.leads:(c.messages||0));
+      (d.fb||[]).forEach(c=>{if(adfNgoai(c.campaign,c.account))return;const p=adfParse(c.campaign,c.account),ck=adfCkChia(c.account,k),sp=(c.spend||0)*adfCkTl(c.account,k),ms=p.typ==="Tin nhắn"?(c.messages||0):(c.leads!=null?c.leads:(c.messages||0));
         (ck||[[p.owner,1]]).forEach(([w,f])=>{const a=by[w]||(by[w]=[0,0,0,0]);a[0]+=sp*f;a[1]+=ms*f})});
-      pos.forEach(p=>{const n=names[p.campaign_id];if(!n)return;const w=adfParse(n.name,n.account).owner,a=by[w]||(by[w]=[0,0,0,0]);a[2]+=p.orders||0;a[3]+=p.revenue||0});
+      pos.forEach(p=>{const n=names[p.campaign_id];if(!n||adfNgoai(n.name,n.account))return;const w=adfParse(n.name,n.account).owner,a=by[w]||(by[w]=[0,0,0,0]);a[2]+=p.orders||0;a[3]+=p.revenue||0});
       Object.entries(by).forEach(([w,a])=>{(DAYD.ads[w]=DAYD.ads[w]||{})[k]=a;ADF.mgAds.push([w,k])})}
   });
 }
@@ -116,6 +116,8 @@ function adfMergeDays(){
    không phải của Ailla → phần "__NGOAI" bỏ khỏi chi phí (chị Hoa 14/11). */
 const ADF_CK={"1056409566271847":{tl:0.7,chia:[["2026-09-01","2026-09-24",{"Duẩn":18610000,"Việt Anh":11910000}],["2026-09-25","2026-10-25",{"Duẩn":35970000,"Việt Anh":2730000}],
   ["2026-10-26","2026-11-13",{"Duẩn":9232678,"Việt Anh":4297989,"__NGOAI":8537122}]]}};
+/* Chiến dịch "… - LAM …" trong tài khoản chiết khấu là của khách khác (chị Hoa 02/12): bỏ cả chi phí lẫn đơn Pancake mang mã chiến dịch đó. */
+const adfNgoai=(name,acc)=>!!ADF_CK[acc]&&/(^|[^A-Z])LAM([^A-Z]|$)/.test(String(name||"").toUpperCase());
 const ADF_CK_CHUNG="Duẩn + Việt Anh (TK chiết khấu, chờ đối chiếu)";
 const adfCkKy=(acc,day)=>{const C=ADF_CK[acc];return C&&day?C.chia.find(x=>day>=x[0]&&day<=x[1]):null};
 /* Hệ số tiền Ailla trả trên tiền Facebook ghi: 70% × phần của Ailla trong kỳ đã đối chiếu. */
@@ -174,8 +176,8 @@ function adfAgg(D,days){
   /* Tài khoản chiết khấu: tên chiến dịch không ghi người, chia theo số đối chiếu từng kỳ (adfCkChia); kỳ chưa đối chiếu để dòng "chờ đối chiếu" */
   const parts=(id,k)=>{const nm=D.names[id];return nm&&ADF_CK[nm.account]?adfCkChia(nm.account,k):[["",1]]};
   days.forEach(k=>{const d=D.days[k];if(!d)return;
-    (d.fb||[]).forEach(c=>parts(c.campaign_id,k).forEach(([w,f])=>{const x=get(c.campaign_id,w);x.spend+=(c.spend||0)*adfCkTl(c.account,k)*f;/* tài khoản chiết khấu: tiền Ailla trả *//* Data: quảng cáo tin nhắn = số tin nhắn; quảng cáo chuyển đổi = số khách để lại thông tin (đăng ký hoàn tất) */x.msgs+=(x.typ==="Tin nhắn"?(c.messages||0):(c.leads!=null?c.leads:(c.messages||0)))*f}));
-    (d.pos||[]).forEach(p=>{const od=(p.orders||0)-(p.canceled||0);/* don chot = tru don huy, giong Pancake */if(p.campaign_id&&D.names[p.campaign_id]){parts(p.campaign_id,k).forEach(([w,f])=>{const x=get(p.campaign_id,w);x.orders+=od*f;x.rev+=(p.revenue||0)*f})}else{unmatched+=p.revenue||0;unOrders+=od;const sn=p.source||"(chưa rõ nguồn)";const u=US[sn]||(US[sn]={name:sn,orders:0,rev:0});u.orders+=od;u.rev+=p.revenue||0}});
+    (d.fb||[]).forEach(c=>!adfNgoai(c.campaign,c.account)&&parts(c.campaign_id,k).forEach(([w,f])=>{const x=get(c.campaign_id,w);x.spend+=(c.spend||0)*adfCkTl(c.account,k)*f;/* tài khoản chiết khấu: tiền Ailla trả *//* Data: quảng cáo tin nhắn = số tin nhắn; quảng cáo chuyển đổi = số khách để lại thông tin (đăng ký hoàn tất) */x.msgs+=(x.typ==="Tin nhắn"?(c.messages||0):(c.leads!=null?c.leads:(c.messages||0)))*f}));
+    (d.pos||[]).forEach(p=>{const nm=p.campaign_id&&D.names[p.campaign_id];if(nm&&adfNgoai(nm.name,nm.account))return;const od=(p.orders||0)-(p.canceled||0);/* don chot = tru don huy, giong Pancake */if(p.campaign_id&&D.names[p.campaign_id]){parts(p.campaign_id,k).forEach(([w,f])=>{const x=get(p.campaign_id,w);x.orders+=od*f;x.rev+=(p.revenue||0)*f})}else{unmatched+=p.revenue||0;unOrders+=od;const sn=p.source||"(chưa rõ nguồn)";const u=US[sn]||(US[sn]={name:sn,orders:0,rev:0});u.orders+=od;u.rev+=p.revenue||0}});
   });
   const SH=adfSheetMess();
   /* Đơn inbox: đơn nguồn Facebook không mang mã chiến dịch tính cho người phụ trách page đó (ADF_PAGE_OWNER, chị Hoa chốt 02/12, mọi sản phẩm).
