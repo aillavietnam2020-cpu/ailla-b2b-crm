@@ -221,6 +221,7 @@ const ADF_PLAN={"2026-10":{"Việt Anh":{rev:910e6,budget:315e6,cap:0.346,cpo:56
 const adfPlan=mo=>{let d=null;try{d=(D().adsPlan||{})[mo]}catch(e){}return d||ADF_PLAN[mo]||null};
 const adfCanPlan=()=>{try{return ME.role==="admin"||can(ME,"kehoach.duyet")||can(ME,"viec.giao")}catch(e){return false}};
 const ADP={modal:null};
+const adfHasPlan=mo=>{try{return !!((D().adsPlan||{})[mo]||(D().adsTargets||{})[mo])}catch(e){return false}};
 const ADF_TARGET_DEFAULT=Object.fromEntries(Object.entries(ADF_PLAN).map(([m,p])=>[m,{"Việt Anh":p["Việt Anh"].rev,"Thảo":p["Thảo"].rev,"Duẩn":p["Duẩn"].rev}]));
 function adfCampOwner(D,id){const nm=D.names[id];if(!nm)return "";const p=adfParse(nm.name,nm.account),pg=ADF_PAGE_OWNER[(D.campPage||{})[id]];return p.owner==="Chưa rõ người"&&pg?pg:p.owner}
 function adfPlanModal(mo){const M=ADP.modal;if(!M||M.mo!==mo)return "";const P=M.v,OWn=["Việt Anh","Thảo","Duẩn","Tổng"];
@@ -244,7 +245,7 @@ function adfInsights(D){
   const OW=["Việt Anh","Thảo","Duẩn"],cur=PERIOD.to.slice(0,7),mo=D.keys.some(k=>k.slice(0,7)===cur)&&cur<=D.last.slice(0,7)?cur:D.last.slice(0,7);
   const N=new Date(+mo.slice(0,4),+mo.slice(5,7),0).getDate(),isLast=mo===D.last.slice(0,7);
   const keys=D.keys.filter(k=>k.slice(0,7)===mo&&k<=D.last),lastDay=keys.length?+keys[keys.length-1].slice(8):0,done=isLast?lastDay-1:N;
-  if(keys.length<4||done<3)return "";
+  const early=keys.length<4||done<3;
   const full=keys.filter(k=>+k.slice(8)<=done),per={};
   keys.forEach(k=>{const g=adfAgg(D,[k]),o={spend:0,rev:0,ord:0,unm:g.unmatched,unmO:g.unOrders,by:{}};OW.forEach(w=>o.by[w]={spend:0,rev:0,ord:0});g.C.forEach(x=>{o.spend+=x.spend;o.rev+=x.rev;o.ord+=x.orders;const b=o.by[x.owner];if(b){b.spend+=x.spend;b.rev+=x.rev;b.ord+=x.orders}});per[k]=o});
   const sm=(L,f)=>L.reduce((a,k)=>a+f(per[k]),0),av=(L,f)=>L.length?sm(L,f)/L.length:0,win=full.slice(-7),prev=full.slice(-14,-7),left=Math.max(0,N-done);
@@ -252,6 +253,12 @@ function adfInsights(D){
   const rows=OW.concat(["Tổng"]).map(w=>{const tg=w==="Tổng"?((adfPlan(mo)||{})["Tổng"]||{}).rev||OW.reduce((a,x)=>a+adfTarget(x,mo),0):adfTarget(w,mo),f=w==="Tổng"?(p=>p.rev):(p=>p.by[w].rev),rev=sm(keys,f),revFull=sm(full,f),pace=av(win,f),fc=revFull+pace*left,need=left?Math.max(0,tg-rev)/left:0;return {w,tg,rev,pace,fc,need,pct:tg?rev/tg:0,fpct:tg?fc/tg:0}});
   const T=rows[rows.length-1],items=[];
   const it=(lv,t,b,todo)=>`<div class="adf-it ${lv}"><b>${t}</b><div>${b}</div>${todo?`<div class="adf-todo"><b>Việc cần làm:</b> ${todo}</div>`:""}</div>`;
+  /* Đầu tháng chưa đủ ngày để nhận định: vẫn hiện nút nhập mục tiêu và tiến độ từng người so mục tiêu (chị Hoa 02/12). */
+  if(early){const mm=mo.slice(5)+"/"+mo.slice(0,4),has=adfHasPlan(mo),pt=lastDay/N;
+    return `<section class="card adf-ins"><div class="card-h"><h2>Tiến độ mục tiêu tháng ${mm}</h2>${adfCanPlan()?`<button class="btn pri" data-adp-act="open" data-adpmo="${mo}" style="margin-left:auto">Nhập mục tiêu tháng</button>`:""}<span class="hint">số tới ngày ${day(keys[keys.length-1])} · đã qua ${pc1(pt)} thời gian</span></div>
+    ${has?"":`<div class="note">Chưa nhập mục tiêu tháng ${mm}. Cột Mục tiêu đang tạm lấy số gần nhất.</div>`}
+    <div class="tbl"><table><thead><tr><th>Nhân sự</th><th class="n">Doanh số</th><th class="n">Mục tiêu</th><th class="n">% đạt</th><th class="n">Còn thiếu</th><th class="n">Cần mỗi ngày</th></tr></thead><tbody>${rows.map(r=>`<tr${r.w==="Tổng"?' class="tot"':""}><td><b>${esc(r.w)}</b></td><td class="n">${fmt(r.rev)}</td><td class="n">${r.tg?fmt(r.tg):"—"}</td><td class="n">${r.tg?pc1(r.pct):"—"}</td><td class="n">${r.tg?fmt(Math.max(0,r.tg-r.rev)):"—"}</td><td class="n">${r.tg?fmt(Math.max(0,r.tg-r.rev)/Math.max(1,N-lastDay)):"—"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="hint">Dự báo và cảnh báo hiện sau khi tháng có đủ 4 ngày số.</p>${adfPlanModal(mo)}</section>`}
   /* 1b) chi phí so với kế hoạch: hạn mức ngân sách, trần % CP sau thuế, CPO, ROAS */
   const PL=adfPlan(mo),planRows=PL?OW.concat(["Tổng"]).map(w=>{const pl=PL[w],f=w==="Tổng"?(p=>p.spend):(p=>p.by[w].spend),r=w==="Tổng"?(p=>p.rev):(p=>p.by[w].rev),o=w==="Tổng"?(p=>p.ord):(p=>p.by[w].ord),sp=sm(keys,f),spF=sm(full,f),spFc=spF+av(win,f)*left,rv=sm(keys,r),od=sm(keys,o);return {w,pl,sp,spFc,rv,cp:rv?sp*1.1/rv:0,cpo:od?sp/od:0,roas:sp?rv/sp:0}}):[];
   planRows.slice(0,3).forEach(q=>{const bad=[];if(q.cp>q.pl.cap+0.005)bad.push(`% chi phí sau thuế <b>${(q.cp*100).toFixed(1).replace(".",",")}%</b> (trần ${(q.pl.cap*100).toFixed(1).replace(".",",")}%)`);if(q.cpo>q.pl.cpo*1.03)bad.push(`chi phí mỗi đơn <b>${Math.round(q.cpo/1000)}k</b> (mục tiêu ≤${Math.round(q.pl.cpo/1000)}k)`);if(q.roas&&q.roas<q.pl.roas-0.1)bad.push(`ROAS <b>${q.roas.toFixed(2).replace(".",",")}</b> (mục tiêu ≥${q.pl.roas.toFixed(2).replace(".",",")})`);
