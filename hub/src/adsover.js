@@ -34,14 +34,14 @@ const ADQ_CSS=`<style>
 </style>`;
 function adqChart(D,days,prevDays){
   const MET={rev:["Doanh số",money],spend:["Chi QC",money],orders:["Đơn",v=>nf(Math.round(v))],pct:["% CP sau thuế",v=>Math.round(v*100)+"%"]},k=ADQ.met,[label,f]=MET[k];
-  const val=d=>adqSum(adfAgg(D,[d]).C.filter(x=>!ADQ.who||x.owner===ADQ.who))[k],a=days.map(val),b=prevDays.map(val),n=Math.max(a.length,b.length,2),mx=(Math.max(...a,...b)||1)*1.12;
-  const narrow=innerWidth<560,W=narrow?420:760,H=narrow?240:280,x=i=>62+i*(W-74)/(n-1),y=v=>H-24-v/mx*(H-36),col=ADQ_COL[ADQ.who]||"#2457c5";
+  const val=d=>adqSum(adfAgg(D,[d]).C.filter(x=>!ADQ.who||x.owner===ADQ.who))[k],a=days.map(val),b=prevDays.map(val),n=Math.max(a.length,b.length,1),mx=(Math.max(...a,...b)||1)*1.12;
+  const narrow=innerWidth<560,W=narrow?420:760,H=narrow?240:280,x=i=>n<2?(50+W)/2:62+i*(W-74)/(n-1),y=v=>H-24-v/mx*(H-36),col=ADQ_COL[ADQ.who]||"#2457c5";
   const line=(v,c,d,w)=>v.length?`<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-dasharray="${d}" points="${v.map((z,i)=>x(i)+","+y(z)).join(" ")}"/>`:"";
   let g="";for(let j=0;j<=4;j++){const v=mx*j/4;g+=`<line x1="62" x2="${W-12}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f8"/><text x="56" y="${y(v)+4}" font-size="11" fill="#6b7590" text-anchor="end">${v?f(v):0}</text>`}
   const step=Math.max(1,Math.ceil(n/(narrow?5:11)));for(let i=0;i<n;i+=step)g+=`<text x="${x(i)}" y="${H-7}" font-size="11" fill="#6b7590" text-anchor="middle">${days[i]?+days[i].slice(8):i+1}</text>`;
   const dots=a.map((z,i)=>`<circle cx="${x(i)}" cy="${y(z)}" r="${a.length<3?5:3}" fill="${col}"><title>${vnd(days[i]).slice(0,5)}: ${f(z)}${prevDays[i]?" · kỳ trước "+vnd(prevDays[i]).slice(0,5)+": "+f(b[i]):""}</title></circle>`).join("");
   const pdots=b.length<2?b.map((z,i)=>`<circle cx="${x(i)}" cy="${y(z)}" r="5" fill="#fff" stroke="#a8b1ca" stroke-width="2"><title>kỳ trước ${vnd(prevDays[i]).slice(0,5)}: ${f(z)}</title></circle>`).join(""):"";
-  return `<section class="card"><div class="card-h"><div><h2>${label} theo ngày · ${esc(ADQ.who||"Cả nhóm")}</h2><span class="hint">${b.length?"nét liền: kỳ này · nét đứt: kỳ trước":"chưa có kỳ trước"}</span></div><div class="adq-seg">${Object.entries(MET).map(([m,v])=>`<button class="btn${m===k?" pri":""}" data-adq="met" data-v="${m}">${v[0]}</button>`).join("")}</div></div><svg viewBox="0 0 ${W} ${H}">${g}${line(b,"#a8b1ca","5 4",1.8)}${line(a,col,"",2.4)}${pdots}${dots}</svg></section>`;
+  return `<section class="card"><div class="card-h"><div><h2>${label} theo ngày · ${esc(ADQ.who||"Cả nhóm")}</h2><span class="hint">${!b.length?"chưa có kỳ trước":n<2?"chấm đặc: kỳ này · chấm rỗng: kỳ trước":"nét liền: kỳ này · nét đứt: kỳ trước"}</span></div><div class="adq-seg">${Object.entries(MET).map(([m,v])=>`<button class="btn${m===k?" pri":""}" data-adq="met" data-v="${m}">${v[0]}</button>`).join("")}</div></div><svg viewBox="0 0 ${W} ${H}">${g}${line(b,"#a8b1ca","5 4",1.8)}${line(a,col,"",2.4)}${pdots}${dots}</svg></section>`;
 }
 function adfOverview(){
   adfLoad();if(!(ADF.raw&&ADF.raw.days))return null;const D=adfData();if(!D.keys.length)return null;
