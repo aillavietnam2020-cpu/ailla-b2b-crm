@@ -126,7 +126,7 @@ const adfCkTl=(acc,day)=>{const C=ADF_CK[acc];if(!C)return 1;const r=adfCkKy(acc
 function adfCkChia(acc,day){const C=ADF_CK[acc];if(!C)return null;const r=adfCkKy(acc,day);if(!r)return [[ADF_CK_CHUNG,1]];
   const E=Object.entries(r[2]).filter(([w])=>w!=="__NGOAI"),t=E.reduce((a,[,v])=>a+v,0);return E.map(([w,v])=>[w,t?v/t:0])}
 const ADF_ACC={"2438831049860777":"Việt Anh","1721213761771236":"Việt Anh","1340771911416054":"Thảo","187878951968758":"Thảo","1354614543145294":"Thảo"};
-const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",TLAI:"Tẩy lồng Ailla (TLAi)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng giặt (TLG)",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi"};
+const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",TLAI:"Tẩy lồng Ailla (TLAi)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng giặt (TLG)",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi",BTVN:"Bột tẩy vạn năng"};
 /* Đọc tên chiến dịch: VA-TLAi-CD-… | DUAN-TD-CD-… | TĐ - TLAi - 23.9 - … | MESS - … (không ghi người: lấy theo tài khoản). */
 function adfParse(name,account){
   const raw=String(name||""),n=raw.toUpperCase().replace(/Đ/g,"D"),tk=n.split(/[^A-Z0-9]+/).filter(Boolean);
@@ -141,6 +141,7 @@ function adfParse(name,account){
   if(has(t=>t==="TLAI"))prod="TLAI";else if(has(t=>t.includes("AIBIO")))prod="AIBIO";else if(has(t=>t==="TLG"||t.startsWith("TLG")))prod="TLG";
   else if(has(t=>t==="TD"||t==="TINHDAU"))prod="TINHDAU";else if(has(t=>t==="LS"||t==="LAUSAN"))prod="LS";
   else if(has(t=>t==="XM"||t==="MUOI"))prod="MUOI";else if(has(t=>t==="XR"||t==="RUOI"))prod="RUOI";
+  else if(has(t=>t==="BT"||t==="BTVN"))prod="BTVN";
   const typ=tk.includes("MESS")||/(^|[^A-Z])MESS([^A-Z]|$)/.test(n)?"Tin nhắn":"Chuyển đổi";
   return {owner,prod,typ};
 }
@@ -168,7 +169,7 @@ const ADF_PAGE_OWNER={"105017945992971":"Việt Anh","61585541043585":"Việt An
 const ADF_LINK_OWNER={"giadungailla.online/bottaylonggiat_ailla":"Thảo"};
 const adfLinkWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":""};
 /* page AILLA VIỆT NAM (111142935203280) là của Thảo; Ailla Việt Nam Store (105017945992971) là của Việt Anh (chị Hoa 09/11) */
-const ADF_MESS_PROD={TLG:"TLG",TLG125:"TLG"};
+const ADF_MESS_PROD={TLG:"TLG",TLG125:"TLG","BTVN 250":"BTVN"};
 const adfWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":"Chưa rõ người"};
 function adfSheetMess(){
   if(typeof adlLoad!=="function")return null;adlLoad();const S=adlData();if(!S)return null;
