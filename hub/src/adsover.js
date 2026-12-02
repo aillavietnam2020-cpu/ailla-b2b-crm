@@ -26,6 +26,7 @@ const ADQ_CSS=`<style>
 .adq-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}.adq-two>.card{min-width:0}.adq-two svg{width:100%;height:auto;display:block}
 .adq-seg{display:inline-flex;gap:4px;margin-left:auto;flex-wrap:wrap}
 .adq-al{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line,#eef1f7)}.adq-al:last-child{border:0}.adq-al i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+.adq .adp-tx{padding:5px 7px;border:1px solid var(--line,#d5d7ea);border-radius:8px;font:inherit;background:var(--surface,#fff);color:inherit;width:100%}
 .adq details>summary{cursor:pointer;font-weight:600;padding:10px 2px}
 @media(max-width:1200px){.adq table{font-size:11.5px}.adq th,.adq td{padding:6px 4px}.adq th{font-size:10.5px}.adq-prg{width:130px;min-width:122px}}
 @media(max-width:960px){.adq-kp{grid-template-columns:repeat(3,1fr)}.adq-k:nth-child(4){border-left:0}.adq-k:nth-child(n+4){border-top:1px solid var(--line,#e6e9f2)}.adq-two{grid-template-columns:1fr}}
@@ -58,26 +59,27 @@ function adfOverview(){
   /* 2) bảng */
   const cell=(v,p,k,inv)=>`<td class="n">${v}${ADQ.cmp&&p?`<small>${chgOf(p,k,inv)}</small>`:""}</td>`;
   const HD=`<th class="n">Doanh số</th><th class="n">Chi QC</th><th class="n">% CP<br>trước thuế</th><th class="n" title="Chi quảng cáo cộng thuế 10% chia doanh số">% CP<br>sau thuế</th><th class="n">Data</th><th class="n">Giá data</th><th class="n">Đơn</th><th class="n">Tỉ lệ<br>chốt</th><th class="n">TB đơn</th><th class="n">Chi / đơn</th><th class="n">ROAS</th>`;
-  const cols=(s,p)=>{const h=s.spend>0,q=h?p:null,d=s.msgs>0;return cell(s.rev?money(s.rev):"—",p,"rev")+cell(h?money(s.spend):"—",q,"spend",1)+cell(h&&s.rev?pc1(s.pre):"—",q,"pre",1)+cell(h&&s.rev?`<span class="${s.pct>ADQ_TRAN?"dn":""}">${pc1(s.pct)}</span>`:"—",q,"pct",1)+cell(d?nf(Math.round(s.msgs)):"—",d?p:null,"msgs")+cell(d&&h?dong(s.giaMsg):"—",d?q:null,"giaMsg",1)+cell(s.orders?nf(Math.round(s.orders)):"—",p,"orders")+cell(d?pc1(s.cr):"—",d?p:null,"cr")+cell(s.orders?dong(s.aov):"—",p,"aov")+cell(h&&s.orders?dong(s.cpo):"—",q,"cpo",1)+cell(h?adlR(s.roas):"—",q,"roas")};
+  const cols=(s,p,cap=ADQ_TRAN)=>{const h=s.spend>0,q=h?p:null,d=s.msgs>0;return cell(s.rev?money(s.rev):"—",p,"rev")+cell(h?money(s.spend):"—",q,"spend",1)+cell(h&&s.rev?pc1(s.pre):"—",q,"pre",1)+cell(h&&s.rev?`<span class="${s.pct>cap?"dn":""}">${pc1(s.pct)}</span>`:"—",q,"pct",1)+cell(d?nf(Math.round(s.msgs)):"—",d?p:null,"msgs")+cell(d&&h?dong(s.giaMsg):"—",d?q:null,"giaMsg",1)+cell(s.orders?nf(Math.round(s.orders)):"—",p,"orders")+cell(d?pc1(s.cr):"—",d?p:null,"cr")+cell(s.orders?dong(s.aov):"—",p,"aov")+cell(h&&s.orders?dong(s.cpo):"—",q,"cpo",1)+cell(h?adlR(s.roas):"—",q,"roas")};
   const cmpBtn=`<button class="btn${ADQ.cmp?" pri":""}" data-adq="cmp"${okPV?"":" disabled"}>${ADQ.cmp?"Ẩn so sánh":"So sánh hiệu quả"}</button>`;
   /* tiến độ mục tiêu chỉ tính khi kỳ đang chọn là một tháng (từ mùng 1) */
   const mo=PERIOD.to.slice(0,7),isMo=PERIOD.from===mo+"-01",N=new Date(+mo.slice(0,4),+mo.slice(5,7),0).getDate(),full=days.filter(k=>k<iso(new Date())),done=full.length?+full[full.length-1].slice(8):0,left=Math.max(0,N-done),tp=done/N;
   const fullL=isMo&&done?aggL(full):[],tgOf=w=>w?adfTarget(w,mo):((adfPlan(mo)||{})["Tổng"]||{}).rev||ADQ_P.reduce((a,x)=>a+adfTarget(x,mo),0);
+  const PLN=adfPlan(mo)||{},capOf=w=>((PLN[w||"Tổng"]||{}).cap)||ADQ_TRAN,bud=(w,s)=>{const b=(PLN[w||"Tổng"]||{}).budget;return b?`<div class="adq-sub${s.spend>b?" dn":""}">chi QC ${money(s.spend)} / ${money(b)}</div>`:""};
   const goal=(w,s)=>{if(!isMo)return "";const tg=tgOf(w);if(!tg)return `<td class="adq-prg"><div class="adq-sub">chưa có mục tiêu</div></td>`;
     const r=s.rev/tg,fc=done?adqSum(fullL.filter(x=>!w||x.owner===w)).rev/done*N:0,fr=left?fc/tg:r,lv=fr>=1?"g":fr>=.85?"a":"r",bg={g:"#12a174",a:"#e6a23c",r:"#d9534f"}[lv],need=left?Math.max(0,tg-s.rev)/left:0;
-    return `<td class="adq-prg"><div class="adq-gl"><div class="adq-bar"><i style="width:${Math.min(100,r*100)}%;background:${bg}"></i>${left&&done?`<b style="left:${tp*100}%"></b>`:""}</div>${done?`<span class="adq-tag ${lv}">${Math.round(fr*100)}%</span>`:""}</div><div class="adq-sub">${left?`${Math.round(r*100)}% / ${money(tg)} · cần ${money(need)}/ngày`:`mục tiêu ${money(tg)}`}</div></td>`};
+    return `<td class="adq-prg"><div class="adq-gl"><div class="adq-bar"><i style="width:${Math.min(100,r*100)}%;background:${bg}"></i>${left&&done?`<b style="left:${tp*100}%"></b>`:""}</div>${done?`<span class="adq-tag ${lv}">${Math.round(fr*100)}%</span>`:""}</div><div class="adq-sub">${left?`${Math.round(r*100)}% / ${money(tg)} · cần ${money(need)}/ngày`:`mục tiêu ${money(tg)}`}</div>${bud(w,s)}</td>`};
   const others=[...new Set(L.map(x=>x.owner))].filter(w=>!ADQ_P.includes(w));
   const people=ADQ_P.concat(others).map(w=>[w,adqSum(L.filter(x=>x.owner===w))]).filter(([w,s])=>ADQ_P.includes(w)||s.rev||s.spend).sort((a,b)=>b[1].rev-a[1].rev);
-  const prow=(w,s)=>`<tr class="clk${ADQ.who===w?" on":""}" data-adq="who" data-v="${esc(w)}"><td><span class="adq-dot" style="background:${ADQ_COL[w]||"#9aa3bd"}"></span><b>${esc(w)}</b></td>${isMo?(ADQ_P.includes(w)?goal(w,s):`<td class="adq-prg"></td>`):""}${cols(s,two(x=>x.owner===w))}</tr>`;
+  const prow=(w,s)=>`<tr class="clk${ADQ.who===w?" on":""}" data-adq="who" data-v="${esc(w)}"><td><span class="adq-dot" style="background:${ADQ_COL[w]||"#9aa3bd"}"></span><b>${esc(w)}</b></td>${isMo?(ADQ_P.includes(w)?goal(w,s):`<td class="adq-prg"></td>`):""}${cols(s,two(x=>x.owner===w),isMo?capOf(w):ADQ_TRAN)}</tr>`;
   const hasPlan=adfHasPlan(mo),mm=mo.slice(5)+"/"+mo.slice(0,4);
   const tPeople=`<section class="card flush"><div class="card-h pad"><div><h2>${isMo?"Nhân sự và tiến độ mục tiêu tháng "+mm:"Theo nhân sự"}</h2><span class="hint">${ADQ.cmp?pvTxt+" ":""}${isMo?`đã trọn ${done}/${N} ngày${left?" · nhãn % là dự báo cả tháng · vạch đen là mức nên đạt tới hiện tại":""}${hasPlan?"":' · <span class="adq-tag a">chưa nhập mục tiêu, đang tạm lấy số cũ</span>'}`:"tiến độ mục tiêu hiện khi chọn một tháng"}</span></div><div class="adq-seg">${cmpBtn}${adfCanPlan()?`<button class="btn pri" data-adp-act="open" data-adpmo="${mo}">Nhập mục tiêu tháng</button>`:""}</div></div>
-    <div class="tbl"><table><thead><tr><th>Nhân sự</th>${isMo?"<th>Mục tiêu doanh số</th>":""}${HD}</tr></thead><tbody>${people.map(([w,s])=>prow(w,s)).join("")}<tr class="tot clk" data-adq="who" data-v=""><td>Cả nhóm</td>${goal("",T)}${cols(T,TT)}</tr></tbody></table></div></section>`;
+    <div class="tbl"><table><thead><tr><th>Nhân sự</th>${isMo?"<th>Mục tiêu doanh số</th>":""}${HD}</tr></thead><tbody>${people.map(([w,s])=>prow(w,s)).join("")}<tr class="tot clk" data-adq="who" data-v=""><td>Cả nhóm</td>${goal("",T)}${cols(T,TT,isMo?capOf(""):ADQ_TRAN)}</tr></tbody></table></div></section>`;
   /* 3) việc cần chú ý */
   const al=[];ADQ_P.forEach(w=>{const s=adqSum(L.filter(x=>x.owner===w)),p=two(x=>x.owner===w),t=[];
-    if(s.pct>ADQ_TRAN)t.push(`chi phí sau thuế <b>${pc1(s.pct)}</b> (ngưỡng ${Math.round(ADQ_TRAN*100)}%)`);
+    const cap=isMo?capOf(w):ADQ_TRAN;if(s.pct>cap)t.push(`chi phí sau thuế <b>${pc1(s.pct)}</b> (ngưỡng ${+(cap*100).toFixed(1)}%)`);
     if(p&&p[1].rev&&p[0].rev/p[1].rev<.85)t.push(`doanh số giảm <b>${Math.round((1-p[0].rev/p[1].rev)*100)}%</b> so kỳ trước`);
     if(isMo&&done){const tg=tgOf(w),f=tg?(left?adqSum(fullL.filter(x=>x.owner===w)).rev/done*N:s.rev)/tg:1;if(f<.85)t.push(`${left?"dự báo":"chỉ đạt"} <b>${Math.round(f*100)}%</b> mục tiêu`)}
-    if(t.length)al.push([s.pct>ADQ_TRAN?"#d9534f":"#e6a23c",`<b>${esc(w)}</b><br>${t.join(" · ")}`])});
+    if(t.length)al.push([s.pct>cap?"#d9534f":"#e6a23c",`<b>${esc(w)}</b><br>${t.join(" · ")}`])});
   if(isMo&&!hasPlan)al.push(["#e6a23c","<b>Chưa nhập mục tiêu tháng</b><br>% đạt đang tính theo số cũ"]);
   if(isMo&&left&&done<4)al.push(["#9aa3bd",`<b>Mới có ${done} ngày trọn</b><br>dự báo và tăng giảm còn dao động mạnh`]);
   const alerts=`<section class="card"><div class="card-h"><h2>Việc cần chú ý</h2></div>${al.map(([c,t])=>`<div class="adq-al"><i style="background:${c}"></i><div>${t}</div></div>`).join("")||`<p class="empty">Chưa có cảnh báo.</p>`}</section>`;
@@ -88,7 +90,7 @@ function adfOverview(){
     <div class="tbl"><table><thead><tr><th>Sản phẩm</th><th class="n">Tỷ trọng</th>${HD}</tr></thead><tbody>${prods.map(([k,s])=>`<tr><td><b>${esc(ADF_PROD[k]||k)}</b></td><td class="n">${prT?pc1(s.rev/prT):"—"}</td>${cols(s,two(x=>x.prod===k))}</tr>`).join("")}</tbody></table></div></section>`;
   let ins="";try{if(days.length>=4)ins=adfInsights(D)||""}catch(e){console.warn("nhận định",e)}
   const at=new Date(D.at);
-  return ADF_CSS+ADQ_CSS+`<div class="adq">`+adfPartial(D,PERIOD.from,PERIOD.to)+strip+tPeople+`<div class="adq-two">${adqChart(D,days,PV?PV.prev:[])}${alerts}</div>`+tProd
+  return ADF_CSS+ADQ_CSS+`<div class="adq">`+adfPartial(D,PERIOD.from,PERIOD.to)+strip+tPeople+(isMo?adpOtherCard(D,mo):"")+`<div class="adq-two">${adqChart(D,days,PV?PV.prev:[])}${alerts}</div>`+tProd
     +`<div class="note">${pvTxt} Doanh số chưa gắn chiến dịch: ${money(unmatched)} (${nf(unOrders)} đơn). Tự lấy từ Facebook và Pancake mỗi sáng 8h (lần cuối ${at.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})} ${at.toLocaleDateString("vi-VN")}), số có tới ngày ${vnd(D.last)}. Xem từng ngày ở <a href="#" data-go="fb_ads">Báo cáo theo ngày</a>.</div>`
     +(ins&&!/Tiến độ mục tiêu tháng/.test(ins)?`<details${ADP.modal?" open":""}><summary>Nhận định chi tiết, chi phí so kế hoạch, chiến dịch cần tắt</summary>${ins}</details>`:adfPlanModal(mo))+`</div>`;
 }
