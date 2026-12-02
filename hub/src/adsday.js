@@ -164,8 +164,6 @@ const ADF_PAGE_OWNER={"105017945992971":"Việt Anh","61585541043585":"Việt An
   /* chị Hoa 02/12: Gia dụng Aibio - Việt Anh; Dọn Nhà Hông Quạu, Tiệm giặt sấy Cô Bông - Duẩn; AiBio Xịt Muỗi Sinh Học - Thảo */
   "925493810657259":"Việt Anh","449533791571038":"Duẩn","1244792332050425":"Duẩn","1000268653179069":"Thảo"};
 /* Tên nguồn đơn Pancake (ví dụ "Thảo-TLG-Aibio", "Việt Anh-Muỗi", "TLG Aibio Duẩn") -> người chạy */
-/* Trang bán hàng mà tên nguồn đơn không ghi người (chị Hoa 02/12: "HOA test TLAi" là của Thảo) */
-const ADF_LINK_OWNER={"giadungailla.online/bottaylonggiat_ailla":"Thảo"};
 const adfLinkWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":""};
 /* page AILLA VIỆT NAM (111142935203280) là của Thảo; Ailla Việt Nam Store (105017945992971) là của Việt Anh (chị Hoa 09/11) */
 const ADF_MESS_PROD={TLG:"TLG",TLG125:"TLG"};
@@ -197,7 +195,7 @@ function adfAgg(D,days){
   if(attRev||attOrd){unmatched=Math.max(0,unmatched-attRev);unOrders=Math.max(0,unOrders-attOrd);if(US.Facebook){US.Facebook.rev=Math.max(0,US.Facebook.rev-attRev);US.Facebook.orders=Math.max(0,US.Facebook.orders-attOrd);if(!US.Facebook.rev&&!US.Facebook.orders)delete US.Facebook}}
   if(SH)days.forEach(k=>{if(Array.isArray((D.days[k]||{}).fbp))return;if(k.slice(0,7)!==SH.mo)return;const di=+k.slice(8)-1;SH.rows.forEach(r=>{const o=r.orders[di]||0,v=r.rev[di]||0;if(!o&&!v)return;const id="__sheet_"+r.who+"_"+r.prod;const x=C[id]||(C[id]={id,name:"Doanh số tin nhắn theo báo cáo Sheet ("+(ADF_PROD[r.prod]||"chưa rõ sản phẩm")+")",account:"",owner:r.who,prod:r.prod,typ:"Tin nhắn",spend:0,msgs:0,orders:0,rev:0});x.orders+=o;x.rev+=v})});
   /* Đơn từ trang bán hàng không mang mã chiến dịch: Pancake vẫn biết trang đó của ai (tên nguồn đơn). Phần chênh giữa doanh số theo trang và doanh số đã gắn chiến dịch của người đó được tính cho người đó. */
-  const LW={},LO={};days.forEach(k=>((D.days[k]||{}).link||[]).forEach(l=>{const w=ADF_LINK_OWNER[l.link]||adfLinkWho(l.name);if(!w)return;LW[w]=(LW[w]||0)+(l.revenue||0);LO[w]=(LO[w]||0)+Math.max(0,(l.orders||0)-(l.canceled||0))}));
+  const LW={},LO={};days.forEach(k=>((D.days[k]||{}).link||[]).forEach(l=>{const w=adfLinkWho(l.name);if(!w)return;LW[w]=(LW[w]||0)+(l.revenue||0);LO[w]=(LO[w]||0)+Math.max(0,(l.orders||0)-(l.canceled||0))}));
   let landRev=0,landOrd=0;
   Object.keys(LW).forEach(w=>{const rv=Math.max(0,LW[w]-(MW[w]||0)),od=Math.max(0,LO[w]-(MO[w]||0));if(!rv&&!od)return;const id="__land_"+w;C[id]={id,name:"Đơn trang bán hàng chưa gắn chiến dịch (theo tên nguồn đơn của "+w+")",account:"",owner:w,prod:"LANDING",typ:"Chuyển đổi",spend:0,msgs:0,orders:od,rev:rv};landRev+=rv;landOrd+=od});
   if(landRev||landOrd){unmatched=Math.max(0,unmatched-landRev);unOrders=Math.max(0,unOrders-landOrd);const W=US["Webcake Landing"];if(W){W.rev=Math.max(0,W.rev-landRev);W.orders=Math.max(0,W.orders-landOrd);if(!W.rev&&!W.orders)delete US["Webcake Landing"]}}
