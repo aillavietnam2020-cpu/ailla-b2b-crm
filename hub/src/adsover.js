@@ -52,8 +52,9 @@ function adfOverview(){
   const two=f=>okPV?[adqSum(PC.filter(f)),adqSum(PP.filter(f))]:null;
   const chgOf=(p,k,inv)=>p&&p[0][k]&&p[1][k]?exChg(p[0][k],p[1][k],inv):"";
   /* 1) dải số */
-  const TT=two(()=>true),K=[["Doanh số","rev",money,0],["Chi quảng cáo","spend",money,1],["% chi phí sau thuế","pct",pc1,1],["Đơn chốt","orders",v=>nf(Math.round(v)),0],["Chi phí mỗi đơn","cpo",dong,1],["ROAS","roas",adlR,0]];
-  const strip=`<section class="card adq-kp">${K.map(([l,k,f,inv])=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${f(T[k])}</div><div class="s">${chgOf(TT,k,inv)||"&nbsp;"}${TT&&TT[1][k]?" · trước "+f(TT[1][k]):""}</div></div>`).join("")}</section>`;
+  const TT=two(()=>true),part=okPV&&PV.cur.length<days.length; /* kỳ còn hôm nay: phần trăm so trên ngày trọn nên ghi rõ số đem so */
+  const K=[["Doanh số","rev",money,0],["Chi quảng cáo","spend",money,1],["% chi phí sau thuế","pct",pc1,1],["Đơn chốt","orders",v=>nf(Math.round(v)),0],["Chi phí mỗi đơn","cpo",dong,1],["ROAS","roas",adlR,0]];
+  const strip=`<section class="card adq-kp">${K.map(([l,k,f,inv])=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${f(T[k])}</div><div class="s">${chgOf(TT,k,inv)||"&nbsp;"}${TT&&TT[1][k]?(part?`<br>${dm(PV.cur[0])}${PV.cur.length>1?"–"+dm(PV.cur[PV.cur.length-1]):""}: ${f(TT[0][k])} · trước ${f(TT[1][k])}`:" · trước "+f(TT[1][k])):""}</div></div>`).join("")}</section>`;
   /* 2) bảng */
   const cell=(v,p,k,inv)=>`<td class="n">${v}${ADQ.cmp&&p?`<small>${chgOf(p,k,inv)}</small>`:""}</td>`;
   const HD=`<th class="n">Doanh số</th><th class="n">Chi QC</th><th class="n">% CP<br>trước thuế</th><th class="n" title="Chi quảng cáo cộng thuế 10% chia doanh số">% CP<br>sau thuế</th><th class="n">Data</th><th class="n">Giá data</th><th class="n">Đơn</th><th class="n">Tỉ lệ<br>chốt</th><th class="n">TB đơn</th><th class="n">Chi / đơn</th><th class="n">ROAS</th>`;
@@ -69,7 +70,7 @@ function adfOverview(){
   const people=ADQ_P.concat(others).map(w=>[w,adqSum(L.filter(x=>x.owner===w))]).filter(([w,s])=>ADQ_P.includes(w)||s.rev||s.spend).sort((a,b)=>b[1].rev-a[1].rev);
   const prow=(w,s)=>`<tr class="clk${ADQ.who===w?" on":""}" data-adq="who" data-v="${esc(w)}"><td><span class="adq-dot" style="background:${ADQ_COL[w]||"#9aa3bd"}"></span><b>${esc(w)}</b></td>${isMo?(ADQ_P.includes(w)?goal(w,s):`<td class="adq-prg"></td>`):""}${cols(s,two(x=>x.owner===w))}</tr>`;
   const hasPlan=adfHasPlan(mo),mm=mo.slice(5)+"/"+mo.slice(0,4);
-  const tPeople=`<section class="card flush"><div class="card-h pad"><div><h2>${isMo?"Nhân sự và tiến độ mục tiêu tháng "+mm:"Theo nhân sự"}</h2><span class="hint">${isMo?`đã trọn ${done}/${N} ngày${left?" · nhãn % là dự báo cả tháng · vạch đen là mức nên đạt tới hiện tại":""}${hasPlan?"":' · <span class="adq-tag a">chưa nhập mục tiêu, đang tạm lấy số cũ</span>'}`:"tiến độ mục tiêu hiện khi chọn một tháng"}</span></div><div class="adq-seg">${cmpBtn}${adfCanPlan()?`<button class="btn pri" data-adp-act="open" data-adpmo="${mo}">Nhập mục tiêu tháng</button>`:""}</div></div>
+  const tPeople=`<section class="card flush"><div class="card-h pad"><div><h2>${isMo?"Nhân sự và tiến độ mục tiêu tháng "+mm:"Theo nhân sự"}</h2><span class="hint">${ADQ.cmp?pvTxt+" ":""}${isMo?`đã trọn ${done}/${N} ngày${left?" · nhãn % là dự báo cả tháng · vạch đen là mức nên đạt tới hiện tại":""}${hasPlan?"":' · <span class="adq-tag a">chưa nhập mục tiêu, đang tạm lấy số cũ</span>'}`:"tiến độ mục tiêu hiện khi chọn một tháng"}</span></div><div class="adq-seg">${cmpBtn}${adfCanPlan()?`<button class="btn pri" data-adp-act="open" data-adpmo="${mo}">Nhập mục tiêu tháng</button>`:""}</div></div>
     <div class="tbl"><table><thead><tr><th>Nhân sự</th>${isMo?"<th>Mục tiêu doanh số</th>":""}${HD}</tr></thead><tbody>${people.map(([w,s])=>prow(w,s)).join("")}<tr class="tot clk" data-adq="who" data-v=""><td>Cả nhóm</td>${goal("",T)}${cols(T,TT)}</tr></tbody></table></div></section>`;
   /* 3) việc cần chú ý */
   const al=[];ADQ_P.forEach(w=>{const s=adqSum(L.filter(x=>x.owner===w)),p=two(x=>x.owner===w),t=[];
