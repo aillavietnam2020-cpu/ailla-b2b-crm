@@ -16,7 +16,7 @@ import { approverIds } from '../lib/notifyTasks';
 import { requirePermission } from '../middleware/rbac';
 import { loadMembers, type Members } from '../services/daoTao';
 import {
-  DD_NOI, isLoai, isNoi, leadsOf, maMoi, mauDau, muaDau, muaSauLead, muonTra, quaHan, soPhieu, traDong, kkChenh, type Loai, type Noi,
+  DD_NOI, isLoai, isNoi, ktCuaKho, leadsOf, maMoi, mauDau, muaDau, muaLoai, muaSauLead, muonTra, quaHan, soPhieu, traDong, kkChenh, type Kt, type Loai, type Noi,
 } from '../services/doDung';
 
 export const doDungRoutes = new Hono<AppEnv>();
@@ -40,7 +40,7 @@ async function hubPerms(db: D1Database, crm: string): Promise<string[]> {
   }
 }
 
-export type DdViewer = { id: string; name: string; pb: string; ceo: boolean; hr: boolean; lead: boolean; kho: boolean; ql: boolean; m: Members };
+export type DdViewer = { id: string; name: string; pb: string; ceo: boolean; hr: boolean; lead: boolean; kho: boolean; ql: boolean; kt: boolean; m: Members };
 async function viewer(db: D1Database, auth: AuthContext): Promise<DdViewer> {
   const [m, hp] = await Promise.all([loadMembers(db, auth.user.id), hubPerms(db, auth.user.id)]);
   const me = m.users[auth.user.id];
@@ -56,6 +56,8 @@ async function viewer(db: D1Database, auth: AuthContext): Promise<DdViewer> {
     kho: ceo || P.includes('sx.kiemke') || hp.includes('sx.kiemke'),
     // Quản lý mua hàng: cùng điều kiện "quản lý mua hàng" của Mua hàng (routes/purchasing.ts canManage) trừ kế toán.
     ql: ceo || P.includes('order.approve.normal'),
+    // Kế toán (xem được giá trị tài sản, duyệt phiếu chi): như scSecret / scCanDuyet ở hub/src/sochi.js.
+    kt: ceo || P.includes('order.accounting.confirm') || P.includes('debt.read.all') || hp.includes('chiphi.xem'),
     m,
   };
 }
@@ -82,7 +84,7 @@ const bell = (db: D1Database, ids: string[], me: string, text: string, page: str
   bellTo(db, ids.filter((x) => x && x !== me), text, 'page:' + page).catch(() => 0);
 
 /* -------- Tồn -------- */
-type ItemRow = { id: string; ma: string; ten: string; loai: Loai; dvt: string; kho_code: string | null; ts_ma: string | null; gia: number; min_vp: number; min_nm: number; cho_vp: string; cho_nm: string; active: number; ghi_chu: string };
+type ItemRow = { id: string; ma: string; ten: string; loai: Loai; dvt: string; kho_code: string | null; ts_ma: string | null; gia: number; min_vp: number; min_nm: number; cho_vp: string; cho_nm: string; active: number; ghi_chu: string; kt: Kt | null };
 async function tonMap(db: D1Database): Promise<Map<string, number>> {
   const r = await db.prepare('SELECT item_id, noi, ROUND(SUM(qty), 6) AS q FROM dd_move GROUP BY item_id, noi').all<{ item_id: string; noi: string; q: number }>();
   return new Map((r.results ?? []).map((x) => [x.item_id + '|' + x.noi, x.q]));
@@ -131,9 +133,10 @@ doDungRoutes.get('/all', async (c) => {
   const byLay = new Map<string, Record<string, unknown>[]>();
   for (const l of lines.results ?? []) (byLay.get(String(l.lay_id)) ?? byLay.set(String(l.lay_id), []).get(String(l.lay_id))!).push(l);
   return ok(c, {
-    me: { id: v.id, name: v.name, pb: v.pb, ceo: v.ceo, hr: v.hr, lead: v.lead, kho: v.kho, ql: v.ql },
+    me: { id: v.id, name: v.name, pb: v.pb, ceo: v.ceo, hr: v.hr, lead: v.lead, kho: v.kho, ql: v.ql, kt: v.kt },
     noi: DD_NOI,
-    items: (items.results ?? []).map((i) => ({ ...i, ton: { vp: tonOf(T, i.id, 'vp'), nm: tonOf(T, i.id, 'nm') } })),
+    // Giá trị tài sản, công cụ chỉ Kế toán / CEO thấy (chị Hoa 02/12); HCNS thấy số lượng, nơi để, người giữ.
+    items: (items.results ?? []).map((i) => ({ ...i, gia: i.kt && !v.kt ? null : i.gia, ton: { vp: tonOf(T, i.id, 'vp'), nm: tonOf(T, i.id, 'nm') } })),
     lay: (lay.results ?? []).map((p) => ({ ...p, lines: byLay.get(String(p.id)) ?? [], qua_han: ['dang', 'tra_cho'].includes(String(p.st)) && quaHan(p.han as string, now) })),
     mau: mauRows.map((x) => ({ ...x, kho_ten: ten.get(String(x.kho_code))?.name ?? '', kho_dvt: ten.get(String(x.kho_code))?.unit ?? '', xk: xk.get(String(x.id)) ?? null })),
     mua: mua.results ?? [],
@@ -650,6 +653,142 @@ doDungRoutes.post('/mua/:id/gui-lai', async (c) => {
   return ok(c, { id: x.id, st: st0 });
 });
 
+/* ================= Mua đồ → Đồ dùng; Tài sản & CCDC đọc cùng danh sách (chị Hoa duyệt demo 02/12/2026) ================= */
+/** Ngày bắt đầu nối với sổ Tài sản: lần mua / khai báo trước ngày này đã có ở sổ (nạp từ MISA hoặc gắn tay ts_ma). */
+export const DD_KT_TU = '2026-12-02';
+const needKt = (v: DdViewer) => {
+  if (!v.kt) throw forbidden('Chỉ Kế toán hoặc CEO làm việc này');
+};
+type MuaLine = { item_id?: unknown; ten?: unknown; mua?: unknown; noi?: unknown; sl?: unknown; gia?: unknown; dvt?: unknown };
+/** Tìm món theo id, theo mã kho, hoặc cùng tên + cùng loại; không có thì tạo. Trả id món và câu lệnh tạo (nếu có). */
+async function itemCho(
+  db: D1Database,
+  l: { item_id: string; ten: string; loai: Loai; kt: Kt | null; dvt: string; gia: number; kho_code?: string | null },
+  all: string[],
+  v: { id: string },
+  now: string,
+) {
+  if (l.item_id) {
+    const x = await db.prepare('SELECT id FROM dd_item WHERE id = ?').bind(l.item_id).first<{ id: string }>();
+    if (x) return { id: x.id, st: null as D1PreparedStatement | null };
+  }
+  const same = l.kho_code
+    ? await db.prepare('SELECT id FROM dd_item WHERE kho_code = ? AND active = 1').bind(l.kho_code).first<{ id: string }>()
+    : await db.prepare("SELECT id FROM dd_item WHERE lower(ten) = lower(?) AND loai = ? AND COALESCE(kt, '') = ? AND active = 1").bind(l.ten, l.loai, l.kt ?? '').first<{ id: string }>();
+  if (same) return { id: same.id, st: null };
+  const id = idNew();
+  const ma = maMoi(l.loai, all, l.kt);
+  all.push(ma);
+  return {
+    id,
+    st: db
+      .prepare('INSERT INTO dd_item (id, ma, ten, loai, dvt, kho_code, gia, kt, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, ma, l.ten, l.loai, l.dvt || 'cái', l.kho_code ?? null, l.gia, l.kt, v.id, now, now),
+  };
+}
+
+/**
+ * Phiếu chi có món đồ (Ghi phiếu chi, tích "Khoản này là mua đồ"): phiếu vào sổ (Kế toán duyệt) thì trình duyệt gọi đây.
+ * ref = mã phiếu chi; gọi lại cùng ref không cộng lần hai.
+ */
+doDungRoutes.post('/nhap-mua', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  needKt(v);
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as { ref?: unknown; ct?: unknown; ngay?: unknown; lines?: MuaLine[] };
+  const ref = str(b.ref, 80);
+  if (!ref) throw badRequest('NO_REF', 'Thiếu mã phiếu chi');
+  if (await db.prepare("SELECT 1 FROM dd_move WHERE ref = ? AND kind = 'mua' LIMIT 1").bind(ref).first()) return ok(c, { skip: true, n: 0 });
+  const ngay = isDate(b.ngay) ? b.ngay : vnDate();
+  const now = nowIso();
+  const all = ((await db.prepare('SELECT ma FROM dd_item').all<{ ma: string }>()).results ?? []).map((x) => x.ma);
+  const st: D1PreparedStatement[] = [];
+  let n = 0;
+  for (const l of Array.isArray(b.lines) ? b.lines : []) {
+    const ml = muaLoai(l.mua);
+    const sl = num(l.sl);
+    const ten = str(l.ten, 200);
+    if (!ml || !isNoi(l.noi) || !(sl > 0) || (!ten && !l.item_id)) continue;
+    const gia = Math.max(0, Math.round(num(l.gia) || 0));
+    const it = await itemCho(db, { item_id: str(l.item_id, 60), ten: ten || '?', loai: ml.loai, kt: ml.kt, dvt: str(l.dvt, 20), gia }, all, v, now);
+    if (it.st) st.push(it.st);
+    else if (gia > 0) st.push(db.prepare('UPDATE dd_item SET gia = ?, updated_at = ? WHERE id = ?').bind(gia, now, it.id));
+    st.push(
+      db
+        .prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at, gia) VALUES (?, ?, ?, 'mua', ?, ?, ?, ?, ?, ?, ?)")
+        .bind(it.id, l.noi, r6(sl), ref, ngay, 'Phiếu chi ' + (str(b.ct, 40) || ref), v.id, v.name, now, gia),
+    );
+    n++;
+  }
+  if (st.length) await db.batch(st);
+  return ok(c, { n });
+});
+
+/**
+ * Kế toán ghi tăng tài sản / công cụ không qua phiếu chi có món (mua nợ, khai báo…): tạo luôn món ở Thiết bị – đồ dùng
+ * với số lượng, nơi để để HCNS theo dõi. ref = id dòng ở sổ Tài sản; gọi lại cùng ref trả món đã tạo.
+ */
+doDungRoutes.post('/tu-taisan', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  needKt(v);
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const ref = 'TS:' + str(b.ref, 60);
+  if (ref === 'TS:') throw badRequest('NO_REF', 'Thiếu mã dòng tài sản');
+  const da = await db.prepare("SELECT id, item_id FROM dd_move WHERE ref = ? AND kind = 'dau' LIMIT 1").bind(ref).first<{ id: number; item_id: string }>();
+  if (da) return ok(c, { item_id: da.item_id, move_id: da.id });
+  const kt: Kt = b.kt === 'TS' ? 'TS' : 'CC';
+  const sl = num(b.sl);
+  if (!(sl > 0)) throw badRequest('BAD_QTY', 'Ghi số lượng');
+  if (!isNoi(b.noi)) throw badRequest('BAD_NOI', 'Chọn để ở Văn phòng hay Nhà máy');
+  const ten = str(b.ten, 200);
+  if (!ten) throw badRequest('NO_TEN', 'Ghi tên');
+  const now = nowIso();
+  const gia = Math.max(0, Math.round(num(b.gia) || 0));
+  const all = ((await db.prepare('SELECT ma FROM dd_item').all<{ ma: string }>()).results ?? []).map((x) => x.ma);
+  const it = await itemCho(db, { item_id: '', ten, loai: 'cc', kt, dvt: str(b.dvt, 20), gia }, all, v, now);
+  await db.batch([
+    ...(it.st ? [it.st] : []),
+    db
+      .prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at, gia) VALUES (?, ?, ?, 'dau', ?, ?, 'Kế toán ghi tăng', ?, ?, ?, ?)")
+      .bind(it.id, b.noi, r6(sl), ref, isDate(b.ngay) ? b.ngay : vnDate(), v.id, v.name, now, gia),
+  ]);
+  const mv = await db.prepare("SELECT id FROM dd_move WHERE ref = ? AND kind = 'dau' LIMIT 1").bind(ref).first<{ id: number }>();
+  return ok(c, { item_id: it.id, move_id: mv?.id ?? null });
+});
+
+/**
+ * Cho trang Tài sản & CCDC (Kế toán): các món có ở sổ (kt), tồn từng nơi, ai đang giữ (phiếu lấy đồ chưa trả),
+ * các lần mua / khai báo từ DD_KT_TU (chờ ghi tăng nếu sổ chưa trỏ tới), các lần HCNS báo hỏng / mất.
+ */
+doDungRoutes.get('/kt', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  needKt(v);
+  const [items, T, giu, vao, hong] = await Promise.all([
+    db.prepare('SELECT id, ma, ten, loai, dvt, kho_code, ts_ma, gia, kt FROM dd_item WHERE kt IS NOT NULL').all<ItemRow>(),
+    tonMap(db),
+    db
+      .prepare("SELECT l.item_id, p.user_name, SUM(l.sl) AS sl FROM dd_lay_line l JOIN dd_lay p ON p.id = l.lay_id WHERE p.st IN ('dang','tra_cho') GROUP BY l.item_id, p.user_name")
+      .all<{ item_id: string; user_name: string; sl: number }>(),
+    db
+      .prepare("SELECT m.id, m.item_id, m.noi, m.qty, m.kind, m.ref, m.ngay, m.note, m.gia FROM dd_move m JOIN dd_item i ON i.id = m.item_id WHERE i.kt IS NOT NULL AND m.kind IN ('mua','dau') AND m.created_at >= ? ORDER BY m.id")
+      .bind(DD_KT_TU)
+      .all(),
+    db
+      .prepare("SELECT m.id, m.item_id, m.noi, m.qty, m.ngay, m.note, m.by_name FROM dd_move m JOIN dd_item i ON i.id = m.item_id WHERE i.kt IS NOT NULL AND m.kind = 'hong' AND m.created_at >= ? ORDER BY m.id DESC")
+      .bind(DD_KT_TU)
+      .all(),
+  ]);
+  const G = new Map<string, Array<{ ai: string; sl: number }>>();
+  for (const g of giu.results ?? []) (G.get(g.item_id) ?? G.set(g.item_id, []).get(g.item_id)!).push({ ai: g.user_name, sl: g.sl });
+  return ok(c, {
+    items: (items.results ?? []).map((i) => ({ ...i, ton: { vp: tonOf(T, i.id, 'vp'), nm: tonOf(T, i.id, 'nm') }, giu: G.get(i.id) ?? [] })),
+    vao: vao.results ?? [],
+    hong: hong.results ?? [],
+  });
+});
+
 /** Số chờ cho menu (đếm theo việc của người đang xem). */
 doDungRoutes.get('/cho', async (c) => {
   const db = c.env.DB;
@@ -683,4 +822,50 @@ export async function doDungReminders(db: D1Database, now: Date = new Date(), op
   for (const p of rows) await bell(db, [p.user_id], '', `Phiếu lấy đồ ${p.id} đã quá hạn trả (${p.han?.replace('T', ' ')}). Trả đồ cho HCNS và bấm "Trả đồ".`, 'vp_toi');
   await bell(db, hrIds(m), '', `${rows.length} phiếu lấy đồ quá hạn trả: ${rows.map((p) => `${p.id} (${p.user_name})`).join(', ')}`, 'vp_lay');
   return { qua_han: rows.length };
+}
+
+/**
+ * Kho nhận hàng của đơn mua (routes/purchasing.ts receive): dòng lớp CCDC (tài sản, công cụ) không vào tồn kho
+ * mà vào Thiết bị – đồ dùng ở nơi kho chọn (mặc định Văn phòng). ref = "PMR:" + mã lần nhận; hủy lần nhận thì xóa.
+ * Kế toán vẫn ghi tăng từ "Hàng mua đã nhận" ở sổ Tài sản như cũ; sổ trỏ về món này qua mã kho.
+ */
+export async function ddTuNhanHang(
+  db: D1Database,
+  o: { rid: string; po_no: string; date: string; noi: unknown; by_id: string; by_name: string; lines: Array<{ item: string; qty: number; po_line_id?: string | null }> },
+): Promise<number> {
+  if (!o.lines.length) return 0;
+  const noi: Noi = isNoi(o.noi) ? o.noi : 'vp';
+  const codes = [...new Set(o.lines.map((l) => l.item))];
+  const K = new Map(
+    (
+      (await db.prepare(`SELECT code, name, unit, grp FROM kho_items WHERE code IN (${codes.map(() => '?').join(',')})`).bind(...codes).all<{ code: string; name: string; unit: string; grp: string | null }>())
+        .results ?? []
+    ).map((k) => [k.code, k]),
+  );
+  const pids = o.lines.map((l) => l.po_line_id).filter((x): x is string => !!x);
+  const P = new Map(
+    pids.length
+      ? ((await db.prepare(`SELECT id, unit_price FROM po_lines WHERE id IN (${pids.map(() => '?').join(',')})`).bind(...pids).all<{ id: string; unit_price: number | null }>()).results ?? []).map((p) => [
+          p.id,
+          p.unit_price,
+        ])
+      : [],
+  );
+  const now = nowIso();
+  const all = ((await db.prepare('SELECT ma FROM dd_item').all<{ ma: string }>()).results ?? []).map((x) => x.ma);
+  const st: D1PreparedStatement[] = [];
+  for (const l of o.lines) {
+    const k = K.get(l.item);
+    if (!k) continue;
+    const gia = Math.max(0, Math.round(Number(l.po_line_id ? P.get(l.po_line_id) : 0) || 0));
+    const it = await itemCho(db, { item_id: '', ten: k.name, loai: 'cc', kt: ktCuaKho(k.grp), dvt: k.unit || 'cái', gia, kho_code: k.code }, all, { id: o.by_id }, now);
+    if (it.st) st.push(it.st);
+    st.push(
+      db
+        .prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at, gia) VALUES (?, ?, ?, 'mua', ?, ?, ?, ?, ?, ?, ?)")
+        .bind(it.id, noi, r6(l.qty), 'PMR:' + o.rid, o.date, 'Đơn mua ' + o.po_no, o.by_id, o.by_name, now, gia),
+    );
+  }
+  if (st.length) await db.batch(st);
+  return st.length;
 }

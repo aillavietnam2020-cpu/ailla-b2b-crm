@@ -17,8 +17,8 @@ const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Tiền tố mã đồ tự tạo theo loại. Hàng mẫu dùng mã kho thành phẩm. */
 export const MA_TIEN_TO: Record<Loai, string> = { tb: 'TB-', cc: 'CC-', mau: 'MAU-', th: 'VP-' };
-export function maMoi(loai: Loai, daCo: string[]): string {
-  const p = MA_TIEN_TO[loai];
+export function maMoi(loai: Loai, daCo: string[], kt?: Kt | null): string {
+  const p = kt === 'TS' ? 'TS-' : MA_TIEN_TO[loai];
   const n = daCo.filter((m) => m.startsWith(p)).map((m) => Number(m.slice(p.length))).filter((x) => Number.isFinite(x));
   return p + String((n.length ? Math.max(...n) : 0) + 1).padStart(3, '0');
 }
@@ -76,3 +76,21 @@ export const kkChenh = (dem: number, so: number) => r6(dem - so);
 export function quaHan(han: string | null | undefined, nowVn: string): boolean {
   return !!han && han.slice(0, 16) < nowVn.slice(0, 16);
 }
+
+/**
+ * Mua đồ qua phiếu chi / đơn mua (chị Hoa duyệt 02/12/2026): người ghi chọn một trong bốn loại.
+ * Tài sản cố định, công cụ dụng cụ, thiết bị quay chụp → món có ở sổ Tài sản & CCDC của Kế toán (kt) và hiện ở Thiết bị – đồ dùng của HCNS.
+ * Đồ tiêu hao → chỉ HCNS (kt = null).
+ */
+export type Kt = 'TS' | 'CC';
+export const DD_MUA = { ts: 'Tài sản cố định', cc: 'Công cụ dụng cụ', tb: 'Thiết bị quay chụp', th: 'Đồ tiêu hao' } as const;
+export type MuaLoai = keyof typeof DD_MUA;
+export function muaLoai(k: unknown): { loai: Loai; kt: Kt | null } | null {
+  if (k === 'ts') return { loai: 'cc', kt: 'TS' };
+  if (k === 'cc') return { loai: 'cc', kt: 'CC' };
+  if (k === 'tb') return { loai: 'tb', kt: 'CC' };
+  if (k === 'th') return { loai: 'th', kt: null };
+  return null;
+}
+/** Mã kho lớp CCDC: nhóm "Tài sản cố định" vào sổ tài sản, còn lại sổ công cụ (giống taisan.js tsLoaiHang). */
+export const ktCuaKho = (grp: string | null | undefined): Kt => (/tài sản cố định|tscđ/i.test(grp ?? '') ? 'TS' : 'CC');

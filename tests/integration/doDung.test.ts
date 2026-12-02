@@ -195,3 +195,73 @@ describe('đề nghị mua đồ dùng', () => {
     expect(d.me).toMatchObject({ ceo: true, hr: true, kho: true, ql: true });
   });
 });
+
+describe('mua đồ → Thiết bị – đồ dùng, Tài sản & CCDC đọc cùng danh sách (chị Hoa duyệt 02/12/2026)', () => {
+  const KT = 'ketoan@ailla.vn';
+  beforeEach(async () => {
+    await addUser('user-kt', KT, 'Kế toán (test)', ['order.accounting.confirm']);
+  });
+  type It = { id: string; ma: string; ten: string; kt: string | null; gia: number | null; loai: string; ton: { vp: number; nm: number } };
+  const mon = async (ten: string, as = HCNS) => ((await all(as)).items as It[]).find((i) => i.ten === ten)!;
+
+  it('phiếu chi có món: chỉ Kế toán ghi; tài sản, công cụ có kt; HCNS không thấy giá trị; gọi lại không cộng hai lần', async () => {
+    const body = {
+      ref: 'pc1', ct: 'PC2612-001', ngay: '2026-12-02',
+      lines: [
+        { ten: 'Máy đóng nắp', mua: 'ts', noi: 'nm', sl: 1, gia: 48000000 },
+        { ten: 'Đèn live 100W', mua: 'tb', noi: 'vp', sl: 2, gia: 1880000 },
+        { ten: 'Găng tay', mua: 'th', noi: 'nm', sl: 100, gia: 14000, dvt: 'đôi' },
+        { ten: 'Sai loại', mua: 'xx', noi: 'vp', sl: 1 },
+      ],
+    };
+    expect((await req('/nhap-mua', HCNS, body)).status).toBe(403);
+    expect((await req('/nhap-mua', KT, body)).body.data.n).toBe(3);
+    expect((await req('/nhap-mua', KT, body)).body.data.skip).toBe(true);
+    const may = await mon('Máy đóng nắp');
+    expect(may.ma).toBe('TS-001');
+    expect(may.kt).toBe('TS');
+    expect(may.gia).toBeNull();
+    expect(may.ton).toEqual({ vp: 0, nm: 1 });
+    expect((await mon('Đèn live 100W')).kt).toBe('CC');
+    expect((await mon('Đèn live 100W', KT)).gia).toBe(1880000);
+    const gang = await mon('Găng tay');
+    expect(gang.kt).toBeNull();
+    expect(gang.gia).toBe(14000);
+    expect(gang.ton.nm).toBe(100);
+    // Lần mua sau cùng tên, cùng loại: cộng vào món cũ, không tạo món mới.
+    await req('/nhap-mua', KT, { ref: 'pc2', lines: [{ ten: 'găng tay', mua: 'th', noi: 'nm', sl: 50, gia: 15000 }] });
+    expect((await mon('Găng tay')).ton.nm).toBe(150);
+    // Trang Tài sản & CCDC: chỉ món có ở sổ, có giá từng lần mua; HCNS không mở được.
+    expect((await req('/kt', HCNS)).status).toBe(403);
+    const k = (await req('/kt', KT)).body.data;
+    expect(k.items.map((i: It) => i.ten).sort()).toEqual(['Máy đóng nắp', 'Đèn live 100W']);
+    expect(k.vao.map((m: { gia: number }) => m.gia).sort()).toEqual([1880000, 48000000]);
+  });
+
+  it('Kế toán ghi tăng không qua phiếu chi có món: tạo món ở Thiết bị – đồ dùng; báo hỏng hiện cho Kế toán', async () => {
+    const r = await req('/tu-taisan', KT, { ref: 'ts1', kt: 'CC', ten: 'Laptop Dell', sl: 2, noi: 'vp', gia: 15500000 });
+    expect(r.status).toBe(200);
+    expect((await req('/tu-taisan', KT, { ref: 'ts1', kt: 'CC', ten: 'Laptop Dell', sl: 2, noi: 'vp' })).body.data.item_id).toBe(r.body.data.item_id);
+    expect((await mon('Laptop Dell')).ton.vp).toBe(2);
+    await req('/hong', HCNS, { item_id: r.body.data.item_id, noi: 'vp', sl: 1, ly_do: 'Vỡ màn hình' });
+    const k = (await req('/kt', KT)).body.data;
+    expect(k.hong[0].note).toBe('Vỡ màn hình');
+    expect(k.items[0].ton.vp).toBe(1);
+  });
+
+  it('kho nhận hàng đơn mua tài sản / công cụ: vào Thiết bị – đồ dùng ở nơi kho chọn, giá theo đơn; hủy lần nhận thì bỏ ra', async () => {
+    const MH = '/api/hub/kho/mh';
+    await ctx.db.prepare("INSERT INTO kho_items (code, name, unit, cls, grp, min_stock, active, created_at) VALUES ('MAYDONGNAP', 'Máy đóng nắp tự động', 'cái', 'CCDC', 'Tài sản cố định', 0, 1, ?)").bind(NOW).run();
+    const sup = await ctx.request(`${MH}/suppliers`, { as: USERS.ceo, body: { name: 'Ezpack' } });
+    const po = await ctx.request(`${MH}/orders`, { as: USERS.ceo, body: { supplier_id: sup.body.data.id, order_date: '2026-12-01', lines: [{ item: 'MAYDONGNAP', qty: 1, unit_price: 48000000 }, { item: 'SLES', qty: 5 }] } });
+    const rc = await ctx.request(`${MH}/orders/${po.body.data.id}/receipts`, { as: USERS.ceo, body: { receipt_date: '2026-12-02', noi: 'nm', lines: [{ item: 'MAYDONGNAP', qty: 1 }, { item: 'SLES', qty: 5 }] } });
+    expect(rc.status).toBe(200);
+    const may = await mon('Máy đóng nắp tự động', KT);
+    expect(may.kt).toBe('TS');
+    expect(may.ton).toEqual({ vp: 0, nm: 1 });
+    expect(may.gia).toBe(48000000);
+    expect(((await all()).items as It[]).some((i) => i.ten === 'SLES')).toBe(false);
+    expect((await ctx.request(`${MH}/receipts/${rc.body.data.id}/cancel`, { as: USERS.ceo, body: { reason: 'Nhầm' } })).status).toBe(200);
+    expect((await mon('Máy đóng nắp tự động')).ton.nm).toBe(0);
+  });
+});

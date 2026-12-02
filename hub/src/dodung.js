@@ -7,12 +7,19 @@
    - Đề nghị mua: Lead phòng → Quản lý mua hàng duyệt → mua về: nhập tồn + phiếu chi nháp ở Sổ chi phí (D().pcCho, kế toán xác nhận,
      từ ngưỡng CEO duyệt như mọi phiếu chi). Thiết bị / công cụ từ 2 triệu một cái: nhóm G28 để kế toán ghi tăng ở Tài sản & CCDC.
    - Đồ tiêu hao không ghi từng lần lấy: HCNS kiểm kê, chênh lệch là đã dùng.
+   - Chị Hoa duyệt demo 02/12/2026: tài sản cố định, công cụ dụng cụ là MỘT bản ghi với sổ Tài sản & CCDC của Kế toán (cột kt).
+     Kế toán giữ giá trị, phân bổ (taisan.js); HCNS giữ số lượng, nơi để, người giữ (trang này, không thấy giá trị). Đồ tiêu hao chỉ HCNS.
+     Mua qua Ghi phiếu chi (ddPcBlock trong form sochi.js) hoặc đơn mua tài sản / công cụ (kho nhận hàng) là tự vào đây.
    Tên toàn cục bắt đầu bằng "dd".
    ===================================================================== */
 const ddApi=(p,o)=>svApi("/api/hub/dodung"+p,o);
 const ddPost=(p,b)=>ddApi(p,{method:"POST",body:JSON.stringify(b||{})});
 const DD_LOAI={tb:"Thiết bị quay",cc:"Công cụ dụng cụ",mau:"Hàng mẫu",th:"Đồ tiêu hao"};
 const DD_NOI={vp:"Văn phòng",nm:"Nhà máy"};
+/* Loại hiện cho người xem: tài sản cố định nằm ở loại cc với kt = "TS". */
+const ddLoaiTxt=i=>i.kt==="TS"?"Tài sản cố định":DD_LOAI[i.loai]||"";
+const DD_LOC=[["","Tất cả"],["kt","Tài sản, công cụ"],["th","Đồ tiêu hao"],["mau","Hàng mẫu"]];
+const ddLoc=(i,k)=>!k||(k==="kt"?!!i.kt:i.loai===k);
 const DDS={d:null,at:0,busy:null,err:"",cho:null,choAt:0,loai:"",q:"",tab:{lay:"dang",mau:"cho",mua:"cho"}};
 try{DDS.noi=localStorage.getItem("dd_noi")||"vp"}catch(e){DDS.noi="vp"}
 if(typeof PERMS!=="undefined"&&!PERMS.some(g=>g[0]==="Đồ dùng văn phòng"))PERMS.push(["Đồ dùng văn phòng",[["dodung.quanly","Quản lý đồ dùng, thiết bị, hàng mẫu (như HCNS), ví dụ người giữ kho đồ ở nhà máy"]]]);
@@ -72,14 +79,14 @@ function pDdTq(m){
     const d=DDS.d,n=DDS.noi,I=d.items.filter(i=>i.active),dang=d.lay.filter(p=>p.noi===n&&["dang","tra_cho"].includes(p.st)),tre=dang.filter(p=>p.qua_han);
     const sap=I.filter(i=>!ddMuonTra(i.loai)&&i["min_"+n]&&i.ton[n]<i["min_"+n]),cho=d.lay.filter(p=>p.noi===n&&p.st==="cho");
     const mau=d.mau.filter(x=>x.noi===n&&["lead","kho"].includes(x.st)),mua=d.mua.filter(x=>x.noi===n&&["lead","ql","mua"].includes(x.st));
-    const gtri=I.filter(i=>ddMuonTra(i.loai)).reduce((t,i)=>t+((i.ton[n]||0)+ddDangMuon(i.id,n))*(i.gia||0),0);
+    const gtri=I.filter(i=>ddMuonTra(i.loai)&&i.gia).reduce((t,i)=>t+((i.ton[n]||0)+ddDangMuon(i.id,n))*(i.gia||0),0);
     const todo=[...cho.map(p=>[`<b>${p.id}</b> ${esc(p.user_name)} xin lấy đồ${p.shoot_txt?" · "+esc(p.shoot_txt):""}`,"vp_lay","Giao đồ"]),
       ...dang.filter(p=>p.st==="tra_cho").map(p=>[`<b>${p.id}</b> ${esc(p.user_name)} đã khai trả, chờ nhận lại`,"vp_lay","Nhận lại"]),
       ...mau.filter(x=>x.st==="kho"&&x.xk).map(x=>[`<b>${x.id}</b> kho đã xuất ${ddN(x.xk.sl)} ${esc(x.kho_ten)}, chưa nhận về`,"vp_mau","Nhận hàng"]),
       ...mua.filter(x=>x.st==="mua").map(x=>[`<b>${x.id}</b> ${esc(x.ten)} đã duyệt, chờ mua`,"vp_mua","Ghi mua về"]),
       ...sap.map(i=>[`<b>${esc(i.ten)}</b> còn ${ddN(i.ton[n])} ${esc(i.dvt)} (mức tối thiểu ${ddN(i["min_"+n])})`,"vp_mua","Đề nghị mua"]),
       ...tre.map(p=>[`<b>${p.id}</b> quá hạn trả · ${esc(p.user_name)}`,"vp_lay","Xem"])];
-    return `<div class="grid kpis">${kpi("Đồ đang cho mượn",dang.reduce((t,p)=>t+p.lines.filter(l=>ddMuonTra(ddIt(l.item_id).loai)).reduce((a,l)=>a+l.sl,0),0),dang.length+" phiếu chưa trả")}${kpi("Quá hạn trả",tre.length,tre.map(p=>p.id).join(", ")||"không có",tre.length?"var(--red)":"")}${kpi("Đồ sắp hết",sap.length,sap.map(i=>i.ten).slice(0,3).join(", ")||"đủ cả",sap.length?"var(--orange)":"")}${kpi("Yêu cầu hàng mẫu đang chạy",mau.length,mau.filter(x=>x.st==="kho").length+" ở bước kho")}${kpi("Đề nghị mua đang chạy",mua.length,mua.filter(x=>x.st!=="mua").length+" chờ duyệt")}${kpi("Giá trị thiết bị & CCDC",ddN(gtri)+" đ","theo giá mua")}</div>
+    return `<div class="grid kpis">${kpi("Đồ đang cho mượn",dang.reduce((t,p)=>t+p.lines.filter(l=>ddMuonTra(ddIt(l.item_id).loai)).reduce((a,l)=>a+l.sl,0),0),dang.length+" phiếu chưa trả")}${kpi("Quá hạn trả",tre.length,tre.map(p=>p.id).join(", ")||"không có",tre.length?"var(--red)":"")}${kpi("Đồ sắp hết",sap.length,sap.map(i=>i.ten).slice(0,3).join(", ")||"đủ cả",sap.length?"var(--orange)":"")}${kpi("Yêu cầu hàng mẫu đang chạy",mau.length,mau.filter(x=>x.st==="kho").length+" ở bước kho")}${kpi("Đề nghị mua đang chạy",mua.length,mua.filter(x=>x.st!=="mua").length+" chờ duyệt")}${ddMe().kt?kpi("Giá trị thiết bị & CCDC",ddN(gtri)+" đ","theo giá mua"):""}</div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
     <section class="card"><div class="card-h"><h2>Cần làm</h2></div>${todo.map(([t,g,b])=>`<div class="ddrow"><div>${t}</div><button class="btn sm" data-go="${g}">${b}</button></div>`).join("")||'<p class="hint">Không có việc gì.</p>'}</section>
     <section class="card"><div class="card-h"><h2>Đang mượn</h2><span class="sp"></span><button class="lnk" data-go="vp_lay">Xem hết</button></div>
@@ -90,12 +97,12 @@ function pDdTq(m){
 function pDdTon(m){
   const ok=ddFrame(m,"Đồ dùng & thiết bị","Còn bao nhiêu, để ở đâu, ai đang giữ",()=>{
     const d=DDS.d,n=DDS.noi,q=foldName(DDS.q),hr=ddMe().hr;
-    const L=d.items.filter(i=>i.active&&(!DDS.loai||i.loai===DDS.loai)&&(!q||foldName(i.ten+" "+i.ma).includes(q))&&(i.ton[n]||ddDangMuon(i.id,n)||i["min_"+n]||i["cho_"+n]||DDS.q||DDS.all));
-    return `<div class="filters" style="gap:6px"><button class="btn sm${!DDS.loai?" pri":""}" data-ddloai="">Tất cả</button>${Object.entries(DD_LOAI).map(([k,t])=>`<button class="btn sm${DDS.loai===k?" pri":""}" data-ddloai="${k}">${t}</button>`).join("")}
+    const L=d.items.filter(i=>i.active&&ddLoc(i,DDS.loai)&&(!q||foldName(i.ten+" "+i.ma).includes(q))&&(i.ton[n]||ddDangMuon(i.id,n)||i["min_"+n]||i["cho_"+n]||DDS.q||DDS.all));
+    return `<div class="filters" style="gap:6px">${DD_LOC.map(([k,t])=>`<button class="btn sm${DDS.loai===k?" pri":""}" data-ddloai="${k}">${t}</button>`).join("")}
      <input id="dd-q" placeholder="Tìm tên, mã" value="${esc(DDS.q)}" style="max-width:200px;margin-left:auto"><label class="inl"><input type="checkbox" id="dd-all"${DDS.all?" checked":""}> Cả đồ chưa có ở ${DD_NOI[n]}</label>${hr?`<button class="btn pri" id="dd-them">＋ Thêm đồ</button><button class="btn" id="dd-kk">Kiểm kê</button>`:""}</div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th class="n">Trên kệ</th><th class="n">Đang mượn</th><th>Ai đang giữ</th><th>Để ở đâu</th><th class="n">Mức tối thiểu</th><th>Trạng thái</th></tr></thead><tbody>
-    ${L.map(i=>{const mu=ddMuon(i.id,n);return `<tr data-ddi="${i.id}" style="cursor:pointer"><td class="mono">${esc(i.ma)}</td><td><b>${esc(i.ten)}</b>${i.ts_ma?`<div class="hint" style="margin:0">Sổ CCDC kế toán: ${esc(i.ts_ma)}</div>`:""}${i.loai==="mau"?`<div class="hint" style="margin:0">Mã kho thành phẩm ${esc(i.kho_code||"")}</div>`:""}</td><td>${DD_LOAI[i.loai]}</td><td class="n">${ddN(i.ton[n])} ${esc(i.dvt)}</td><td class="n">${ddMuonTra(i.loai)?ddN(ddDangMuon(i.id,n)):"—"}</td><td>${mu.map(x=>`${esc(x.p.user_name)} ${ddN(x.sl)}`).join(", ")||'<span class="hint">—</span>'}</td><td>${esc(i["cho_"+n]||"")}</td><td class="n">${i["min_"+n]?ddN(i["min_"+n]):"—"}</td><td>${ddSt(i,n)}</td></tr>`}).join("")||`<tr><td colspan="9" class="hint">Chưa có đồ nào ở ${DD_NOI[n]}.${hr?" Bấm ＋ Thêm đồ để khai báo.":""}</td></tr>`}</tbody></table></div></section>
-    <p class="hint">Đồ tiêu hao (giấy ăn, giấy in, nước…) không ghi từng lần lấy: HCNS kiểm kê, số chênh coi là đã dùng. Hàng mẫu lấy từ kho thành phẩm qua Yêu cầu hàng mẫu.</p>`});
+    ${L.map(i=>{const mu=ddMuon(i.id,n);return `<tr data-ddi="${i.id}" style="cursor:pointer"><td class="mono">${esc(i.ma)}</td><td><b>${esc(i.ten)}</b>${i.kt?`<div class="hint" style="margin:0">Kế toán quản lý giá trị${i.ts_ma?" · "+esc(i.ts_ma):""}</div>`:""}${i.loai==="mau"?`<div class="hint" style="margin:0">Mã kho thành phẩm ${esc(i.kho_code||"")}</div>`:""}</td><td>${ddLoaiTxt(i)}</td><td class="n">${ddN(i.ton[n])} ${esc(i.dvt)}</td><td class="n">${ddMuonTra(i.loai)?ddN(ddDangMuon(i.id,n)):"—"}</td><td>${mu.map(x=>`${esc(x.p.user_name)} ${ddN(x.sl)}`).join(", ")||'<span class="hint">—</span>'}</td><td>${esc(i["cho_"+n]||"")}</td><td class="n">${i["min_"+n]?ddN(i["min_"+n]):"—"}</td><td>${ddSt(i,n)}</td></tr>`}).join("")||`<tr><td colspan="9" class="hint">Chưa có đồ nào ở ${DD_NOI[n]}.${hr?" Bấm ＋ Thêm đồ để khai báo.":""}</td></tr>`}</tbody></table></div></section>
+    <p class="hint">Tài sản, công cụ: cùng các món ở Tài sản & CCDC của Kế toán (Kế toán giữ giá trị, phân bổ; ở đây theo dõi số lượng, để đâu, ai giữ). Mua qua phiếu chi hoặc đơn mua là tự vào đây. Đồ tiêu hao (giấy ăn, giấy in, nước…) không ghi từng lần lấy: HCNS kiểm kê, số chênh coi là đã dùng. Hàng mẫu lấy từ kho thành phẩm qua Yêu cầu hàng mẫu.</p>`});
   if(!ok)return;
   m.querySelectorAll("[data-ddloai]").forEach(b=>b.onclick=()=>{DDS.loai=b.dataset.ddloai;renderMain()});
   const q=$("#dd-q");if(q)q.oninput=()=>{DDS.q=q.value;const p=q.selectionStart;renderMain();const x=$("#dd-q");if(x){x.focus();x.setSelectionRange(p,p)}};
@@ -132,12 +139,12 @@ function ddKiemKe(){const n=DDS.noi,L=DDS.d.items.filter(i=>i.active&&(i.ton[n]|
     try{const r=await ddPost("/kk",{noi:n,ngay:$("#ddk-d").value,lines});closeDrawer();ddRe(r.chenh?`Đã lưu, ${r.chenh} món có chênh lệch`:"Đã lưu, khớp sổ")}catch(er){$("#ddk-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
 }
 async function ddThe(id){const i=ddIt(id),n=DDS.noi,hr=ddMe().hr,mu=ddMuon(id,n);
-  const K={dau:"Khai báo",kk:"Kiểm kê",giao:"Giao đi",tra:"Trả lại",hong:"Hỏng / mất",mau:"Kho xuất mẫu về",mua:"Mua về"};
-  const draw=ls=>ddOpen(`<h2>${esc(i.ten)}</h2><p class="hint">${esc(i.ma)} · ${DD_LOAI[i.loai]}${i["cho_"+n]?" · để ở "+esc(i["cho_"+n]):""}</p>
+  const K={dau:"Khai báo",kk:"Kiểm kê",giao:"Giao đi",tra:"Trả lại",hong:"Hỏng / mất",mau:"Kho xuất mẫu về",mua:"Mua về"},rf=r=>!r||/^(pc|ts)/i.test(r)?"":String(r).replace(/^PMR:.*/,"");
+  const draw=ls=>ddOpen(`<h2>${esc(i.ten)}</h2><p class="hint">${esc(i.ma)} · ${ddLoaiTxt(i)}${i["cho_"+n]?" · để ở "+esc(i["cho_"+n]):""}</p>
    <div class="grid kpis">${Object.entries(DD_NOI).map(([k,t])=>kpi("Trên kệ "+t,ddN(i.ton[k])+" "+esc(i.dvt),ddMuonTra(i.loai)?ddN(ddDangMuon(id,k))+" đang mượn":"")).join("")}${i.gia?kpi("Giá mua",ddN(i.gia)+" đ"):""}</div>
    ${mu.length?`<p><b>Ai đang giữ:</b> ${mu.map(x=>`${esc(x.p.user_name)} ${ddN(x.sl)} (${x.p.id}, hạn ${ddHan(x.p.han)})`).join("; ")}</p>`:""}
-   ${i.ts_ma?`<p class="hint">Có trong Sổ công cụ dụng cụ của kế toán (${esc(i.ts_ma)}): giá trị và phân bổ tính ở đó; ở đây theo dõi ai giữ, để đâu.</p>`:""}
-   <h3>Lịch sử</h3><div class="tbl"><table><tbody>${ls?ls.map(r=>`<tr><td>${ddDmy(r.ngay)}</td><td>${DD_NOI[r.noi]}</td><td>${K[r.kind]||r.kind}${r.ref?" · "+esc(r.ref):""}<div class="hint" style="margin:0">${esc(r.note||"")} · ${esc(r.by_name||"")}</div></td><td class="n">${r.qty>0?"+":""}${ddN(r.qty)}</td></tr>`).join("")||'<tr><td class="hint">Chưa có</td></tr>':'<tr><td class="hint">Đang tải…</td></tr>'}</tbody></table></div>
+   ${i.kt?`<p class="hint">Có ở sổ ${i.kt==="TS"?"Tài sản cố định":"Công cụ dụng cụ"} của Kế toán${i.ts_ma?" ("+esc(i.ts_ma)+")":""}: giá trị và phân bổ tính ở đó; ở đây theo dõi số lượng, để đâu, ai giữ.</p>`:""}
+   <h3>Lịch sử</h3><div class="tbl"><table><tbody>${ls?ls.map(r=>`<tr><td>${ddDmy(r.ngay)}</td><td>${DD_NOI[r.noi]}</td><td>${K[r.kind]||r.kind}${rf(r.ref)?" · "+esc(rf(r.ref)):""}<div class="hint" style="margin:0">${esc(r.note||"")} · ${esc(r.by_name||"")}</div></td><td class="n">${r.qty>0?"+":""}${ddN(r.qty)}</td></tr>`).join("")||'<tr><td class="hint">Chưa có</td></tr>':'<tr><td class="hint">Đang tải…</td></tr>'}</tbody></table></div>
    ${hr?`<div id="ddh" hidden><div class="row4"><label class="field">Số lượng<input type="number" id="ddh-sl" value="1"></label><label class="field" style="grid-column:span 3">Lý do<input id="ddh-ly" placeholder="Hỏng gì / mất ở đâu"></label></div><div id="ddh-e"></div><p><button class="btn pri" id="ddh-ok">Ghi hỏng / mất (${DD_NOI[n]})</button></p></div>`:""}
    <div class="filters" style="justify-content:flex-end;margin-top:12px">${hr?`<button class="btn" id="ddt-h">Báo hỏng / mất</button><button class="btn" id="ddt-s">Sửa</button>`:""}<button class="btn" onclick="closeDrawer()">Đóng</button></div>`);
   const wire=()=>{if(!hr)return;$("#ddt-s").onclick=()=>ddFormItem(i);$("#ddt-h").onclick=()=>{$("#ddh").hidden=false};
@@ -347,9 +354,9 @@ const DD_VIEW=[["tq","Cần làm"],["ton","Đồ đang có"],["lay","Phiếu l�
 const DD_VIEW_FN={tq:pDdTq,ton:pDdTon,lay:pDdLay,mau:pDdMau,mua:pDdMua};
 try{DDS.view=localStorage.getItem("dd_view")||"tq"}catch(e){DDS.view="tq"}
 function pDdHub(m){
-  if(!DDS.d){m.innerHTML=H("Đồ dùng – thiết bị")+(DDS.err?`<div class="note red">${esc(DDS.err)}</div>`:`<p class="hint">Đang tải…</p>`);ddLoad().then(ddRerender).catch(()=>ddRerender());return}
+  if(!DDS.d){m.innerHTML=H("Thiết bị – đồ dùng")+(DDS.err?`<div class="note red">${esc(DDS.err)}</div>`:`<p class="hint">Đang tải…</p>`);ddLoad().then(ddRerender).catch(()=>ddRerender());return}
   const me=ddMe(),c=ddCho()||{},v=DD_VIEW_FN[DDS.view]?DDS.view:"tq",cnt={lay:c.lay,mau:c.mau,mua:c.mua};
-  m.innerHTML=H("Đồ dùng – thiết bị","Thiết bị quay, công cụ dụng cụ, hàng mẫu, đồ tiêu hao · HCNS quản lý")+`
+  m.innerHTML=H("Thiết bị – đồ dùng","Tài sản, công cụ (cùng sổ Tài sản & CCDC của Kế toán), hàng mẫu, đồ tiêu hao · HCNS quản lý số lượng, nơi để, người giữ")+`
    <div class="filters" style="gap:6px;margin-bottom:10px">${Object.entries(DD_NOI).map(([k,t])=>`<button class="btn sm${DDS.noi===k?" pri":""}" data-ddnoi="${k}">${t}</button>`).join("")}
     <span style="margin-left:auto"></span><button class="btn pri" data-ddmk="lay">＋ Phiếu lấy đồ</button><button class="btn" data-ddmk="mau">＋ Xin hàng mẫu</button><button class="btn" data-ddmk="mua">＋ Đề nghị mua</button>${me.hr?`<button class="btn" data-ddmk="them">＋ Thêm đồ</button><button class="btn" data-ddmk="kk">Kiểm kê</button>`:""}</div>
    <div class="filters ddview" style="gap:6px;margin-bottom:12px;flex-wrap:nowrap">${DD_VIEW.map(([k,t])=>`<button class="btn sm${v===k?" pri":""}" data-ddv="${k}">${t}${cnt[k]?` <b>${cnt[k]}</b>`:""}</button>`).join("")}</div><div id="dd-sub"></div>`;
@@ -367,10 +374,10 @@ Object.assign(PAGES,{vp_tq:pDdHub,vp_ton:ddGo("ton"),vp_lay:ddGo("lay"),vp_mau:d
   const tong=()=>{const c=ddCho();return c&&(c.lay+c.mau+c.mua)||""};
   const hr=MODULES.find(x=>x.k==="hr");
   if(hr){const g0=hr.groups;hr.groups=()=>{const G=g0();if(G.some(g=>g[1].some(i=>i[0]==="vp_tq")))return G;
-    return G.concat([["Hành chính",[MI("vp_tq","Đồ dùng – thiết bị",ddHrU,tong)]]])}}
+    return G.concat([["Hành chính",[MI("vp_tq","Thiết bị – đồ dùng",ddHrU,tong)]]])}}
   const mk=MODULES.find(x=>x.k==="mkt");
   if(mk){const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i[0]==="vp_tq")))return r;
-    return r.concat([["Đồ đi quay",[MI("vp_tq","Đồ dùng – thiết bị",()=>true,tong)]]])}}
+    return r.concat([["Đồ đi quay",[MI("vp_tq","Thiết bị – đồ dùng",()=>true,tong)]]])}}
   /* Kho thành phẩm: yêu cầu hàng mẫu chờ xuất (kế toán kho). */
   const sx=MODULES.find(x=>x.k==="sx");
   if(sx){const g0=sx.groups;sx.groups=function(){const r=g0.apply(this,arguments)||[];const g=r.find(x=>x[0]==="Kho thành phẩm");
@@ -378,3 +385,59 @@ Object.assign(PAGES,{vp_tq:pDdHub,vp_ton:ddGo("ton"),vp_lay:ddGo("lay"),vp_mau:d
   const me=MODULES.find(x=>x.k==="me");
   if(me){const g0=me.groups;me.groups=()=>{const G=g0();if(G[0]&&!G[0][1].some(i=>i[0]==="vp_toi"))G[0][1].push(MI("vp_toi","Đồ dùng của tôi",()=>true,n("toi")));return G}}
 }
+
+/* ---------- Ghi phiếu chi có món đồ (chị Hoa duyệt demo 02/12/2026) ----------
+   Form Ghi phiếu chi (sochi.js scForm) gọi ddPcBlock() sau khi vẽ, ddPcRead() lúc lưu (row.dd), ddNhapPhieu(row) khi phiếu vào sổ
+   (kế toán ghi thẳng hoặc duyệt). Máy chủ /nhap-mua cộng vào Thiết bị – đồ dùng; gọi lại cùng phiếu không cộng hai lần.
+   Nhóm G15, G16, G28 là mua đồ nên tích sẵn; G11, G21 có cả khoản khác nên người ghi tự tích. Loại gợi ý theo giá 1 cái. */
+const DD_MUA={ts:"Tài sản cố định",cc:"Công cụ dụng cụ",tb:"Thiết bị quay chụp",th:"Đồ tiêu hao"};
+const DD_PC_TICH=["G15","G16","G28"],DD_PC_HOI=["G11","G21"];
+const ddGoiY=g=>g>=30e6?"ts":g>=500e3?"cc":"th";
+const DDPC={on:false,g:"",L:[]};
+function ddPcBlock(){
+  const g=document.getElementById("scf-g");if(!g)return;
+  if(!DDS.d&&!DDS.busy)ddLoad().then(()=>{const dl=document.getElementById("ddpc-ten");if(dl)dl.innerHTML=ddPcTen()}).catch(()=>{});
+  DDPC.g="";DDPC.L=[{ten:"",mua:"cc",noi:DDS.noi||"vp",sl:1,gia:"",tay:0}];
+  g.closest(".row4").insertAdjacentHTML("afterend",`<div id="ddpc"></div>`);
+  const draw=()=>{const box=document.getElementById("ddpc");if(!box)return;const grp=g.value;
+    if(grp!==DDPC.g){DDPC.g=grp;DDPC.on=DD_PC_TICH.includes(grp)}
+    if(!DD_PC_TICH.includes(grp)&&!DD_PC_HOI.includes(grp)){box.innerHTML="";return}
+    const t=DDPC.L.reduce((s,l)=>s+(+l.sl||0)*(+l.gia||0),0),tien=+(document.getElementById("scf-t")||{}).value||0;
+    box.innerHTML=`<div style="border:2px solid #c9ccf5;background:#f4f5ff;border-radius:12px;padding:10px 12px;margin:0 0 12px">
+     <label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="ddpc-on" style="width:auto"${DDPC.on?" checked":""}> Khoản này là mua đồ (tài sản, công cụ, đồ tiêu hao)</label>
+     <p class="hint" style="margin:4px 0 8px">${DD_PC_TICH.includes(grp)?"Nhóm này là mua đồ nên web tích sẵn.":"Nhóm này có cả khoản không phải đồ: tích khi mua đồ."} Phiếu vào sổ là món tự vào Thiết bị – đồ dùng; tài sản, công cụ hiện luôn ở Tài sản & CCDC để Kế toán ghi tăng.</p>
+     ${DDPC.on?`<div class="tbl edit"><table><thead><tr><th>Món</th><th>Loại</th><th>Để ở</th><th>Số lượng</th><th>Giá 1 cái (đ)</th><th></th></tr></thead><tbody>${DDPC.L.map((l,i)=>`<tr>
+      <td><input data-dk="ten" data-i="${i}" list="ddpc-ten" value="${esc(l.ten)}" placeholder="VD: Đèn live 100W"></td>
+      <td><select data-dk="mua" data-i="${i}">${opt(Object.entries(DD_MUA),l.mua)}</select></td>
+      <td><select data-dk="noi" data-i="${i}">${opt(Object.entries(DD_NOI),l.noi)}</select></td>
+      <td><input data-dk="sl" data-i="${i}" type="number" min="0" step="any" value="${l.sl}" style="width:80px"></td>
+      <td><input data-dk="gia" data-i="${i}" type="number" min="0" value="${l.gia}" style="width:120px"></td>
+      <td><button type="button" class="lnk" data-dkx="${i}">✕</button></td></tr>`).join("")}</tbody></table></div>
+      <datalist id="ddpc-ten">${ddPcTen()}</datalist>
+      <div class="row7"><button type="button" class="btn sm" id="ddpc-add">+ Thêm món</button><span class="hint">${t?"Cộng các món "+ddN(t)+" đ"+(tien&&Math.round(t)!==Math.round(tien)?" · lệch số tiền phiếu "+ddN(tien-t)+" đ":tien?" · khớp số tiền phiếu":""):""}</span></div>
+      <p class="hint" style="margin:6px 0 0">Loại web gợi ý theo giá 1 cái: dưới 500 nghìn là đồ tiêu hao, từ 500 nghìn là công cụ dụng cụ, từ 30 triệu là tài sản cố định; đổi được. Văn phòng không vào giá thành, Nhà máy vào giá thành.</p>`:""}</div>`;
+    const on=document.getElementById("ddpc-on");on.onchange=()=>{DDPC.on=on.checked;draw()};
+    box.querySelectorAll("[data-dk]").forEach(x=>{const k=x.dataset.dk,l=DDPC.L[+x.dataset.i];
+      x.oninput=()=>{l[k]=x.value;if(k==="mua")l.tay=1};
+      x.onchange=()=>{l[k]=x.value;if(k==="mua")l.tay=1;
+        if(k==="ten"){const it=DDS.d&&DDS.d.items.find(z=>z.active&&z.ten===x.value);if(it&&!l.tay){l.mua=it.kt==="TS"?"ts":it.loai==="mau"?"th":it.loai}}
+        if(k==="gia"&&!l.tay&&+x.value>0)l.mua=ddGoiY(+x.value);
+        if(k!=="ten"||(DDS.d&&DDS.d.items.some(z=>z.ten===x.value)))draw()}});
+    box.querySelectorAll("[data-dkx]").forEach(b=>b.onclick=()=>{DDPC.L.splice(+b.dataset.dkx,1);if(!DDPC.L.length)DDPC.L.push({ten:"",mua:"cc",noi:DDS.noi||"vp",sl:1,gia:"",tay:0});draw()});
+    const add=document.getElementById("ddpc-add");if(add)add.onclick=()=>{DDPC.L.push({ten:"",mua:"th",noi:DDPC.L[DDPC.L.length-1].noi,sl:1,gia:"",tay:0});draw()};
+    /* Một món: giá 1 cái tự chia từ số tiền phiếu nếu chưa ghi. */
+    if(DDPC.on&&DDPC.L.length===1&&!DDPC.L[0].gia&&tien&&+DDPC.L[0].sl>0){const gi=box.querySelector('[data-dk="gia"]');if(gi)gi.placeholder=ddN(Math.round(tien/+DDPC.L[0].sl))}};
+  g.addEventListener("change",draw);const t=document.getElementById("scf-t");if(t)t.addEventListener("change",draw);draw();
+}
+const ddPcTen=()=>((DDS.d&&DDS.d.items)||[]).filter(i=>i.active&&i.loai!=="mau").map(i=>`<option value="${esc(i.ten)}">`).join("");
+/* Lúc lưu phiếu: trả danh sách món (hoặc null); thiếu tên / số lượng thì báo lỗi để người ghi sửa. */
+function ddPcRead(){const box=document.getElementById("ddpc");if(!box||!box.innerHTML||!DDPC.on)return null;
+  const tien=+(document.getElementById("scf-t")||{}).value||0;
+  const L=DDPC.L.filter(l=>String(l.ten).trim()||+l.gia);
+  if(!L.length)throw new Error("Đã tích \"Khoản này là mua đồ\": ghi ít nhất một món, hoặc bỏ tích.");
+  const sai=L.find(l=>!String(l.ten).trim()||!(+l.sl>0));if(sai)throw new Error("Mỗi món cần tên và số lượng.");
+  return L.map(l=>({ten:String(l.ten).trim(),mua:l.mua,noi:l.noi,sl:+l.sl,gia:+l.gia||(L.length===1&&tien?Math.round(tien/+l.sl):0)}))}
+/* Phiếu chi có món vừa vào sổ: đưa món vào Thiết bị – đồ dùng (gọi lại an toàn). */
+function ddNhapPhieu(row){if(!row||!row.dd||!row.dd.length)return Promise.resolve();
+  return ddPost("/nhap-mua",{ref:row.id,ct:row.ct,ngay:row.d,lines:row.dd}).then(r=>{if(r&&r.n){toast(`${r.n} món của ${row.ct||"phiếu"} đã vào Thiết bị – đồ dùng`);DDS.at=0}})
+    .catch(e=>toast("Chưa đưa được món của "+(row.ct||"phiếu")+" vào Thiết bị – đồ dùng ("+e.message+"). Mở Tài sản & CCDC, web sẽ thử lại."))}

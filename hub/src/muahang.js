@@ -197,7 +197,7 @@ async function mhEditReceipt(docId){
 function mhReceiveForm(id){
   const p=(MH.orders||[]).find(x=>x.id===id);if(!p)return;
   const L=p.lines.map(l=>({po_line_id:l.id,item:l.item,name:l.name,unit:l.unit,qty:l.qty,received:l.received,now:Math.max(0,Math.round((l.qty-l.received)*1e6)/1e6)})),X=[];
-  openDrawerHTML(`<h2>Nhận hàng · ${esc(p.no)}</h2><p class="hint">${esc(p.supplier_name)} · ghi số THỰC NHẬN của lần giao này (có thể khác số đặt). Hệ thống tự lập phiếu nhập kho.</p><form class="frm" id="mhr"><label class="field">Ngày nhận<input id="mhr-d" type="date" value="${mhToday()}" required></label>
+  openDrawerHTML(`<h2>Nhận hàng · ${esc(p.no)}</h2><p class="hint">${esc(p.supplier_name)} · ghi số THỰC NHẬN của lần giao này (có thể khác số đặt). Hệ thống tự lập phiếu nhập kho.</p><form class="frm" id="mhr"><label class="field">Ngày nhận<input id="mhr-d" type="date" value="${mhToday()}" required></label>${L.some(l=>((typeof KHO!=="undefined"&&KHO.items&&KHO.items.get(l.item))||{}).cls==="CCDC")?`<label class="field">Tài sản, công cụ để ở (vào Thiết bị – đồ dùng của HCNS)<select id="mhr-noi"><option value="vp">Văn phòng</option><option value="nm">Nhà máy</option></select></label>`:""}
    <div class="tbl edit"><table><thead><tr><th>Hàng</th><th>Đặt</th><th>Đã nhận</th><th>Nhận lần này</th></tr></thead><tbody>${L.map((l,i)=>`<tr><td><b>${esc(l.name)}</b><br><small class="mono">${esc(l.item)}</small></td><td class="n">${mhN(l.qty)} ${esc(l.unit||"")}</td><td class="n">${mhN(l.received)}</td><td><input class="mhr-q n" data-i="${i}" type="number" min="0" step="any" value="${l.now}"></td></tr>`).join("")}</tbody></table></div>
    <h3>Hàng giao thêm ngoài phiếu đặt</h3><div class="tbl edit"><table><tbody id="mhr-x"></tbody></table></div><div class="row7"><button type="button" class="btn sm" id="mhr-add">+ Thêm hàng giao thêm</button></div>
    <label class="field">Ghi chú (ví dụ: giao thiếu, hàng lỗi)<input id="mhr-n"></label><div id="mhr-e"></div><button class="btn pri">Ghi nhận hàng về kho</button></form>`);
@@ -211,7 +211,7 @@ function mhReceiveForm(id){
   $("#mhr").onsubmit=async e=>{e.preventDefault();
     const lines=L.filter(l=>+l.now>0).map(l=>({po_line_id:l.po_line_id,item:l.item,qty:+l.now})).concat(X.filter(x=>x.item&&+x.qty>0).map(x=>({item:x.item,qty:+x.qty})));
     if(!lines.length){$("#mhr-e").innerHTML=`<div class="note red">Chưa có dòng nào có số lượng nhận.</div>`;return}
-    try{const r=await kApi("/mh/orders/"+p.id+"/receipts",{method:"POST",body:JSON.stringify({receipt_date:$("#mhr-d").value,note:$("#mhr-n").value,lines})});closeDrawer();toast("Đã nhập kho, phiếu "+r.kho_doc_no);await mhReload();if(typeof khoLoad==="function")khoLoad(true)}catch(err){$("#mhr-e").innerHTML=`<div class="note red">${esc(err.message)}</div>`}};
+    try{const r=await kApi("/mh/orders/"+p.id+"/receipts",{method:"POST",body:JSON.stringify({receipt_date:$("#mhr-d").value,note:$("#mhr-n").value,noi:$("#mhr-noi")?$("#mhr-noi").value:undefined,lines})});closeDrawer();toast("Đã nhập kho, phiếu "+r.kho_doc_no);await mhReload();if(typeof khoLoad==="function")khoLoad(true)}catch(err){$("#mhr-e").innerHTML=`<div class="note red">${esc(err.message)}</div>`}};
 }
 /* Tab "Đặt ngoài" giữ trang cũ (hàng AILLA đặt bên ngoài thay vì tự sản xuất) */
 {const i=SX_TABS.findIndex(t=>t[0]==="sx_mh");if(i>=0)SX_TABS[i][1]="Mua hàng"}

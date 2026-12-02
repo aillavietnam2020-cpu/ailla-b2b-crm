@@ -10,6 +10,7 @@ import { agentSpendGuard, realCeo, withSource } from '../services/agentSpend';
 import { addPayFile, deletePayFile, getPayFile, listPayFiles, readPayMethod } from '../lib/payFiles';
 import { khoMocMap } from '../services/khoTon';
 import { bellTo } from '../lib/hubBell';
+import { ddTuNhanHang } from './doDung';
 
 /**
  * Mua hàng nguyên vật liệu.
@@ -531,12 +532,12 @@ purchasingRoutes.post('/lech/:id/resolve', async (c) => {
 purchasingRoutes.post('/orders/:id/receipts', async (c) => {
   const auth = c.get('auth');
   if (!canReceive(auth)) throw forbidden('Bạn chưa có quyền ghi nhận hàng về kho');
-  const b = (await c.req.json().catch(() => ({}))) as { receipt_date?: unknown; note?: unknown; lines?: unknown };
+  const b = (await c.req.json().catch(() => ({}))) as { receipt_date?: unknown; note?: unknown; lines?: unknown; noi?: unknown };
   return ok(c, await receive(c, c.req.param('id'), b));
 });
 
 /** Ghi một lần nhận hàng cho phiếu mua: lập phiếu nhập kho PN, cộng tồn, gắn dòng nhận vào dòng đặt. */
-async function receive(c: Context<AppEnv>, id: string, b: { receipt_date?: unknown; note?: unknown; lines?: unknown }) {
+async function receive(c: Context<AppEnv>, id: string, b: { receipt_date?: unknown; note?: unknown; lines?: unknown; noi?: unknown }) {
   const auth = c.get('auth');
   const po = await c.env.DB.prepare(
     `SELECT o.id, o.no, o.status, s.name AS supplier FROM po_orders o JOIN suppliers s ON s.id = o.supplier_id WHERE o.id = ?`,
@@ -591,6 +592,10 @@ async function receive(c: Context<AppEnv>, id: string, b: { receipt_date?: unkno
       await c.env.DB.prepare("INSERT INTO kho_moves (doc_id, item, qty, std_qty, price, role, note) VALUES (?, ?, ?, NULL, NULL, 'OUT', ?)")
         .bind(docId, l.item, -l.qty, 'Xuất dùng ngay: tài sản / công cụ, theo dõi ở sổ Tài sản & CCDC').run();
   }
+  // Tài sản / công cụ vào Thiết bị – đồ dùng của HCNS ở nơi kho chọn (chị Hoa duyệt 02/12/2026): một món một bản ghi với sổ Tài sản.
+  const ccLines = lines.filter((l) => ccdc.has(l.item));
+  if (ccLines.length)
+    await ddTuNhanHang(c.env.DB, { rid, po_no: po.no, date, noi: b.noi, by_id: auth.user.id, by_name: auth.user.display_name, lines: ccLines });
   await poStatus(c.env.DB, id);
   await auditStatement(c.env.DB, { actorId: auth.user.id, action: 'PO_RECEIVED', entityType: 'PO', entityId: po.no, after: { receipt: rid, kho_doc: docNo, lines: lines.length }, requestId: c.get('requestId'), ip: ipOf(c) }).run();
   return { id: rid, kho_doc_no: docNo };
@@ -681,6 +686,7 @@ purchasingRoutes.post('/receipts/:id/cancel', async (c) => {
   const reason = String(b.reason ?? 'Hủy lần nhận hàng').trim();
   await c.env.DB.batch([
     c.env.DB.prepare("UPDATE po_receipts SET status = 'HUY' WHERE id = ?").bind(id),
+    c.env.DB.prepare("DELETE FROM dd_move WHERE ref = ? AND kind = 'mua'").bind('PMR:' + id),
     ...(r.kho_doc_id
       ? [c.env.DB.prepare("UPDATE kho_docs SET status = 'HUY', cancelled_by = ?, cancelled_at = ?, cancel_reason = ? WHERE id = ? AND status = 'OK'").bind(auth.user.id, nowIso(), reason, r.kho_doc_id)]
       : []),

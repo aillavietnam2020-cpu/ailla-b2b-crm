@@ -135,6 +135,8 @@ function scForm(){
   const ckSw=()=>{const ck=$("#scf-ht").value==="Chuyển khoản";$("#scf-ck").hidden=!ck;if(!ck)$("#scf-fxw").hidden=true;else $("#scf-fxw").hidden=$("#scf-from").value!=="__x"};
   mhAccts().then(A=>{const sel=$("#scf-from");if(!sel)return;sel.innerHTML=`<option value="">— Chọn tài khoản chi tiền —</option>`+A.map(a=>`<option>${esc(mhAcctLabel(a))}</option>`).join("")+`<option value="__x">Tài khoản khác…</option>`;sel.onchange=ckSw;ckSw()});
   $("#scf-ht").onchange=ckSw;ckSw();
+  /* Khoản mua đồ: chọn món, loại, để ở đâu → tự vào Thiết bị – đồ dùng / Tài sản & CCDC khi phiếu vào sổ (dodung.js, chị Hoa 02/12/2026). */
+  if(typeof ddPcBlock==="function")ddPcBlock();
   const tsn=()=>{const e=document.getElementById("scf-tsn");if(e)e.hidden=!["G28","G15"].includes($("#scf-g").value)};$("#scf-g").addEventListener("change",tsn);
   /* Chị Hoa 28/10: phí vận chuyển khi mua tài sản / công cụ nối với đơn mua; đơn toàn tài sản / công cụ thì phí cộng vào nguyên giá (nhóm G28, không tính chi phí tháng). */
   if(typeof mhLoad==="function"&&!MH.orders)mhLoad().then(()=>{const s=document.getElementById("scf-po");if(s&&!s.value)s.innerHTML=scDonOpt("")}).catch(()=>{});
@@ -160,13 +162,16 @@ function scForm(){
     if(/^chi ph[ií]$/i.test(dg)){$("#scf-e").innerHTML=`<div class="note red">Ghi rõ chi cho việc gì, không ghi mỗi chữ "Chi phí".</div>`;return}
     const ckOn=$("#scf-ht").value==="Chuyển khoản",fromAcc=ckOn?($("#scf-from").value==="__x"?$("#scf-fx").value.trim():$("#scf-from").value):"";
     if(ckOn&&!fromAcc){$("#scf-e").innerHTML=`<div class="note red">Chuyển khoản: chọn tài khoản công ty chi tiền (hoặc ghi tài khoản khác).</div>`;return}
+    let dd=null;if(typeof ddPcRead==="function"){try{dd=ddPcRead()}catch(er){$("#scf-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`;return}}
     const btn=e.submitter;if(btn)btn.disabled=true;
     const ngay=$("#scf-d").value,row={id:uid("pc"),tkc:fromAcc,tkn:ckOn?$("#scf-to").value.trim():"",d:ngay,ct:scSoPhieu(ngay),lct:"Phiếu chi",dg,tk:$("#scf-ht").value==="Tiền mặt"?"1111":"1121",t,g:$("#scf-g").value,k:$("#scf-g").value==="G28"?"Không tính":$("#scf-k").value,gc:$("#scf-gc").value.trim(),dn:$("#scf-dn").value.trim(),bp:$("#scf-bp").value,nn:$("#scf-nn").value.trim(),ht:$("#scf-ht").value,src:"phieu",by:ME.name,at:Date.now(),...($("#scf-po").value&&!$("#scf-pow").hidden?{po:$("#scf-po").value}:{})};
+    if(dd)row.dd=dd;
     /* Từ ngưỡng chi (mặc định 5 triệu, chị Hoa chốt 27/10/2026): kế toán ghi cũng phải chờ chị Hoa duyệt mới vào sổ. */
     const lenCeo=scCanDuyet()&&scCanCeo(row.t);
     if(lenCeo)DB.mutate(ME.name,"ghi phiếu chi chờ CEO "+row.ct,dt=>{(dt.pcCho=dt.pcCho||[]).push({...row,st:"Chờ CEO duyệt",ceoCho:1,ktDuyet:ME.name,ktAt:Date.now()})});
     else if(scCanDuyet())DB.mutate(ME.name,"ghi phiếu chi "+row.ct,dt=>{dt.fin=dt.fin||{};(dt.fin.nkc=dt.fin.nkc||[]).push({...row,st:"Ổn",duyet:ME.name});(dt.fin.cpRule=dt.fin.cpRule||{})[scKey(dg)]={g:row.g,k:row.k,st:"Ổn"}});
     else DB.mutate(ME.name,"ghi phiếu chi chờ duyệt "+row.ct,dt=>{(dt.pcCho=dt.pcCho||[]).push({...row,st:"Chờ duyệt"})});
+    if(!lenCeo&&scCanDuyet()&&typeof ddNhapPhieu==="function")ddNhapPhieu(row);
     let up=0;for(const f of [...$("#scf-f").files]){try{const x=await mhPrepFile(f);await kApi("/mh/costs/"+row.id+"/files",{method:"POST",body:JSON.stringify(x)});up++}catch(er){toast(er.message)}}
     closeDrawer();toast((lenCeo?"Khoản từ ngưỡng chi: đã gửi CEO duyệt "+row.ct:scCanDuyet()?"Đã ghi "+row.ct+" vào sổ":"Đã gửi Kế toán duyệt "+row.ct)+(up?", kèm "+up+" ảnh":""));SOCP.files=null;renderMain()}}
 /* Khoản từ ngưỡng chi mà người duyệt không phải CEO: chị Huệ duyệt xong chuyển chị Hoa (nhãn "Chờ CEO duyệt"), chị Hoa duyệt mới vào sổ. */
@@ -177,6 +182,7 @@ function scDuyet(id){const p=scCho().find(x=>x.id===id);if(!p)return;
   if(!p.ceoCho&&scCanCeo(p.t)){DB.mutate(ME.name,"duyệt phiếu chi, chuyển CEO "+p.ct,dt=>{const r=(dt.pcCho||[]).find(x=>x.id===id);if(!r)return;r.ceoCho=1;r.ktDuyet=ME.name;r.ktAt=Date.now();r.st="Chờ CEO duyệt"});
     toast("Đã duyệt "+p.ct+". Khoản từ ngưỡng chi nên chuyển CEO duyệt");closeDrawer();renderMain();return}
   DB.mutate(ME.name,"duyệt phiếu chi "+p.ct,dt=>{const i=(dt.pcCho||[]).findIndex(x=>x.id===id);if(i<0)return;const r=dt.pcCho.splice(i,1)[0];dt.fin=dt.fin||{};(dt.fin.nkc=dt.fin.nkc||[]).push({...r,st:"Ổn",duyet:ME.name,duyetAt:Date.now()});(dt.fin.cpRule=dt.fin.cpRule||{})[scKey(r.dg)]={g:r.g,k:r.k,st:"Ổn"}});
+  if(typeof ddNhapPhieu==="function")ddNhapPhieu(p);
   toast("Đã duyệt "+p.ct);closeDrawer();renderMain()}
 function scTuChoi(id,ly){const p=scCho().find(x=>x.id===id);if(!p)return;if(p.ceoCho&&!scIsCeo()){toast("Phiếu này đang chờ CEO duyệt");return}DB.mutate(ME.name,"trả lại phiếu chi "+p.ct,dt=>{const r=(dt.pcCho||[]).find(x=>x.id===id);dt.pcCho=(dt.pcCho||[]).filter(x=>x.id!==id);
     /* giữ lại phiếu bị trả để người lập thấy ở Công việc › Chờ duyệt › Tôi gửi (Cần sửa + lý do) */

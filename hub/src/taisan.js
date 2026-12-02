@@ -87,7 +87,7 @@ function tsNhanCard(kind){if(!tsCanGhiTang())return "";if(typeof mhLoad==="funct
   return `<section class="card flush" style="border-color:#f5d77a"><div class="card-h pad"><h2>Hàng mua đã nhận, chưa ghi tăng (${L.length})</h2></div><div class="tbl"><table><thead><tr><th>Ngày nhận</th><th>Đơn mua</th><th>Mã</th><th>Tên</th><th class="n">Số lượng</th><th class="n">Giá trị</th><th>Nhà cung cấp</th><th></th></tr></thead><tbody>
   ${L.map(x=>`<tr><td>${tsDmy(x.d)}</td><td class="mono">${esc(x.po)}</td><td class="mono">${esc(x.item)}</td><td><b>${esc(x.ten)}</b></td><td class="n">${tsN(x.qty)} ${esc(x.unit)}</td><td class="n">${x.gk?tsN(x.gk):`<span class="hint">chưa có giá</span>`}</td><td>${esc(x.ncc)}</td><td><button class="btn sm pri" data-tsnhan="${esc(x.id)}">Ghi tăng</button></td></tr>`).join("")}</tbody></table></div></section><div style="height:12px"></div>`}
 function tsNhanWire(m,kind){m.querySelectorAll("[data-tsnhan]").forEach(b=>b.onclick=()=>{const x=tsNhanCho(kind).find(z=>z.id===b.dataset.tsnhan);if(!x)return;
-  tsForm(kind,null,null,{ma:tsAll().concat(tsCho()).some(a=>a.kind===kind&&a.ma===x.item)?"":x.item,ten:x.ten,gk:x.gk,d:x.d,ncc:x.ncc,ct:x.po,gc:"Đơn mua "+x.po+(x.qty!==1?" · số lượng "+tsN(x.qty)+" "+x.unit:""),rcl:x.id,po:x.po,nkc:tsPhieuCuaDon(x.po)})})}
+  tsForm(kind,null,null,{ma:tsAll().concat(tsCho()).some(a=>a.kind===kind&&a.ma===x.item)?"":x.item,ten:x.ten,gk:x.gk,d:x.d,ncc:x.ncc,ct:x.po,gc:"Đơn mua "+x.po+(x.qty!==1?" · số lượng "+tsN(x.qty)+" "+x.unit:""),rcl:x.id,po:x.po,nkc:tsPhieuCuaDon(x.po),ddi:((TSV.dd&&TSV.dd.items.find(i=>i.kho_code===x.item))||{}).id})})}
 /* Phiếu chi mua tài sản (nhóm G28 / G15) trả cho đơn mua po, chưa gắn tài sản nào: tự gắn khi ghi tăng từ hàng đã nhận. */
 function tsPhieuCuaDon(po){const r=((scFin().nkc)||[]).find(r=>[TS_NHOM.MUA,"G15"].includes(r.g)&&!tsCuaPhieu(r.id)&&(tsTimDon(r)||{p:{}}).p.no===po);return r?r.id:""}
 /* Mã tài sản / công cụ mới trong danh mục kho (lớp CCDC; nhóm "Tài sản cố định" hoặc "Công cụ dụng cụ") cho đơn mua. done(code) khi tạo xong, back() khi hủy. */
@@ -113,7 +113,7 @@ function tsChoCard(L){if(!L.length)return "";const duyet=tsCanGhi()&&tsFinOk();
 function tsChoWire(m){
   m.querySelectorAll("[data-tscd]").forEach(b=>b.onclick=()=>{const x=tsCho().find(z=>z.id===b.dataset.tscd);if(!x)return;
     if(tsAll().some(z=>z.kind===x.kind&&z.ma===x.ma)){toast("Mã "+x.ma+" đã có trong sổ, sửa mã rồi ghi lại");return}
-    tsMut("duyệt ghi tăng "+x.ma,(T,dt)=>{dt.tsCho=(dt.tsCho||[]).filter(z=>z.id!==x.id);const{st,...r}=x;T.a.push({...r,id:uid("ts"),duyet:ME.name,duyetAt:Date.now()})});toast("Đã duyệt "+x.ma);renderMain()});
+    tsMut("duyệt ghi tăng "+x.ma,(T,dt)=>{dt.tsCho=(dt.tsCho||[]).filter(z=>z.id!==x.id);const{st,...r}=x,nid=uid("ts");T.a.push({...r,id:nid,duyet:ME.name,duyetAt:Date.now()});if(+x.ddsl>0&&!x.ddi)setTimeout(()=>tsDdTao(nid,x.kind,x,+x.ddsl,x.ddnoi),0)});toast("Đã duyệt "+x.ma);renderMain()});
   m.querySelectorAll("[data-tscx]").forEach(b=>b.onclick=()=>{if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Bấm lần nữa để bỏ";return}
     DB.mutate(ME.name,"bỏ ghi tăng chờ duyệt",dt=>{dt.tsCho=(dt.tsCho||[]).filter(z=>z.id!==b.dataset.tscx)});renderMain()})}
 
@@ -121,19 +121,20 @@ function tsChoWire(m){
 function pTsSo(m,kind){
   tsCss();tsCanDoi();setTimeout(tsDongBoPhi,0);const pg=kind==="TS"?"ts_so":"ts_cc";
   if(!tsCanXem()){m.innerHTML=H(kind==="TS"?"Tài sản cố định":"Công cụ dụng cụ")+`<p class="hint">Chỉ CEO và kế toán xem được trang này.</p>`;return}
+  tsDdLoad();
   const ghi=tsCanGhi(),tab=TSV.tab[pg]||"so",ym=TSV.ym[pg]||tsThangNay(),L=tsDs(kind);
   let body="";
   if(tab==="so"){
     const ng=L.reduce((t,a)=>t+(+(a.gk??a.ng)||0),0),con=L.reduce((t,a)=>t+(tsTrangThai(a,ym)==="GIAM"?0:tsConLai(a,ym)),0),th=L.reduce((t,a)=>t+tsThang(a,ym),0),dung=L.filter(a=>tsTrangThai(a,ym)==="DUNG").length;
     const cho=tsChoGan();
     const tc=tsCho().filter(x=>x.kind===kind&&(tsCanGhi()||x.by===ME.name));
-    body=tsNhanCard(kind)+tsChoCard(tc)+(cho.length&&tsCanGhiTang()?`<div class="hint" style="background:#fff8e1;border:1px solid #f5d77a;border-radius:10px;padding:8px 12px;margin:0 0 12px;color:#7a5600">Có <b>${cho.length}</b> phiếu chi nhóm "Mua tài sản / công cụ" chưa ghi tăng (${cho.slice(0,3).map(x=>esc(x.ct||"")+" · "+tsN(x.t)+" đ").join("; ")}${cho.length>3?"…":""}). Bấm ＋ Ghi tăng rồi chọn phiếu ở mục "Mua từ phiếu chi".</div>`:"")+
+    body=tsDdHongCard(kind)+tsDdChoCard(kind)+tsNhanCard(kind)+tsChoCard(tc)+(cho.length&&tsCanGhiTang()?`<div class="hint" style="background:#fff8e1;border:1px solid #f5d77a;border-radius:10px;padding:8px 12px;margin:0 0 12px;color:#7a5600">Có <b>${cho.length}</b> phiếu chi nhóm "Mua tài sản / công cụ" chưa ghi tăng (${cho.slice(0,3).map(x=>esc(x.ct||"")+" · "+tsN(x.t)+" đ").join("; ")}${cho.length>3?"…":""}). Bấm ＋ Ghi tăng rồi chọn phiếu ở mục "Mua từ phiếu chi".</div>`:"")+
     `<div class="kpis">${kpi(kind==="TS"?"Nguyên giá":"Giá trị công cụ",money(ng),L.length+" "+tsTen(kind)+" · "+dung+" đang dùng")}${kpi(kind==="TS"?"Giá trị còn lại":"Còn chờ phân bổ (TK 242)",money(con),"cuối tháng "+tsYm(ym))}${kpi((kind==="TS"?"Khấu hao":"Phân bổ")+" tháng "+tsYm(ym),tsN(th)+" đ")}</div>
     <section class="card flush"><div class="card-h pad"><h2>${kind==="TS"?"Sổ tài sản cố định":"Sổ công cụ dụng cụ"}</h2><span class="sp"></span>${tsYmSel("ts-ym",ym)}</div>
-    ${L.length?`<div class="tbl"><table class="gd"><thead><tr><th>Ngày ghi tăng</th><th>Mã</th><th>Tên</th><th>Loại</th><th>Bộ phận chịu</th><th class="n">${kind==="TS"?"Nguyên giá":"Giá trị"}</th><th class="n">Số tháng</th><th class="n">Tháng này</th><th class="n">${kind==="TS"?"Hao mòn lũy kế":"Đã phân bổ"}</th><th class="n">Còn lại</th><th>Trạng thái</th><th>Liên quan</th></tr></thead><tbody>
+    ${L.length?`<div class="tbl"><table class="gd"><thead><tr><th>Ngày ghi tăng</th><th>Mã</th><th>Tên</th><th>Loại</th><th>Bộ phận chịu</th><th class="n">${kind==="TS"?"Nguyên giá":"Giá trị"}</th><th class="n">Số tháng</th><th class="n">Tháng này</th><th class="n">${kind==="TS"?"Hao mòn lũy kế":"Đã phân bổ"}</th><th class="n">Còn lại</th><th>Trạng thái</th><th>Để ở · ai giữ</th><th>Liên quan</th></tr></thead><tbody>
     ${L.slice().sort((a,b)=>(a.d||"").localeCompare(b.d||"")||a.ma.localeCompare(b.ma)).map(a=>{const st=TS_TT[tsTrangThai(a,ym)],lk=tsLuyKe(a,ym);
-      return `<tr data-tsid="${esc(a.id)}" style="cursor:pointer"><td>${tsDmy(a.d)}</td><td class="mono">${esc(a.ma)}</td><td class="gdd" style="max-width:220px" title="${esc(a.ten)}"><b>${esc(a.ten)}</b></td><td>${esc(a.loai||"")}</td><td class="gdd" style="max-width:150px" title="${esc(tsBpTxt(tsBpTai(a,ym)).replace(/<br>/g,"; ").replace(/<[^>]+>/g,""))}">${tsBpTxt(tsBpTai(a,ym)).replace(/<br>/g,"; ")}</td><td class="n">${tsN(a.gk??a.ng)}</td><td class="n">${a.kkh?"—":tsN(a.n)}</td><td class="n">${tsN(tsThang(a,ym))}</td><td class="n">${tsN(lk)}</td><td class="n">${tsN(Math.max(0,(+(a.gk??a.ng)||0)-lk))}</td><td>${tsSc(st[0],st[1])}</td><td class="gdd" style="max-width:200px">${tsLienQuan(a)}</td></tr>`}).join("")}
-    <tr class="tot"><td colspan="5">Cộng</td><td class="n">${tsN(ng)}</td><td></td><td class="n">${tsN(th)}</td><td class="n">${tsN(L.reduce((t,a)=>t+tsLuyKe(a,ym),0))}</td><td class="n">${tsN(L.reduce((t,a)=>t+tsConLai(a,ym),0))}</td><td></td><td></td></tr></tbody></table></div>
+      return `<tr data-tsid="${esc(a.id)}" style="cursor:pointer"><td>${tsDmy(a.d)}</td><td class="mono">${esc(a.ma)}</td><td class="gdd" style="max-width:220px" title="${esc(a.ten)}"><b>${esc(a.ten)}</b></td><td>${esc(a.loai||"")}</td><td class="gdd" style="max-width:150px" title="${esc(tsBpTxt(tsBpTai(a,ym)).replace(/<br>/g,"; ").replace(/<[^>]+>/g,""))}">${tsBpTxt(tsBpTai(a,ym)).replace(/<br>/g,"; ")}</td><td class="n">${tsN(a.gk??a.ng)}</td><td class="n">${a.kkh?"—":tsN(a.n)}</td><td class="n">${tsN(tsThang(a,ym))}</td><td class="n">${tsN(lk)}</td><td class="n">${tsN(Math.max(0,(+(a.gk??a.ng)||0)-lk))}</td><td>${tsSc(st[0],st[1])}</td><td class="gdd" style="max-width:180px">${tsDdO(a)}</td><td class="gdd" style="max-width:200px">${tsLienQuan(a)}</td></tr>`}).join("")}
+    <tr class="tot"><td colspan="5">Cộng</td><td class="n">${tsN(ng)}</td><td></td><td class="n">${tsN(th)}</td><td class="n">${tsN(L.reduce((t,a)=>t+tsLuyKe(a,ym),0))}</td><td class="n">${tsN(L.reduce((t,a)=>t+tsConLai(a,ym),0))}</td><td></td><td></td><td></td></tr></tbody></table></div>
     <p class="hint pad" style="margin:0">Bấm vào một dòng để xem lịch ${kind==="TS"?"khấu hao":"phân bổ"} từng tháng và sửa.</p>`
     :`<p class="hint pad">Chưa có ${tsTen(kind)} nào. ${ghi?`Vào tab <b>Khai báo đầu kỳ</b> để nạp file xuất từ MISA, hoặc bấm <b>＋ Ghi tăng</b>.`:""}</p>`}</section>`}
   else if(tab==="gt")body=tsCanGhiTang()?`<section class="card" id="ts-gt"></section>`:`<p class="hint">Chỉ kế toán trưởng, CEO ghi tăng được.</p>`;
@@ -150,7 +151,7 @@ function pTsSo(m,kind){
   if($m("#ts-new"))$m("#ts-new").onclick=()=>{TSV.tab[pg]="gt";renderMain()};
   if($m("#ts-gt"))tsForm(kind,null,$m("#ts-gt"));
   if($m("#ts-xl"))$m("#ts-xl").onclick=()=>tsXuat(kind,ym);
-  tsChoWire(m);tsNhanWire(m,kind);if(typeof gdCss==="function"){gdCss();if(typeof mhLqBind==="function")mhLqBind(m)}
+  tsChoWire(m);tsNhanWire(m,kind);tsDdWire(m,kind,pg);if(typeof gdCss==="function"){gdCss();if(typeof mhLqBind==="function")mhLqBind(m)}
   m.querySelectorAll("tr[data-tsid]").forEach(r=>r.onclick=()=>tsForm(kind,tsAll().find(a=>a.id===r.dataset.tsid)));
   if(tab==="gg")tsGgWire(m,kind);if(tab==="dk")tsDkWire(m,kind);
 }
@@ -177,7 +178,7 @@ async function tsNccLuu(ten){
     await kApi("/mh/suppliers",{method:"POST",body:JSON.stringify({name:ten})});MH.sup=null;MH.at=0;toast("Đã lưu nhà cung cấp mới: "+ten)}catch(e){}}
 function tsForm(kind,a,el,pre){tsDtNap();
   const xong=el?()=>{TSV.tab[kind==="TS"?"ts_so":"ts_cc"]="so";renderMain()}:closeDrawer;
-  const moi=!a,ghi=moi?tsCanGhiTang():tsCanGhi(),x=a||{kind,loai:TS_LOAI[kind][0],d:tsHom(),s:tsHom(),n:kind==="TS"?60:12,bp:[{o:"sx2",p:100}],...(pre?{ma:pre.ma||"",ten:pre.ten,gk:pre.gk,d:pre.d||tsHom(),s:pre.d||tsHom(),ncc:pre.ncc,ct:pre.ct,nkc:pre.nkc,gc:pre.gc||"",rcl:pre.rcl,po:pre.po}:{})};
+  const moi=!a,ghi=moi?tsCanGhiTang():tsCanGhi(),x=a||{kind,loai:TS_LOAI[kind][0],d:tsHom(),s:tsHom(),n:kind==="TS"?60:12,bp:[{o:"sx2",p:100}],...(pre?{ma:pre.ma||"",ten:pre.ten,gk:pre.gk,d:pre.d||tsHom(),s:pre.d||tsHom(),ncc:pre.ncc,ct:pre.ct,nkc:pre.nkc,gc:pre.gc||"",rcl:pre.rcl,po:pre.po,ddi:pre.ddi,ddm:pre.ddm,...(pre.bp?{bp:pre.bp}:{})}:{})};
   const cho=tsChoGan().concat(x.nkc?((scFin().nkc)||[]).concat(typeof scCho==="function"?scCho():[]).filter(r=>r.id===x.nkc&&!tsChoGan().includes(r)):[]);
   const goi=((scFin().nkc)||[]).filter(r=>r.src!=="ts"&&+r.t>=500000&&r.d>=tsAddD(tsHom(),-120)&&!cho.includes(r)&&!tsAll().some(z=>z.nkc===r.id)).sort((p,q)=>q.d.localeCompare(p.d)).slice(0,60);
   const pcOpt=[["","Không gắn (mua nợ nhà cung cấp, tài sản có sẵn…)"]].concat(cho.map(r=>[r.id,`${r.ct||""} · ${tsDmy(r.d)} · ${tsN(r.t)} đ · ${String(r.dg||"").slice(0,50)}`]),goi.map(r=>[r.id,`${r.ct||""} · ${tsDmy(r.d)} · ${tsN(r.t)} đ · ${String(r.dg||"").slice(0,50)} (khác nhóm)`]));
@@ -202,6 +203,7 @@ function tsForm(kind,a,el,pre){tsDtNap();
    <div class="row4"><label class="field grow">Mua từ phiếu chi<select id="tsf-pc">${opt(pcOpt,x.nkc||"")}</select></label></div>
    <div class="row4"><label class="field">Nhà cung cấp<input id="tsf-ncc" list="tsf-nccl" autocomplete="off" placeholder="Gõ để tìm; tên mới sẽ được lưu vào danh sách nhà cung cấp" value="${esc(x.ncc||"")}"><datalist id="tsf-nccl">${tsNccTen().map(n=>`<option value="${esc(n)}">`).join("")}</datalist></label><label class="field">Số hóa đơn / chứng từ<input id="tsf-ct" value="${esc(x.ct||"")}"></label></div>
    <label class="field">Ghi chú (bộ phận cấu thành, phụ tùng kèm theo, biên bản giao nhận, bảo hành)<textarea id="tsf-gc" rows="2">${esc(x.gc||"")}</textarea></label>
+   ${moi&&!x.ddi&&!x.rcl?`<div class="row4"><label class="field">Số lượng (HCNS theo dõi ở Thiết bị – đồ dùng; khoản trả trước ghi 0)<input type="number" id="tsf-sl" min="0" step="any" value="1"></label><label class="field">Để ở<select id="tsf-noi"><option value="vp">Văn phòng</option><option value="nm">Nhà máy</option></select></label></div>`:x.ddi?`<p class="hint">Cùng món ở Thiết bị – đồ dùng (HCNS theo dõi số lượng, để đâu, ai giữ)${tsDdO(x)?": "+tsDdO(x):""}.</p>`:""}
    ${x.gg?`<p class="hint">Đã ghi giảm ngày ${tsDmy(x.gg.d)} (${esc(x.gg.ly||"")}).</p>`:""}
    </fieldset>
    ${ghi?`<div class="filters" style="justify-content:flex-end;margin-top:12px">${!moi&&!Object.keys(run).some(k=>L[k])?`<button type="button" class="btn" id="tsf-del" style="color:#b42318">Xóa</button><span class="sp"></span>`:""}<button type="button" class="btn" id="tsf-x">Đóng</button><button type="button" class="btn pri" id="tsf-ok">${moi?"Ghi tăng":"Lưu"}</button></div>`:""}
@@ -235,19 +237,24 @@ function tsForm(kind,a,el,pre){tsDtNap();
   if(typeof mhLoad==="function"&&!MH.sup)mhLoad().then(()=>{const dl=g("tsf-nccl");if(dl)dl.innerHTML=tsNccTen().map(n=>`<option value="${esc(n)}">`).join("")}).catch(()=>{});
   g("tsf-ok").onclick=()=>{
     const poM=g("tsf-po")?g("tsf-po").value:(x.po||""),v={...(x.rcl&&poM===(x.po||"")?{rcl:x.rcl}:{rcl:""}),po:poM,...(phi.length?{phi,gk0:x.gk0??(+(x.gk??x.ng)||+g("tsf-g").value||0)}:{}),ma:g("tsf-ma").value.trim(),ten:g("tsf-ten").value.trim(),loai:g("tsf-loai").value,d:g("tsf-d").value,s:g("tsf-s").value||g("tsf-d").value,gk:+g("tsf-g").value||0,n:Math.round(+g("tsf-n").value||0),
-      kkh:!!(g("tsf-kkh")&&g("tsf-kkh").checked),bp:tsBpRead(root),nkc:g("tsf-pc").value||"",ncc:g("tsf-ncc").value.trim(),ct:g("tsf-ct").value.trim(),gc:g("tsf-gc").value.trim()};
+      kkh:!!(g("tsf-kkh")&&g("tsf-kkh").checked),bp:tsBpRead(root),nkc:g("tsf-pc").value||"",ncc:g("tsf-ncc").value.trim(),ct:g("tsf-ct").value.trim(),gc:g("tsf-gc").value.trim(),...(x.ddi?{ddi:x.ddi,ddm:x.ddm}:{})};
     if(poM!==(x.po||"")&&x.phi&&x.phi.length){v.phi=[];v.gk0=undefined}
     if(!v.ma&&v.ten)v.ma=tsMaTuDong(v.ten,kind,x.id);
     const loi=!v.ma||!v.ten?"Cần tên":!(v.gk>0)?"Cần giá trị":!v.s?"Cần ngày bắt đầu tính":!v.kkh&&!(v.n>=1)?"Cần số tháng":!tsBpOk(v.bp)?"Bộ phận chịu chi phí phải cộng đủ 100%":tsAll().some(z=>z.kind===kind&&z.ma===v.ma&&z.id!==x.id)?"Mã "+v.ma+" đã có ở sổ "+tsTen(kind)+": đổi mã khác hoặc xóa trống ô Mã để web tự đặt":"";
     if(loi){toast(loi);return}
     tsNccLuu(v.ncc);
     if(x.dk&&g("tsf-lk")){const lk=+g("tsf-lk").value||0,con=Math.round(+g("tsf-con").value||0);v.dk={...x.dk,lk,con,lich:!!x.dk.lich&&lk===+x.dk.lk&&con===+x.dk.con}}
-    if(moi&&!tsFinOk()){DB.mutate(ME.name,"ghi tăng "+tsTen(kind)+" "+v.ma+" chờ duyệt",dt=>{(dt.tsCho=dt.tsCho||[]).push({...v,id:uid("tsc"),kind,ng:v.gk,by:ME.name,at:Date.now(),st:"Chờ duyệt"})});
+    /* Thiết bị – đồ dùng (chị Hoa 02/12): phiếu chi có món thì gắn món đã vào; ghi tay thì tạo món theo số lượng, nơi để. */
+    const pcv=moi&&v.nkc&&((scFin().nkc)||[]).find(z=>z.id===v.nkc);
+    if(moi&&!v.ddi&&pcv&&pcv.dd&&TSV.dd){const mv=TSV.dd.vao.find(z=>z.ref===v.nkc&&(tsDdItem(z.item_id)||{}).kt===kind&&!tsAll().concat(tsCho()).some(a=>a.ddm===z.id));if(mv){v.ddi=mv.item_id;v.ddm=mv.id}}
+    const dds=moi&&!v.ddi&&!(pcv&&pcv.dd)&&g("tsf-sl")&&!/^Chi phí trả trước/.test(v.loai)?+g("tsf-sl").value||0:0,ddn=g("tsf-noi")?g("tsf-noi").value:"vp",nid=x.id||uid("ts");
+    if(moi&&!tsFinOk()){DB.mutate(ME.name,"ghi tăng "+tsTen(kind)+" "+v.ma+" chờ duyệt",dt=>{(dt.tsCho=dt.tsCho||[]).push({...v,id:uid("tsc"),kind,ng:v.gk,by:ME.name,at:Date.now(),st:"Chờ duyệt",...(dds?{ddsl:dds,ddnoi:ddn}:{})})});
       xong();toast("Đã gửi ghi tăng "+v.ma+", chờ kế toán duyệt");renderMain();return}
     tsMut((moi?"ghi tăng ":"sửa ")+tsTen(kind)+" "+v.ma,(T,dt)=>{
-      let r=T.a.find(z=>z.id===x.id);if(!r){r={id:uid("ts"),kind,by:ME.name,at:Date.now()};T.a.push(r)}
+      let r=T.a.find(z=>z.id===x.id);if(!r){r={id:nid,kind,by:ME.name,at:Date.now()};T.a.push(r)}
       Object.assign(r,v,{ng:v.gk,sua:Date.now()});
     });
+    if(dds>0)tsDdTao(nid,kind,v,dds,ddn);
     /* Chỉ gắn phiếu ở phía tài sản; nhóm của phiếu chi do Sổ chi phí giữ. Phiếu chưa ở nhóm Mua tài sản thì nhắc đổi ở Sổ chi phí. */
     const pc=v.nkc&&((scFin().nkc)||[]).find(z=>z.id===v.nkc);
     xong();toast(pc&&pc.g!==TS_NHOM.MUA?"Đã lưu. Phiếu "+(pc.ct||"")+" đang ở nhóm "+pc.g+": đổi sang nhóm Mua tài sản ở Sổ chi phí để không tính vào chi phí tháng":moi?"Đã ghi tăng":"Đã lưu");renderMain()};
@@ -495,3 +502,38 @@ function tsMaTuDong(ten,kind,bo){const g=tsBoDau(ten).toUpperCase().replace(/[^A
 Object.assign(PAGES,{ts_so:m=>pTsSo(m,"TS"),ts_cc:m=>pTsSo(m,"CC"),ts_kh:pTsKh});
 {const xem=u=>!!u&&(u.role==="admin"||can(u,"chiphi.xem")||mhPerm("order.accounting.confirm"));
  MODULES.push({k:"ts_mod",ic:"fin",n:"Tài sản & CCDC",adm:true,hide:true,groups:()=>[["",[MI("ts_so","Tài sản cố định",xem),MI("ts_cc","Công cụ dụng cụ",xem),MI("ts_kh","Khấu hao & phân bổ tháng",xem)]]]})}
+
+/* ---------- Nối với Thiết bị – đồ dùng (HCNS), chị Hoa duyệt demo 02/12/2026 ----------
+   Một món một bản ghi: sổ này giữ giá trị, phân bổ; Thiết bị – đồ dùng (dodung.js) giữ số lượng, nơi để, người giữ. Dòng sổ trỏ món qua ddi (id món), ddm (lần vào).
+   Máy chủ /api/hub/dodung/kt trả các món có ở sổ (tồn, ai giữ), các lần mua / khai báo (chờ ghi tăng nếu chưa dòng nào trỏ tới), các lần HCNS báo hỏng / mất.
+   Mở trang thì gửi lại các phiếu chi có món đã vào sổ (máy chủ bỏ qua phiếu đã nhận), phòng lần trước mạng lỗi. */
+TSV.dd=null;TSV.ddAt=0;TSV.pcGui={};
+function tsDdLoad(){if(!tsCanXem()||typeof ddApi!=="function"||TSV.ddBusy||Date.now()-TSV.ddAt<60000)return;
+  TSV.ddBusy=1;TSV.ddAt=Date.now();
+  const gui=tsCanGhi()&&typeof ddNhapPhieu==="function"?((scFin().nkc)||[]).filter(r=>r.dd&&r.dd.length&&String(r.d||"")>="2026-12-01"&&!TSV.pcGui[r.id]):[];
+  gui.forEach(r=>{TSV.pcGui[r.id]=1});
+  Promise.all(gui.map(r=>ddNhapPhieu(r))).then(()=>ddApi("/kt")).then(d=>{TSV.dd=d;TSV.ddAt=Date.now();TSV.ddBusy=0;if(/^ts_/.test(PAGE))renderMain()}).catch(()=>{TSV.ddBusy=0})}
+const tsDdItem=id=>TSV.dd&&(TSV.dd.items||[]).find(i=>i.id===id);
+const tsDdO=a=>{const i=a.ddi&&tsDdItem(a.ddi);if(!i)return "";const t=[];if(+i.ton.vp)t.push("Văn phòng "+tsN(i.ton.vp));if(+i.ton.nm)t.push("Nhà máy "+tsN(i.ton.nm));(i.giu||[]).forEach(g=>t.push(esc(g.ai)+" giữ "+tsN(g.sl)));return t.join(" · ")||"không còn"};
+/* Tạo món ở Thiết bị – đồ dùng cho dòng sổ ghi tay (mua nợ, tài sản có sẵn…) rồi gắn ddi / ddm. Gọi lại cùng dòng không tạo hai lần. */
+function tsDdTao(id,kind,a,sl,noi){if(typeof ddPost!=="function")return;
+  ddPost("/tu-taisan",{ref:id,kt:kind,ten:a.ten,sl,noi:noi||"vp",gia:Math.round((+a.gk||0)/sl),ngay:a.d}).then(r=>{
+    tsMut("gắn "+a.ten+" với Thiết bị – đồ dùng",T=>{const z=T.a.find(q=>q.id===id);if(z){z.ddi=r.item_id;z.ddm=r.move_id}});TSV.ddAt=0;if(/^ts_/.test(PAGE))renderMain()})
+  .catch(e=>toast("Chưa đưa được "+a.ten+" sang Thiết bị – đồ dùng: "+e.message))}
+function tsDdCho(kind){if(!TSV.dd)return [];const da=tsAll().concat(tsCho());
+  return (TSV.dd.vao||[]).filter(m=>{const i=tsDdItem(m.item_id);return i&&i.kt===kind&&!/^(PMR|TS):/.test(m.ref||"")&&!da.some(a=>a.ddm===m.id)}).map(m=>({m,i:tsDdItem(m.item_id)}))}
+function tsDdChoCard(kind){if(!tsCanGhiTang())return "";const L=tsDdCho(kind);if(!L.length)return "";
+  return `<section class="card flush" style="border-color:#c9ccf5"><div class="card-h pad"><h2>Mua qua phiếu chi, chưa ghi tăng (${L.length})</h2></div><div class="tbl"><table><thead><tr><th>Ngày</th><th>Phiếu chi</th><th>Tên</th><th class="n">Số lượng</th><th>Để ở</th><th class="n">Giá trị</th><th></th></tr></thead><tbody>
+  ${L.map(({m,i})=>`<tr><td>${tsDmy(m.ngay)}</td><td>${esc(String(m.note||"").replace(/^Phiếu chi /,""))}</td><td><b>${esc(i.ten)}</b></td><td class="n">${tsN(m.qty)} ${esc(i.dvt||"")}</td><td>${m.noi==="nm"?"Nhà máy":"Văn phòng"}</td><td class="n">${tsN(m.qty*(+m.gia||+i.gia||0))}</td><td><button class="btn sm pri" data-tsdd="${m.id}">Ghi tăng</button></td></tr>`).join("")}</tbody></table></div>
+  <p class="hint pad" style="margin:0">Món đã vào Thiết bị – đồ dùng của HCNS. Ghi tăng để tính ${kind==="TS"?"khấu hao":"phân bổ"}: đồ để ở Nhà máy web chọn sẵn bộ phận chịu là sản xuất (vào giá thành), Văn phòng là 6422.</p></section><div style="height:12px"></div>`}
+function tsDdHongCard(kind){if(!TSV.dd||!tsCanGhi())return "";const hx=tsFin().hx||[];
+  const L=(TSV.dd.hong||[]).map(h=>({h,a:tsDs(kind).find(a=>a.ddi===h.item_id&&!a.gg)})).filter(z=>z.a&&!hx.includes(z.h.id));if(!L.length)return "";
+  return `<section class="card flush" style="border-color:#f3b4b4"><div class="card-h pad"><h2>HCNS báo hỏng / mất (${L.length})</h2></div><div class="tbl"><table><thead><tr><th>Ngày</th><th>Mã</th><th>Tên</th><th class="n">Số lượng</th><th>Ở</th><th>Người báo</th><th>Ghi chú</th><th></th></tr></thead><tbody>
+  ${L.map(({h,a})=>`<tr><td>${tsDmy(h.ngay)}</td><td class="mono">${esc(a.ma)}</td><td><b>${esc(a.ten)}</b></td><td class="n">${tsN(Math.abs(+h.qty||0))}</td><td>${h.noi==="nm"?"Nhà máy":"Văn phòng"}</td><td>${esc(h.by_name||"")}</td><td>${esc(h.note||"")}</td><td style="white-space:nowrap"><button class="btn sm pri" data-tsgg="${esc(a.id)}">Ghi giảm</button> <button class="btn sm" data-tshx="${h.id}">Đã xem</button></td></tr>`).join("")}</tbody></table></div>
+  <p class="hint pad" style="margin:0">Hỏng cả món thì ghi giảm; hỏng một phần trong nhiều cái thì sửa giá trị ở dòng sổ rồi bấm Đã xem.</p></section><div style="height:12px"></div>`}
+function tsDdWire(m,kind,pg){
+  m.querySelectorAll("[data-tsdd]").forEach(b=>b.onclick=()=>{const z=tsDdCho(kind).find(q=>String(q.m.id)===b.dataset.tsdd);if(!z)return;const v=z.m,i=z.i;
+    const nkc=((scFin().nkc)||[]).some(r=>r.id===v.ref)?v.ref:"";
+    tsForm(kind,null,null,{ten:i.ten,gk:Math.round((+v.qty||0)*(+v.gia||+i.gia||0)),d:v.ngay,nkc,gc:(v.note||"")+(+v.qty!==1?" · số lượng "+tsN(v.qty)+" "+(i.dvt||""):""),ddi:i.id,ddm:v.id,bp:[{o:v.noi==="nm"?"sx2":"ql",p:100}]})});
+  m.querySelectorAll("[data-tsgg]").forEach(b=>b.onclick=()=>{TSV.gg[kind]=Object.assign(TSV.gg[kind]||{d:tsHom(),thu:0},{id:b.dataset.tsgg,ly:"Hỏng, không dùng được"});TSV.tab[pg]="gg";tsNhoTab();renderMain()});
+  m.querySelectorAll("[data-tshx]").forEach(b=>b.onclick=()=>{tsMut("đã xem báo hỏng",T=>{(T.hx=T.hx||[]).push(+b.dataset.tshx)});renderMain()})}
