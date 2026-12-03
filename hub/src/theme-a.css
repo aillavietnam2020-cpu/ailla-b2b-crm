@@ -1,0 +1,61 @@
+/* =====================================================================
+   GIAO DIỆN KIỂU A "SÁNG MỀM" — CEO chọn 03/12/2026, THỬ TRƯỚC Ở TRANG QUẢN TRỊ (html.hostadm).
+   Nền xám rất nhạt, menu trắng, thẻ trắng không viền nổi bóng nhẹ, nút bo tròn, điểm nhấn hồng Ailla, không dùng màu đen.
+   Web vận hành chưa đổi. Chị duyệt thì bỏ tiền tố html.hostadm để áp cho cả web.
+   Xóa file này (và dòng đọc nó trong hub/build.mjs) là trang quản trị về lại giao diện tím.
+   ===================================================================== */
+html.hostadm{--canvas:#f3f4f7;--line:#eceef2;--shadow:0 1px 2px rgba(20,20,40,.04),0 8px 24px rgba(20,20,40,.05);--r:18px;
+  --nv-active:#e7357b;--nv-hover:#d82a6e;--pink:#e7357b;--pink-soft:#fff0f6}
+html.hostadm body{background:#f3f4f7}
+
+/* ---------- menu trái: trắng, mục đang chọn hồng nhạt ---------- */
+html.hostadm .side{background:#fff;border-right:1px solid #eceef2;box-shadow:none}
+html.hostadm .top,html.hostadm .mi{color:#4a4f5c;transition:background .15s,color .15s}
+html.hostadm .nz,html.hostadm .mg,html.hostadm .subnav .sg{color:#9298a6}
+html.hostadm .appname{color:#22262f}html.hostadm .appname span{color:#8a90a0}
+html.hostadm .top:hover,html.hostadm .mi:hover{background:#f5f6f8}
+html.hostadm .top.on,html.hostadm .mi.on{background:#fff0f6;color:#c21d63;font-weight:600;box-shadow:none;border-left-color:transparent}
+html.hostadm .top.on .ic{color:#c21d63}
+html.hostadm .top.on.open{background:#f7f8fa;color:#22262f;box-shadow:none}
+html.hostadm .top.on.open .ic{color:#e7357b}
+html.hostadm .subnav{border-left-color:#f3d3e1}
+html.hostadm .me{border-top-color:#eceef2}html.hostadm .me b{color:#22262f}
+
+/* ---------- nút: bo tròn, nổi lên khi rê chuột, lún khi bấm ---------- */
+html.hostadm .btn{border-radius:99px;transition:transform .12s,box-shadow .2s,background .2s,border-color .2s,color .2s}
+html.hostadm .btn:hover{transform:translateY(-1px);border-color:#f3a6c5;color:#c21d63}
+html.hostadm .btn:active{transform:translateY(0) scale(.97)}
+html.hostadm .btn.pri{background:#e7357b;border-color:#e7357b;color:#fff;box-shadow:0 4px 12px rgba(231,53,123,.22)}
+html.hostadm .btn.pri:hover{background:#d82a6e;border-color:#d82a6e;color:#fff;box-shadow:0 8px 18px rgba(231,53,123,.3)}
+html.hostadm .btn:disabled{transform:none}
+@media (prefers-reduced-motion:reduce){html.hostadm .btn{transition:none}html.hostadm .btn:hover,html.hostadm .btn:active{transform:none}}
+
+/* ---------- khối: trắng, không viền, bo tròn, bóng nhẹ ---------- */
+html.hostadm .card{border:0;border-radius:20px;box-shadow:var(--shadow)}
+html.hostadm .grid.kpis .kpi,html.hostadm .xkstrip,html.hostadm .dpstrip,html.hostadm .kstrip{border:0;border-radius:18px;box-shadow:var(--shadow)}
+html.hostadm .card .card{box-shadow:none;border:1px solid #f0f1f4}
+html.hostadm .topbar{background:rgba(255,255,255,.9);border-bottom:1px solid #eceef2}
+html.hostadm main a:not(.btn){color:#d02a6c}
+
+/* ---------- ô nhập ---------- */
+html.hostadm input,html.hostadm select,html.hostadm textarea{border-radius:12px;border-color:#e3e5ea;background:#fafafb}
+html.hostadm input:focus,html.hostadm select:focus,html.hostadm textarea:focus{outline:none;border-color:#f08ab2;box-shadow:0 0 0 4px rgba(231,53,123,.12);background:#fff}
+
+/* ---------- tab, chip, số đếm: tím → hồng ---------- */
+html.hostadm .tabs button:hover,html.hostadm .tbslot .sxtabs button:hover,html.hostadm .kgtabs button:hover{color:#c21d63}
+html.hostadm .tabs button.on,html.hostadm .tbslot .sxtabs button.on,html.hostadm .kgtabs button.on,html.hostadm nav.settabs.uline button.on,html.hostadm .sxtabs button.on{color:#c21d63;border-bottom-color:#e7357b}
+html.hostadm .tabs button span,html.hostadm .tabs .cnt,html.hostadm .tbslot .sxtabs .cnt,html.hostadm .kgtabs i{background:#fff0f6;color:#c21d63}
+html.hostadm .settabs button.on{background:#e7357b;border-color:#e7357b;color:#fff}
+html.hostadm .kgsub button:hover{background:#fdf2f7}
+html.hostadm .kgsub button.on,html.hostadm .kg2 button.chip.on{background:#fff0f6;border-color:#f6c3d8;color:#c21d63}
+html.hostadm .cvchip.on,html.hostadm .tkplus,html.hostadm .klb,html.hostadm .cwpg .bar i.on{background:#e7357b}
+html.hostadm .tkno,html.hostadm .tkchip,html.hostadm .cwmulti,html.hostadm .klf,html.hostadm .klchip{background:#fff0f6;color:#c21d63}
+html.hostadm .topbar .aibtn{border-color:#f6c3d8;background:#fff0f6;color:#c21d63}
+html.hostadm .topbar .aibtn:hover{background:#ffe3ef}
+
+/* ---------- bảng ---------- */
+html.hostadm .tbl{border-color:#eceef2;border-radius:14px}
+html.hostadm .tbl th{background:#fafafb}
+html.hostadm .tbl tbody tr:hover td{background:#fdf6f9}
+html.hostadm .spf-tbl td input:focus{outline-color:#e7357b}
+html.hostadm .drawer .in>#dx:focus-visible{outline-color:#e7357b}

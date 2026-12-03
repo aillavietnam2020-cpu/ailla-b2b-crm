@@ -52,6 +52,7 @@ ${xlsx}
 ${read('style.css')}
 ${read('theme-navy.css')}
 ${read('theme-sang.css')}
+${read('theme-a.css')}
 ${read('mobile.css')}
 </style></head><body>
 <div id="app"><div class="loginwrap"><div class="login"><p>Đang tải…</p></div></div></div>
