@@ -53,14 +53,14 @@
       cfg:[["Quy tắc",[["qt_kt","Quy tắc kế toán"],["nguong","Ngưỡng cảnh báo & chỉ số"]]], /* chị Hoa 07/11: luật kế toán đặt một chỗ (quytacketoan.js) */
         ["Tài khoản",[["nhansu","Tài khoản & phân quyền"],["phongban","Phòng ban"]]],
         ["Danh mục",[["sanpham","Sản phẩm"],/* chị Hoa 03/12: bỏ Kênh bán & phí (bảng % phí không còn dùng để tính P&L; P&L lấy phí thật từ báo cáo sàn) */["chiphidm","Danh mục chi phí"],["cr_rcv","Tài khoản nhận tiền"]]],
-        ["Chính sách bán hàng",[["cr_gia","Bảng giá"],["cr_dc","Giá điều chỉnh / khuyến mại"],["cr_thuong","Thưởng & xếp hạng NPP"],["cr_giagc","Bảng giá Kênh OEM"]]],
-        ["Dữ liệu & sao lưu",[["nhaplieu","Nhập dữ liệu MKT"],["cr_import","Nhập dữ liệu CRM"],["caidat","Sao lưu dữ liệu"],["cr_audit","Nhật ký"]]],
+        /* chị Hoa 03/12: Chính sách bán hàng (bảng giá, giá điều chỉnh, thưởng NPP, giá OEM) chuyển sang web vận hành › Kinh doanh */
+        ["Dữ liệu & sao lưu",[/* chị Hoa 03/12: bỏ Nhập dữ liệu MKT (đã có ở vận hành › Digital › Nhập báo cáo Ads) và Nhập dữ liệu CRM */["caidat","Sao lưu dữ liệu"],["cr_audit","Nhật ký"]]],
         /* Bot phòng ban là cấu hình (ai duyệt đề xuất, bot làm được gì): chị Hoa 28/10 chuyển từ vận hành về đây. */
         ["Agent & bot AI",[["bots","Bot AI phòng ban"],["agents","Quyền agent"]]]],
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */
       agt:[["",["agentchat","hoithoaiagent","huanluyenagent",["ai","Trợ lý AI"]]]]};
     /* Chuyển hẳn sang web vận hành (đã có ở đó): sản xuất, kho, quy chuẩn, agent điều hành, bot. */
-    const DROP=["kenhban","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
+    const DROP=["kenhban","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
     const Q=SRC.filter(m=>m.adm).map(m=>m.k);
     USED=Object.values(S).flatMap(ids);
     NEW=[mod("q_tq","home","Điều hành CEO","",S.tq,[],DROP),
@@ -81,9 +81,9 @@
       /* Chị Hoa 16/11: Cấu hình › Sản phẩm và combo gộp một chỗ cho Ads, TikTok, CSKH, Kênh phân phối, Khuyến mại (spcfg.js) */
       vcfg:[["",["sp_cfg","sp_cb","sp_gia","sp_km"]]],
       kd:[["Kênh bán lẻ",[["bc_tiktok","TikTok Shop"],"bc_shopee","bc_fb","fb_sale","fb_cskh"]],
-        ["Kênh phân phối",[["cr_rp","Dashboard kênh phân phối"],"cr_kh","cr_dn","cr_cn","cr_ret",["cr_gia","Bảng giá"],
+        ["Kênh phân phối",[["cr_rp","Dashboard kênh phân phối"],"cr_kh","cr_dn","cr_cn","cr_ret",["cr_gia","Bảng giá"],["cr_dc","Giá điều chỉnh / khuyến mại"],["cr_thuong","Thưởng & xếp hạng NPP"],
           "cr_s_hn","cr_s_kh","cr_s_dn",["cr_s_gia","Bảng giá"],"cr_s_cn","cr_s_ret","cr_s_kq"]],
-        ["Kênh OEM",[["gc_tq","Tổng quan Kênh OEM"],["gc_kh","Khách hàng OEM"],["gc_don","Đơn OEM"],["gc_sx","Sản xuất OEM"],["gc_cn","Công nợ OEM"]]]],
+        ["Kênh OEM",[["gc_tq","Tổng quan Kênh OEM"],["gc_kh","Khách hàng OEM"],["gc_don","Đơn OEM"],["gc_sx","Sản xuất OEM"],["gc_cn","Công nợ OEM"],["cr_giagc","Bảng giá Kênh OEM"]]]], /* chị Hoa 03/12: giá OEM, giá điều chỉnh, thưởng NPP chuyển từ quản trị sang */
       /* Chị Hoa duyệt 04/11 (phương án C): chia theo đường đi của hàng, mỗi việc một chỗ, không còn hàng tab trong trang.
          Mua hàng → Kho nguyên vật liệu → Sản xuất → Kho thành phẩm; Kiểm kê & đối chiếu soát cả hai kho. Lô, thùng, vị trí (sx_kho) mở từ Tồn kho thành phẩm. */
       sx:[["",["sx_tq"]],
@@ -100,7 +100,7 @@
        kế toán xác nhận, xem ở quản trị › Thu chi. Web quản trị chỉ mở cho CEO và tài khoản có quyền kế toán (serve.ts). */
     /* Chị Hoa 29/10: bỏ Kho bill giao dịch, Phiếu chi vận chuyển, Nhập dữ liệu CRM khỏi menu vận hành (bill gửi ngay trong đơn,
        phiếu chi ghi ở quản trị › Sổ chi phí, nhập CRM chỉ làm một lần). */
-    const DROP=["quytac","quychuan","bc_tong","cr_thuong","mh_no","mh_gianvl","bots","kho_qd","cr_bill","cr_s_bill","cr_vc","cr_s_vc","cr_im","cr_import","sx_kho","kho_ks"];
+    const DROP=["quytac","quychuan","bc_tong","mh_no","mh_gianvl","bots","kho_qd","cr_bill","cr_s_bill","cr_vc","cr_s_vc","cr_im","cr_import","sx_kho","kho_ks"];
     USED=Object.values(S).flatMap(ids);
     const mkt=keep("mkt"),hr=keep("hr"),dt=keep("dt"),aiq=keep("aiq"),me=keep("me");
     if(mkt)mkt.zone="";if(hr)hr.zone="";
