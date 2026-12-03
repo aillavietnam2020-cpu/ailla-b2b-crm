@@ -48,7 +48,7 @@ pHrNap=function(m){
     if(S["01_NhanSu"]){const {out,n}=importHR(S);DB.mutate(ME.name,"nạp file HR MASTER",dt=>{Object.assign(dt.hr,out,{loaded:true,file:f.name,at:new Date().toLocaleString("vi-VN"),thangLuong:out.thangLuong||dt.hr.thangLuong})});toast(`Đã nạp ${n} nhân sự (bản file cũ)`);renderMain();return}
     toast("File không có tab NhanSu")});
 };
-PAGES.hr_nap=pHrNap;
+PAGES.hr_nap=pHrNap;if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("hr_nap"); // 03/12: ẩn khỏi menu
 /* Hồ sơ: thêm mục "Chấm công" — giờ vào/ra từng ngày từ máy chấm công, theo kỳ. */
 let NVCC="";
 {const _h=nvHoSo;nvHoSo=function(ma,ed){let s=_h(ma,ed);s=s.replace(`<button data-nvt="ls"`,`<button data-nvt="cc" class="${NVF.tab==="cc"?"on":""}">Chấm công</button><button data-nvt="ls"`);if(NVF.tab!=="cc")return s;
@@ -61,7 +61,7 @@ let NVCC="";
 {const _p=pHrNV;pHrNV=function(m){_p(m);if(!hrOk())return;const h=HRD(),w=m.querySelector(".nv-strip");if(!w)return;
   /* Việc chờ xử lý (bấm để mở trang): thêm vào cuối dải "Cần bổ sung hồ sơ". Sắp hết thử việc đã có thẻ riêng. */
   const cho=(typeof NP!=="undefined"&&NP.cho&&NP.cho.hcns)||0,kc=(h.kpi||[]).filter(k=>k.st==="cho").length,loi=(h.ccLoi||[]).length;
-  const add=[["amb",cho,"đơn nghỉ phép, tăng ca chờ HCNS","np_ql"],["amb",kc,"phiếu KPI chờ duyệt","hr_kpi"],["amb",loi,"dòng chấm công chưa gắn mã NV","hr_nap"]].filter(a=>a[1]);
+  const add=[["amb",cho,"đơn nghỉ phép, tăng ca chờ HCNS","np_ql"],["amb",kc,"phiếu đánh giá chờ duyệt","hr_kpi"],["amb",loi,"dòng chấm công chưa gắn mã NV","hr_nap"]].filter(a=>a[1]);
   if(add.length){const ok=w.querySelector(".nv-ok");if(ok)ok.remove();w.insertAdjacentHTML("beforeend",add.map(a=>`<button type="button" class="nv-chip" data-go="${a[3]}"><i class="dot d-${a[0]}"></i><b>${a[1]}</b> ${a[2]}</button>`).join(""));
     w.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{PAGE=b.dataset.go;renderMain()})}
   const t=m.querySelector(".ph h1");if(t)t.textContent="Tổng quan nhân sự"}}
