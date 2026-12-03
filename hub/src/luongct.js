@@ -46,7 +46,7 @@ function lcSoLieu(ma,thang){
   const phep=cc?(+cc.phep||0)+(+cc.le||0):0,cong=!cc?cs.cong:cc.le!=null?Math.max(0,(+cc.cong||0)-phep):+cc.cong||0;
   const x=typeof ccLuong==="function"?ccLuong(ma,thang):{bua:null,ot:0,otCN:0},tay=!!(cc&&(cc.ot||cc.otCN)),ot=(tay?+cc.ot:x.ot)||0,otCN=(tay?+cc.otCN:x.otCN)||0;
   const n=lcSo(thang,ma),v=Object.assign({},n,{chuan:cs.cong,cong,phep,bua:x.bua!=null?x.bua:Math.floor(cong),nghi:cc?+cc.kl||0:0,muon:cc?+cc.muon||0:0,
-    tca:ot+(cs.ot?otCN*cs.otCN/cs.ot:otCN),thang:+thang.slice(5),thnam:LC_thangLam(st.ngayVao,thang),dg:n.dg!=null?n.dg:1,video:n.video!=null?n.video:lcVideoWin(ma,thang),
+    tca:ot+(cs.ot?otCN*cs.otCN/cs.ot:otCN),thang:+thang.slice(5),thnam:LC_thangLam(st.ngayVao,thang),dg:n.dg!=null?n.dg:1,video:n.video!=null?n.video:0,
     dtct:lcSo(thang,"_cty").dtct||0,tet:lcThuongDuyet(ma,thang,"le"),nong:lcThuongDuyet(ma,thang,"nong")});
   return {v,cc,cong:cong+phep,tamTinh:!cc,ot,otCN}}
 
@@ -263,7 +263,6 @@ document.addEventListener("click",e=>{
     else if(d.lcgyx){c.GOIY[LCU.gbs].splice(+d.lcgyx,1);xong()}}});
 document.addEventListener("change",async e=>{
   const t=e.target,d=t.dataset||{};if(!ME||!lcSan())return;const so=()=>Math.max(0,+t.value||0);
-  if(d.lcso){const [thang,ma,k]=d.lcso.split("|");lcViec(()=>lcGoi("/so",{thang,ma,k,v:t.value===""?null:so()}),"Đã lưu");return}
   if(d.lcle){const [ngay,id]=d.lcle.split("|"),s=LCL.s,x=s.ngayLe.find(v=>v.ngay===ngay),tat=s.lich.map(l=>l.id);let chon=x.lich&&x.lich.length?x.lich.slice():tat.slice();chon=t.checked?[...new Set(chon.concat(id))]:chon.filter(i=>i!==id);
     if(!chon.length){toast("Phải còn ít nhất một nhóm được nghỉ. Muốn bỏ hẳn ngày này thì xóa ở Cài đặt chấm công.");t.checked=true;return}
     x.lich=chon.length===tat.length?undefined:chon;const {people,deps,...body}=s;
@@ -286,22 +285,16 @@ document.addEventListener("change",async e=>{
   setTimeout(renderMain,0)});
 
 /* ---------- Bảng lương: tải cài đặt trước khi tính, ô nhập số tháng ---------- */
-function lcSoCard(thang){
-  const khoa=!!(HRD().payroll||{})[thang],dong=[];let canCty=false;
-  D().staff.filter(x=>x.tt!=="Đã nghỉ").forEach(x=>{const ap=lcAp(x.ma,thang);if(!ap)return;const v=LC_vt(ap.cfg,ap.g.vt),can=lcCanVT(ap.cfg,v);if(can.includes("dtct"))canCty=true;
-    const tay=can.filter(m=>LC_NHAP.includes(m)||m.startsWith("okr_")||(ap.cfg.CS||[]).some(c=>c.ma===m));if(tay.length)dong.push({x,ap,tay})});
-  if(!dong.length&&!canCty)return "";const o=(ma,k,goi)=>khoa?nf(lcSo(thang,ma)[k]||0):`<input type="number" step="any" min="0" class="num" data-lcso="${thang}|${ma}|${k}" value="${lcSo(thang,ma)[k]??""}" placeholder="${goi}">`;
-  return `<section class="card"><div class="card-h"><h2>Số để tính thưởng KPI, OKR · ${lcTh(thang)}</h2><span class="hint">nhập xong ô nào lưu ô đó, bảng lương tự tính lại</span></div>${canCty?`<label class="field" style="max-width:320px">Doanh thu công ty tháng (đ)${o("_cty","dtct","0")}</label>`:""}${dong.length?tbl(["Người","Công thức","Số cần nhập"],dong.map(r=>`<tr><td><b>${esc(r.x.ten)}</b></td><td>${esc(r.ap.g.vt)}</td><td><div class="lc-muc">${r.tay.map(m=>`<label>${o(r.x.ma,m,m==="video"?String(lcVideoWin(r.x.ma,thang)):m==="dg"?"1":"0")}<small>${esc(lcNhanO(r.ap.cfg,m))}</small></label>`).join("")}</div></td></tr>`)):""}</section>`}
 {const _bl=PAGES.hr_bl;PAGES.hr_bl=m=>{
   if(!LC.d&&!LC.err){m.innerHTML=H("Bảng lương")+`<section class="card"><p class="empty">Đang tải cài đặt lương…</p></section>`;lcLoad().then(()=>{if(PAGE==="hr_bl")renderMain()});return}
   _bl(m);if(!HRD().loaded)return;const chot=$("#bl-chot");
   if(!lcSan()){if(LC.err){if(chot){chot.disabled=true;chot.title="Chưa tải được cài đặt lương"}m.insertAdjacentHTML("beforeend",`<p class="note warn">Chưa tải được cài đặt lương (${esc(LC.err)}), tạm khóa nút chốt kỳ lương. Tải lại trang.</p>`);if(Date.now()-LC.at>15000)lcLoad(true).then(()=>{if(PAGE==="hr_bl"&&lcSan())renderMain()})}return}
   if(Date.now()-LC.at>60000)lcLoad(true).then(()=>{if(PAGE==="hr_bl"&&!svTyping())renderMain()});
-  if(chot){const f=chot.onclick;chot.onclick=async()=>{await lcLoad(true);if(LC.err){toast("Chưa tải được cài đặt lương, chưa chốt: "+LC.err);return}if(typeof ccLuongLoad==="function")await ccLuongLoad(HRM);await f()}}
+  if(chot){const f=chot.onclick;chot.onclick=async()=>{await lcLoad(true);if(LC.err){toast("Chưa tải được cài đặt lương, chưa chốt: "+LC.err);return}if(typeof ccLuongLoad==="function")await ccLuongLoad(HRM);if(lcKpiCan(HRM).length&&!lcKpiChot(HRM)&&!confirm("Số KPI tháng chưa chốt, thưởng KPI chưa vào lương. Vẫn chốt kỳ lương?"))return;await f()}}
   const cho=LC.d.thuong.filter(p=>p.thang===HRM).reduce((a,p)=>a+p.dong.filter(d=>d.st==="cho").length,0),loi=D().staff.filter(x=>{const g=lcGan(x.ma,HRM);return x.tt!=="Đã nghỉ"&&g&&g.vt&&!lcAp(x.ma,HRM)});
   const bang=m.querySelector(".card.flush");if(!bang)return;
   bang.insertAdjacentHTML("beforebegin",(cho?`<p class="note warn">${cho} dòng thưởng của kỳ này còn chờ duyệt, chưa vào lương.</p>`:"")+(loi.length&&!(HRD().payroll||{})[HRM]?`<p class="note warn">Đã xếp bậc nhưng chưa có công thức được duyệt cho kỳ này nên đang tính như cũ: ${loi.map(x=>esc(x.ten)).join(", ")}.</p>`:""));
-  bang.insertAdjacentHTML("afterend",lcSoCard(HRM))}}
+  bang.insertAdjacentHTML("beforebegin",lcKpiNote(HRM))}}
 
 /* ---------- Trang Nhân viên: cột bậc, hộp bậc trong hồ sơ ---------- */
 ["bac","nghe"].forEach(k=>{const i=LDK.findIndex(f=>f[0]===k);if(i>=0)LDK.splice(i,1)});

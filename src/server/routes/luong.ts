@@ -15,6 +15,8 @@ import { loadMain } from './qtpb';
 /**
  * CÀI ĐẶT LƯƠNG (CEO duyệt demo 03/12). Dữ liệu ở ngăn riêng hub_state 'luong', chỉ đi qua đường này:
  *  - CEO / kế toán / HCNS (canHr) xem và lập phiếu. Đổi công thức, thang lương, bậc và deal riêng: CHỈ CEO duyệt.
+ *  - Số KPI tháng: trưởng phòng gửi số phòng mình (ghi theo báo cáo nào) hoặc HCNS nhập / web kéo; HCNS xác nhận rồi chốt;
+ *    chỉ số đã chốt mới vào lương. Không qua bước kế toán (CEO 03/12).
  *  - Phiếu thưởng (lễ Tết, thưởng nóng là hai loại riêng): trưởng phòng của người được thưởng duyệt từng dòng,
  *    phòng chưa có trưởng phòng (hoặc người được thưởng chính là trưởng phòng) thì CEO duyệt. Trưởng phòng chỉ thấy dòng của mình.
  */
@@ -76,6 +78,8 @@ type Gan = GanDong & { tu: string; at: string; duyetName: string };
 type GanPx = Ai & { id: string; tu: string; dong: (GanDong & { st: 'cho' | 'ok' | 'khong' })[] };
 type ThuongDong = { ma: string; tien: number; ai: string; aiTen: string; st: 'cho' | 'ok' | 'khong'; luc: string; boi: string };
 type Thuong = Ai & { id: string; so: number; loai: 'le' | 'nong'; ten: string; thang: string; ly: string; dong: ThuongDong[] };
+type KpiO = { v: number; st: 'cho' | 'ok' | 'tra'; src: 'web' | 'tay'; goc?: number; ghi: string; byName: string; at: string };
+type KpiThang = { o: Record<string, KpiO>; chot: { byName: string; at: string } | null; nk: string[] };
 export type LuongData = {
   ban: Ban[];
   px: Px | null;
@@ -83,10 +87,12 @@ export type LuongData = {
   gan: Gan[];
   ganPx: GanPx[];
   thuong: Thuong[];
+  /** Số đã chốt theo tháng, bảng lương đọc ở đây. */
   so: Record<string, Record<string, Record<string, number>>>;
+  kpi: Record<string, KpiThang>;
 };
 
-const rong = (): LuongData => ({ ban: [], px: null, nk: [], gan: [], ganPx: [], thuong: [], so: {} });
+const rong = (): LuongData => ({ ban: [], px: null, nk: [], gan: [], ganPx: [], thuong: [], so: {}, kpi: {} });
 
 async function doc(db: D1Database): Promise<{ version: number; d: LuongData }> {
   const row = await db.prepare('SELECT version, data FROM hub_state WHERE id = ?').bind(ID).first<{ version: number; data: string }>();
@@ -178,7 +184,27 @@ async function xem(db: D1Database, auth: AuthContext, d: LuongData) {
   const thuong = d.thuong
     .map((p) => ({ ...p, dong: p.dong.filter((x) => x.ai === auth.user.id).map((x) => ({ ...x, ten: m.staff.find((s) => s.ma === x.ma)?.ten ?? x.ma })) }))
     .filter((p) => p.dong.length);
-  return { full: false, ceo: false, me: auth.user.id, thuong };
+  const pb = phongToiLam(m, auth.user.id);
+  if (!pb) return { full: false, ceo: false, me: auth.user.id, thuong };
+  /* Trưởng phòng nhập số KPI: chỉ người phòng mình, kèm công thức để biết cần số gì; không kèm bậc, lương, thang lương. */
+  const staff = m.staff.filter((s) => s.pb === pb).map((s) => ({ ma: s.ma, ten: s.ten }));
+  const cua = new Set(staff.map((s) => s.ma));
+  const nhom = {
+    staff,
+    gan: d.gan.filter((g) => cua.has(g.ma)).map((g) => ({ ma: g.ma, vt: g.vt, tu: g.tu })),
+    ban: d.ban.map((b) => ({ so: b.so, tu: b.tu, cfg: { ...b.cfg, SAN: 0, BN: [], HS: [], GOIY: {} } })),
+    kpi: Object.fromEntries(Object.entries(d.kpi).map(([t, x]) => [t, { chot: x.chot, nk: [], o: Object.fromEntries(Object.entries(x.o).filter(([k]) => cua.has(k.split('|')[0] ?? ''))) }])),
+  };
+  return { full: false, ceo: false, me: auth.user.id, thuong, nhom };
+}
+
+/** Phòng mà người đang đăng nhập làm trưởng ('' nếu không làm trưởng phòng nào). */
+function phongToiLam(m: MainNs, userId: string): string {
+  const u = m.users.find((x) => !!x && x.active !== false && x.crm === userId);
+  const pb = u?.phongBan ?? '';
+  if (!u || !pb) return '';
+  const co = Object.prototype.hasOwnProperty.call(m.leads, pb);
+  return (co ? u.id === m.leads[pb] : LEAD_ROLES.includes(String(u.role))) ? pb : '';
 }
 
 luongRoutes.get('/', async (c) => ok(c, await xem(c.env.DB, c.get('auth'), (await doc(c.env.DB)).d)));
@@ -318,17 +344,103 @@ luongRoutes.post('/thuong/rut', async (c) => {
   return ok(c, await xem(c.env.DB, auth, d));
 });
 
-/* ---------- Số nhập theo tháng (doanh số, tỷ lệ, OKR đạt được…). ma = '_cty' cho số chung công ty ---------- */
-luongRoutes.post('/so', async (c) => {
+/* ---------- Số KPI tháng: gửi → HCNS xác nhận → chốt. ma = mã nhân viên, k = chỉ số ---------- */
+const maS = z.string().regex(/^[A-Za-z0-9_-]{1,20}$/);
+const thangKpi = (x: LuongData, thang: string): KpiThang => (x.kpi[thang] ??= { o: {}, chot: null, nk: [] });
+const ghiNk = (t: KpiThang, ai: Ai, viec: string) => {
+  t.nk = [...t.nk, `${ai.at.slice(0, 16).replace('T', ' ')} ${ai.byName}: ${viec}`].slice(-60);
+};
+const chanSoChot = (t: KpiThang) => {
+  if (t.chot) throw conflict('SO_DA_CHOT', 'Số tháng này đã chốt. Mở lại số rồi mới sửa.');
+};
+
+luongRoutes.post('/kpi/gui', async (c) => {
   const auth = c.get('auth');
-  await canHrOr403(c.env.DB, auth);
-  const b = await than(c.req, z.object({ thang: thangS, ma: z.string().regex(/^[A-Za-z0-9_-]{1,20}$/), k: z.string().regex(/^[A-Za-z0-9_]{1,30}$/), v: so.nullable() }));
+  const b = await than(c.req, z.object({ thang: thangS, src: z.enum(['web', 'tay']), ghi: chu(500).default(''), dong: z.array(z.object({ ma: maS, k: khoa, v: so })).min(1, 'Chưa nhập số nào').max(500) }));
+  const hr = await canHr(c.env.DB, auth);
+  if (!hr) {
+    const m = await mainNs(c.env.DB);
+    const pb = phongToiLam(m, auth.user.id);
+    if (!pb || b.src === 'web' || b.dong.some((r) => m.staff.find((s) => s.ma === r.ma)?.pb !== pb)) throw forbidden('Chỉ trưởng phòng gửi số của người phòng mình, hoặc Hành chính nhân sự');
+  }
+  if (b.src === 'tay' && !b.ghi) throw badRequest('GHI', 'Ghi số lấy theo báo cáo nào');
   await chanKyDaChot(c.env.DB, b.thang);
   const d = await sua(c.env.DB, auth.user.id, (x) => {
-    const t = (x.so[b.thang] ??= {});
-    const o = (t[b.ma] ??= {});
-    if (b.v == null) delete o[b.k];
-    else o[b.k] = b.v;
+    const t = thangKpi(x, b.thang);
+    chanSoChot(t);
+    const me = toi(auth);
+    for (const r of b.dong) {
+      const key = `${r.ma}|${r.k}`;
+      if (t.o[key]?.st === 'ok') throw conflict('DA_XAC_NHAN', 'Có số đã được HCNS xác nhận, bỏ xác nhận rồi mới gửi lại');
+      t.o[key] = { v: r.v, st: 'cho', src: b.src, ghi: b.ghi, byName: me.byName, at: me.at };
+    }
+    ghiNk(t, me, `${b.src === 'web' ? 'kéo' : 'gửi'} ${b.dong.length} số`);
   });
+  return ok(c, await xem(c.env.DB, auth, d));
+});
+
+luongRoutes.post('/kpi/xu-ly', async (c) => {
+  const auth = c.get('auth');
+  await canHrOr403(c.env.DB, auth);
+  const b = await than(c.req, z.object({ thang: thangS, viec: z.enum(['ok', 'tra', 'bo', 'sua']), khoa: z.array(chu(60)).min(1).max(500), v: so.optional(), ly: chu(500).default('') }));
+  if ((b.viec === 'tra' || b.viec === 'sua') && !b.ly) throw badRequest('LY', 'Ghi lý do');
+  if (b.viec === 'sua' && (b.v === undefined || b.khoa.length !== 1)) throw badRequest('SO', 'Nhập số đúng cho một dòng');
+  await chanKyDaChot(c.env.DB, b.thang);
+  const d = await sua(c.env.DB, auth.user.id, (x) => {
+    const t = thangKpi(x, b.thang);
+    chanSoChot(t);
+    const me = toi(auth);
+    for (const key of b.khoa) {
+      const o = t.o[key];
+      if (!o) throw notFound('Dòng số này không còn');
+      if (b.viec === 'ok' && o.st === 'cho') o.st = 'ok';
+      else if (b.viec === 'bo' && o.st === 'ok') o.st = 'cho';
+      else if (b.viec === 'tra' && o.st !== 'ok') Object.assign(o, { st: 'tra', ghi: b.ly });
+      else if (b.viec === 'sua' && o.st !== 'ok') Object.assign(o, { goc: o.goc ?? o.v, v: b.v, st: 'cho', ghi: b.ly });
+      else throw conflict('TRANG_THAI', 'Dòng này vừa được người khác xử lý, tải lại trang');
+    }
+    ghiNk(t, me, `${{ ok: 'xác nhận', bo: 'bỏ xác nhận', tra: 'trả lại', sua: 'sửa số' }[b.viec]} ${b.khoa.join(', ')}${b.ly ? ` (${b.ly})` : ''}`);
+  });
+  await ghiNhan(c.env.DB, auth, 'LUONG_KPI_' + b.viec.toUpperCase(), b.thang, c.get('requestId'));
+  return ok(c, await xem(c.env.DB, auth, d));
+});
+
+/* Chốt: mọi số đã gửi và mọi số cần có (can) phải được xác nhận. Digital nhập ba số gốc, chốt thì tính doanh số thực và % chi phí quảng cáo:
+   doanh số = doanh thu đã gửi − doanh thu hoàn; % = chi phí trước thuế / doanh thu đã gửi (trước hoàn, không tính đơn hủy). */
+luongRoutes.post('/kpi/chot', async (c) => {
+  const auth = c.get('auth');
+  await canHrOr403(c.env.DB, auth);
+  const b = await than(c.req, z.object({ thang: thangS, mo: z.boolean().default(false), ly: chu(500).default(''), can: z.array(chu(60)).max(1000).default([]) }));
+  if (b.mo && !b.ly) throw badRequest('LY', 'Ghi vì sao mở lại');
+  await chanKyDaChot(c.env.DB, b.thang);
+  const d = await sua(c.env.DB, auth.user.id, (x) => {
+    const t = thangKpi(x, b.thang);
+    const me = toi(auth);
+    if (b.mo) {
+      if (!t.chot) throw conflict('CHUA_CHOT', 'Số tháng này chưa chốt');
+      t.chot = null;
+      delete x.so[b.thang];
+      ghiNk(t, me, `mở lại số (${b.ly})`);
+      return;
+    }
+    chanSoChot(t);
+    const keys = Object.keys(t.o);
+    if (!keys.length) throw conflict('TRONG', 'Chưa có số nào để chốt');
+    if (keys.some((k) => t.o[k]?.st !== 'ok') || b.can.some((k) => !t.o[k])) throw conflict('CHUA_DU', 'Còn số chưa có hoặc chưa được xác nhận');
+    const ra: Record<string, Record<string, number>> = {};
+    for (const key of keys) {
+      const [ma = '', k = ''] = key.split('|');
+      (ra[ma] ??= {})[k] = (t.o[key] as KpiO).v;
+    }
+    for (const o of Object.values(ra)) {
+      if (o.dtg === undefined) continue;
+      o.ds = Math.max(0, o.dtg - (o.dth ?? 0));
+      if (o.dtg > 0 && o.cpqc !== undefined) o.qc = Math.round((o.cpqc / o.dtg) * 10000) / 100;
+    }
+    x.so[b.thang] = ra;
+    t.chot = { byName: me.byName, at: me.at };
+    ghiNk(t, me, `chốt ${keys.length} số`);
+  });
+  await ghiNhan(c.env.DB, auth, b.mo ? 'LUONG_KPI_MO' : 'LUONG_KPI_CHOT', b.thang, c.get('requestId'));
   return ok(c, await xem(c.env.DB, auth, d));
 });

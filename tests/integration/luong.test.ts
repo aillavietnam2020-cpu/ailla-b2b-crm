@@ -82,4 +82,32 @@ describe('Cài đặt lương trên máy chủ', () => {
     const r = await post('/thuong', USERS.huyen, { loai: 'le', ten: 'Tết', thang: '2027-01', ly: 'Tết', dong: [{ ma: 'NV02', tien: 1 }] });
     expect(r.status).toBe(409);
   });
+
+  it('số KPI tháng: trưởng phòng gửi người phòng mình, chỉ HCNS xác nhận và chốt, chốt mới vào số tính lương', async () => {
+    const thang = '2027-01';
+    const dong = [{ ma: 'NV02', k: 'tcan', v: 1000 }];
+    expect((await post('/kpi/gui', USERS.thao, { thang, src: 'tay', ghi: 'báo cáo', dong })).status).toBe(403);
+    expect((await post('/kpi/gui', USERS.manager, { thang, src: 'tay', dong })).status).toBe(400);
+    expect((await post('/kpi/gui', USERS.manager, { thang, src: 'tay', ghi: 'bc', dong: [{ ma: 'NV04', k: 'ds', v: 1 }] })).status).toBe(403);
+    const g = await post('/kpi/gui', USERS.manager, { thang, src: 'tay', ghi: 'báo cáo tuần', dong });
+    expect(g.status).toBe(200);
+    expect(g.body.data.nhom.kpi[thang].o['NV02|tcan']).toMatchObject({ v: 1000, st: 'cho' });
+    expect(g.body.data.nhom.staff.map((x: { ma: string }) => x.ma)).toEqual(['NV01', 'NV02']);
+    const so = ['dtg', 'dth', 'cpqc'].map((k, i) => ({ ma: 'NV04', k, v: [1000, 100, 250][i] }));
+    expect((await post('/kpi/gui', USERS.huyen, { thang, src: 'tay', ghi: 'bc', dong: so })).status).toBe(200);
+    const khoa = ['NV02|tcan', 'NV04|dtg', 'NV04|dth', 'NV04|cpqc'];
+    expect((await post('/kpi/xu-ly', USERS.manager, { thang, viec: 'ok', khoa })).status).toBe(403);
+    expect((await post('/kpi/chot', USERS.huyen, { thang })).status).toBe(409);
+    expect((await post('/kpi/xu-ly', USERS.huyen, { thang, viec: 'tra', khoa: ['NV02|tcan'] })).status).toBe(400);
+    expect((await post('/kpi/xu-ly', USERS.huyen, { thang, viec: 'ok', khoa })).status).toBe(200);
+    expect((await post('/kpi/gui', USERS.manager, { thang, src: 'tay', ghi: 'bc', dong })).status).toBe(409);
+    expect((await post('/kpi/chot', USERS.huyen, { thang, can: ['NV01|ds'] })).status).toBe(409);
+    const c = await post('/kpi/chot', USERS.huyen, { thang, can: khoa });
+    expect(c.status).toBe(200);
+    expect(c.body.data.so[thang].NV04).toMatchObject({ ds: 900, qc: 25 });
+    expect((await post('/kpi/gui', USERS.huyen, { thang, src: 'tay', ghi: 'bc', dong })).status).toBe(409);
+    expect((await post('/kpi/chot', USERS.huyen, { thang, mo: true })).status).toBe(400);
+    const mo = await post('/kpi/chot', USERS.huyen, { thang, mo: true, ly: 'số sai' });
+    expect(mo.body.data.so[thang]).toBeUndefined();
+  });
 });
