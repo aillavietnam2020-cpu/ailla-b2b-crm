@@ -37,7 +37,7 @@
     return ths ? { th, table, ths, i: ths.indexOf(th) } : null;
   };
   let keo = null, thTruoc = null, chanClick = false;
-  document.addEventListener('mousemove', (e) => {
+  document.addEventListener('pointermove', (e) => {
     if (keo) {
       keo.ws[keo.i] = Math.max(40, Math.round(keo.w0 + e.clientX - keo.x0));
       ganDoRong(keo.table, keo.ths, keo.ws);
@@ -47,7 +47,7 @@
     if (thTruoc && (!m || m.th !== thTruoc)) { thTruoc.style.cursor = ''; thTruoc = null; }
     if (m) { m.th.style.cursor = 'col-resize'; thTruoc = m.th; }
   }, { passive: true });
-  document.addEventListener('mousedown', (e) => {
+  document.addEventListener('pointerdown', (e) => {
     const m = timMep(e);
     if (!m || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
@@ -56,7 +56,7 @@
     keo = { ...m, ws, x0: e.clientX, w0: ws[m.i] };
     document.body.style.userSelect = 'none';
   }, true);
-  document.addEventListener('mouseup', () => {
+  document.addEventListener('pointerup', () => {
     if (!keo) return;
     const o = load(); o[khoa(keo.ths)] = keo.ws; save(o);
     keo = null; chanClick = true; document.body.style.userSelect = '';
