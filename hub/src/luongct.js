@@ -97,25 +97,25 @@ function lcDeXuat(){
       await lcGoi("/de-xuat",{tu:w.tu,ly,R:R.length?R:["Áp dụng bộ cài đặt lương lần đầu"],cfg});lcBo();lcBao(lcCeoIds,`Có phiếu cài đặt lương chờ CEO duyệt: ${ly}`,"hr_cdl");toast("Đã gửi, chờ CEO duyệt")},"Gửi CEO duyệt");
   if($("#lc-boh"))$("#lc-boh").onclick=()=>{lcBo();closeCM();renderMain()}}
 
-/* ---------- Bậc và lương cứng deal riêng ---------- */
-function lcBacForm(mas){
+/* ---------- Phiếu điều chỉnh bậc: lương cứng mặc định theo thang, khác thang thì HCNS điền ---------- */
+function lcBacForm(mas,goiY={}){
   const cfg=lcGoc(),mot=mas.length===1,L=mas.map(staffBy);
-  const row=(x,i)=>{const g=lcGan(x.ma,"9999-12"),cu=nvNs(x.ma).luong||0;return `<tr data-lcr="${i}"><td><b>${esc(x.ten)}</b><small>${esc(x.viTri||pbName(x.pb))}${cu?" · đang trả "+nf(cu):""}</small></td><td><select name="vt${i}">${opt([["",mot?"Chọn công thức…":"Chưa xếp"]].concat(cfg.VT.map(v=>[v.ten,v.ten])),g?g.vt:"")}</select></td><td><select name="bac${i}">${opt(cfg.BN.map(b=>[b.ma,b.ma+" · "+b.vai]),g?g.bac:nvNs(x.ma).bac||"L2a")}</select></td><td><input name="deal${i}" type="number" min="0" step="1000" value="${g?g.deal||"":cu||""}"><small data-lcg="${i}"></small></td><td><input name="ly${i}" placeholder="bắt buộc nếu khác bậc"></td></tr>`};
-  lcAsk(mot?"Bậc và lương cứng · "+L[0].ten:"Xếp bậc cho nhiều người",`<div class="lc-rong">${lcBanCuoi()?"":`<div class="note warn">Bộ cài đặt lương chưa được CEO duyệt lần nào, nên bậc duyệt xong vẫn chưa đổi bảng lương cho tới khi bộ cài đặt được duyệt.</div>`}<p class="hint">Lương cứng thực tế mặc định bằng mức của bậc. Có deal riêng (cao hơn hoặc thấp hơn) thì điền số và lý do; để trống là đúng bậc. CEO duyệt mới áp dụng.</p></div><label class="field">Áp dụng từ tháng<input name="tu" type="month" required min="${lcThangNay()}" value="${lcThangNay()}"></label><div class="lc-rong tbl edit"><table><thead><tr><th>Người</th><th>Công thức (vị trí)</th><th>Bậc</th><th>Lương cứng thực tế</th><th>Lý do deal riêng</th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`,
+  const row=(x,i)=>{const g=lcGan(x.ma,"9999-12"),cu=nvNs(x.ma).luong||0;return `<tr data-lcr="${i}"><td><b>${esc(x.ten)}</b><small>${esc(x.viTri||pbName(x.pb))}${cu?" · đang trả "+nf(cu):""}</small></td><td><select name="vt${i}">${opt([["",mot?"Chọn công thức…":"Chưa xếp"]].concat(cfg.VT.map(v=>[v.ten,v.ten])),g?g.vt:"")}</select></td><td><select name="bac${i}">${opt(cfg.BN.map(b=>[b.ma,b.ma+" · "+b.vai]),goiY[x.ma]||(g?g.bac:nvNs(x.ma).bac)||"L2a")}</select></td><td><input name="deal${i}" type="number" min="0" step="1000" value="${g&&g.deal&&!goiY[x.ma]?g.deal:""}"><small data-lcg="${i}"></small></td><td><input name="ly${i}" placeholder="bắt buộc nếu khác thang"></td></tr>`};
+  lcAsk(mot?"Phiếu điều chỉnh bậc · "+L[0].ten:"Phiếu điều chỉnh bậc nhiều người",`<div class="lc-rong">${lcBanCuoi()?"":`<div class="note warn">Bộ cài đặt lương chưa được CEO duyệt lần nào, nên bậc duyệt xong vẫn chưa đổi bảng lương cho tới khi bộ cài đặt được duyệt.</div>`}<p class="hint">Không có gì khác thì <b>để trống</b> ô lương cứng: tính đúng theo thang bảng lương. Mức đã thỏa thuận khác thang thì HCNS điền số và lý do. CEO duyệt phiếu thì hồ sơ nhân sự tự đổi theo.</p></div><label class="field">Áp dụng từ tháng<input name="tu" type="month" required min="${lcThangNay()}" value="${lcThangNay()}"></label><div class="lc-rong tbl edit"><table><thead><tr><th>Người</th><th>Công thức (vị trí)</th><th>Bậc</th><th>Lương cứng (trống = theo thang)</th><th>Lý do</th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`,
     async(w,fd,form)=>{const dong=[];for(let i=0;i<L.length;i++){const vt=w["vt"+i];if(!vt){if(mot)return "Chọn công thức cho người này.";continue}const p=LC_vt(cfg,vt),bac=w["bac"+i],k=LC_khung(cfg,bac,p.nhom),so=+w["deal"+i]||0,deal=so&&so!==k?so:0,ly=lcMoi(w["ly"+i]);
         if(deal&&!ly)return `${L[i].ten}: lương khác bậc thì phải ghi lý do.`;dong.push({ma:L[i].ma,vt,bac,deal,ly})}
-      if(!dong.length)return "Chưa xếp ai.";await lcGoi("/bac",{tu:w.tu,dong});lcBao(lcCeoIds,`Có đề xuất bậc lương cho ${dong.length} người chờ CEO duyệt`,"hr_cdl");toast("Đã gửi, chờ CEO duyệt")},"Gửi CEO duyệt");
+      if(!dong.length)return "Chưa xếp ai.";await lcGoi("/bac",{tu:w.tu,dong});lcBao(lcCeoIds,`Có phiếu điều chỉnh bậc cho ${dong.length} người chờ CEO duyệt`,"hr_xb");toast("Đã gửi, chờ CEO duyệt")},"Gửi CEO duyệt");
   const goi=()=>L.forEach((x,i)=>{const f=$("#lc-f"),p=LC_vt(cfg,f["vt"+i].value),s=f.querySelector(`[data-lcg="${i}"]`);if(!p){s.textContent="";return}const k=LC_khung(cfg,f["bac"+i].value,p.nhom),so=+f["deal"+i].value||0,ch=so-k;
-    f["deal"+i].placeholder=k?nf(k):"nhập số";s.innerHTML=!p.nhom?"không xếp bậc":!so||!ch?"đúng mức bậc "+nf(k):`${ch>0?"cao hơn":"thấp hơn"} bậc ${nf(Math.abs(ch))}${so<cfg.SAN?' · <b class="t-red">dưới lương tối thiểu vùng</b>':""}`});
+    f["deal"+i].placeholder=k?nf(k):"nhập số";const cu=nvNs(x.ma).luong||0;s.innerHTML=!p.nhom?"không xếp bậc":!so||!ch?"theo thang "+nf(k)+(cu&&cu!==k?` · <b class="t-red">hồ sơ đang ${nf(cu)}</b>`:""):`${ch>0?"cao hơn":"thấp hơn"} thang ${nf(Math.abs(ch))}${so<cfg.SAN?' · <b class="t-red">dưới lương tối thiểu vùng</b>':""}`});
   $("#lc-f").oninput=goi;goi()}
 const lcBacCho=()=>lcSan()?LC.d.ganPx.filter(p=>p.dong.some(r=>r.st==="cho")):[];
 function lcBacChoCard(){
   const P=lcBacCho();if(!P.length)return "";
-  return `<section class="card"><div class="card-h"><h2>Bậc, deal riêng chờ CEO duyệt</h2></div>${P.map(p=>`<div class="lc-ctc"><div class="lc-row"><b>${esc(p.byName)}</b><span class="hint">áp dụng từ ${lcTh(p.tu)}</span><span class="sp"></span>${lcCeo()?`<button class="btn sm pri" data-lcbac="${p.id}||duyet">Duyệt cả phiếu</button>`:""}${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbac="${p.id}||rut">Rút</button>`:""}</div>${tbl(["Người","Công thức","Bậc","Lương cứng","Lý do",""],p.dong.filter(r=>r.st==="cho").map(r=>{const v=LC_vt(lcGoc(),r.vt),k=v?LC_khung(lcGoc(),r.bac,v.nhom):0;return `<tr><td><b>${esc(staffBy(r.ma).ten)}</b></td><td>${esc(r.vt)}</td><td>${esc(r.bac)}</td><td>${r.deal?`<b>${nf(r.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)+" <small>đúng bậc</small>"}</td><td>${esc(r.ly)}</td><td>${lcCeo()?`<button class="btn sm pri" data-lcbac="${p.id}|${r.ma}|duyet">Duyệt</button> <button class="btn sm" data-lcbac="${p.id}|${r.ma}|khong">Không</button>`:pill("chờ CEO","amb")}</td></tr>`}))}</div>`).join("")}</section>`}
+  return `<section class="card"><div class="card-h"><h2>Phiếu điều chỉnh bậc chờ CEO duyệt</h2></div>${P.map(p=>`<div class="lc-ctc"><div class="lc-row"><b>${esc(p.byName)}</b><span class="hint">áp dụng từ ${lcTh(p.tu)}</span><span class="sp"></span>${lcCeo()?`<button class="btn sm pri" data-lcbac="${p.id}||duyet">Duyệt cả phiếu</button>`:""}${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbac="${p.id}||rut">Rút</button>`:""}</div>${tbl(["Người","Công thức","Bậc","Lương cứng","Lý do",""],p.dong.filter(r=>r.st==="cho").map(r=>{const v=LC_vt(lcGoc(),r.vt),k=v?LC_khung(lcGoc(),r.bac,v.nhom):0;return `<tr><td><b>${esc(staffBy(r.ma).ten)}</b></td><td>${esc(r.vt)}</td><td>${esc(r.bac)}</td><td>${r.deal?`<b>${nf(r.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)+" <small>đúng bậc</small>"}</td><td>${esc(r.ly)}</td><td>${lcCeo()?`<button class="btn sm pri" data-lcbac="${p.id}|${r.ma}|duyet">Duyệt</button> <button class="btn sm" data-lcbac="${p.id}|${r.ma}|khong">Không</button>`:pill("chờ CEO","amb")}</td></tr>`}))}</div>`).join("")}</section>`}
 const lcCotBac=ma=>{const g=lcGan(ma,"9999-12"),cho=lcBacCho().some(p=>p.dong.some(r=>r.ma===ma&&r.st==="cho"));return (g&&g.vt?`<b>${esc(g.bac)}</b>${g.deal?" <small>deal riêng</small>":""}`:"—")+(cho?" "+pill("chờ duyệt","amb"):"")};
 function lcHoSoBox(ma){
   if(!lcSan())return "";const L=LC.d.gan.filter(g=>g.ma===ma).sort((a,b)=>b.tu.localeCompare(a.tu)),cfg=lcGoc();
-  return `<section class="card"><div class="card-h"><h2>Bậc và lương cứng thực tế</h2><span class="sp"></span><button class="btn sm pri" data-lcxep="${ma}">Đề xuất bậc / deal riêng</button></div>${L.length?tbl(["Từ tháng","Công thức","Bậc","Lương cứng thực tế","Lý do","CEO duyệt"],L.map(g=>{const v=LC_vt(cfg,g.vt),k=v?LC_khung(cfg,g.bac,v.nhom):0;return `<tr><td>${lcTh(g.tu)}</td><td>${esc(g.vt||"tính như cũ")}</td><td>${esc(g.bac)}</td><td>${g.deal?`<b>${nf(g.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)}</td><td>${esc(g.ly||"")}</td><td>${esc(g.duyetName||"")}</td></tr>`})):`<p class="hint">Chưa xếp bậc theo cài đặt lương mới: bảng lương đang tính theo lương cơ bản như cũ.</p>`}</section>`}
+  return `<section class="card"><div class="card-h"><h2>Bậc và lương cứng theo phiếu đã duyệt</h2><span class="sp"></span><button class="btn sm pri" data-lcxep="${ma}">Lập phiếu điều chỉnh bậc</button></div>${L.length?tbl(["Từ tháng","Công thức","Bậc","Lương cứng thực tế","Lý do","CEO duyệt"],L.map(g=>{const v=LC_vt(cfg,g.vt),k=v?LC_khung(cfg,g.bac,v.nhom):0;return `<tr><td>${lcTh(g.tu)}</td><td>${esc(g.vt||"tính như cũ")}</td><td>${esc(g.bac)}</td><td>${g.deal?`<b>${nf(g.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)}</td><td>${esc(g.ly||"")}</td><td>${esc(g.duyetName||"")}</td></tr>`})):`<p class="hint">Chưa xếp bậc theo cài đặt lương mới: bảng lương đang tính theo lương cơ bản như cũ.</p>`}</section>`}
 
 /* ---------- Phiếu thưởng ---------- */
 function lcNguoiDuyet(ma){const x=staffBy(ma);const u=(D().users||[]).find(u=>u.active!==false&&u.crm&&u.maNS!==ma&&u.phongBan===x.pb&&(typeof qpDeptLead==="function"?qpDeptLead(u):["lead","truongphong"].includes(u.role)));return u?u.name:"CEO"}
@@ -240,11 +240,12 @@ document.addEventListener("click",e=>{
   else if(d.lctao)lcPhieuThuong(d.lctao);
   else if(d.lctle){const x=(LCL.s.ngayLe||[]).find(v=>v.ngay===d.lctle);lcPhieuThuong("le","Thưởng "+x.ten,x.ngay.slice(0,7))}
   else if(d.lcxep)lcBacForm([d.lcxep]);
+  else if(d.lcxb){const [ma,bac]=d.lcxb.split("|");lcBacForm([ma],bac?{[ma]:bac}:{})}
   else if("lcxepn" in d)lcBacForm(D().staff.filter(x=>x.tt!=="Đã nghỉ"&&!lcBacCho().some(p=>p.dong.some(r=>r.ma===x.ma&&r.st==="cho"))).map(x=>x.ma));
   else if(d.lcbac){const [id,ma,viec]=d.lcbac.split("|"),p=LC.d.ganPx.find(x=>x.id===id),dong=p.dong.filter(r=>r.st==="cho"&&(!ma||r.ma===ma));
     lcViec(async()=>{await lcGoi("/bac/xu-ly",{id,ma,viec});if(viec==="rut")return;
-      if(viec==="duyet")DB.mutate(ME.name,"duyệt bậc lương",dt=>dong.forEach(r=>{const s=dt.staff.find(x=>x.ma===r.ma);if(s)s.bac=r.bac;if(dt.hr&&dt.hr.ns&&dt.hr.ns[r.ma])dt.hr.ns[r.ma].bac=r.bac}));
-      const nguoi=lcHubId(p.by);if(nguoi)lcBao([nguoi],`Đề xuất bậc lương của ${dong.map(r=>staffBy(r.ma).ten).join(", ")} ${viec==="duyet"?"đã được duyệt":"không được duyệt"}`,"hr_cdl")},viec==="rut"?"Đã rút":viec==="duyet"?"Đã duyệt":"Đã ghi không duyệt")}
+      if(viec==="duyet")DB.mutate(ME.name,"duyệt phiếu điều chỉnh bậc",dt=>dong.forEach(r=>lcVaoHoSo(dt,r,p.tu)));
+      const nguoi=lcHubId(p.by);if(nguoi)lcBao([nguoi],`Phiếu điều chỉnh bậc của ${dong.map(r=>staffBy(r.ma).ten).join(", ")} ${viec==="duyet"?"đã được duyệt":"không được duyệt"}`,"hr_xb")},viec==="rut"?"Đã rút":viec==="duyet"?"Đã duyệt":"Đã ghi không duyệt")}
   else if(d.lcd){const [id,ma,ok]=d.lcd.split("|");lcViec(()=>lcGoi("/thuong/duyet",{id,ma,dong_y:ok==="1"}),ok==="1"?"Đã duyệt, tiền tự vào lương tháng trên phiếu":"Đã ghi không duyệt")}
   else if(d.lcrut){if(confirm("Rút phiếu thưởng này?"))lcViec(()=>lcGoi("/thuong/rut",{id:d.lcrut}),"Đã rút phiếu")}
   else if(!lcSan()||PAGE!=="hr_cdl")return;
@@ -306,11 +307,29 @@ document.addEventListener("change",async e=>{
 
 /* ---------- Trang Nhân viên: cột bậc, hộp bậc trong hồ sơ ---------- */
 ["bac","nghe"].forEach(k=>{const i=LDK.findIndex(f=>f[0]===k);if(i>=0)LDK.splice(i,1)});
-{const _h=nvHoSo;nvHoSo=function(ma,ed){return _h(ma,ed)+lcHoSoBox(ma)}}
+{const _h=nvHoSo;nvHoSo=function(ma,ed){let h=_h(ma,ed);if(lcSan()&&LC.d.gan.some(g=>g.ma===ma))h=h.replace("<span>Lương cơ bản</span>","<span>Lương cơ bản (cách tính cũ)</span>");return h+lcHoSoBox(ma)}}
 {const _nv=PAGES.hr_nv;const f=m=>{_nv(m);if(!hrOk())return;if(!lcSan()){if(!LC.err)lcLoad().then(()=>{if(["hr_nv","hr_tq","hr"].includes(PAGE)&&lcSan())renderMain()});return}
   const h=m.querySelector(".card.flush .card-h");if(h)h.insertAdjacentHTML("beforeend",`<button class="btn sm" data-lcxepn>Xếp bậc nhiều người</button>`);
   const c=m.querySelector(".card.flush");if(c)c.insertAdjacentHTML("beforebegin",lcBacChoCard())};
   PAGES.hr_nv=PAGES.hr_tq=PAGES.hr=f}
+
+/* ---------- Trang Xét bậc: bậc từng người, phiếu điều chỉnh bậc ---------- */
+function lcBacBang(){
+  const cfg=lcGoc(),cho=new Set(lcBacCho().flatMap(p=>p.dong.filter(r=>r.st==="cho").map(r=>r.ma)));
+  const rows=D().staff.filter(x=>x.tt!=="Đã nghỉ").map(x=>{const g=lcGan(x.ma,"9999-12"),v=g&&LC_vt(cfg,g.vt),k=v?LC_khung(cfg,g.bac,v.nhom):0;
+    return `<tr><td><b>${esc(x.ten)}</b><small>${esc(x.viTri||pbName(x.pb))}</small></td><td><b>${esc((g?g.bac:nvNs(x.ma).bac)||"—")}</b></td><td>${g?esc(g.vt):"—"}</td><td class="n">${g?`<b>${nf(g.deal||k)}</b><small>${g.deal?"HCNS điền, thang "+nf(k):"theo thang"}</small>`:`<small>chưa có phiếu</small>`}</td><td>${g?lcTh(g.tu):"—"}</td><td>${cho.has(x.ma)?pill("chờ CEO duyệt","amb"):`<button class="btn sm" data-lcxep="${x.ma}">Điều chỉnh bậc</button>`}</td></tr>`});
+  return `<section class="card"><div class="card-h"><h2>Bậc và lương cứng từng người</h2><span class="sp"></span><button class="btn sm pri" data-lcxepn>Lập phiếu cho nhiều người</button></div>${tbl(["Nhân viên","Bậc","Công thức","Lương cứng","Từ tháng",""],rows)}</section>`}
+{const _xb=PAGES.hr_xb;PAGES.hr_xb=m=>{_xb(m);if(!hrOk()||!HRD().loaded)return;
+  if(!lcSan()){if(!LC.err)lcLoad().then(()=>{if(PAGE==="hr_xb"&&lcSan())renderMain()});else m.insertAdjacentHTML("beforeend",`<p class="note warn">Chưa tải được phiếu điều chỉnh bậc (${esc(LC.err)}). Tải lại trang.</p>`);return}
+  if(Date.now()-LC.at>60000)lcLoad(true).then(()=>{if(PAGE==="hr_xb"&&!svTyping())renderMain()});
+  const k=m.querySelector(".grid.kpis"),h=lcBacChoCard()+lcBacBang();if(k)k.insertAdjacentHTML("beforebegin",h);else m.insertAdjacentHTML("beforeend",h)}}
+
+/* Phiếu được duyệt thì hồ sơ nhân sự đổi theo: bậc, nhóm nghề, và một dòng lịch sử. */
+function lcVaoHoSo(dt,r,tu){
+  const cfg=lcGoc(),v=LC_vt(cfg,r.vt),k=v?LC_khung(cfg,r.bac,v.nhom):0,s=dt.staff.find(x=>x.ma===r.ma);
+  dt.hr=dt.hr||{};dt.hr.ns=dt.hr.ns||{};const n=dt.hr.ns[r.ma]=dt.hr.ns[r.ma]||{},cu=n.bac||(s&&s.bac)||"—";
+  if(s)s.bac=r.bac;n.bac=r.bac;if(v&&v.nhom){n.nghe=v.nhom;if(s)s.nghe=v.nhom}
+  nvLog(dt,r.ma,`Duyệt phiếu điều chỉnh bậc (từ ${lcTh(tu)}): bậc ${cu} → ${r.bac}, lương cứng ${nf(r.deal||k)} ${r.deal?"(HCNS điền)":"(theo thang)"}`)}
 
 /* ---------- Menu: trưởng phòng có trang Duyệt thưởng ---------- */
 PAGES.lc_thuong=pLcThuong;
