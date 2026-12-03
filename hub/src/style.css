@@ -418,7 +418,8 @@ tr.lech td{background:#fff4e0}.kt-min{width:90px}.note.red{background:#fdecec;co
 .nv-list{max-height:none}.nv-go{cursor:pointer}.nv-go:hover{text-decoration:underline}
 .nv-list td.nv-pv{white-space:normal;min-width:130px;line-height:1.3}.nv-pv small{display:block;color:var(--muted);font-size:12px}
 .nv-list th,.nv-list td{padding-left:8px;padding-right:8px}
-@media(min-width:1200px){section.card:not(.nv-big)>.nv-list{overflow:visible}section.card.flush:has(>.nv-list):not(.nv-big){overflow:clip}section.card:not(.nv-big)>.nv-list th{top:67px}}
+@media(min-width:1200px){section.card:not(.nv-big)>.nv-list{overflow:visible}section.card.flush:has(>.nv-list):not(.nv-big){overflow:clip}section.card:not(.nv-big)>.nv-list th{top:67px}
+.nv-list table{width:100%}.nv-list th:nth-child(1){width:7%}.nv-list th:nth-child(2){width:16%}.nv-list th:nth-child(3){width:10%}.nv-list th:nth-child(4){width:15%}.nv-list th:nth-child(5){width:10%}.nv-list th:nth-child(6){width:15%}.nv-list th:nth-child(7){width:11%}.nv-list th:nth-child(8){width:8%}.nv-list th:nth-child(9){width:8%}}
 .nv-top .card{padding-top:14px;padding-bottom:12px}.card.nv-t{min-height:104px}
 /* Tiêu đề trang Sản xuất & kho nằm trên thanh trên cùng cho đỡ tốn chỗ */
 .tbslot .tbtitle{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1.2}
