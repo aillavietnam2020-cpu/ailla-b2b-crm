@@ -60,6 +60,8 @@ const LC_chiso=cfg=>LC_CS.concat((cfg&&cfg.CS)||[]);
 const LC_cs=(cfg,ten)=>LC_chiso(cfg).find(c=>c.ten.toLowerCase()===String(ten).trim().toLowerCase());
 const LC_k=(cfg,id)=>cfg.K.find(x=>x.id===id);
 const LC_vt=(cfg,ten)=>cfg.VT.find(x=>x.ten===ten);
+/* Công thức của một người = công thức vị trí + KPI, OKR được áp riêng cho người đó (CEO 03/12). */
+const LC_vtNguoi=(cfg,ten,ma)=>{const p=LC_vt(cfg,ten);if(!p)return p;const them=cfg.K.filter(k=>k.kieu==="kpi"&&(k.nv||[]).some(x=>x.ma===ma)&&!p.L.some(x=>x.id===k.id));return them.length?Object.assign({},p,{L:p.L.concat(them.map(k=>({id:k.id})))}):p};
 const LC_heso=(cfg,n)=>(cfg.HS.find(x=>x.ten===n)||{hs:0}).hs;
 function LC_khung(cfg,bac,nhom){const b=cfg.BN.find(x=>x.ma===bac);if(!b||!nhom)return 0;return Math.max(cfg.SAN,Math.round(b.luong*Math.round(LC_heso(cfg,nhom)*100)/100000)*1000)}
 
@@ -127,7 +129,7 @@ function LC_moTaKPI(cfg,k){const ht=k.xet==="hoanthanh",dv=ht?"":LC_dv(cfg,k.cs)
 
 /* Tính lương một vị trí. v phải có chuan, deal (0 = đúng bậc) và các chỉ số. Trả {luong,cung,tong,dong:[{id,ten,nhom,kieu,tien,gt,loi}]}. */
 function LC_tinh(cfg,vtTen,bac,v){
-  const p=LC_vt(cfg,vtTen);if(!p)throw new Error("Chưa có công thức cho vị trí “"+vtTen+"”.");
+  const p=LC_vtNguoi(cfg,vtTen,v.ma);if(!p)throw new Error("Chưa có công thức cho vị trí “"+vtTen+"”.");
   const luong=LC_khung(cfg,bac,p.nhom),cung=+v.deal>0?+v.deal:luong,V=Object.assign({},v,{luong,cung});
   const dong=p.L.map(x=>{const k=LC_k(cfg,x.id);if(!k)return null;let tien=0,gt="",loi=false;
     try{if(k.kieu==="kpi")[tien,gt]=LC_tinhKPI(cfg,k,V);else{gt=LC_btCua(cfg,x);tien=LC_chay(cfg,gt,V)}}catch(e){loi=true;gt=e.message}
@@ -147,9 +149,11 @@ function LC_loi(cfg){
 function LC_khacNhau(a,b){
   const R=[],J=JSON.stringify,mt=(s,id)=>{const k=LC_k(s,id);return k.kieu==="kpi"?LC_moTaKPI(s,k):LC_btMacDinh(k)};
   (b.CS||[]).forEach(c=>{if(!(a.CS||[]).some(x=>x.ma===c.ma))R.push(`Thêm chỉ số “${c.ten}”`)});
+  const boNv=k=>Object.assign({},k,{nv:undefined});
   b.K.forEach(k=>{const c=LC_k(a,k.id),loai=k.kieu==="kpi"?"KPI":"Khoản";
+    if(J((c&&c.nv)||[])!==J(k.nv||[]))R.push(`“${k.ten}” áp dụng riêng cho: ${(k.nv||[]).map(x=>x.ten).join(", ")||"không còn ai"}`);
     if(!c)R.push(`Tạo ${loai==="KPI"?"KPI":"khoản"} “${k.ten}”: ${mt(b,k.id)}`);
-    else if(J(c)!==J(k)){const x=mt(a,k.id),y=mt(b,k.id);R.push(`${loai} “${c.ten}”${c.ten!==k.ten?` → đổi tên “${k.ten}”`:""}${x!==y?`: ${x} → ${y}`:c.ten===k.ten?": đổi điều kiện / bảo hiểm":""}`)}});
+    else if(J(boNv(c))!==J(boNv(k))){const x=mt(a,k.id),y=mt(b,k.id);R.push(`${loai} “${c.ten}”${c.ten!==k.ten?` → đổi tên “${k.ten}”`:""}${x!==y?`: ${x} → ${y}`:c.ten===k.ten?": đổi điều kiện / bảo hiểm":""}`)}});
   a.K.forEach(c=>{if(!LC_k(b,c.id))R.push(`Xóa “${c.ten}”`)});
   const ct=(s,p)=>p.L.map(x=>(LC_k(s,x.id)||{}).ten).join(" + ")||"(trống)";
   b.VT.forEach(p=>{const c=LC_vt(a,p.ten);if(!c){R.push(`Thêm công thức ${p.ten} (${p.bp}) = ${ct(b,p)}`);return}

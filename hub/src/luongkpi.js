@@ -12,7 +12,7 @@ function lcKpiNguoi(thang){
   const n=LC.d&&LC.d.nhom;if(!n)return [];const b=LC_hieuLuc(n.ban,thang);if(!b)return [];
   return n.staff.map(x=>{const g=n.gan.filter(g=>g.ma===x.ma&&g.tu<=thang).sort((a,c)=>a.tu.localeCompare(c.tu)).pop();return g&&g.vt&&LC_vt(b.cfg,g.vt)?{ma:x.ma,ten:x.ten,vt:g.vt,cfg:b.cfg}:null}).filter(Boolean)}
 function lcKpiCan(thang){
-  return lcKpiNguoi(thang).flatMap(p=>{const v=LC_vt(p.cfg,p.vt);let m=lcCanVT(p.cfg,v).filter(k=>k!=="dg"&&k!=="dtct"&&(LC_NHAP.includes(k)||k.startsWith("okr_")||(p.cfg.CS||[]).some(c=>c.ma===k)));
+  return lcKpiNguoi(thang).flatMap(p=>{const v=LC_vtNguoi(p.cfg,p.vt,p.ma);let m=lcCanVT(p.cfg,v).filter(k=>k!=="dg"&&k!=="dtct"&&(LC_NHAP.includes(k)||k.startsWith("okr_")||(p.cfg.CS||[]).some(c=>c.ma===k)));
     if(m.includes("qc"))m=["dtg","dth","cpqc"].concat(m.filter(k=>k!=="ds"&&k!=="qc"));
     return m.map(k=>({ma:p.ma,ten:p.ten,vt:p.vt,k,key:p.ma+"|"+k,nhan:LCK_TEN[k]||lcNhanO(p.cfg,k),web:k==="video"}))})}
 function lcKpiNote(thang){

@@ -110,4 +110,17 @@ describe('Cài đặt lương trên máy chủ', () => {
     const mo = await post('/kpi/chot', USERS.huyen, { thang, mo: true, ly: 'số sai' });
     expect(mo.body.data.so[thang]).toBeUndefined();
   });
+
+  it('KPI áp riêng cho một người: máy chủ giữ lại, công thức người đó có thêm khoản', async () => {
+    const c = JSON.parse(JSON.stringify(cfg)) as { K: { id: string; nv?: unknown }[] };
+    const k = c.K.find((x) => x.id === 'vd');
+    if (!k) throw new Error('thiếu khoản');
+    k.nv = [{ ma: 'NV02', ten: 'NV02' }];
+    const g = await post('/de-xuat', USERS.huyen, { tu: '2027-01', ly: 'x', R: [], cfg: c });
+    expect(g.status).toBe(200);
+    expect(g.body.data.px.cfg.K.find((x: { id: string }) => x.id === 'vd').nv).toEqual([{ ma: 'NV02', ten: 'NV02' }]);
+    const tinh = new Function(`${readFileSync('hub/src/luongcalc.js', 'utf8')}return (c,vt,ma)=>LC_vtNguoi(c,vt,ma).L.map(x=>x.id);`)() as (c: unknown, vt: string, ma: string) => string[];
+    expect(tinh(c, 'Kế toán', 'NV02')).toContain('vd');
+    expect(tinh(c, 'Kế toán', 'NV01')).not.toContain('vd');
+  });
 });

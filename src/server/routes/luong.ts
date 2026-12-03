@@ -57,6 +57,7 @@ const khoanS = z.object({
   chitieu: so.optional(),
   thap: z.boolean().optional(),
   moc: z.array(z.object({ muc: z.union([so, z.literal('')]), v: so })).max(30).optional(),
+  nv: z.array(z.object({ ma: chu(20), ten: chu() })).max(200).optional(),
 });
 const cfgS = z.object({
   SAN: so,
