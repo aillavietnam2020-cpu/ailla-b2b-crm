@@ -58,6 +58,8 @@ export interface PriceTier {
 
 export interface CustomerListItem {
   id: string;
+  /** Mã khách tự sinh KPP0001… (migration 0350). */
+  code?: string | null;
   legacy_code: string | null;
   name: string;
   phone_text: string | null;

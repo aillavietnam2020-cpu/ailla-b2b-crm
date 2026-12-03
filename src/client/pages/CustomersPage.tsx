@@ -31,7 +31,6 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [showCreate, setShowCreate] = useState(params.get('new') === '1');
   const [reassignTarget, setReassignTarget] = useState<CustomerListItem | null>(null);
   const debouncedQ = useDebounced(q);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   const canDelete = can('customer.delete');
   const navigate = useNavigate();
   // Menu "⋯" ở cuối dòng: bấm mới hiện Chi tiết / Chuyển sale.
@@ -79,7 +78,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [customers.data, picked.size]);
+  }, [customers.data]);
 
   const closeCreate = () => {
     setShowCreate(false);
@@ -89,21 +88,12 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
     }
   };
 
-  const togglePick = (id: string, on: boolean) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  const allShown = (customers.data ?? []).map((x) => x.id);
-  const allPicked = allShown.length > 0 && allShown.every((x) => picked.has(x));
-  const deletePicked = async () => {
-    const ids = [...picked];
-    if (!ids.length) return;
+  // chị Hoa 03/12: bỏ ô tích đầu dòng, xóa từng khách qua nút "⋯".
+  const deleteCustomer = async (c: CustomerListItem) => {
+    const ids = [c.id];
     if (
       !window.confirm(
-        `Xóa ${ids.length} khách đã chọn?\n\nChỉ xóa được khách chưa có đơn hàng, phiếu thu, trả hàng hay dư nợ cũ. Khách đã phát sinh sẽ được giữ lại để còn lịch sử công nợ.`,
+        `Xóa khách ${c.name}?\n\nChỉ xóa được khách chưa có đơn hàng, phiếu thu, trả hàng hay dư nợ cũ. Khách đã phát sinh sẽ được giữ lại để còn lịch sử công nợ.`,
       )
     )
       return;
@@ -113,7 +103,6 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
         blocked: Array<{ id: string; name: string; reasons: string[] }>;
       }>('/api/customers/bulk-delete', { ids });
       const r = res.data;
-      setPicked(new Set());
       customers.reload();
       toast.success(`Đã xóa ${r.done.length} khách`);
       if (r.blocked.length) {
@@ -253,44 +242,11 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
           empty={(customers.data ?? []).length === 0}
           emptyText="Không tìm thấy khách hàng phù hợp."
         >
-          {canDelete && picked.size > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                flexWrap: 'wrap',
-                padding: '6px 16px',
-                background: picked.size ? '#f4f3ff' : '#fbfbfd',
-                borderTop: '1px solid #e3e6ec',
-                fontSize: 13.5,
-              }}
-            >
-              <b>Đã chọn {picked.size} khách</b>
-              <button className="btn sm" style={{ color: '#b42318' }} onClick={() => void deletePicked()}>
-                Xóa
-              </button>
-              <button className="btn sm" onClick={() => setPicked(new Set())}>
-                Bỏ chọn
-              </button>
-            </div>
-          )}
           <div className="table-wrap tall" ref={wrapRef}>
             <table className="data wide compact cust-table">
               <thead>
                 <tr>
-                  {canDelete && (
-                    <th style={{ width: 34 }}>
-                      <input
-                        type="checkbox"
-                        title="Chọn cả danh sách đang hiện"
-                        checked={allPicked}
-                        onChange={(e) =>
-                          setPicked(e.target.checked ? new Set(allShown) : new Set())
-                        }
-                      />
-                    </th>
-                  )}
+                  <th>Mã KH</th>
                   <th>Khách hàng</th>
                   <th>Số điện thoại</th>
                   <th>Khu vực</th>
@@ -329,15 +285,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     customer.next_follow_up_at !== null && customer.next_follow_up_at < vnDate();
                   return (
                     <tr key={customer.id}>
-                      {canDelete && (
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={picked.has(customer.id)}
-                            onChange={(e) => togglePick(customer.id, e.target.checked)}
-                          />
-                        </td>
-                      )}
+                      <td className="nowrap muted">{customer.code ?? '—'}</td>
                       <td>
                         <Link to={`/${mode}/customers/${customer.id}`} className="rowlink">
                           {customer.name}
@@ -450,6 +398,11 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
             {can('customer.reassign') && (
               <button type="button" onClick={() => setReassignTarget(rowMenu.c)}>
                 Chuyển sale
+              </button>
+            )}
+            {canDelete && (
+              <button type="button" style={{ color: '#b42318' }} onClick={() => void deleteCustomer(rowMenu.c)}>
+                Xóa khách
               </button>
             )}
           </div>,
