@@ -255,3 +255,23 @@ describe('chấm ngoài văn phòng chờ xác nhận', () => {
     expect(dung.muon).toBe(0);
   });
 });
+
+describe('chấm công: lễ, Tết hưởng lương', () => {
+  // 2026-11-02 thứ Hai, 03 thứ Ba (lễ), 08 Chủ nhật (lễ trùng ngày nghỉ).
+  const le = (n: string, vao: string | null = null, ra: string | null = null) => ({
+    ngay: n,
+    ...tongNgay([...(vao ? [{ loai: 'vao' as const, at: vn(n, vao), trong: 1 }] : []), ...(ra ? [{ loai: 'ra' as const, at: vn(n, ra), trong: 1 }] : [])], vp, n, false, { le: true }),
+  });
+  const di = ngay('2026-11-02', '08:00', '17:30');
+  it('lễ rơi vào ngày làm cộng 1 công, không tính nghỉ; lễ vào Chủ nhật không cộng', () => {
+    expect(tongThang([di, le('2026-11-03'), le('2026-11-08')], vp, '2026-11-30')).toMatchObject({ cong: 1, congHL: 2, leHL: 1, nghi: 0 });
+  });
+  it('đi làm ngày lễ không cộng hai lần', () => {
+    expect(tongThang([di, le('2026-11-03', '08:00', '17:30')], vp, '2026-11-30')).toMatchObject({ congHL: 2, leHL: 0 });
+  });
+  it('chưa vào làm, lễ chưa tới, hoặc cả tháng không có công thì không cộng', () => {
+    expect(tongThang([di, le('2026-11-03')], vp, '2026-11-30', undefined, '2026-11-04').leHL).toBe(0);
+    expect(tongThang([di, le('2026-11-03')], vp, '2026-11-02').leHL).toBe(0);
+    expect(tongThang([le('2026-11-03')], vp, '2026-11-30')).toMatchObject({ congHL: 0, leHL: 0 });
+  });
+});

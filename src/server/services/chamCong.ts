@@ -311,6 +311,8 @@ export type NgayCong = {
   ca: string | null;
   /** Ngày lễ công ty cho nghỉ. */
   le: boolean;
+  /** Ngày lễ rơi vào ngày làm theo lịch: được hưởng lương. */
+  leHuong?: boolean;
   /** Loại đơn nghỉ đã duyệt ngày đó ('Nghỉ phép năm', 'Nghỉ ốm', 'Nghỉ không lương'). */
   don: string | null;
   /** Có đơn xin về sớm / đến muộn đã duyệt: đi muộn, về sớm hôm đó không tính vi phạm chuyên cần. */
@@ -418,6 +420,7 @@ export function tongNgay(
     lam: rule.lam,
     ca: opt.ca?.ten ?? null,
     le: !!opt.le && l.kieu !== 'ca',
+    leHuong: !!opt.le && l.kieu !== 'ca' && dayRule(l, ngay, opt.ca, false).lam,
     don: opt.don ?? null,
     // Bù giờ đủ: lần đi muộn / về sớm đó không tính vi phạm chuyên cần, như có đơn xin phép.
     coPhep: !!opt.coPhep || (opt.bu?.kq === 'du' && opt.bu.kieu === 'gio'),
@@ -456,10 +459,12 @@ export type TongThang = {
   /** Tổng giờ tăng ca đã duyệt. */
   ot: number;
   /**
-   * Công hưởng lương (CEO 10/11): ngày đi làm (trừ phần nghỉ không lương nửa ngày / theo giờ) + ngày bù đủ + ngày nghỉ phép, ốm.
+   * Công hưởng lương (CEO 10/11): ngày đi làm (trừ phần nghỉ không lương nửa ngày / theo giờ) + ngày bù đủ + ngày nghỉ phép, ốm + ngày lễ, Tết.
    * phepHL: ngày nghỉ phép, ốm quy đổi (cả phần nửa ngày / theo giờ); klNgay: ngày nghỉ không lương quy đổi.
    */
   congHL: number;
+  /** Số ngày lễ, Tết hưởng lương đã cộng trong congHL. */
+  leHL: number;
   phepHL: number;
   klNgay: number;
   /**
@@ -475,7 +480,7 @@ export type TongThang = {
 };
 
 /** Cộng một tháng. homNay để không tính hôm nay là ngày nghỉ. */
-export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay: string, q: QuyTac = CC_DEFAULT.quyTac): TongThang {
+export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay: string, q: QuyTac = CC_DEFAULT.quyTac, ngayVao = ''): TongThang {
   const co = ngay.filter((x) => x.vao || x.ra);
   // Bù ngày đủ: ngày được bù tính là có công, ngày đi làm bù không cộng thêm công (đã chuyển sang ngày kia).
   const buNgay = (x: NgayCong) => x.bu?.kq === 'du' && x.bu.kieu === 'ngay';
@@ -491,7 +496,13 @@ export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay
   // Ngày nghỉ không lương nửa ngày đã làm bù đủ thì không trừ.
   const klLam = (x: NgayCong) => (buNgay(x) ? 0 : Math.min(1, x.kl || 0));
   const nghiPhep = vang.filter(cheDo).length;
-  const congHL = r2(lam.reduce((t, x) => t + 1 - klLam(x), 0) + ngay.filter((x) => buNgay(x) && !x.vao && !x.ra).length + nghiPhep);
+  // Lễ, Tết hưởng lương (CEO 03/12): ngày lễ rơi vào ngày làm theo lịch, từ ngày vào làm, cộng 1 công; đã đi làm hôm đó thì không cộng lần hai.
+  // Người cả tháng không có công, phép nào (tài khoản không chấm công) thì không cộng.
+  const leHL =
+    lam.length || nghiPhep
+      ? ngay.filter((x) => x.leHuong && x.ngay <= homNay && x.ngay >= ngayVao && x.don !== DON_KHONG_LUONG && (x.lamBu?.kieu === 'ngay' || (!x.vao && !x.ra))).length
+      : 0;
+  const congHL = r2(lam.reduce((t, x) => t + 1 - klLam(x), 0) + ngay.filter((x) => buNgay(x) && !x.vao && !x.ra).length + nghiPhep + leHL);
   const phepHL = r2(nghiPhep + lam.reduce((t, x) => t + (x.pg || 0), 0));
   const klNgay = r2(vang.filter((x) => x.don === DON_KHONG_LUONG).length + lam.reduce((t, x) => t + klLam(x), 0));
   return {
@@ -513,6 +524,7 @@ export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay
     nghi,
     nghiPhep,
     congHL,
+    leHL,
     phepHL,
     klNgay,
     phut: co.reduce((t, x) => t + x.phut, 0),

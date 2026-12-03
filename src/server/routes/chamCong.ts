@@ -166,6 +166,8 @@ export async function ngayCongCua(db: D1Database, userId: string, pb: string | u
     })),
   };
 }
+/** Ngày vào làm theo tài khoản, nạp cùng loadDon. */
+let NGAY_VAO = new Map<string, string>();
 async function loadDon(db: D1Database): Promise<Map<string, Map<string, DonNgay>>> {
   if (DON_CACHE && Date.now() - DON_CACHE.at < 60_000) return DON_CACHE.map;
   const map = new Map<string, Map<string, DonNgay>>();
@@ -179,7 +181,10 @@ async function loadDon(db: D1Database): Promise<Map<string, Map<string, DonNgay>
   try {
     const row = await db.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
     if (row) {
-      const d = JSON.parse(await unpack(row.data)) as { users?: { crm?: string; maNS?: string }[]; hr?: { don?: [] } };
+      const d = JSON.parse(await unpack(row.data)) as { users?: { crm?: string; maNS?: string }[]; hr?: { don?: [] }; staff?: { ma: string; ngayVao?: string }[] };
+      // Ngày vào làm theo tài khoản: ngày lễ trước hôm đó không tính lương.
+      const vao = new Map((d.staff ?? []).map((x) => [x.ma, x.ngayVao ?? '']));
+      NGAY_VAO = new Map((d.users ?? []).filter((u) => u.crm && u.maNS).map((u) => [u.crm as string, vao.get(u.maNS as string) ?? '']));
       for (const [u, days] of donNghiTheoNguoi(d.users, d.hr?.don)) for (const [n, loai] of days) at(u, n).don = loai;
     }
   } catch {
@@ -280,7 +285,7 @@ chamCongRoutes.get('/me', async (c) => {
     caHomNay: caOf(today),
     caTuan: lich.kieu === 'ca' ? tuan.map((d) => ({ ngay: d, ca: caOf(d) })) : [],
     quyTac: s.quyTac,
-    tong: tongThang(ngay, lich, today, s.quyTac),
+    tong: tongThang(ngay, lich, today, s.quyTac, NGAY_VAO.get(auth.user.id)),
     vai: vai(cx.v, cx.hr),
     homNay: list.filter((r) => r.ngay === today),
     ngay,
@@ -658,7 +663,7 @@ chamCongRoutes.get('/thang', async (c) => {
       dtNgay: [...src.values()].filter((v) => v === 'dt' || v === 'ca hai').length,
       // Lệch chỉ tính khi người đó dùng cả máy lẫn điện thoại trong tháng (giai đoạn chạy song song).
       lech: [...src.values()].some((v) => v === 'may' || v === 'ca hai') && [...src.values()].some((v) => v === 'dt' || v === 'ca hai') ? [...src.values()].filter((v) => v === 'may' || v === 'dt').length : 0,
-      ...tongThang(ngay, lich, today, s.quyTac),
+      ...tongThang(ngay, lich, today, s.quyTac, NGAY_VAO.get(id)),
       ngay: ngay.map((x) => ({ n: x.ngay, vao: x.vao, ra: x.ra, muon: x.muon, som: x.som, phut: x.phut, quenRa: x.quenRa, ngoai: x.ngoai, lam: x.lam, ca: x.ca, le: x.le, don: x.don, coPhep: x.coPhep, ot: x.ot, nguon: src.get(x.ngay) ?? '', lyDoMuon: x.lyDoMuon, canhBao: x.canhBao, choXn: x.choXn, chamNgoai: x.chamNgoai, bu: x.bu, lamBu: x.lamBu })),
     };
   });
