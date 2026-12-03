@@ -7,11 +7,13 @@ import { canHr } from '../lib/hrAccess';
 import { unpack } from '../lib/pack';
 import { requirePermission } from '../middleware/rbac';
 import { donTheoNgay, LOAI_DON, type Buoi, type LoaiDon } from '../services/nghiPhep';
+import { mocTs, them, type TsDot } from '../services/thaiSan';
 import { loadMembers, type Members } from '../services/daoTao';
-import { bellTo } from '../lib/hubBell';
+import { bellTo, hubPeople } from '../lib/hubBell';
 import { b64u, kiemAuthData, kiemChuKy, kiemClientData, rpIdOf, taoThuThach } from '../lib/webauthn';
 import {
   CC_SETTINGS_KEY,
+  DON_THAI_SAN,
   ccViewer,
   dayRule,
   donNghiTheoNguoi,
@@ -87,7 +89,7 @@ async function loadXep(db: D1Database, s: CcSettings, tu: string, den: string, u
  * Đơn đã duyệt theo người và ngày: đơn cũ trong dữ liệu chung (hub_state.hr.don) và đơn mới (bảng ns_don, routes/nghiPhep.ts).
  * Giữ 60 giây trong máy chủ; duyệt đơn mới thì xóa ngay (resetDonCache).
  */
-export type DonNgay = { don?: string; coPhep?: boolean; ot?: number; kl?: number; pg?: number };
+export type DonNgay = { don?: string; coPhep?: boolean; ot?: number; kl?: number; pg?: number; nuoi?: boolean };
 let DON_CACHE: { at: number; map: Map<string, Map<string, DonNgay>> } | null = null;
 export function resetDonCache() {
   DON_CACHE = null;
@@ -208,10 +210,33 @@ async function loadDon(db: D1Database): Promise<Map<string, Map<string, DonNgay>
         else if (x.loai === 'ot') e.ot = (e.ot ?? 0) + (x.gio ?? 0);
         else e.don = LOAI_DON[x.loai] + (x.buoi === 'sang' ? ' (sáng)' : x.buoi === 'chieu' ? ' (chiều)' : '');
       }
+  await ganThaiSan(db, at);
   DON_CACHE = { at: Date.now(), map };
   return map;
 }
-const donOpt = (e?: DonNgay) => ({ don: e?.don ?? null, coPhep: !!e?.coPhep, ot: e?.ot ?? 0, kl: e?.kl ?? 0, pg: e?.pg ?? 0 });
+const donOpt = (e?: DonNgay) => ({ don: e?.don ?? null, coPhep: !!e?.coPhep, ot: e?.ot ?? 0, kl: e?.kl ?? 0, pg: e?.pg ?? 0, nuoi: !!e?.nuoi });
+
+/** Đợt nghỉ thai sản đã duyệt (ngăn 'thaisan'): ngày nghỉ ghi 'Nghỉ thai sản'; sau khi đi làm lại tới khi con tròn 12 tháng được giảm 60 phút. */
+async function ganThaiSan(db: D1Database, at: (u: string, d: string) => DonNgay) {
+  const row = await db.prepare("SELECT data FROM hub_state WHERE id = 'thaisan'").first<{ data: string }>();
+  if (!row) return;
+  const list = ((JSON.parse(await unpack(row.data)) as { list?: TsDot[] }).list ?? []).filter((x) => x.st === 'ok' || x.st === 'xong');
+  if (!list.length) return;
+  const ppl = await hubPeople(db);
+  const crm = new Map([...ppl.values()].filter((p) => p.maNS).map((p) => [p.maNS, p.crm]));
+  const dau = vnDate(new Date(Date.now() - 400 * 864e5));
+  const cuoi = vnDate(new Date(Date.now() + 400 * 864e5));
+  for (const x of list) {
+    const u = crm.get(x.ma);
+    if (!u) continue;
+    const m = mocTs(x);
+    for (let n = x.tu > dau ? x.tu : dau; n < m.hetNuoi && n <= cuoi; n = them(n, 0, 1)) {
+      const e = at(u, n);
+      if (n < m.lai) e.don = DON_THAI_SAN;
+      else e.nuoi = true;
+    }
+  }
+}
 
 /** Máy chấm công: 'vp' máy văn phòng, 'xg' máy xưởng. */
 export const MAY: Record<string, string> = { vp: 'Máy văn phòng', xg: 'Máy xưởng' };
