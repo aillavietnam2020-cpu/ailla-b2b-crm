@@ -2189,3 +2189,14 @@ table.data.appr-table td:nth-child(3) { white-space: normal; min-width: 260px; }
 .bn-policy .tier-table .t-actions { padding-top: 3px; }
 .bn-policy .tier-add { margin: 6px 4px 2px; }
 .cust-toolbar .search { flex: 0 1 420px; }
+
+/* chị Hoa 03/12: bảng xếp hạng thưởng mỗi người một dòng */
+.bn-table td { white-space: nowrap; padding-top: 7px; padding-bottom: 7px; }
+.bn-table .bn-name { font-weight: 600; }
+.bn-table .bn-sub { display: inline; margin: 0; }
+.bn-table td.bn-barcell { min-width: 0; }
+.bn-table .bn-barcell .bn-val { display: inline-block; min-width: 108px; margin: 0; }
+.bn-table .bn-barcell .bn-bar { display: inline-block; width: 90px; vertical-align: middle; margin-left: 6px; }
+.bn-table td.bn-gift { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.bn-table .bn-pay { margin-left: 8px; }
+.bn-table .bn-rank { min-width: 22px; height: 22px; font-size: 12px; }

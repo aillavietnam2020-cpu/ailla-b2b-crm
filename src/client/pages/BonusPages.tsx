@@ -283,17 +283,18 @@ function RankingPanel({ slot }: { slot: HTMLElement | null }) {
                         <span className={`bn-rank${rank <= 3 ? ` r${rank}` : ''}`}>{rank}</span>
                       </td>
                       <td>
-                        <div className="bn-name">{r.customer_name}</div>
-                        <div className="bn-sub">
+                        <span className="bn-name">{r.customer_name}</span>
+                        <span className="bn-sub">
+                          {' · '}
                           {r.tier_name ?? '—'}
-                          {r.policy === 'RIENG' && <span className="badge info">Cơ chế riêng</span>}
-                        </div>
+                          {r.policy === 'RIENG' && ' · cơ chế riêng'}
+                        </span>
                       </td>
                       <td className="bn-barcell">
-                        <div className="bn-val">{formatVnd(r.retail_sales)}</div>
-                        <div className="bn-bar">
+                        <span className="bn-val">{formatVnd(r.retail_sales)}</span>
+                        <span className="bn-bar">
                           <i style={{ width: `${Math.max(2, (r.retail_sales / maxSales) * 100)}%` }} />
-                        </div>
+                        </span>
                       </td>
                       <td className="right nowrap muted">{formatVnd(r.actual_sales)}</td>
                       <td>
@@ -306,11 +307,15 @@ function RankingPanel({ slot }: { slot: HTMLElement | null }) {
                       <td className="right nowrap">
                         {r.month_cash ? <b>{formatVnd(r.month_cash)}</b> : <span className="muted">—</span>}
                       </td>
-                      <td>
+                      <td
+                        className="bn-gift"
+                        title={
+                          r.month_gift_text
+                            ? `${r.month_gift_text}${r.month_gift_value ? ` (${formatVnd(r.month_gift_value)})` : ''}`
+                            : undefined
+                        }
+                      >
                         {r.month_gift_text || <span className="muted">—</span>}
-                        {r.month_gift_value ? (
-                          <small className="muted"> ({formatVnd(r.month_gift_value)})</small>
-                        ) : null}
                       </td>
                       <td className="nowrap">
                         {g && oneMonth ? (
@@ -339,22 +344,28 @@ function RankingPanel({ slot }: { slot: HTMLElement | null }) {
                           <span className="muted">—</span>
                         )}
                       </td>
-                      <td className="right nowrap">
+                      <td
+                        className="right nowrap"
+                        title={
+                          [r.advanced ? `đã ứng ${formatVnd(r.advanced)}` : '', r.paid ? `đã chi ${formatVnd(r.paid)}` : '']
+                            .filter(Boolean)
+                            .join(' · ') || undefined
+                        }
+                      >
                         <b className={r.payable < 0 ? 'error' : ''}>{formatVnd(r.payable)}</b>
-                        {r.advanced ? <div className="bn-sub">đã ứng {formatVnd(r.advanced)}</div> : null}
-                        {r.paid ? <div className="bn-sub">đã chi {formatVnd(r.paid)}</div> : null}
                         {oneMonth && r.payable > 0 && r.month_cash > 0 ? (
-                          <button className="btn sm" onClick={() => void payCash(r)}>
+                          <button className="btn sm bn-pay" onClick={() => void payCash(r)}>
                             Chi thưởng
                           </button>
                         ) : null}
                       </td>
                       <td className="nowrap">
-                        <div>{formatVnd(r.year_retail)}</div>
-                        <div className="bn-sub">
+                        {formatVnd(r.year_retail)}
+                        <span className="bn-sub">
+                          {' · '}
                           {r.year_level || '—'}
                           {r.year_cash ? ` · ${formatVnd(r.year_cash)}` : ''}
-                        </div>
+                        </span>
                       </td>
                     </tr>
                   );

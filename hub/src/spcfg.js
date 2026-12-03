@@ -450,7 +450,7 @@ async function spcfTtOpen(id){const x=spcfList("ttCombo").find(y=>y.id===id);if(
 const spcfB2bRole=()=>{const P=(typeof SV!=="undefined"&&SV.perms)||[];return P.includes("price.approve")?"ok":P.includes("price.propose")?"de":""};
 /* Sửa giá ở cả web vận hành và trang quản trị (chị Hoa duyệt 16/11), theo quyền giá của người dùng */
 const spcfB2bPerm=()=>spcfB2bRole();
-async function spcfB2bLoad(force){if(SPCF.b2bBusy)return;SPCF.b2bBusy=true;try{SPCF.b2b=await svApi("/api/prices?limit=1000&scope=TIER"+(force?"&_="+Date.now():""))}catch(e){SPCF.b2b={err:e.message}}SPCF.b2bBusy=false;if(/^sp_/.test(PAGE))renderMain()}
+async function spcfB2bLoad(force){if(SPCF.b2bBusy)return;SPCF.b2bBusy=true;try{SPCF.b2b=await svApi("/api/prices?limit=1000&scope=TIER"+(force?"&_="+Date.now():""))}catch(e){SPCF.b2b={err:e.message}}SPCF.b2bBusy=false;if(/^(sp_|cr_(s_)?gia$)/.test(PAGE))renderMain()}
 /* Gộp mã lẻ + mã thùng: khóa = mã bỏ đuôi -C */
 function spcfB2bRows(P){const by=new Map();P.forEach(p=>{const k=String(p.sku).replace(/-c$/i,"").toUpperCase();if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
   return [...by.values()].map(L=>{const th=L.find(p=>/thùng/i.test(p.unit||"")),le=L.find(p=>p!==th)||th;const q=(th&&(th.per_box||+String(th.pack_size||"").replace(/\D/g,"")))||le.per_box||"";
@@ -648,6 +648,8 @@ window.NO_PP=window.NO_PP||new Set();["sp_cfg","sp_cb","sp_gia","sp_km","dg_sp",
 const spcfB2bOk=u=>spcfAll(u)||(!!u&&u.phongBan==="KV");
 PAGES.sp_cfg=pSpcfGoc;PAGES.sp_cb=pSpcfCb;PAGES.sp_km=pSpcfKm;
 PAGES.sp_gia=m=>{if(!spcfB2bOk(ME)){spcfNoAccess(m,"Bảng giá");return}spcfB2bView(m,"Bảng giá","Bảng giá Kênh phân phối 8 cấp · sửa giá qua phiếu chị duyệt · báo giá gửi khách")};
+/* chị Hoa 03/12: web vận hành › Kênh phân phối › Bảng giá hiện đúng bảng giá ngang ở Cấu hình (một kiểu bảng, không hiện 2 lần); trang quản trị giữ trang CRM. */
+["cr_gia","cr_s_gia"].forEach(k=>{const o=PAGES[k];PAGES[k]=m=>{if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&o)return o(m);PAGES.sp_gia(m)};NO_PP.add(k)});
 /* Trang cũ dồn về đây */
 PAGES.dg_sp=m=>{SPCF.spv="ads";pSpcfGoc(m)};
 PAGES.kd_combo=m=>{SPCF.ch="cskh";pSpcfCb(m)};
