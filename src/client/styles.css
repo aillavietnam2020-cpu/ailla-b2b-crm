@@ -1861,7 +1861,7 @@ table.data.wide td:nth-child(2) { font-size: 13.5px; line-height: 1.35; }
 .bn-rank.r3 { background: #b46a3c; color: #fff; }
 .bn-name { font-weight: 700; }
 .bn-sub { font-size: 12px; color: #7a8496; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.bn-barcell { min-width: 200px; }
+.bn-barcell { min-width: 170px; }
 .bn-val { font-weight: 700; margin-bottom: 4px; }
 .bn-bar { height: 6px; border-radius: 4px; background: #eef0f6; overflow: hidden; }
 .bn-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #e7357b, #ff7bab); }
@@ -2189,3 +2189,9 @@ table.data.appr-table td:nth-child(3) { white-space: normal; min-width: 260px; }
 .bn-policy .tier-table .t-actions { padding-top: 3px; }
 .bn-policy .tier-add { margin: 6px 4px 2px; }
 .cust-toolbar .search { flex: 0 1 420px; }
+
+/* ---- QUY TẮC BẢNG (CEO chốt 03/12/2026): một ý một dòng, cột vừa nội dung, chữ dài mới xuống dòng ---- */
+@media (min-width: 861px) {
+  td { white-space: nowrap; }
+  td.wrap, td.auto-wrap, td:has(textarea) { white-space: normal; min-width: 260px; }
+}

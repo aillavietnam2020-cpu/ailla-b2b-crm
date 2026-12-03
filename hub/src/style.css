@@ -1204,3 +1204,10 @@ section.card.nv-big .nv-list{flex:1;max-height:none}
 .nts-frm{grid-template-columns:repeat(2,minmax(0,1fr))}.nts-frm #ntsf-kq,.nts-frm .lc-err,.nts-frm .acts{grid-column:1/-1}
 @media(max-width:760px){.nts-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.nts-frm{grid-template-columns:minmax(0,1fr)}}
 #nv-nghi:disabled,.nts-xong .btn:disabled,#ntsf-ok:disabled{opacity:.45;cursor:default}
+
+/* ---- QUY TẮC BẢNG (CEO chốt 03/12/2026): một ý một dòng, cột vừa nội dung, chữ dài mới xuống dòng ---- */
+@media (min-width:861px){
+td{white-space:nowrap}
+td.wide,td.wrap,td.auto-wrap,td:has(textarea){white-space:normal;min-width:260px}
+.dmtbl td,.hn-list td,.tcp td,.nv-2 td{overflow:hidden;text-overflow:ellipsis}
+}

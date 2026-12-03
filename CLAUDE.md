@@ -15,6 +15,13 @@ Chị Hoa không rành kỹ thuật và rất phiền khi bị báo dài, nhiề
 
 Chat được TỰ ghép vào `main` và TỰ đưa lên web, không cần hỏi chị, khi đủ cả 5 điều kiện: (1) đã `git merge origin/main`, (2) tsc và vitest đều qua, (3) chốt chặn `npm run deploy:prod` cho qua, (4) việc không xóa hay sửa đè dữ liệu thật (migration chỉ thêm bảng/cột, trong khối số của chat), (5) việc nằm đúng phạm vi chị đã nhờ. Thứ tự: ghi `main` trước (chỉ đẩy kiểu nối tiếp, bị từ chối thì merge lại rồi thử lại), rồi mới đưa lên web ngay sau đó. Thiếu một điều kiện thì dừng và nhờ chị bằng lời đời thường. Gặp việc xóa dữ liệu, đổi quyền, đụng tiền hoặc tồn kho thật: hỏi chị trước.
 
+## Quy tắc bảng (CEO chốt 03/12/2026, áp cho mọi bảng: danh sách khách, công nợ, xếp hạng...)
+
+- Một ý một dòng: tên, số tiền, ngày, mã, nhãn, nút KHÔNG được bẻ thành nhiều dòng.
+- Cột vừa nội dung: cột chữ dài (ghi chú, mô tả, địa chỉ) mới được rộng và xuống dòng; cột số/nhãn thì gọn, không để thừa khoảng trống.
+- Đã có sẵn quy tắc chung: `hub/src/bangquytac.js` + cuối `hub/src/style.css`, `src/client/lib/bangQuyTac.ts` + cuối `src/client/styles.css` (ô > 48 ký tự tự xuống dòng, cột tối thiểu 260px). Ô cần xuống dòng chủ động gắn class `wrap`. Không đặt lại `white-space: normal` cho cả bảng.
+- Làm bảng mới hoặc sửa bảng: tự mở trang ở màn hình laptop (~1500px) xem có ô nào bị bẻ dòng hay cột thừa trống không rồi mới báo xong.
+
 ## Bắt buộc trước khi sửa code (nhiều chat cùng làm trên một kho)
 
 Đọc `docs/QUY-TAC-NHIEU-CHAT.md`. Tóm tắt:
