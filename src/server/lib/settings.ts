@@ -50,7 +50,7 @@ const DEFAULTS: AppConfig = {
     official_debt_total: 1168465995,
     projected_debt_total: 1397046765,
   },
-  authSessionHours: 12,
+  authSessionHours: 720, // 30 ngày: nhân viên mở web là vào thẳng chấm công, không đăng nhập lại mỗi sáng (chị Hoa 03/12/2026)
   authMaxFailedLogins: 5,
   authLockMinutes: 15,
   commissionPercent: 1,
