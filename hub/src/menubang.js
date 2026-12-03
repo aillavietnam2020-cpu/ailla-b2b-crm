@@ -60,13 +60,13 @@
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */
       agt:[["",["agentchat","hoithoaiagent","huanluyenagent",["ai","Trợ lý AI"]]]]};
     /* Chuyển hẳn sang web vận hành (đã có ở đó): sản xuất, kho, quy chuẩn, agent điều hành, bot. */
-    const DROP=["phongban","kenhban","ngan_sach","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
+    const DROP=["phongban","kenhban","ngan_sach","pheduyet","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
     const Q=SRC.filter(m=>m.adm).map(m=>m.k);
     USED=Object.values(S).flatMap(ids);
     NEW=[mod("q_tq","home","Điều hành CEO","",S.tq,[],DROP),
       mod("q_tc","fin","Tài chính – Kế toán","",S.tc,[],DROP),
       /* chị Hoa 03/12: bỏ Ngân sách & chi phí (tạm chưa dùng) */
-      mod("q_pd","check","Phê duyệt","",S.pd,[],DROP),
+      /* chị Hoa 03/12: bỏ Phê duyệt khỏi menu (trùng Công việc › Chờ duyệt bên vận hành); bấm từ chuông vẫn mở được */
       mod("q_agt","spark","AI Agent","",S.agt,[],DROP),
       mod("q_cfg","gear","Cấu hình","Hệ thống",S.cfg,Q,DROP)];
     /* Bảng tách Giá thành thành từng trang riêng, nên bỏ nhóm gộp "Giá thành & định mức". */
