@@ -596,7 +596,7 @@ function pKhoOnline(m){
     if($("#ch-sync3"))$("#ch-sync3").onclick=()=>{const t=kToday(),d=n=>{const x=new Date(t+"T00:00:00Z");x.setUTCDate(x.getUTCDate()-n);return x.toISOString().slice(0,10)};doSync([d(0),d(1),d(2)])};
     const mpArgs=b=>({channel:tab,sku:b.dataset.k,variant:b.dataset.v,from_day:b.dataset.f||""});
     m.querySelectorAll(".mp-v").forEach(b=>b.onclick=async()=>{
-      const d=prompt("Shop đổi combo / đổi quà từ ngày nào? Gõ ngày dạng 2026-10-20 (ngày đó trở đi dùng cách quy đổi mới, các ngày trước giữ nguyên).","");
+      const d=prompt("Ngày áp dụng quy đổi combo / quà mới (định dạng 2026-10-20; từ ngày đó trở đi dùng cách quy đổi mới, các ngày trước giữ nguyên):","");
       if(!d)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())){toast("Ngày phải dạng 2026-10-20");return}
       try{const a=mpArgs(b);const r=await kApi("/online/map/version",{method:"POST",body:JSON.stringify({channel:tab,sku:a.sku,variant:a.variant,from_day:d.trim()})});toast("Đã tạo bản mới từ "+d.trim()+" (sao chép "+r.rows+" dòng). Sửa SL / thêm món / xóa món ở các dòng có ngày đó.");await ref()}catch(e){toast(e.message)}});
     m.querySelectorAll(".mp-qi").forEach(x=>x.onchange=async()=>{const q=+String(x.value).replace(",",".");if(!(q>0)){toast("Số lượng phải lớn hơn 0");return}
@@ -638,7 +638,7 @@ function pKhoOnline(m){
     m.querySelectorAll(".cb-x").forEach(b=>b.onclick=()=>addMap(combos[+b.dataset.i],"BỎ QUA",1));
     m.querySelectorAll(".cb-c").forEach(b=>b.onclick=async()=>{
       const c=combos[+b.dataset.i];
-      const v=prompt("SKU cũ nào có thành phần giống combo "+c.sku+"? Gõ mã SKU cũ:","");if(!v)return;
+      const v=prompt("Nhập mã SKU cũ có thành phần giống combo "+c.sku+":","");if(!v)return;
       const want=v.trim().toLowerCase(),hit=(D.map||[]).find(r=>String(r.sku).toLowerCase()===want);
       if(!hit){toast("Không thấy SKU này trong bảng quy đổi");return}
       try{const r=await kApi("/online/map/clone",{method:"POST",body:JSON.stringify({channel:tab,from_sku:hit.sku,from_variant:hit.variant||"",sku:c.sku,variant:c.variant||""})});toast("Đã sao chép "+r.rows+" dòng từ "+hit.sku+". Vào Bảng quy đổi để chỉnh quà / số lượng nếu khác.");await ref()}catch(e){toast(e.message)}});

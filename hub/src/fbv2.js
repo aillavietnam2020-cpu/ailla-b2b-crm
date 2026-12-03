@@ -190,7 +190,7 @@ function fbvOps(m){
    ${card("📣","rgba(24,119,242,.12)","Digital (quảng cáo)",bad.length||X.qcRaw/(X.dk||dt)>adsMax?"Theo dõi":"Tốt",
      row("Chi quảng cáo (trước thuế)",tr(X.qcRaw)+" · "+tbP(X.qcRaw,X.dk||dt))+row("ROAS chuyển đổi · tin nhắn",tbX(rw)+" · "+(ri!=null&&ri<FBBC_ROAS_HV?`<span class="t-red">${tbX(ri)}</span>`:tbX(ri)))
      +L.lines.filter(x=>x.spend).slice(0,3).map(x=>row("ROAS "+esc(x.n),x.roas<FBBC_ROAS_HV?`<span class="t-red">${tbX(x.roas)}</span>`:tbX(x.roas))).join("")+(L.unk.qcT?row("Chiến dịch chưa gán mã",tr(L.unk.qcT)):""),
-     bad.length?al({lv:"a",t:bad.map(x=>x.n).join(", ")+" dưới hòa vốn / lỗ sau quảng cáo",d:good.length?"Đề xuất: dồn sang "+good.map(x=>x.n).join(", ")+".":""}):good.length?al({lv:"b",t:"Dồn quảng cáo sang "+good.map(x=>x.n).join(", "),d:""}):"")}
+     bad.length?al({lv:"a",t:bad.map(x=>x.n).join(", ")+" dưới hòa vốn / lỗ sau quảng cáo",d:good.length?"Đề xuất: chuyển sang "+good.map(x=>x.n).join(", ")+".":""}):good.length?al({lv:"b",t:"Chuyển ngân sách quảng cáo sang "+good.map(x=>x.n).join(", "),d:""}):"")}
    ${card("☎️","rgba(91,75,219,.12)","Team Sale (chốt đơn)",K.some(x=>x.tao>=50&&x.huy/x.tao>FBBC_HUY)?"Theo dõi":"Tốt",
      (K.map(x=>row(esc(x.n),tr(x.dt)+" · "+(x.tao&&x.huy/x.tao>FBBC_HUY?`<span class="t-red">hủy ${tbP(x.huy,x.tao)}</span>`:"hủy "+tbP(x.huy,x.tao)))).join("")||row("Bán hàng theo người",`<span class="hint">chưa có số</span>`))
      +(O.length?row("Tài khoản quản lý, chưa gán",tr(oS("dt"))+" · "+nf(oS("tao"))+" đơn"):"")+row("TB / đơn chốt",A.chot?nf(Math.round(A.dtChot/A.chot))+"đ":"—"),

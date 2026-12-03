@@ -74,7 +74,7 @@ describe('fbbc: tuần và cảnh báo', () => {
     expect(t).toContain('Mai Hương hủy 23,6%');
     expect(t).toContain('Việt Nam (tài khoản quản lý): hoàn 19,2%');
     expect(t).toContain('Tinh dầu giặt sấy: dưới hòa vốn');
-    expect(A.de[0].t).toBe('Dồn quảng cáo sang Lau sàn');
+    expect(A.de[0].t).toBe('Chuyển ngân sách quảng cáo sang Lau sàn');
     expect(T.fbbcTodo(A)).toHaveLength(4);
   });
 });

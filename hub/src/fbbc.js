@@ -67,8 +67,8 @@ function fbbcAlerts({last2,M,L,people,src,kpi,adsMax}){
       if(!isK&&x.giao+x.hoan>=100&&rt(x.hoan,x.giao)>0.15)canh.push({lv:"a",t:`${x.n}: hoàn ${fbbcF(rt(x.hoan,x.giao))}`,d:`${x.hoan} đơn hoàn.`,ai:"Sale gán người, CSKH"})});
     const S=src||[],ib=S.find(s=>/inbox|tin nh[ắa]n|messenger/i.test(s.n));
     const good=(L?L.lines:[]).filter(x=>x.pri==="Đẩy mạnh").slice(0,2);
-    if(good.length)de.push({lv:"b",t:`Dồn quảng cáo sang ${good.map(x=>x.n).join(", ")}`,d:`Còn lại ${good.map(x=>fbbcF(x.conPct)).join(" và ")} sau quảng cáo + ship.`});
-    if(ib&&M.inboxQc&&ib.rev&&M.webQc&&M.webRev&&M.inboxQc/ib.rev>M.webQc/M.webRev*1.2)de.push({lv:"b",t:"Cắt bớt chiến dịch tin nhắn",d:`Inbox tốn ${Math.round(M.inboxQc/ib.rev*100)}đ quảng cáo / 100đ doanh số, trang bán hàng ${Math.round(M.webQc/M.webRev*100)}đ.`});
+    if(good.length)de.push({lv:"b",t:`Chuyển ngân sách quảng cáo sang ${good.map(x=>x.n).join(", ")}`,d:`Còn lại ${good.map(x=>fbbcF(x.conPct)).join(" và ")} sau quảng cáo + ship.`});
+    if(ib&&M.inboxQc&&ib.rev&&M.webQc&&M.webRev&&M.inboxQc/ib.rev>M.webQc/M.webRev*1.2)de.push({lv:"b",t:"Cắt bớt chiến dịch tin nhắn",d:`Inbox chi ${Math.round(M.inboxQc/ib.rev*100)}đ quảng cáo / 100đ doanh số, trang bán hàng ${Math.round(M.webQc/M.webRev*100)}đ.`});
     if(L&&qcAll&&L.unk.qcT/qcAll>0.1)de.push({lv:"b",t:"Đặt tên chiến dịch đúng mã sản phẩm",d:"Để web tính được lãi sau quảng cáo cho phần tiền còn lại."});
     if(qp<=mx)de.push({lv:"g",t:`Quảng cáo ${fbbcF(qp)} < ngưỡng ${fbbcF(mx)}`})}
   return {canh,de};

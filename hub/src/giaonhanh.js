@@ -3,7 +3,7 @@
    Web tổng hợp việc còn phải giao; lead bấm tên người là giao ngay, không phải điền gì khác.
    Không có số công suất tự đặt: chỉ có tích "ai làm được dạng nào" và ngày nghỉ.
    ===================================================================== */
-const GV_T=[["oneshot","One shot"],["kichban","Review"],["worker","Worker"],["reup","Reup / xào"],["nhanban","Nhân bản win"],["outsource","Outsource"],["ton","Video tồn"]];
+const GV_T=[["oneshot","One shot"],["kichban","Review"],["worker","Worker"],["reup","Reup"],["nhanban","Nhân bản win"],["outsource","Outsource"],["ton","Video tồn"]];
 let GV_OPEN=false;
 /* tích mặc định theo cách chị đang phân việc, chị sửa trong bảng "Ai làm được gì" */
 function gvDefault(u){

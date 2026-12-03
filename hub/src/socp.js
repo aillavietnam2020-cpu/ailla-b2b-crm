@@ -43,10 +43,10 @@ function spChungTheoThang(ym){const d=D(),cat=k=>d.costCats.find(c=>c.k===k)||{n
 function pSoCP(m){
   const ed=mhManage()||can(ME,"chiphi.nhap");
   mhLoad();mhLoadPay();spLoadShip();spLoadFiles();
-  if(!MH.pay){m.innerHTML=H("Sổ chi phí","Mọi khoản tiền công ty chi ra, một chỗ")+`<p class="hint pad">Đang tải…</p>`;return}
+  if(!MH.pay){m.innerHTML=H("Sổ chi phí","Toàn bộ khoản chi của công ty")+`<p class="hint pad">Đang tải…</p>`;return}
   const all=spRows(),q=kfold(SOCP.q||"").trim(),R=all.filter(x=>(!SOCP.src||x.src===SOCP.src)&&(!SOCP.lcp||x.lcp===SOCP.lcp)&&(!SOCP.kenh||(SOCP.kenh==="__chung"?!x.kenh:x.kenh===SOCP.kenh))&&(!SOCP.pb||x.pb===SOCP.pb)&&(!q||kfold(x.txt+" "+x.sub+" "+x.pb+" "+x.kenh).includes(q)));
   const sum=f=>R.filter(f).reduce((t,x)=>t+x.tien,0),tot=sum(()=>true),n=f=>R.filter(f).length,uniq=f=>[...new Set(all.map(f).filter(Boolean))].sort(),locOn=SOCP.src||SOCP.lcp||SOCP.kenh||SOCP.pb||SOCP.q,LCP=[["qc","Quảng cáo"],["vc","Vận chuyển, đóng hàng"],["lg","Lương & thưởng"],["cd","Chi phí cố định"],["kh","Chi phí khác"],["mh","Mua hàng (giá vốn)"]],KN=[["__chung","Chi chung"]].concat((typeof CP_KENH==="function"?CP_KENH():[]).map(k=>[k,k.replace(/ \/ .*| \(.*\)/,"")])),chip=(f,v,t)=>`<button type="button" class="chip${SOCP[f]===v?" on":""}" data-fk="${f}" data-fv="${esc(v)}">${esc(t)}</button>`;
-  m.innerHTML=H("Sổ chi phí","Mọi khoản tiền công ty chi ra, một chỗ · "+pLabel())+
+  m.innerHTML=H("Sổ chi phí","Toàn bộ khoản chi của công ty · "+pLabel())+
   `<div class="filters">${ed?`<button class="btn pri" id="sp-new">＋ Ghi phiếu thu / chi</button><button class="btn sm" id="sp-ncc">Phiếu chi nhà cung cấp</button><button class="btn sm" id="sp-vc">Phiếu chi vận chuyển</button>`:""}<span class="sp"></span><input id="sp-q" class="mhq" placeholder="Tìm khoản chi…" value="${esc(SOCP.q||"")}"></div>
   <div class="cvf"><div class="chips"><b>Loại chi phí</b>${chip("lcp","","Tất cả")}${LCP.map(([k,t])=>chip("lcp",k,t)).join("")}</div>
    <div class="chips"><b>Kênh</b>${chip("kenh","","Tất cả")}${KN.map(([k,t])=>chip("kenh",k,t)).join("")}</div>

@@ -64,7 +64,7 @@ const aopA=id=>(AOP.data&&AOP.data.agents||[]).find(a=>a.id===id);
 const AOP_JOB=[[/skill-collection-review-[a-z0-9-]+/gi,"Tự ôn lại skill"]];
 const AOP_ERR=[
  [/timed? ?out/i,"Chạy quá giờ, lượt bị dừng giữa chừng"],
- [/superseded|plugin generation/i,"Lượt bị huỷ vì máy chủ vừa nạp lại cấu hình (không sao)"],
+ [/superseded|plugin generation/i,"Lượt chạy bị hủy do máy chủ nạp lại cấu hình (không ảnh hưởng dữ liệu)"],
  [/429|rate.?limit|quota|hết hạn mức/i,"Gói AI hết hạn mức"],
  [/run failed|model[: ]/i,"Gói AI không trả lời"],
  [/no callable tools/i,"Agent thiếu công cụ để chạy việc này"],
@@ -220,7 +220,7 @@ function aopCap(){
   const grp=s=>/^(facebook|meta|caption-ads)/.test(s)?"Facebook":/^tiktok/.test(s)?"TikTok":/^(bao-cao|ke-khai|lap-|nap-|phan-tich|quan-ly|tinh-luong)/.test(s)?"Kế toán":"Chung";
   const G=["Chung","Facebook","TikTok","Kế toán"].map(g=>[g,all.filter(s=>grp(s)===g).sort()]).filter(g=>g[1].length),flat=G.flatMap(g=>g[1]);
   const poor=L.filter(a=>(a.skills||[]).length<=1);
-  return `${poor.length?`<div class="warn">${poor.length} agent mới có tối đa 1 skill, gần như chưa được dạy việc: ${poor.map(a=>esc(a.name)).join(", ")}.</div>`:""}
+  return `${poor.length?`<div class="warn">${poor.length} agent mới có tối đa 1 skill, chưa được huấn luyện: ${poor.map(a=>esc(a.name)).join(", ")}.</div>`:""}
   <section class="card flush"><div class="card-h pad"><h2>Ai có skill gì</h2><span class="hint">theo máy chủ agent · bấm tên agent để xem chi tiết</span></div><div class="tbl"><table class="aoc-mx"><thead><tr><th>Agent</th>${G.map(g=>`<th colspan="${g[1].length}" style="text-align:center">${g[0]}</th>`).join("")}<th class="n">Tổng</th></tr><tr><th></th>${flat.map(s=>`<th class="aoc-vt">${esc(s)}</th>`).join("")}<th></th></tr></thead>
   <tbody>${L.map(a=>`<tr data-dha="${esc(a.id)}"><td class="nowrap">${esc(a.emoji)} <b>${esc(a.name)}</b></td>${flat.map(s=>(a.skills||[]).includes(s)?'<td class="aoc-y">✓</td>':'<td class="aoc-n">·</td>').join("")}<td class="n"><b>${(a.skills||[]).length}</b></td></tr>`).join("")}</tbody></table></div></section>`;
 }

@@ -263,9 +263,9 @@ function pDtRead(m){
     try{await svApi(DT_API+"/docs/"+id+"/approve",{method:"POST",body:"{}"});toast("Đã duyệt bản sửa");delete DT.doc[id];DT.pv=false;await dtLoad(true);dtOpen(id)}catch(e){toast(e.message)}};
   const ap=m.querySelector("#dt-appr");if(ap)ap.onclick=async()=>{if(!confirm("Duyệt và cho mọi người thấy tài liệu \""+d.title+"\"?"))return;try{await svApi(DT_API+"/docs/"+id+"/approve",{method:"POST",body:"{}"});toast("Đã duyệt");delete DT.doc[id];await dtLoad(true);dtOpen(id)}catch(e){toast(e.message)}};
   const ak=m.querySelector("#dt-ack");if(ak)ak.onclick=async()=>{
-    if(d.quiz&&d.quiz.length&&d.quiz.some((q,i)=>A[i]==null)){m.querySelector("#dt-ackm").textContent="Trả lời hết câu kiểm tra ở trên trước nhé.";return}
+    if(d.quiz&&d.quiz.length&&d.quiz.some((q,i)=>A[i]==null)){m.querySelector("#dt-ackm").textContent="Trả lời đủ các câu kiểm tra phía trên trước.";return}
     ak.disabled=true;try{const r=await svApi(DT_API+"/docs/"+id+"/ack",{method:"POST",body:JSON.stringify({answers:A})});
-      if(!r.pass){m.querySelector("#dt-ackm").textContent=`Đúng ${r.right}/${r.total} câu, chưa đạt. Đọc lại phần trên rồi thử lại nhé.`;ak.disabled=false;return}
+      if(!r.pass){m.querySelector("#dt-ackm").textContent=`Đúng ${r.right}/${r.total} câu, chưa đạt. Đọc lại nội dung phía trên và làm lại.`;ak.disabled=false;return}
       toast("Đã xác nhận");delete DT.ans[id];await dtLoad(true);dtOpen(id)}catch(e){m.querySelector("#dt-ackm").textContent=e.message;ak.disabled=false}};
   const ab=m.querySelector("#dt-askb");if(ab)ab.onclick=async()=>{const t=m.querySelector("#dt-ask").value.trim();if(t.length<3){toast("Gõ câu hỏi trước khi gửi");return}
     try{await svApi(DT_API+"/docs/"+id+"/hoi",{method:"POST",body:JSON.stringify({text:t})});toast("Đã gửi câu hỏi cho người soạn");dtOpen(id)}catch(e){toast(e.message)}};
@@ -360,13 +360,13 @@ function dtEditor(m){
     for(const f of L){if(f.size>1.8e6){toast(f.name+": quá 1,8 MB. File lớn để trên Google Drive rồi dán link Google Docs.");continue}
       const fd=new FormData();fd.append("file",f);toast("Đang tải "+f.name+"…");
       try{const r=await fetch(DT_API+"/file",{method:"POST",body:fd,credentials:"same-origin"}),j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||"Chưa tải được tệp");e.files.push(j.data)}catch(er){toast(f.name+": "+er.message)}}
-    if(!e.title.trim()&&e.files.length)e.title=e.files[0].name.replace(/\.[^.]+$/,"");dtEditor(m);toast("Đã tải tệp lên — nhớ bấm Đăng tài liệu")};
+    if(!e.title.trim()&&e.files.length)e.title=e.files[0].name.replace(/\.[^.]+$/,"");dtEditor(m);toast("Đã tải tệp lên. Bấm Đăng tài liệu để hoàn tất.")};
   $m("#dte-qadd").onclick=()=>{keep();e.quiz.push({q:"",o:["",""],a:-1});dtEditor(m)};
   m.querySelectorAll("[data-qdel]").forEach(b=>b.onclick=()=>{keep();e.quiz.splice(+b.dataset.qdel,1);dtEditor(m)});
   m.querySelectorAll("[data-qoadd]").forEach(b=>b.onclick=()=>{keep();e.quiz[+b.dataset.qoadd].o.push("");dtEditor(m)});
   m.querySelectorAll("[data-qodel]").forEach(b=>b.onclick=()=>{keep();const [i,j]=b.dataset.qodel.split(":").map(Number),q=e.quiz[i];q.o.splice(j,1);if(q.a===j)q.a=-1;else if(q.a>j)q.a--;dtEditor(m)});
   $m("#dte-dadd").onclick=async()=>{const l=$m("#dte-dlink").value.trim();if(!l){toast("Dán link file trên Drive");return}keep();
-    try{const r=await svApi(DT_API+"/drive/ten",{method:"POST",body:JSON.stringify({link:l})});e.files.push(r);if(!e.title.trim()&&r.name!=="File trên Google Drive")e.title=r.name;dtEditor(m);toast("Đã thêm link — nhớ bấm Đăng tài liệu")}catch(er){toast(er.message)}};
+    try{const r=await svApi(DT_API+"/drive/ten",{method:"POST",body:JSON.stringify({link:l})});e.files.push(r);if(!e.title.trim()&&r.name!=="File trên Google Drive")e.title=r.name;dtEditor(m);toast("Đã thêm link. Bấm Đăng tài liệu để hoàn tất.")}catch(er){toast(er.message)}};
   $m("#dte-raw").onclick=()=>{keep();e.raw=!e.raw;dtEditor(m)};
   /* Dán từ Word / Docs: giữ chữ đậm, danh sách, bảng; bỏ màu, cỡ chữ, phông lạ. */
   vis.addEventListener("paste",ev=>{const h=ev.clipboardData&&ev.clipboardData.getData("text/html");if(!h)return;ev.preventDefault();

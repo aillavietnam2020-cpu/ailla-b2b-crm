@@ -1055,7 +1055,7 @@ function pCvTcCeo(m){
     {ten:"Hành chính nhân sự",pt:pt("hcns"),chi:d.hr?jn([hrd.length?hrd.length+" đơn nghỉ, OT chờ duyệt":"",hrt.length?hrt.length+" tạm ứng chờ duyệt":"",tkTxt("hcns")]):"Chưa nạp dữ liệu nhân sự",age:hrAge,a:2,r:5,go:()=>{MOD="hr";PAGE="hr_nghi";render()}},
     {ten:"Sale, chăm sóc khách",pt:pt("sale"),chi:O&&O.sale&&O.cskh?jn([O.sale.count?O.sale.count+" đơn chưa gửi duyệt hoặc bị từ chối":"",O.cskh.count?O.cskh.count+" việc chăm sóc đến hạn":"",tkTxt("sale")]):"Đang tải…",age:saleAge,a:2,r:5,go:()=>{MOD="b2b";PAGE="b2b_don";render()}}
   ];
-  const stOf=r=>{const none=r.chi==="Không có việc tồn"||/^(Đang tải|Chưa nạp)/.test(r.chi);if(none||r.age<r.a)return ["Ổn","success"];return r.age>=r.r?["Cần để ý","danger"]:["Chậm","warning"]};
+  const stOf=r=>{const none=r.chi==="Không có việc tồn"||/^(Đang tải|Chưa nạp)/.test(r.chi);if(none||r.age<r.a)return ["Ổn","success"];return r.age>=r.r?["Cần lưu ý","danger"]:["Chậm","warning"]};
   const otherRows=others.map((r,i)=>{const s=stOf(r);return `<tr class="clk" data-od="${i}"><td><b>${esc(r.ten)}</b></td><td>${esc(r.pt)}</td><td>${esc(r.chi)}</td><td>${r.age>0?`<span class="${r.age>=r.r?"t-red":""}">${r.age} ngày</span>`:"—"}</td><td><span class="tcst ${s[1]}">${s[0]}</span></td></tr>`}).join("");
   const worst=late.slice().sort((x,y)=>(y.lateD||0)-(x.lateD||0)).slice(0,6);
   const pplRows=ppl.slice(0,8).map(p=>`<div class="tcp2" data-pp="${esc(p.id)}"><span class="tcpn">${avatar(p.id)}<b>${esc(userName(p.id))}</b></span><span class="tcpb"><i style="width:${Math.max(8,Math.round(p.n/ppl[0].n*100))}%"></i></span><span class="tcpv">${p.n} trễ · lâu nhất ${p.max} ngày</span><button type="button" class="btn sm" data-nudge="${esc(p.id)}">Nhắc</button></div>`).join("");

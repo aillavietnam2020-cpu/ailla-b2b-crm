@@ -262,7 +262,7 @@ function pSxHn(m){
   }
   if(HN.tab==="xuong"){
     m.querySelectorAll("[data-hngo]").forEach(b=>b.onclick=()=>{const id=b.dataset.hngo,w=hnLive(SX(),id),inp=m.querySelector(`[data-hnng="${CSS.escape(id)}"]`);
-      const n=w?+w.nguoi:+(inp&&inp.value);if(!(n>0)){toast("Gõ số người làm trước khi bắt đầu");inp&&inp.focus();return}hnStart(id,n)});
+      const n=w?+w.nguoi:+(inp&&inp.value);if(!(n>0)){toast("Nhập số người làm trước khi bắt đầu");inp&&inp.focus();return}hnStart(id,n)});
     m.querySelectorAll("[data-hnpz]").forEach(sel=>sel.onchange=()=>{if(sel.value)hnPause(sel.dataset.hnpz,sel.value)});
     m.querySelectorAll("[data-hnxong]").forEach(b=>b.onclick=()=>hnDone(b.dataset.hnxong));
   }

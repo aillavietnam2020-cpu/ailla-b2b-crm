@@ -427,7 +427,7 @@ function pNhanSuSV(m){
     else if(moiKho&&!a)toast("Chưa gắn tài khoản đăng nhập nên chưa mở được quét hàng hoàn");
     renderMain()});
   m.querySelectorAll("[data-ur]").forEach(s=>s.onchange=()=>{DB.mutate(ME.name,`đổi vai trò ${esc(userName(s.dataset.ur))} → ${ROLES[s.value]}`,d=>{const u=d.users.find(x=>x.id===s.dataset.ur);u.role=s.value;u.perms=ROLE_PRESET[s.value].slice()});toast("Đã đổi vai trò và áp quyền mặc định");renderMain()});
-  m.querySelectorAll("[data-utm]").forEach(s=>s.onchange=()=>{DB.mutate(ME.name,`đổi team Marketing ${esc(userName(s.dataset.utm))}`,d=>{d.users.find(x=>x.id===s.dataset.utm).team=s.value});toast("Đã đổi team, người đó tải lại trang là thấy khu mới");renderMain()});
+  m.querySelectorAll("[data-utm]").forEach(s=>s.onchange=()=>{DB.mutate(ME.name,`đổi team Marketing ${esc(userName(s.dataset.utm))}`,d=>{d.users.find(x=>x.id===s.dataset.utm).team=s.value});toast("Đã đổi team. Người dùng tải lại trang để áp dụng");renderMain()});
   m.querySelectorAll("[data-utl]").forEach(i=>i.onchange=()=>{DB.mutate(ME.name,`đổi chức vụ ${esc(userName(i.dataset.utl))}`,d=>{d.users.find(x=>x.id===i.dataset.utl).title=i.value.trim();nsdbFromUser(d,i.dataset.utl,["title"],hrNow().iso)});toast("Đã lưu chức vụ")});
   m.querySelectorAll("[data-upb]").forEach(s=>s.onchange=()=>{DB.mutate(ME.name,`đổi phòng ban ${esc(userName(s.dataset.upb))}`,d=>{d.users.find(x=>x.id===s.dataset.upb).phongBan=s.value;nsdbFromUser(d,s.dataset.upb,["pb"],hrNow().iso)});toast("Đã đổi phòng ban");renderMain()});
   m.querySelectorAll("[data-mkacc]").forEach(b=>b.onclick=()=>{const u=userBy(b.dataset.mkacc);if(!u)return;
@@ -448,9 +448,9 @@ function pNhanSuSV(m){
   m.querySelectorAll("[data-uc]").forEach(s=>s.onchange=()=>{const id=s.dataset.uc,v=s.value;DB.mutate(ME.name,`gắn tài khoản đăng nhập cho ${esc(userName(id))}`,d=>{d.users.forEach(x=>{if(v&&x.crm===v)x.crm=""});d.users.find(x=>x.id===id).crm=v});toast(v?"Đã gắn tài khoản":"Đã bỏ gắn");renderMain()});
   const bindAcc=R=>{
   R.querySelectorAll("[data-b2b]").forEach(s=>s.onchange=()=>busy(s,async()=>{await svApi(`/api/admin/users/${s.dataset.b2b}/marketing`,{method:"POST",body:JSON.stringify({mode:s.checked?"with_b2b":"only"})});toast(s.checked?"Đã cho vào CRM Kênh phân phối":"Đã bỏ quyền CRM Kênh phân phối");await svLoadUsers()}));
-  R.querySelectorAll("[data-hubg]").forEach(b=>b.onclick=()=>busy(b,async()=>{await svApi(`/api/admin/users/${b.dataset.hubg}/marketing`,{method:"POST",body:JSON.stringify({mode:"with_b2b"})});toast("Đã cấp quyền vào Trang quản trị. Người đó đăng nhập lại là thấy Kho, Bán qua sàn, Hàng hoàn");await svLoadUsers();renderMain()}));
-  R.querySelectorAll("[data-kt]").forEach(s=>s.onchange=()=>busy(s,async()=>{await svApi(`/api/admin/users/${s.dataset.kt}/accountant`,{method:"POST",body:JSON.stringify({enabled:s.checked})});const a=acc(s.dataset.kt);if(s.checked&&a&&a.is_hub_only)await svApi(`/api/admin/users/${a.id}/marketing`,{method:"POST",body:JSON.stringify({mode:"with_b2b"})});toast(s.checked?"Đã bật quyền Kế toán (người đó tải lại trang là thấy)":"Đã tắt quyền Kế toán");await svLoadUsers()}));
-  R.querySelectorAll("[data-kho]").forEach(s=>s.onchange=()=>busy(s,async()=>{await svApi(`/api/admin/users/${s.dataset.kho}/warehouse`,{method:"POST",body:JSON.stringify({enabled:s.checked})});const a=acc(s.dataset.kho);if(s.checked&&a&&a.is_hub_only)await svApi(`/api/admin/users/${a.id}/marketing`,{method:"POST",body:JSON.stringify({mode:"with_b2b"})});toast(s.checked?"Đã bật quyền Kho (người đó tải lại trang là thấy mọi đơn cần kiểm kho)":"Đã tắt quyền Kho");await svLoadUsers()}));
+  R.querySelectorAll("[data-hubg]").forEach(b=>b.onclick=()=>busy(b,async()=>{await svApi(`/api/admin/users/${b.dataset.hubg}/marketing`,{method:"POST",body:JSON.stringify({mode:"with_b2b"})});toast("Đã cấp quyền vào Trang quản trị. Người dùng đăng nhập lại để áp dụng (Kho, Bán qua sàn, Hàng hoàn)");await svLoadUsers();renderMain()}));
+  R.querySelectorAll("[data-kt]").forEach(s=>s.onchange=()=>busy(s,async()=>{await svApi(`/api/admin/users/${s.dataset.kt}/accountant`,{method:"POST",body:JSON.stringify({enabled:s.checked})});const a=acc(s.dataset.kt);if(s.checked&&a&&a.is_hub_only)await svApi(`/api/admin/users/${a.id}/marketing`,{method:"POST",body:JSON.stringify({mode:"with_b2b"})});toast(s.checked?"Đã bật quyền Kế toán (người dùng tải lại trang để áp dụng)":"Đã tắt quyền Kế toán");await svLoadUsers()}));
+  R.querySelectorAll("[data-kho]").forEach(s=>s.onchange=()=>busy(s,async()=>{await svApi(`/api/admin/users/${s.dataset.kho}/warehouse`,{method:"POST",body:JSON.stringify({enabled:s.checked})});const a=acc(s.dataset.kho);if(s.checked&&a&&a.is_hub_only)await svApi(`/api/admin/users/${a.id}/marketing`,{method:"POST",body:JSON.stringify({mode:"with_b2b"})});toast(s.checked?"Đã bật quyền Kho (người dùng tải lại trang để áp dụng, xem mọi đơn cần kiểm kho)":"Đã tắt quyền Kho");await svLoadUsers()}));
   };bindAcc(m);
   /* Trạng thái: "Đã nghỉ việc" = khoá tài khoản đăng nhập (như bỏ tick Đang làm trước đây); nghỉ phép / thai sản vẫn giữ tài khoản. */
   m.querySelectorAll("[data-utt]").forEach(s=>s.onchange=()=>busy(s,async()=>{const u=userBy(s.dataset.utt),a=acc(u.crm),on=s.value!=="nghi";let note="";
@@ -483,7 +483,7 @@ function pNhanSuSV(m){
       if(ex){
         const owner=U.find(u=>u.crm===ex.id);
         if(owner)throw new Error(em+" đã gắn với nhân sự "+owner.name+". Mỗi email chỉ gắn một người");
-        c=ex.id;note=". Email này đã có tài khoản nên dùng luôn, không cần mật khẩu mới";
+        c=ex.id;note=". Email này đã có tài khoản, dùng tài khoản hiện có, không cần mật khẩu mới";
       }else{
       if(!pw)throw new Error("nhập mật khẩu ban đầu");
       const res=await svApi("/api/admin/users",{method:"POST",body:JSON.stringify({email:em,display_name:n,role:"EMPLOYEE",password:pw})});c=res.id;note=svAccessMsg(res.access);}

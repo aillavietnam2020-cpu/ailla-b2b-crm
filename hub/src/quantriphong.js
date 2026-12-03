@@ -157,7 +157,7 @@ function qpTabMenu(s){
    <div class="acts"><button class="btn pri" id="qp-ms">Lưu menu</button></div>`;
   $("#qp-ms").onclick=()=>{const off=[...s.querySelectorAll("[data-qpm]:not(:checked)")].map(x=>x.dataset.qpm);const keep=[...hide].filter(k=>!s.querySelector(`[data-qpm="${k}"]`));
     DB.mutate(ME.name,"cài đặt menu phòng "+qpPb(qpD()),d=>{d.qtpb=d.qtpb||{};d.qtpb.dept=d.qtpb.dept||{};const c=d.qtpb.dept[qpD()]=d.qtpb.dept[qpD()]||{};c.hide=[...new Set(off.concat(keep))];c.tpl=c.tpl||{}});
-    toast("Đã lưu menu. Nhân sự phòng tải lại trang là thấy.");renderMain()};
+    toast("Đã lưu menu. Nhân sự phòng tải lại trang để áp dụng.");renderMain()};
 }
 
 /* ---------- Nhật ký ---------- */
@@ -213,7 +213,7 @@ function qpShowPw(res,name){
   openDrawerHTML(`<h2>Đã tạo tài khoản cho ${esc(name)}</h2><p>Gửi cho người mới (qua Tin nhắn hoặc Zalo). Lần đầu đăng nhập phải đổi mật khẩu.</p>
    <section class="card"><div>Địa chỉ: <b>vanhanh.ailla.vn</b></div><div>Email: <b class="mono">${esc(res.email)}</b></div><div>Mật khẩu tạm: <b class="mono" id="qp-pw">${esc(res.password)}</b></div></section>
    <div class="acts"><button class="btn pri" id="qp-cp">Chép thông tin</button></div><p class="hint">Mật khẩu tạm chỉ hiện một lần này. Quên thì CEO đặt lại ở Tài khoản & phân quyền.</p>`);
-  $("#qp-cp").onclick=()=>{const t=`Tài khoản web AILLA: vanhanh.ailla.vn\nEmail: ${res.email}\nMật khẩu tạm: ${res.password}\n(Lần đầu đăng nhập đổi mật khẩu)`;try{navigator.clipboard.writeText(t).then(()=>toast("Đã chép"),()=>toast("Chưa chép được, hãy bôi đen để chép"))}catch(e){toast("Chưa chép được, hãy bôi đen để chép")}};
+  $("#qp-cp").onclick=()=>{const t=`Tài khoản web AILLA: vanhanh.ailla.vn\nEmail: ${res.email}\nMật khẩu tạm: ${res.password}\n(Lần đầu đăng nhập đổi mật khẩu)`;try{navigator.clipboard.writeText(t).then(()=>toast("Đã chép"),()=>toast("Chưa sao chép được. Chọn nội dung để sao chép thủ công."))}catch(e){toast("Chưa sao chép được. Chọn nội dung để sao chép thủ công.")}};
 }
 function pQpMoi(m){
   if(!(ME.role==="admin"||hrOk())){m.innerHTML=H("Nhân sự các phòng","")+qpNo("Chỉ HCNS và CEO.");return}

@@ -77,7 +77,7 @@ function pdView(m){const v=PD.view;
   else if(PAGES[v.page])PAGES[v.page](s);else s.innerHTML='<p class="empty pad">Không mở được trang gốc.</p>'}
 async function pdAct(r,ok){
   const post=(p,b)=>svApi(p,{method:"POST",body:JSON.stringify(b||{})});
-  const ask=(need)=>{const t=prompt(need?"Lý do từ chối (bắt buộc):":"Lý do từ chối (có thể bỏ trống):");if(t===null)return null;if(need&&t.trim().length<3){toast("Ghi lý do ít nhất vài chữ");return null}return t.trim()};
+  const ask=(need)=>{const t=prompt(need?"Lý do từ chối (bắt buộc):":"Lý do từ chối (có thể bỏ trống):");if(t===null)return null;if(need&&t.trim().length<3){toast("Nhập lý do.");return null}return t.trim()};
   if(r.act==="fn"){
     if(r.src==="giaPhieu"&&typeof spbgDuyet==="function"){if(ok){if(typeof SPCF!=="undefined")SPCF.ch="b2b";spbgDuyet(r.ref)}else{const t=ask(true);if(t)spbgTraLai(r.ref,t)}return}
     if(r.src==="kmCat"&&typeof spcfKmDuyet==="function"){if(ok){if(confirm("Duyệt khuyến mại \""+r.nd+"\"?"))spcfKmDuyet(r.ref,true)}else{const t=ask(true);if(t)spcfKmDuyet(r.ref,false,t)}return}

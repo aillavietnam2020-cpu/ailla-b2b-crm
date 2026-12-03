@@ -236,7 +236,7 @@ function acMicInit(){
         for(let i=0;i<75;i++){await new Promise(r=>setTimeout(r,1200));const r=await acSttPost("/api/agent-chat/stt/"+job.id);
           if(r.status==="done"){if(r.text)put(r.text);else toast("Không nghe thấy tiếng nói");return}
           if(r.status==="error")throw new Error(r.error||"Máy nghe gặp lỗi")}
-        throw new Error("Chờ quá lâu, thử lại nhé");
+        throw new Error("Quá thời gian chờ, thử lại");
       }catch(e){toast(e.message||"Không nghe được ghi âm")}finally{reset()}
     };
     mr.start();AC_MR=mr;b.classList.add("rec");b.textContent="⏹";
@@ -413,7 +413,7 @@ async function acCompress(file){
     const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,w,h);cx.drawImage(img,0,0,w,h);
     let q=.88,d=cv.toDataURL("image/jpeg",q);
     while(d.length>1900000&&q>.4){q-=.12;d=cv.toDataURL("image/jpeg",q)}
-    if(d.length>1950000)throw new Error("Ảnh quá nặng, hãy chọn ảnh nhỏ hơn");
+    if(d.length>1950000)throw new Error("Ảnh vượt dung lượng cho phép, chọn ảnh nhỏ hơn");
     return {name:(file.name||"anh").replace(/\.[^.]+$/,"")+".jpg",mime:"image/jpeg",b64:d.split(",")[1],url:d};
   }finally{URL.revokeObjectURL(url)}
 }
@@ -424,7 +424,7 @@ async function acAddFiles(list){
       try{AC.pend.push(await acCompress(f))}catch(e){toast(e.message)}
     }else{
       if(AC.docs.length>=3){toast("Mỗi lần gửi tối đa 3 file");break}
-      if(f.size>25*1048576){toast("«"+f.name+"» nặng quá 25 MB");continue}
+      if(f.size>25*1048576){toast("«"+f.name+"» vượt quá 25 MB");continue}
       acUpload(f);
     }
   }
@@ -453,8 +453,8 @@ function acDrawPend(){
 }
 async function acSend(){
   const ta=$("#ac-text"),t0=ta.value.trim();if((!t0&&!AC.pend.length&&!AC.docs.length)||!AC.cur)return;
-  if(AC.docs.some(d=>!d.ok&&!d.err)){toast("File đang tải lên, đợi một chút rồi gửi");return}
-  if(AC.docs.some(d=>d.err)){toast("Có file chưa tải được, bỏ file đó (dấu ×) rồi gửi lại");return}
+  if(AC.docs.some(d=>!d.ok&&!d.err)){toast("File đang tải lên, chờ hoàn tất rồi gửi");return}
+  if(AC.docs.some(d=>d.err)){toast("Có file chưa tải được; xóa file đó (dấu ×) rồi gửi lại");return}
   const t1=AC.quote?"↩ «"+AC.quote.text.replace(/[«»]/g,"")+"»\n"+(t0||"(trả lời tin trên)"):t0;
   const kh=$("#ac-kh")&&$("#ac-kh").checked;try{localStorage.setItem("ac_kh",kh?"1":"0")}catch(e){}
   const t=kh?"[KHÁCH] "+t1:t1;

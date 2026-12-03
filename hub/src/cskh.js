@@ -401,7 +401,7 @@ function csLogForm(phone,auto){
     root.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{st.stop="";csStopShow(root,"#cshen",false);$("#cshen").value=csAdd(csToday(),+b.dataset.n);root.querySelectorAll("[data-n]").forEach(x=>x.classList.toggle("on",x===b))});
     csStopBind(root,"#cshen",st);
     $("#csx").onclick=closeCM;
-    $("#csok").onclick=async()=>{const hen=st.stop===undefined||st.stop===""?$("#cshen").value:"";if(!st.res){$("#cserr").textContent="Chọn kết quả cuộc gọi";return}if(st.stop===null){$("#cserr").textContent="Chọn lý do không chăm lại";return}if(!st.stop&&(!hen||hen<=csToday())){$("#cserr").textContent="Chọn ngày gọi lại (sau hôm nay), không thì mai khách sẽ báo Quá hạn";return}
+    $("#csok").onclick=async()=>{const hen=st.stop===undefined||st.stop===""?$("#cshen").value:"";if(!st.res){$("#cserr").textContent="Chọn kết quả cuộc gọi";return}if(st.stop===null){$("#cserr").textContent="Chọn lý do không chăm lại";return}if(!st.stop&&(!hen||hen<=csToday())){$("#cserr").textContent="Chọn ngày gọi lại (sau hôm nay); nếu không, ngày mai khách bị tính Quá hạn";return}
       $("#csok").disabled=true;
       try{const info={tags:[...root.querySelectorAll("[data-tg].on")].map(b=>b.dataset.tg),name:$("#ci-name").value,birthday:$("#ci-bd").value,phone2:$("#ci-ph2").value,addr_street:$("#ci-st").value,addr_ward:$("#ci-wd").value,addr_district:$("#ci-ds").value,addr_province:$("#ci-pv").value,note:$("#ci-note").value};
         const changed=info.tags.join("|")!==csTagsOf(c).join("|")||["name","birthday","phone2","addr_street","addr_ward","addr_district","addr_province","note"].some(k=>String(info[k]||"").trim()!==String(c[k]||"").trim());
