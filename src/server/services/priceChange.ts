@@ -261,6 +261,7 @@ const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 const nameOf = async (db: D1Database, sql: string, id: string) =>
   (await db.prepare(sql).bind(id).first<{ n: string }>())?.n ?? id;
 const custName = (db: D1Database, id: string) => nameOf(db, 'SELECT name AS n FROM customers WHERE id = ?', id);
+const policyName = (db: D1Database, id: string) => nameOf(db, 'SELECT name AS n FROM bonus_policies WHERE id = ?', id);
 
 /** Kiểm trước (để lỗi báo ngay cho người sửa) và viết một câu mô tả cho CEO đọc ở Phê duyệt. */
 async function describe(db: D1Database, auth: AuthContext, ch: PriceChange): Promise<{ title: string; text: string; page: string }> {
@@ -281,7 +282,11 @@ async function describe(db: D1Database, auth: AuthContext, ch: PriceChange): Pro
     case 'BONUS_POLICY': {
       const d = ch.data;
       const sorted = await checkBonusPolicy(db, d);
-      const ai = d.customer_id ? `riêng khách ${await custName(db, d.customer_id)}` : 'chung';
+      const ai = !d.customer_id
+        ? 'chung'
+        : d.customer_id.startsWith('bp-')
+          ? `riêng "${await policyName(db, d.customer_id)}"`
+          : `riêng khách ${await custName(db, d.customer_id)}`;
       const moc = sorted.map((t) => `${money(t.threshold)}${t.cash ? ` thưởng ${money(t.cash)}` : ''}${t.gift_text ? ` + ${t.gift_text}` : ''}`).join('; ');
       return { page: 'cr_thuong', title: `Cơ chế thưởng ${d.period === 'MONTH' ? 'tháng' : 'năm'} ${ai}`, text: sorted.length ? `${sorted.length} mốc: ${moc}` : 'Bỏ cơ chế riêng, về cơ chế chung' };
     }

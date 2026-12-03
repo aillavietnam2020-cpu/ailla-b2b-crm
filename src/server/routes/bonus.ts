@@ -33,10 +33,29 @@ bonusRoutes.get('/policy', async (c) => {
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
   const general = tiers.get('') ?? { MONTH: [], YEAR: [] };
   const overrides = [...tiers.entries()]
-    .filter(([id]) => id !== '')
+    .filter(([id]) => id !== '' && !id.startsWith('bp-'))
     .map(([id, t]) => ({ customer_id: id, customer_name: nameOf.get(id) ?? id, MONTH: t.MONTH, YEAR: t.YEAR }));
+  const pols =
+    (await c.env.DB.prepare('SELECT id, name FROM bonus_policies ORDER BY name').all<{ id: string; name: string }>()).results ?? [];
+  const links =
+    (
+      await c.env.DB.prepare('SELECT customer_id, policy_id FROM bonus_policy_customers').all<{
+        customer_id: string;
+        policy_id: string;
+      }>()
+    ).results ?? [];
+  const groups = pols.map((p) => {
+    const t = tiers.get(p.id) ?? { MONTH: [], YEAR: [] };
+    return {
+      id: p.id,
+      name: p.name,
+      customer_ids: links.filter((l) => l.policy_id === p.id).map((l) => l.customer_id),
+      MONTH: t.MONTH,
+      YEAR: t.YEAR,
+    };
+  });
   const a = c.get('auth');
-  return ok(c, { general, overrides, can_edit: priceEditMode(a.user.role, a.permissions) !== 'none', edit_direct: isCeo(a) });
+  return ok(c, { general, overrides, groups, can_edit: priceEditMode(a.user.role, a.permissions) !== 'none', edit_direct: isCeo(a) });
 });
 
 /** Lưu trọn bảng mốc của một cơ chế (chung hoặc riêng một khách). Bảng rỗng + customer_id: xóa cơ chế riêng.
@@ -48,6 +67,77 @@ bonusRoutes.put('/policy', async (c) => {
     throw unprocessable('VALIDATION_FAILED', 'Cơ chế thưởng chưa hợp lệ', zodFieldErrors(parsed.error));
   }
   return ok(c, await submitPriceChange(c.env.DB, c.get('auth'), { kind: 'BONUS_POLICY', data: parsed.data }, ctxOf(c)));
+});
+
+/* ---------------- Cơ chế riêng có tên, áp cho một hoặc nhiều khách (chị Hoa 03/12) ----------------
+   Chỉ CEO tạo, đổi tên, chọn khách, xóa. Mốc thưởng của cơ chế lưu qua PUT /policy với customer_id = id cơ chế. */
+const groupSchema = z.object({
+  name: z.string().trim().min(1, 'Nhập tên cơ chế').max(120),
+  customer_ids: z.array(z.string().trim().min(1)).max(2000).default([]),
+});
+
+async function saveGroup(c: Context<AppEnv>, id: string | null) {
+  const auth = c.get('auth');
+  if (!isCeo(auth)) throw forbidden('Chỉ CEO tạo và gán cơ chế thưởng riêng');
+  const parsed = groupSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) throw unprocessable('VALIDATION_FAILED', 'Cơ chế chưa hợp lệ', zodFieldErrors(parsed.error));
+  const db = c.env.DB;
+  const now = nowIso();
+  const pid = id ?? `bp-${newId()}`;
+  if (id) {
+    const had = await db.prepare('SELECT id FROM bonus_policies WHERE id = ?').bind(id).first();
+    if (!had) throw notFound('Không thấy cơ chế này');
+  }
+  const ids = [...new Set(parsed.data.customer_ids)];
+  await db.batch([
+    id
+      ? db.prepare('UPDATE bonus_policies SET name = ?, updated_at = ? WHERE id = ?').bind(parsed.data.name, now, pid)
+      : db
+          .prepare('INSERT INTO bonus_policies (id, name, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+          .bind(pid, parsed.data.name, auth.user.id, now, now),
+    db.prepare('DELETE FROM bonus_policy_customers WHERE policy_id = ?').bind(pid),
+    // Một khách chỉ theo một cơ chế riêng: chọn vào cơ chế này thì rời cơ chế cũ.
+    ...ids.map((cid) =>
+      db
+        .prepare(
+          'INSERT OR REPLACE INTO bonus_policy_customers (customer_id, policy_id, updated_by, updated_at) VALUES (?, ?, ?, ?)',
+        )
+        .bind(cid, pid, auth.user.id, now),
+    ),
+    auditStatement(db, {
+      actorId: auth.user.id,
+      action: 'BONUS_POLICY_GROUP_SAVED',
+      entityType: 'BONUS_POLICY',
+      entityId: pid,
+      after: { name: parsed.data.name, customers: ids.length },
+      requestId: c.get('requestId'),
+      ip: clientIp(c.req.raw.headers),
+    }),
+  ]);
+  return ok(c, { id: pid });
+}
+
+bonusRoutes.post('/policy-groups', (c) => saveGroup(c, null));
+bonusRoutes.put('/policy-groups/:id', (c) => saveGroup(c, c.req.param('id')));
+bonusRoutes.delete('/policy-groups/:id', async (c) => {
+  const auth = c.get('auth');
+  if (!isCeo(auth)) throw forbidden('Chỉ CEO xóa cơ chế thưởng riêng');
+  const id = c.req.param('id');
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare('DELETE FROM bonus_tiers WHERE customer_id = ?').bind(id),
+    db.prepare('DELETE FROM bonus_policy_customers WHERE policy_id = ?').bind(id),
+    db.prepare('DELETE FROM bonus_policies WHERE id = ?').bind(id),
+    auditStatement(db, {
+      actorId: auth.user.id,
+      action: 'BONUS_POLICY_GROUP_DELETED',
+      entityType: 'BONUS_POLICY',
+      entityId: id,
+      requestId: c.get('requestId'),
+      ip: clientIp(c.req.raw.headers),
+    }),
+  ]);
+  return ok(c, { id });
 });
 
 /** Mã trợ giá / flash sale: không tính vào doanh số thưởng. */

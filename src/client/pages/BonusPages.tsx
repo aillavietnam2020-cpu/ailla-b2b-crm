@@ -34,7 +34,10 @@ interface GiftVoucher {
 interface Policy {
   general: { MONTH: Tier[]; YEAR: Tier[] };
   overrides: Array<{ customer_id: string; customer_name: string; MONTH: Tier[]; YEAR: Tier[] }>;
+  /** Cơ chế riêng có tên, áp cho một hoặc nhiều khách (chị Hoa 03/12). */
+  groups?: Array<{ id: string; name: string; customer_ids: string[]; MONTH: Tier[]; YEAR: Tier[] }>;
   can_edit: boolean;
+  edit_direct?: boolean;
 }
 interface CashVoucher {
   id: string;
@@ -748,11 +751,131 @@ function TierEditor({
   );
 }
 
+/** Tên cơ chế riêng + các khách áp dụng (chọn một hoặc nhiều khách). Chỉ CEO sửa. */
+function GroupEditor({
+  group,
+  customers,
+  groups,
+  readOnly,
+  onSaved,
+  onDeleted,
+}: {
+  group: { id: string; name: string; customer_ids: string[] };
+  customers: Array<{ id: string; name: string; code?: string | null }>;
+  groups: Array<{ id: string; name: string; customer_ids: string[] }>;
+  readOnly: boolean;
+  onSaved: () => void;
+  onDeleted: () => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState(group.name);
+  const [ids, setIds] = useState<string[]>(group.customer_ids);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  const otherOf = new Map<string, string>();
+  for (const g of groups) if (g.id !== group.id) for (const cid of g.customer_ids) otherOf.set(cid, g.name);
+  const label = (c: { name: string; code?: string | null }) => (c.code ? `${c.code} · ${c.name}` : c.name);
+  const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+  const hits = q.trim()
+    ? customers.filter((c) => !ids.includes(c.id) && fold(label(c)).includes(fold(q.trim()))).slice(0, 8)
+    : [];
+  const dirty = name.trim() !== group.name || ids.join() !== group.customer_ids.join();
+
+  async function save() {
+    setBusy(true);
+    try {
+      await api.put(`/api/bonus/policy-groups/${group.id}`, { name: name.trim(), customer_ids: ids });
+      toast.success('Đã lưu tên và khách áp dụng');
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    if (!window.confirm(`Xóa cơ chế "${group.name}"? Các khách trong cơ chế sẽ quay về cơ chế chung.`)) return;
+    try {
+      await api.delete(`/api/bonus/policy-groups/${group.id}`);
+      toast.success('Đã xóa cơ chế');
+      onDeleted();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Chưa xóa được');
+    }
+  }
+
+  return (
+    <Card
+      title="Tên cơ chế và khách áp dụng"
+      action={
+        readOnly ? undefined : (
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn" style={{ color: '#b42318' }} onClick={() => void remove()}>
+              Xóa cơ chế
+            </button>
+            <button className="btn primary" disabled={busy || !dirty || !name.trim()} onClick={() => void save()}>
+              Lưu tên & khách
+            </button>
+          </div>
+        )
+      }
+    >
+      <div className="bn-group">
+        <label>
+          <span className="muted">Tên cơ chế</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} />
+        </label>
+        <div>
+          <span className="muted">Khách áp dụng ({ids.length})</span>
+          <div className="bn-chips">
+            {ids.map((cid) => {
+              const c = byId.get(cid);
+              return (
+                <span key={cid} className="bn-chip">
+                  {c ? label(c) : cid}
+                  {!readOnly && (
+                    <button type="button" title="Bỏ khách này" onClick={() => setIds(ids.filter((x) => x !== cid))}>
+                      ×
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            {!readOnly && (
+              <span className="bn-pick">
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="+ Thêm khách: gõ tên hoặc mã KPP…" />
+                {hits.length > 0 && (
+                  <div className="bn-pick-list">
+                    {hits.map((c) => (
+                      <button
+                        type="button"
+                        key={c.id}
+                        onClick={() => {
+                          setIds([...ids, c.id]);
+                          setQ('');
+                        }}
+                      >
+                        {label(c)}
+                        {otherOf.has(c.id) && <small className="muted"> · đang ở "{otherOf.get(c.id)}", sẽ chuyển sang</small>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function PolicyPanel() {
   const toast = useToast();
   const editMode = usePriceEdit();
   const pol = useApi<Policy>('/api/bonus/policy');
-  const custs = useApi<Array<{ id: string; name: string }>>('/api/customers?limit=2000');
+  const custs = useApi<Array<{ id: string; name: string; code?: string | null }>>('/api/customers?limit=2000');
   const cat = useApi<{ items: Array<{ code: string; name: string; cls: string; active: number }> }>(
     '/api/hub/kho/catalog',
   );
@@ -767,7 +890,9 @@ function PolicyPanel() {
   useEffect(() => {
     if (!pol.data) return;
     const src =
-      scope === '' ? pol.data.general : pol.data.overrides.find((o) => o.customer_id === scope);
+      scope === ''
+        ? pol.data.general
+        : (pol.data.groups ?? []).find((g) => g.id === scope) ?? pol.data.overrides.find((o) => o.customer_id === scope);
     setMonth(((src && src.MONTH) || []).map((t) => ({ ...t })));
     setYear(((src && src.YEAR) || []).map((t) => ({ ...t })));
   }, [pol.data, scope]);
@@ -786,38 +911,74 @@ function PolicyPanel() {
   }
 
   const overrideIds = new Set((pol.data?.overrides ?? []).map((o) => o.customer_id));
+  const groups = pol.data?.groups ?? [];
+  const group = groups.find((g) => g.id === scope) ?? null;
+  const direct = pol.data?.edit_direct === true;
+
+  async function createGroup() {
+    const name = window.prompt('Tên cơ chế thưởng riêng (ví dụ: Cơ chế NPP miền Bắc):');
+    if (!name || !name.trim()) return;
+    try {
+      const res = await api.post<{ id: string }>('/api/bonus/policy-groups', { name: name.trim(), customer_ids: [] });
+      toast.success('Đã tạo cơ chế. Chọn khách áp dụng rồi nhập mốc thưởng.');
+      pol.reload();
+      setScope(res.data.id);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Chưa tạo được');
+    }
+  }
 
   return (
     <div className="bn-policy">
       <div className="bn-scope">
         <b>Áp dụng cho</b>
-        <select value={scope} onChange={(e) => setScope(e.target.value)} className="bn-select">
+        <select
+          value={scope}
+          onChange={(e) => {
+            if (e.target.value === '__new') void createGroup();
+            else setScope(e.target.value);
+          }}
+          className="bn-select"
+        >
           <option value="">Cơ chế CHUNG (mọi khách)</option>
+          {groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name} · {g.customer_ids.length} khách
+            </option>
+          ))}
           {(pol.data?.overrides ?? []).map((o) => (
             <option key={o.customer_id} value={o.customer_id}>
               Riêng: {o.customer_name}
             </option>
           ))}
-          {(ceo ? (custs.data ?? []) : [])
-            .filter((c) => !overrideIds.has(c.id))
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                Tạo cơ chế riêng cho: {c.name}
-              </option>
-            ))}
+          {direct && <option value="__new">+ Tạo cơ chế riêng mới…</option>}
         </select>
         <span className="muted">
-          {scope !== ''
-            ? overrideIds.has(scope)
-              ? 'Khách này đang có cơ chế riêng.'
-              : 'Khách này đang theo cơ chế chung. Nhập mốc riêng rồi lưu để tạo cơ chế riêng.'
-            : ceo
-              ? 'Mốc thưởng theo doanh số lẻ. Khách có cơ chế riêng thì dùng riêng, thay hẳn cơ chế chung.'
-              : 'Chỉ xem. Muốn sửa mốc thưởng thì vào Trang quản trị.'}
+          {scope === ''
+            ? ceo
+              ? 'Khách không thuộc cơ chế riêng nào thì theo cơ chế chung.'
+              : 'Chỉ xem.'
+            : group
+              ? 'Khách trong cơ chế này dùng mốc riêng, thay hẳn cơ chế chung. Chưa nhập mốc thì vẫn theo chung.'
+              : 'Cơ chế riêng của một khách.'}
         </span>
       </div>
+      {group && (
+        <GroupEditor
+          key={group.id}
+          group={group}
+          customers={custs.data ?? []}
+          groups={groups}
+          readOnly={!direct}
+          onSaved={() => pol.reload()}
+          onDeleted={() => {
+            setScope('');
+            pol.reload();
+          }}
+        />
+      )}
       <Card
-        title={scope === '' ? 'Thưởng THÁNG (chung)' : 'Thưởng THÁNG (riêng khách)'}
+        title={scope === '' ? 'Thưởng THÁNG (chung)' : `Thưởng THÁNG (${group ? group.name : 'riêng khách'})`}
         action={
           ceo ? (
             <button
@@ -831,14 +992,16 @@ function PolicyPanel() {
         }
       >
         <TierEditor value={month} onChange={setMonth} period="MONTH" khoItems={khoItems} readOnly={!ceo} />
-        {scope !== '' && overrideIds.has(scope) && ceo && (
+        {scope !== '' && !group && overrideIds.has(scope) && ceo && (
           <p className="muted">Xóa hết các dòng rồi Lưu nếu muốn khách này quay về cơ chế chung.</p>
         )}
       </Card>
       <div style={{ height: 8 }} />
       <Card
         title={
-          scope === '' ? 'Thưởng NĂM (chung, theo doanh số lẻ lũy kế)' : 'Thưởng NĂM (riêng khách)'
+          scope === ''
+            ? 'Thưởng NĂM (chung, theo doanh số lẻ lũy kế)'
+            : `Thưởng NĂM (${group ? group.name : 'riêng khách'})`
         }
         action={
           ceo ? (

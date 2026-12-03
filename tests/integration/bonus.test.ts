@@ -126,6 +126,44 @@ describe('Doanh số lẻ và thưởng NPP', () => {
       403,
     );
   });
+
+  it('cơ chế riêng có tên áp cho nhiều khách; chỉ CEO tạo và gán; xóa thì khách về cơ chế chung', async () => {
+    await order('o1', 1000);
+    const body = { name: 'NPP miền Bắc', customer_ids: ['cus-thao-1', 'cus-thao-2'] };
+    expect((await ctx.request('/api/bonus/policy-groups', { as: USERS.manager, body })).status).toBe(403);
+    const made = await ctx.request('/api/bonus/policy-groups', { as: USERS.ceo, body });
+    expect(made.status).toBe(200);
+    const id = made.body.data.id as string;
+    expect(id).toMatch(/^bp-/);
+    const tiers = [{ label: 'Bắc 1', threshold: 50_000_000, cash: 2_500_000, gift_text: '', gift_value: 0 }];
+    expect(
+      (await ctx.request('/api/bonus/policy', { as: USERS.ceo, method: 'PUT', body: { customer_id: id, period: 'MONTH', tiers } }))
+        .status,
+    ).toBe(200);
+    const pol = await ctx.request('/api/bonus/policy', { as: USERS.ceo });
+    expect(pol.body.data.groups).toHaveLength(1);
+    expect(pol.body.data.groups[0]).toMatchObject({ name: 'NPP miền Bắc', customer_ids: ['cus-thao-1', 'cus-thao-2'] });
+    expect(pol.body.data.overrides).toHaveLength(0);
+    const row = async () =>
+      (await ctx.request('/api/bonus/report?month=2026-10', { as: USERS.ceo })).body.data.rows.find(
+        (x: { customer_id: string }) => x.customer_id === 'cus-thao-1',
+      );
+    expect(await row()).toMatchObject({ policy: 'RIENG', month_level: 'Bắc 1', month_cash: 2_500_000 });
+
+    // Bỏ khách khỏi cơ chế: về cơ chế chung.
+    const upd = await ctx.request(`/api/bonus/policy-groups/${id}`, {
+      as: USERS.ceo,
+      method: 'PUT',
+      body: { name: 'NPP miền Bắc', customer_ids: ['cus-thao-2'] },
+    });
+    expect(upd.status).toBe(200);
+    expect((await row()).policy).toBe('CHUNG');
+
+    // Xóa cơ chế: mốc và danh sách khách đi cùng.
+    expect((await ctx.request(`/api/bonus/policy-groups/${id}`, { as: USERS.ceo, method: 'DELETE' })).status).toBe(200);
+    expect(await ctx.db.prepare('SELECT COUNT(*) AS n FROM bonus_tiers WHERE customer_id = ?').bind(id).first('n')).toBe(0);
+    expect(await ctx.db.prepare('SELECT COUNT(*) AS n FROM bonus_policy_customers').first('n')).toBe(0);
+  });
 });
 
 describe('Phiếu xuất quà thưởng', () => {

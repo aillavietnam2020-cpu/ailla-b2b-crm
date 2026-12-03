@@ -2205,3 +2205,19 @@ table.data.appr-table td:nth-child(3) { white-space: normal; min-width: 260px; }
 .bn-table td.bn-gift { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 .bn-table .bn-pay { margin-left: 8px; }
 .bn-table .bn-rank { min-width: 22px; height: 22px; font-size: 12px; }
+
+/* chị Hoa 03/12: cơ chế thưởng riêng có tên, chọn một hoặc nhiều khách */
+.bn-policy .bn-group { display: grid; grid-template-columns: 260px 1fr; gap: 14px; padding: 4px 4px 8px; font-size: 13px; }
+.bn-policy .bn-group label { display: flex; flex-direction: column; gap: 4px; }
+.bn-policy .bn-group input { height: 32px; padding: 0 10px; border: 1px solid #dfe3ea; border-radius: 6px; font-size: 13px; }
+.bn-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.bn-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 8px; border: 1px solid #dfe3ea; border-radius: 4px; background: #f7f8fb; white-space: nowrap; }
+.bn-chip button { border: 0; background: none; cursor: pointer; color: #7a8496; font-size: 15px; line-height: 1; padding: 0 4px; }
+.bn-chip button:hover { color: #b42318; }
+.bn-pick { position: relative; }
+.bn-pick input { width: 260px; }
+.bn-pick-list { position: absolute; z-index: 20; top: 36px; left: 0; width: 380px; background: #fff; border: 1px solid #dfe3ea; border-radius: 6px; box-shadow: 0 6px 18px rgba(20, 30, 60, .12); }
+.bn-pick-list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; cursor: pointer; font-size: 13px; }
+.bn-pick-list button:hover { background: #f1f4fa; }
+.bn-policy > .card + .card { margin-top: 8px; }
+@media (max-width: 700px) { .bn-policy .bn-group { grid-template-columns: 1fr; } .bn-pick input, .bn-pick-list { width: 100%; } }

@@ -225,10 +225,19 @@ export async function bonusReport(
         .all<{ id: string; name: string; tier_code: string | null; tier_name: string | null }>()
     ).results ?? [];
 
+  // Cơ chế riêng có tên áp cho nhiều khách (migration 0351); mốc riêng gắn thẳng một khách (cách cũ) vẫn được ưu tiên.
+  const assigned = new Map(
+    (
+      (await db.prepare('SELECT customer_id, policy_id FROM bonus_policy_customers').all<{ customer_id: string; policy_id: string }>())
+        .results ?? []
+    ).map((r) => [r.customer_id, r.policy_id]),
+  );
+
   const rows: BonusRow[] = [];
   for (const c of custs) {
     const a = acc.get(c.id);
-    const own = tiers.get(c.id);
+    const pid = assigned.get(c.id);
+    const own = tiers.get(c.id) ?? (pid ? tiers.get(pid) : undefined);
     if (!a) continue; // mọi cấp đều có thưởng theo cơ chế chung (đúng bảng THUONG_THANG của Sheet)
     const pol = {
       MONTH: own && own.MONTH.length ? own.MONTH : general.MONTH,
