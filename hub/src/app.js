@@ -12,7 +12,7 @@ const kpi=(l,v,h,col)=>{const [c,i]=kpiTone(l);return `<div class="kpi t-${c}${k
 const opt=(arr,v)=>arr.map(o=>{const [val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}"${String(val)===String(v)?" selected":""}>${esc(lab)}</option>`}).join("");
 const skOpts=()=>{const P=prods();return (P.length?P:((DB.data&&D().catalog)||[]).filter(c=>c.active!==false)).map(p=>[p.k,p.n])}; // kế hoạch chưa có sản phẩm thì lấy cả danh mục
 const userOpts=(blank)=>(blank?[["",blank]]:[]).concat(workers().map(u=>[u.id,u.name]));
-const stepPill=c=>{const m={cg:"amb",kb:"gry",dkb:"blu",quay:"gry",worker:"vio",dvd:"blu",dang:"pnk",xong:"grn"};return pill(stepName(c.step),isLate(c)?"red":m[c.step])};
+const stepPill=c=>{const m={cg:"amb",kb:"gry",dkb:"blu",quay:"gry",worker:"vio",dvd:"blu",dang:"pnk",xong:"grn"};return pill(stepNameC(c),isLate(c)?"red":m[c.step])};
 const tbl=(head,rows,cls="")=>`<div class="tbl ${cls}"><table><thead><tr>${head.map(h=>`<th${/^(Đơn|View|GMV|Doanh thu|Chi|Số|KH|Đã|Còn|%|ROAS|Xem|Bấm|Giữ|Mục tiêu|Thực tế|Chênh|Hạng)/.test(h)?' class="n"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu.</td></tr>`}</tbody></table></div>`;
 const swatch=k=>`<i class="sw" style="background:${sk(k).c}"></i>`;
 
@@ -440,7 +440,7 @@ function lichPillar(b){
 }
 function stepSelect(c){
   if(!canMove(ME,c)){return stepPill(c)}
-  const nx=nextAct(c);const o=[[c.step,stepName(c.step)]];if(nx)o.push([nx[1],"→ "+nx[0]]);if(["dkb","dvd","dceo"].includes(c.step)&&can(ME,"viec.duyet"))o.push(["__back","↩ Cần sửa"]);
+  const nx=nextAct(c);const o=[[c.step,stepNameC(c)]];if(nx)o.push([nx[1],"→ "+nx[0]]);if(["dkb","dvd","dceo"].includes(c.step)&&can(ME,"viec.duyet"))o.push(["__back","↩ Cần sửa"]);
   if(c.step==="cg")return `<select data-assign="${c.id}">${opt(userOpts("Giao cho…"),"")}</select>`;
   return o.length>1?`<select data-step="${c.id}" class="st-${c.step}${isLate(c)?" late":""}">${opt(o,c.step)}</select>`:stepPill(c);
 }

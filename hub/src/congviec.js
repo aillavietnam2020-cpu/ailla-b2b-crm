@@ -779,7 +779,7 @@ function cvAutoMk(raw){
     g.ids.push(c.id);g.cats[x.cat]=(g.cats[x.cat]||0)+1;if(x.late){g.late=true;g.lateD=Math.max(g.lateD,x.lateD||0)}});
   return out.filter(g=>{g.n=g.ids.length;g.done=(g.cats.duyet||0)+(g.cats.dang||0);return g.n-g.done>0}).map(g=>{
     const cs=Object.entries(g.cats).filter(([k])=>!["duyet","dang"].includes(k)).sort((a,b)=>b[1]-a[1]),top=cs.length?cs[0][0]:"chua";
-    g.ten=`${cvVerb[top]||"Làm"} ${g.n} ${g.fp?"bài Fanpage":"video "+sk(g.sku).n}`;
+    g.ten=`${g.fp?(top==="sua"?"Sửa":top==="doi"?"Chờ duyệt":"Làm"):cvVerb[top]||"Làm"} ${g.n} ${g.fp?"bài Fanpage":"video "+sk(g.sku).n}`;
     g.mo=`${chOf(g.kenh).short} · ${g.han?"hạn "+dd(g.han)+(g.han<d.settings.today?" (đã quá)":g.han===d.settings.today?" (hôm nay)":""):"CHƯA CÓ HẠN, lead đặt hạn"}`;
     const a=cvAutoSt()[g.key];g.st=a&&a.st==="doing"?"doing":"todo";return g})
 }
@@ -838,7 +838,7 @@ function cvOpenMk(g){
     if(st==="dceo"&&canMove(ME,c,"dang"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="dang">✓ Duyệt</button>${fb(c)}`;
     return ""};
   const row=c=>{const lk=c.linkFinal||c.linkVideo||"",gy=(c.gopy||[]).slice(-3),old=[...(c.gopy||[])].reverse().map(x=>x.link).find(Boolean)||c.linkCu||"",a=act(c);
-    return `<div class="vrow"><div class="vrt"><b class="mono">${esc(c.id)}</b><span class="xmt">${esc(cvShort(c.hookText||c.yTuong||c.tuyen,60))}</span>${pill(stepName(c.step),["dang","xong"].includes(c.step)?"grn":["dvd","dceo","dkb"].includes(c.step)?"amb":"gry")}${lk?`<a href="${esc(href(lk))}" target="_blank" rel="noopener">▶ Xem video</a>`:old?`<a href="${esc(href(old))}" target="_blank" rel="noopener">▶ Xem bản cần sửa</a>`:`<span class="hint t-amb">chưa có link video, dán link bản edit vào ô dưới</span>`}<button type="button" class="lnk" data-opc="${esc(c.id)}">Mở thẻ</button></div>${gy.length?`<div class="vgy">${gy.map(x=>`↩ <b>${esc(x.who)}</b> (${esc(x.t)}): ${esc(x.note)}${x.link?` · <a href="${esc(href(x.link))}" target="_blank" rel="noopener">▶ video bị góp ý</a>`:""}`).join("<br>")}</div>`:""}${a?`<div class="vact">${a}</div>`:""}</div>`};
+    return `<div class="vrow"><div class="vrt"><b class="mono">${esc(c.id)}</b><span class="xmt">${esc(cvShort(c.hookText||c.yTuong||c.tuyen,60))}</span>${pill(stepNameC(c),["dang","xong"].includes(c.step)?"grn":["dvd","dceo","dkb"].includes(c.step)?"amb":"gry")}${lk?`<a href="${esc(href(lk))}" target="_blank" rel="noopener">${chOf(c.kenh).needId?"▶ Xem video":"▶ Xem ảnh / video"}</a>`:old?`<a href="${esc(href(old))}" target="_blank" rel="noopener">▶ Xem bản cần sửa</a>`:`<span class="hint t-amb">${chOf(c.kenh).needId?"chưa có link video, dán link bản edit vào ô dưới":"chưa có link ảnh / video, dán link Drive vào ô dưới"}</span>`}<button type="button" class="lnk" data-opc="${esc(c.id)}">Mở thẻ</button></div>${gy.length?`<div class="vgy">${gy.map(x=>`↩ <b>${esc(x.who)}</b> (${esc(x.t)}): ${esc(x.note)}${x.link?` · <a href="${esc(href(x.link))}" target="_blank" rel="noopener">▶ video bị góp ý</a>`:""}`).join("<br>")}</div>`:""}${a?`<div class="vact">${a}</div>`:""}</div>`};
   openDrawerHTML(`<h2>${esc(g.ten)} · ${g.done}/${g.n}</h2><p class="hint">${esc(g.mo)} · ${esc(userName(g.nguoi)||"chưa giao")} · Nộp link, lead duyệt, CEO duyệt vòng 2 ngay tại đây; link và góp ý tự ghi vào thẻ ở Content › Điều phối.</p>
    <div class="vlist">${cs.map(row).join("")}</div>`);
   const re=()=>{cvOpenMk(g);renderMain()};
@@ -1346,7 +1346,7 @@ function pHsWork(m){
   const byK={};C.forEach(c=>{const k=c.kenh||"Khác",o=byK[k]=byK[k]||{n:0,nop:0,dang:0};o.n++;if(["dvd","dceo","dang","xong"].includes(c.step))o.nop++;if(["dang","xong"].includes(c.step))o.dang++});
   /* việc đang tắc */
   const stuck=U.filter(x=>x.st!=="done"&&x.han&&x.han<td).map(x=>({ten:x.ten,ng:x.ng,lt:td-x.han,go:`data-tkopen="${x.id}"`}))
-    .concat(C.filter(c=>!["dang","xong"].includes(c.step)&&typeof isLate==="function"&&isLate(c)).map(c=>({ten:(c.hookText||c.yTuong||c.id)+" · "+stepName(c.step),ng:cOwn(c),lt:Math.max(1,td-((c.han&&WORK_STEPS.includes(c.step))?c.han:c.day)),go:`data-opcard="${c.id}"`})))
+    .concat(C.filter(c=>!["dang","xong"].includes(c.step)&&typeof isLate==="function"&&isLate(c)).map(c=>({ten:(c.hookText||c.yTuong||c.id)+" · "+stepNameC(c),ng:cOwn(c),lt:Math.max(1,td-((c.han&&WORK_STEPS.includes(c.step))?c.han:c.day)),go:`data-opcard="${c.id}"`})))
     .sort((x,y)=>y.lt-x.lt).slice(0,8);
   const dayL=i=>i===0?"Hôm nay":i===1?"Mai":(THU[(((MONTH.first+td+i-1)%7)+7)%7]);
   m.innerHTML=`<div class="hsw">
