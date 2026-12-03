@@ -51,7 +51,8 @@ function lcSoLieu(ma,thang){
   return {v,cc,cong:cong+phep,tamTinh:!cc,ot,otCN}}
 
 function lcTongLai(r,tong){
-  const cs=r.cs,tnTT=tong-(r.pc.anTrua||0)-r.bh-cs.gtBan-r.npt*cs.gtNPT,thue=taxOf(tnTT,cs.bieu);
+  /* r.cs chỉ là mã chính sách: phải tìm lại bảng chính sách, không thì thuế và thực lĩnh ra NaN. */
+  const cs=HRD().cs.find(c=>c.ma===r.cs)||HRD().cs[0],tnTT=tong-(r.pc.anTrua||0)-r.bh-cs.gtBan-r.npt*cs.gtNPT,thue=taxOf(tnTT,cs.bieu);
   return Object.assign(r,{tong,tnTT,thue,thucLinh:tong-r.bh-thue-r.tu-r.mh})}
 {const _cu=calcRow;calcRow=function(ma,thang){
   const P=((HRD().payroll||{})[thang])||null,chot=P&&P.rows&&P.rows.find(x=>x.ma===ma);if(chot)return chot;

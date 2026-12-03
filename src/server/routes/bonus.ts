@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { nowIso, vnDate } from '@shared/datetime';
 import { zodFieldErrors } from '@shared/schemas';
@@ -6,39 +6,23 @@ import type { AppEnv, AuthContext } from '../env';
 import { auditStatement, clientIp } from '../lib/audit';
 import { badRequest, conflict, forbidden, notFound, ok, unprocessable } from '../lib/http';
 import { newId } from '../lib/ids';
-import { adminOnlyEndpoint } from '../middleware/adminHost';
+import { bonusPolicySchema, priceGate, submitPriceChange } from '../services/priceChange';
+import { priceEditMode } from '@shared/priceEdit';
 import { bonusReport, loadTiers } from '../services/bonus';
 import { spanOf } from '../lib/span';
 import { needsCeo } from '@shared/ceoSpend';
 import { loadCeoSpend } from './ceoSpend';
 
 /**
- * Cơ chế thưởng NPP theo doanh số lẻ. Cơ chế (chung + riêng từng khách) do CEO đặt ở TRANG QUẢN TRỊ;
+ * Cơ chế thưởng NPP theo doanh số lẻ. Cơ chế (chung + riêng từng khách): CEO đặt là áp ngay, quản lý / lead sale / kế toán gửi CEO duyệt;
  * báo cáo xem được bởi CEO, quản lý điều phối và kế toán.
  */
 export const bonusRoutes = new Hono<AppEnv>();
+const ctxOf = (c: Context<AppEnv>) => ({ requestId: c.get('requestId'), ip: clientIp(c.req.raw.headers) });
 
 const isCeo = (a: AuthContext) => a.user.role === 'CEO';
 const canRead = (a: AuthContext) =>
   isCeo(a) || a.permissions.includes('order.approve.normal') || a.permissions.includes('order.accounting.confirm');
-
-const tierSchema = z.object({
-  label: z.string().trim().max(60).optional().default(''),
-  threshold: z.number().int().min(0),
-  cash: z.number().int().min(0).default(0),
-  gift_text: z.string().trim().max(200).optional().default(''),
-  gift_value: z.number().int().min(0).default(0),
-  gift_items: z
-    .array(z.object({ item: z.string().trim().min(1).max(80), qty: z.number().positive().max(1_000_000) }))
-    .max(20)
-    .optional()
-    .default([]),
-});
-const policySchema = z.object({
-  customer_id: z.string().trim().max(80).optional().default(''),
-  period: z.enum(['MONTH', 'YEAR']),
-  tiers: z.array(tierSchema).max(30),
-});
 
 bonusRoutes.get('/policy', async (c) => {
   if (!canRead(c.get('auth'))) throw forbidden('Không có quyền xem cơ chế thưởng');
@@ -51,73 +35,19 @@ bonusRoutes.get('/policy', async (c) => {
   const overrides = [...tiers.entries()]
     .filter(([id]) => id !== '')
     .map(([id, t]) => ({ customer_id: id, customer_name: nameOf.get(id) ?? id, MONTH: t.MONTH, YEAR: t.YEAR }));
-  return ok(c, { general, overrides, can_edit: isCeo(c.get('auth')) });
+  const a = c.get('auth');
+  return ok(c, { general, overrides, can_edit: priceEditMode(a.user.role, a.permissions) !== 'none', edit_direct: isCeo(a) });
 });
 
-/** Lưu trọn bảng mốc của một cơ chế (chung hoặc riêng một khách). Bảng rỗng + customer_id: xóa cơ chế riêng. */
-bonusRoutes.put('/policy', adminOnlyEndpoint, async (c) => {
-  const auth = c.get('auth');
-  if (!isCeo(auth)) throw forbidden('Chỉ CEO đặt cơ chế thưởng');
-  const parsed = policySchema.safeParse(await c.req.json().catch(() => ({})));
+/** Lưu trọn bảng mốc của một cơ chế (chung hoặc riêng một khách). Bảng rỗng + customer_id: xóa cơ chế riêng.
+ *  CEO lưu là áp ngay; quản lý, lead sale, kế toán thì thành yêu cầu chờ CEO duyệt (services/priceChange.ts, chị Hoa 03/12). */
+bonusRoutes.put('/policy', async (c) => {
+  priceGate(c.get('auth')); // chặn sale trước khi kiểm dữ liệu
+  const parsed = bonusPolicySchema.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) {
     throw unprocessable('VALIDATION_FAILED', 'Cơ chế thưởng chưa hợp lệ', zodFieldErrors(parsed.error));
   }
-  const d = parsed.data;
-  if (d.customer_id === '' && d.tiers.length === 0) throw badRequest('EMPTY_GENERAL', 'Cơ chế chung không được để trống');
-  const sorted = [...d.tiers].sort((a, b) => a.threshold - b.threshold);
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i].threshold === sorted[i - 1].threshold) {
-      throw badRequest('DUP_THRESHOLD', 'Hai mốc không được có cùng mức doanh số');
-    }
-  }
-  // Mã quà phải có trong danh mục kho.
-  const codes = [...new Set(sorted.flatMap((t) => t.gift_items.map((g) => g.item)))];
-  if (codes.length) {
-    const found = (
-      await c.env.DB
-        .prepare(`SELECT code FROM kho_items WHERE code IN (${codes.map(() => '?').join(',')})`)
-        .bind(...codes)
-        .all<{ code: string }>()
-    ).results ?? [];
-    const have = new Set(found.map((f) => f.code));
-    const miss = codes.filter((x) => !have.has(x));
-    if (miss.length) throw badRequest('BAD_ITEM', `Mã quà chưa có trong danh mục kho: ${miss.join(', ')}`);
-  }
-  const now = nowIso();
-  await c.env.DB.batch([
-    c.env.DB.prepare('DELETE FROM bonus_tiers WHERE customer_id = ? AND period = ?').bind(d.customer_id, d.period),
-    ...sorted.map((t, i) =>
-      c.env.DB
-        .prepare(
-          `INSERT INTO bonus_tiers (id, customer_id, period, level_no, label, threshold, cash, gift_text, gift_value, gift_items, updated_by, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          newId(),
-          d.customer_id,
-          d.period,
-          i + 1,
-          t.label || (d.period === 'MONTH' ? `Mức ${i + 1}` : `Mốc ${i + 1}`),
-          t.threshold,
-          t.cash,
-          t.gift_text,
-          t.gift_value,
-          JSON.stringify(t.gift_items),
-          auth.user.id,
-          now,
-        ),
-    ),
-    auditStatement(c.env.DB, {
-      actorId: auth.user.id,
-      action: 'BONUS_POLICY_SAVED',
-      entityType: 'BONUS_POLICY',
-      entityId: d.customer_id || 'CHUNG',
-      after: { period: d.period, tiers: sorted.length },
-      requestId: c.get('requestId'),
-      ip: clientIp(c.req.raw.headers),
-    }),
-  ]);
-  return ok(c, { saved: sorted.length });
+  return ok(c, await submitPriceChange(c.env.DB, c.get('auth'), { kind: 'BONUS_POLICY', data: parsed.data }, ctxOf(c)));
 });
 
 /** Mã trợ giá / flash sale: không tính vào doanh số thưởng. */
@@ -129,25 +59,11 @@ bonusRoutes.get('/excluded', async (c) => {
   return ok(c, rows.results ?? []);
 });
 
-bonusRoutes.put('/excluded', adminOnlyEndpoint, async (c) => {
-  const auth = c.get('auth');
-  if (!isCeo(auth)) throw forbidden('Chỉ CEO đánh dấu mã không tính thưởng');
+bonusRoutes.put('/excluded', async (c) => {
   const b = (await c.req.json().catch(() => null)) as { product_id?: unknown; excluded?: unknown } | null;
   const id = String(b?.product_id ?? '');
   if (!id) throw badRequest('MISSING', 'Thiếu sản phẩm');
-  await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE products SET bonus_excluded = ? WHERE id = ?').bind(b?.excluded ? 1 : 0, id),
-    auditStatement(c.env.DB, {
-      actorId: auth.user.id,
-      action: 'BONUS_EXCLUDED_SET',
-      entityType: 'PRODUCT',
-      entityId: id,
-      after: { excluded: Boolean(b?.excluded) },
-      requestId: c.get('requestId'),
-      ip: clientIp(c.req.raw.headers),
-    }),
-  ]);
-  return ok(c, { product_id: id, excluded: Boolean(b?.excluded) });
+  return ok(c, await submitPriceChange(c.env.DB, c.get('auth'), { kind: 'BONUS_EXCLUDED', product_id: id, excluded: Boolean(b?.excluded) }, ctxOf(c)));
 });
 
 bonusRoutes.get('/report', async (c) => {

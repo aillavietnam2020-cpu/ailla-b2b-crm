@@ -51,7 +51,7 @@
       ns:[["",[["ngan_sach","Ngân sách"]]]],
       pd:[["",[["pheduyet","Phê duyệt"]]]],
       cfg:[["Quy tắc",[["qt_kt","Quy tắc kế toán"],["nguong","Ngưỡng cảnh báo & chỉ số"]]], /* chị Hoa 07/11: luật kế toán đặt một chỗ (quytacketoan.js) */
-        ["Tài khoản",[["nhansu","Tài khoản & phân quyền"],["phongban","Phòng ban"]]],
+        ["Tài khoản",[["nhansu","Tài khoản & phân quyền"]]], /* 03/12: Phòng ban thành nút trên trang Tài khoản (phanquyen.js) */
         ["Danh mục",[["sanpham","Sản phẩm"],/* chị Hoa 03/12: bỏ Kênh bán & phí (bảng % phí không còn dùng để tính P&L; P&L lấy phí thật từ báo cáo sàn) */["chiphidm","Danh mục chi phí"],["cr_rcv","Tài khoản nhận tiền"]]],
         /* chị Hoa 03/12: Chính sách bán hàng (bảng giá, giá điều chỉnh, thưởng NPP, giá OEM) chuyển sang web vận hành › Kinh doanh */
         ["Dữ liệu & sao lưu",[/* chị Hoa 03/12: bỏ Nhập dữ liệu MKT (đã có ở vận hành › Digital › Nhập báo cáo Ads) và Nhập dữ liệu CRM */["caidat","Sao lưu dữ liệu"],["cr_audit","Nhật ký"]]],
@@ -60,7 +60,7 @@
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */
       agt:[["",["agentchat","hoithoaiagent","huanluyenagent",["ai","Trợ lý AI"]]]]};
     /* Chuyển hẳn sang web vận hành (đã có ở đó): sản xuất, kho, quy chuẩn, agent điều hành, bot. */
-    const DROP=["kenhban","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
+    const DROP=["phongban","kenhban","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
     const Q=SRC.filter(m=>m.adm).map(m=>m.k);
     USED=Object.values(S).flatMap(ids);
     NEW=[mod("q_tq","home","Điều hành CEO","",S.tq,[],DROP),
@@ -73,8 +73,6 @@
     for(let i=PAGE_SETS.length-1;i>=0;i--)if(PAGE_SETS[i].adm)PAGE_SETS.splice(i,1);
     /* Chị Hoa 18/11: nhóm Thu chi gọn một dòng trên menu, các trang thành tab bên trong. */
     PAGE_SETS.push({adm:true,n:"Thu chi",ids:["cp_thu","so_cp","mh_po","cr_bill","cr_s_bill","doisoat"],labels:["Sổ thu","Sổ chi phí","Mua hàng","Kho bill giao dịch","Kho bill giao dịch","Đối soát tiền về"]});
-    /* Chị Hoa 03/12: cài tài khoản đang nằm mấy chỗ; gom Tài khoản, Phòng ban thành một dòng menu, tab bên trong. */
-    PAGE_SETS.push({adm:true,n:"Tài khoản & phân quyền",ids:["nhansu","phongban"],labels:["Tài khoản & phân quyền","Phòng ban"]});
   }else{
     const S={
       exec:[["",[["exec","Tổng quan vận hành"]]]],

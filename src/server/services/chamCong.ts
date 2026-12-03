@@ -383,7 +383,7 @@ export function tongNgay(
   l0: Lich,
   ngay: string,
   homNay: boolean,
-  opt: { ca?: Ca | null; q?: QuyTac; le?: boolean; don?: string | null; coPhep?: boolean; ot?: number; kl?: number; pg?: number; bu?: BuKq | null; lamBu?: { cho: string; kieu: BuKieu } | null } = {},
+  opt: { ca?: Ca | null; q?: QuyTac; le?: boolean; don?: string | null; coPhep?: boolean; ot?: number; kl?: number; pg?: number; bu?: BuKq | null; lamBu?: { cho: string; kieu: BuKieu } | null; nuoi?: boolean } = {},
 ): NgayCong {
   const l = lichNgay(l0, ngay);
   const q = opt.q ?? CC_DEFAULT.quyTac;
@@ -403,6 +403,12 @@ export function tongNgay(
   if (rule.tinh && raL) {
     const m = rule.ra - vnMinutes(raL.at);
     if (m > l.anHan) som = m;
+  }
+  // Đang nuôi con dưới 12 tháng: được nghỉ 60 phút trong giờ làm mỗi ngày, vẫn đủ lương.
+  if (opt.nuoi) {
+    const duoc = Math.min(muon, 60);
+    muon -= duoc;
+    som -= Math.min(som, 60 - duoc);
   }
   let phut = 0;
   if (vaoL && raL && raL.at > vaoL.at) {
@@ -478,6 +484,8 @@ export type TongThang = {
   nghi: number;
   /** Ngày nghỉ theo chế độ (đơn phép năm, ốm đã duyệt), không tính vào chuyên cần. */
   nghiPhep: number;
+  /** Ngày làm việc (đã qua) đang nghỉ thai sản: không tính vắng, không tính công công ty trả. */
+  tsNgay: number;
   phut: number;
   /** Chuyên cần: muộn + về sớm không quá ccLan lần và nghỉ không quá ccNghi ngày. null = lịch không tính chuyên cần. */
   chuyenCan: boolean | null;
@@ -493,8 +501,9 @@ export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay
   const somLan = co.filter((x) => x.som > 0).length;
   const viPham = co.filter((x) => !x.coPhep).reduce((t, x) => t + (x.muon > 0 ? 1 : 0) + (x.som > 0 ? 1 : 0), 0);
   const vang = ngay.filter((x) => x.lam && !x.vao && !x.ra && x.ngay < homNay && !buNgay(x));
-  const cheDo = (x: NgayCong) => !!x.don && x.don !== DON_KHONG_LUONG;
-  const nghi = vang.filter((x) => !cheDo(x)).length;
+  // Nghỉ thai sản: không tính vắng, nhưng công ty không trả lương (bảo hiểm xã hội trả) nên không cộng công.
+  const cheDo = (x: NgayCong) => !!x.don && x.don !== DON_KHONG_LUONG && x.don !== DON_THAI_SAN;
+  const nghi = vang.filter((x) => !cheDo(x) && x.don !== DON_THAI_SAN).length;
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const lam = co.filter((x) => !(x.lamBu?.kieu === 'ngay'));
   // Ngày nghỉ không lương nửa ngày đã làm bù đủ thì không trừ.
@@ -504,7 +513,7 @@ export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay
   // Người cả tháng không có công, phép nào (tài khoản không chấm công) thì không cộng.
   const leHL =
     lam.length || nghiPhep
-      ? ngay.filter((x) => x.leHuong && x.ngay <= homNay && x.ngay >= ngayVao && x.don !== DON_KHONG_LUONG && (x.lamBu?.kieu === 'ngay' || (!x.vao && !x.ra))).length
+      ? ngay.filter((x) => x.leHuong && x.ngay <= homNay && x.ngay >= ngayVao && x.don !== DON_KHONG_LUONG && x.don !== DON_THAI_SAN && (x.lamBu?.kieu === 'ngay' || (!x.vao && !x.ra))).length
       : 0;
   const congHL = r2(lam.reduce((t, x) => t + 1 - klLam(x), 0) + ngay.filter((x) => buNgay(x) && !x.vao && !x.ra).length + nghiPhep + leHL);
   const phepHL = r2(nghiPhep + lam.reduce((t, x) => t + (x.pg || 0), 0));
@@ -527,6 +536,7 @@ export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay
     ot: ngay.reduce((t, x) => t + (x.ot || 0), 0),
     nghi,
     nghiPhep,
+    tsNgay: vang.filter((x) => x.don === DON_THAI_SAN).length,
     congHL,
     leHL,
     phepHL,
@@ -537,6 +547,7 @@ export function tongThang(ngay: (NgayCong & { ngay: string })[], l: Lich, homNay
 }
 
 export const DON_KHONG_LUONG = 'Nghỉ không lương';
+export const DON_THAI_SAN = 'Nghỉ thai sản';
 const DON_NGHI = ['Nghỉ phép năm', 'Nghỉ ốm', DON_KHONG_LUONG];
 /**
  * Ngày nghỉ có đơn đã duyệt của từng người (đơn ở Nhân sự › Đơn từ, hub_state.hr.don, nối tài khoản qua users.maNS).

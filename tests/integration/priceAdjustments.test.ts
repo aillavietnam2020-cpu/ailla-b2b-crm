@@ -77,8 +77,9 @@ describe('Giá điều chỉnh / khuyến mại', () => {
     await add({ label: 'Riêng mã', scope: 'PRODUCT', product_id: 'prod-full', kind: 'FIXED', value: 90000, round_to: 1, valid_from: '2026-10-01' });
     expect((await preview('2026-10-05')).base_price).toBe(90000); // mã cụ thể thắng ALL
 
+    // Sale thường không sửa được giá (chị Hoa 03/12); quản lý sửa thì thành yêu cầu chờ CEO duyệt (tests/integration/priceChange.test.ts).
     const denied = await ctx.request('/api/price-adjustments', {
-      as: USERS.manager,
+      as: USERS.thao,
       body: { label: 'x', scope: 'ALL', kind: 'PERCENT', value: 1 },
     });
     expect(denied.status).toBe(403);

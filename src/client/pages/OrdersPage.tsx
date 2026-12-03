@@ -65,7 +65,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
     enabled: boolean;
   }>(`/api/orders/flow/summary?_=${flowKey}`);
   const approvals = useApi<ApprovalItem[]>(
-    can('order.approve.normal') ? '/api/approvals?status=PENDING' : null,
+    can('order.approve.normal') ? '/api/approvals?status=PENDING&only=orders' : null,
   );
 
   const makeProduction = async (skus: string[]) => {

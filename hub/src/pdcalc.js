@@ -2,7 +2,7 @@
    PHÊ DUYỆT (trang quản trị): hàm thuần gom việc chờ duyệt từ các nguồn đang có + lọc theo quyền người xem.
    Không đụng giao diện, không gọi máy chủ (trang pheduyet.js tải dữ liệu rồi đưa vào đây). Test: tests/unit/pdcalc.test.ts.
    Quyền duyệt lấy ĐÚNG quy tắc máy chủ / trang gốc đang dùng, không đặt quy tắc mới:
-     don    yêu cầu duyệt đơn, đổi giá, đổi cấp khách (bảng approvals) · services/approvals.ts: cấp Quản lý → CEO hoặc quản lý;
+     don    yêu cầu duyệt đơn, đổi giá, đổi cấp khách (bảng approvals); sửa giá điều chỉnh / thưởng NPP / bảng giá OEM (PRICE_CHANGE) chỉ CEO · services/approvals.ts: cấp Quản lý → CEO hoặc quản lý;
             cấp CEO → CEO hoặc người có quyền "duyệt ngoại lệ"; ai cũng cần quyền duyệt đơn (order.approve.normal / exception)
     xuat   sửa phiếu xuất kho · services/shipEdits.ts: CEO hoặc order.approve.normal
     dx     đề xuất của agent · máy chủ đã lọc theo người duyệt (services/proposals.ts canReview)
@@ -35,7 +35,7 @@ function pdAge(at,now){if(!at)return "";const m=Math.max(0,Math.floor(((now||Dat
 function pdRights(w){
   const P=n=>(w.perms||[]).includes(n),ceo=w.role==="CEO",apN=P("order.approve.normal"),apX=P("order.approve.exception");
   return {
-    don:a=>(apN||apX)&&(a.required_role==="CEO"?ceo||apX:w.role==="MANAGER") /* 14/11 chị Hoa: yêu cầu cấp Quản lý là việc của Quản lý (Thảo), CEO không thấy */,
+    don:a=>a.entity_type==="PRICE_CHANGE"?ceo /* sửa giá: chỉ CEO duyệt (chị Hoa 03/12) */:(apN||apX)&&(a.required_role==="CEO"?ceo||apX:w.role==="MANAGER") /* 14/11 chị Hoa: yêu cầu cấp Quản lý là việc của Quản lý (Thảo), CEO không thấy */,
     xuat:()=>ceo||apN,
     thuong:v=>(ceo||apN)&&!(v&&v.cash&&v.created_by&&v.created_by===w.uid&&!ceo),
     ketoan:()=>!!w.admin||P("order.accounting.confirm"),
@@ -46,13 +46,16 @@ function pdRights(w){
     ns:()=>!!w.ns};
 }
 const pdItems=v=>{try{const L=typeof v==="string"?JSON.parse(v):v;return Array.isArray(L)?L.map(x=>(x.name||x.item||"")+(x.qty?" × "+x.qty:"")).filter(Boolean).join(", "):""}catch(e){return ""}};
-const pdApLoai=a=>a.rule_code==="PRICE_VERSION"?"Đổi giá":a.entity_type==="CUSTOMER_TIER"||a.rule_code==="TIER_CHANGE"?"Đổi cấp khách":"Đơn hàng";
+const PD_GIA_PAGE={cr_dc:"/admin/price-adjustments",cr_thuong:"/admin/bonus",cr_giagc:"/admin/customer-prices"};
+const pdApLoai=a=>a.entity_type==="PRICE_CHANGE"?"Sửa giá · chờ CEO duyệt":a.rule_code==="PRICE_VERSION"?"Đổi giá":a.entity_type==="CUSTOMER_TIER"||a.rule_code==="TIER_CHANGE"?"Đổi cấp khách":"Đơn hàng";
 /* Gom mọi nguồn thành một danh sách dòng, chỉ giữ dòng người xem duyệt được. Chờ lâu nhất lên đầu.
    Mỗi dòng: {k, id, loai, nd, sub, tien, by, at, act, open}. act: "api" (gọi API duyệt của loại đó), "fn" (hàm duyệt của trang gốc), "" (chỉ mở trang gốc). */
 function pdBuild(S,w){
   const R=pdRights(w||{}),L=[],add=r=>L.push({tien:null,sub:"",by:"",at:0,act:"",...r}),th=S.th==null?5e6:+S.th,ceo=R.ceo();
   const len=t=>pdNeedCeo(+t||0,th,ceo)?" · từ ngưỡng, duyệt xong chuyển CEO":"";
-  (S.approvals||[]).filter(a=>(!a.status||a.status==="PENDING")&&R.don(a)).forEach(a=>add({k:"don",id:"ap:"+a.id,ref:a.id,src:"approval",loai:pdApLoai(a)+(a.required_role==="CEO"?" · CEO duyệt":""),
+  (S.approvals||[]).filter(a=>(!a.status||a.status==="PENDING")&&R.don(a)).forEach(a=>a.entity_type==="PRICE_CHANGE"?add({k:"don",id:"ap:"+a.id,ref:a.id,src:"approval",loai:pdApLoai(a),
+    nd:(a.payload&&a.payload.title)||"Sửa giá",sub:(a.payload&&a.payload.text)||a.reason||"",by:a.requester_name||"",at:pdTs(a.created_at),act:"api",
+    open:{page:(a.payload&&a.payload.page)||"cr_dc",path:PD_GIA_PAGE[(a.payload&&a.payload.page)||"cr_dc"]}}):add({k:"don",id:"ap:"+a.id,ref:a.id,src:"approval",loai:pdApLoai(a)+(a.required_role==="CEO"?" · CEO duyệt":""),
     nd:a.entity_label||String(a.entity_id||"").slice(0,8),sub:a.reason||"",tien:a.entity_type==="ORDER"&&+a.order_total>0?+a.order_total:null,by:a.requester_name||"",at:pdTs(a.created_at),act:"api",
     open:a.entity_type==="ORDER"?{page:"cr_dn",path:"/admin/orders/"+a.entity_id}:a.entity_type==="CUSTOMER_TIER"?{page:"cr_kh",path:"/admin/customers/"+a.entity_id}:{page:"cr_dn",path:"/admin/orders"}}));
   if(R.xuat())(S.shipEdits||[]).filter(e=>!e.status||e.status==="CHO_DUYET").forEach(e=>add({k:"xuat",id:"se:"+e.id,ref:e.id,src:"shipEdit",loai:"Sửa phiếu xuất",

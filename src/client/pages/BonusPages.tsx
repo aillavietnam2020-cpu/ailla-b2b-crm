@@ -4,6 +4,7 @@ import { hubPeriodRange } from '../lib/hubPeriod';
 import { formatVnd } from '@shared/money';
 import { ApiError, api } from '../lib/api';
 import { useApi } from '../lib/hooks';
+import { savedMsg, usePriceEdit } from '../lib/priceEdit';
 import { useAuth } from '../components/AuthProvider';
 import { Card, StateBlock, useToast } from '../components/ui';
 
@@ -738,7 +739,7 @@ function TierEditor({
 
 function PolicyPanel() {
   const toast = useToast();
-  const { can } = useAuth();
+  const editMode = usePriceEdit();
   const pol = useApi<Policy>('/api/bonus/policy');
   const custs = useApi<Array<{ id: string; name: string }>>('/api/customers?limit=2000');
   const cat = useApi<{ items: Array<{ code: string; name: string; cls: string; active: number }> }>(
@@ -749,9 +750,8 @@ function PolicyPanel() {
   const [month, setMonth] = useState<Tier[]>([]);
   const [year, setYear] = useState<Tier[]>([]);
   const [saving, setSaving] = useState(false);
-  // Trong web chung (khung nhúng) chỉ xem; thêm / sửa / xóa làm ở Trang quản trị.
-  const viewOnly = typeof document !== 'undefined' && document.documentElement.classList.contains('embedded');
-  const ceo = !viewOnly && (pol.data?.can_edit === true || can('settings.manage'));
+  // Chị Hoa 03/12: sửa ngay trong web vận hành. CEO lưu là áp; quản lý, lead sale, kế toán lưu thì gửi CEO duyệt.
+  const ceo = pol.data?.can_edit === true || editMode !== 'none';
 
   useEffect(() => {
     if (!pol.data) return;
@@ -764,8 +764,8 @@ function PolicyPanel() {
   async function save(period: 'MONTH' | 'YEAR', tiers: Tier[]) {
     setSaving(true);
     try {
-      await api.put('/api/bonus/policy', { customer_id: scope, period, tiers });
-      toast.success(`Đã lưu cơ chế thưởng ${period === 'MONTH' ? 'tháng' : 'năm'}`);
+      const res = await api.put('/api/bonus/policy', { customer_id: scope, period, tiers });
+      toast.success(savedMsg(res, `Đã lưu cơ chế thưởng ${period === 'MONTH' ? 'tháng' : 'năm'}`));
       pol.reload();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được');
@@ -859,7 +859,8 @@ function PolicyPanel() {
 /* ------------------------------------------------------------------ Trang chung: xếp hạng + cơ chế */
 export function BonusHubPage({ initial = 'rank' }: { initial?: 'rank' | 'policy' }) {
   const { can } = useAuth();
-  const canPolicy = can('settings.manage');
+  const editMode = usePriceEdit();
+  const canPolicy = can('settings.manage') || editMode !== 'none';
   const [tab, setTab] = useState<'rank' | 'policy'>(initial === 'policy' && canPolicy ? 'policy' : 'rank');
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (

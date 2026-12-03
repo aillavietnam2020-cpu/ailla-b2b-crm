@@ -551,7 +551,11 @@ orderRoutes.post('/:id/cancel', requirePermission('order.create', 'order.create.
 export const approvalRoutes = new Hono<AppEnv>();
 
 approvalRoutes.get('/', requirePermission('order.approve.normal', 'order.approve.exception'), async (c) => {
-  return ok(c, await listApprovals(c.env.DB, c.req.query('status') ?? 'PENDING', 100));
+  const list = await listApprovals(c.env.DB, c.req.query('status') ?? 'PENDING', 100);
+  // Sửa giá chờ duyệt (PRICE_CHANGE) chỉ CEO duyệt nên chỉ CEO thấy; bảng ở Đơn hàng bỏ qua, CEO duyệt ở Phê duyệt.
+  const ceo = c.get('auth').user.role === 'CEO';
+  const only = c.req.query('only');
+  return ok(c, list.filter((a) => (only === 'orders' ? a.entity_type !== 'PRICE_CHANGE' : ceo || a.entity_type !== 'PRICE_CHANGE')));
 });
 
 approvalRoutes.post('/:id/decide', requirePermission('order.approve.normal', 'order.approve.exception'), async (c) => {

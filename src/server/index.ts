@@ -7,6 +7,8 @@ import { syncAlerts } from './services/alerts';
 import { emitTimeEvents } from './services/timeEvents';
 import { serveHub } from './hub/serve';
 import { zaloWaitBell } from './routes/zaloInsight';
+import { nhacThaiSan } from './routes/thaiSan';
+import { nhacChinhThuc } from './routes/luong';
 import HUB_HTML from './hub/hub.html';
 import { shootReminders } from './services/shootReminders';
 import { taskReminders } from './services/taskReminders';
@@ -123,6 +125,11 @@ export default {
         // Kéo đơn bán qua sàn (TikTok Shop, Shopee) từ Poscake: 7 giờ sáng giờ Việt Nam, hôm qua và hôm kia.
         try {
           const hourVn = (new Date().getUTCHours() + 7) % 24;
+          if (hourVn === 8) {
+            // Nghỉ thai sản: nhắc Hành chính nhân sự đúng ngày (hạn hồ sơ, sắp đi làm lại).
+            console.info('[cron] nhac thai san', await nhacThaiSan(env.DB));
+            console.info('[cron] nhac het thu viec', await nhacChinhThuc(env.DB));
+          }
           if (hourVn === 7) {
             const day = (back: number) => new Date(Date.now() + 7 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
             console.info('[cron] poscake', JSON.stringify(await syncAllChannels(env.DB, env.INGEST_KEY, [day(1), day(2)], (u) => fetch(u))));

@@ -188,10 +188,10 @@ const CRM_EMB=[
  ["cr_cn","Công nợ","/admin/debts",()=>crmRole()!=="EMPLOYEE"],
  ["cr_bill","Kho bill giao dịch","/admin/bills",()=>crmRole()!=="EMPLOYEE"],
  ["cr_ret","Hàng trả lại","/admin/returns",()=>crmRole()!=="EMPLOYEE"],
- ["cr_thuong","Thưởng & xếp hạng NPP","/admin/bonus",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_thuong","Thưởng & xếp hạng NPP","/admin/bonus",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")], /* kế toán sửa giá, gửi chị duyệt (03/12) */
  ["cr_vc","Phiếu chi vận chuyển","/admin/shipping-vouchers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_gia","Sản phẩm & bảng giá","/admin/prices",()=>crmRole()!=="EMPLOYEE"],
- ["cr_dc","Giá điều chỉnh / khuyến mại","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_dc","Giá điều chỉnh / khuyến mại","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
  ["cr_im","Import dữ liệu","/admin/imports",()=>crmRole()!=="EMPLOYEE"&&SV.perms.includes("import.read")],
  ["cr_s_hn","Việc hôm nay","/sales",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_kh","Khách hàng của tôi","/sales/customers",()=>crmRole()==="EMPLOYEE"],
@@ -210,7 +210,7 @@ const CRM_SRC={};
 CRM_EMB.forEach(([k,t,p])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Khách sỉ, đại lý, đơn hàng, công nợ")+'<div class="crmembed"><iframe id="crmfr" src="'+esc(CRM_SRC[k]||p)+'" title="'+esc(t)+'"></iframe></div>'}});
 /* Bảng giá riêng từng khách gia công: nằm ở Cài đặt › Danh mục, nhúng trang CRM tương ứng. */
 PAGES.cr_giagc=m=>{m.innerHTML=H("Bảng giá riêng từng khách","Mỗi khách cần giá riêng (gia công, NPP) một bảng giá · nhập từng mã hoặc tải file Excel")+'<div class="crmembed"><iframe id="crmfr" src="/admin/customer-prices" title="Bảng giá riêng từng khách"></iframe></div>'};
-{const s=MODULES.find(m=>m.k==="setup");if(s){const g0=s.groups;s.groups=()=>{const G=g0();const dm=G.find(g=>g[0]==="Danh mục");if(dm)dm[1].push(MI("cr_giagc","Bảng giá riêng từng khách",u=>can(u,"sanpham.quanly")&&crmRole()!=="EMPLOYEE"));if(dm)dm[1].push(MI("kho_boc","Định mức & giá thành sản phẩm",u=>crmRole()!=="EMPLOYEE"));if(dm)dm[1].push(MI("kho_vo","Vỏ can, chai & thùng",u=>crmRole()!=="EMPLOYEE"));return G}}}
+{const s=MODULES.find(m=>m.k==="setup");if(s){const g0=s.groups;s.groups=()=>{const G=g0();const dm=G.find(g=>g[0]==="Danh mục");if(dm)dm[1].push(MI("cr_giagc","Bảng giá riêng từng khách",u=>can(u,"sanpham.quanly")&&(crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all"))));if(dm)dm[1].push(MI("kho_boc","Định mức & giá thành sản phẩm",u=>crmRole()!=="EMPLOYEE"));if(dm)dm[1].push(MI("kho_vo","Vỏ can, chai & thùng",u=>crmRole()!=="EMPLOYEE"));return G}}}
 /* Trang quản trị chỉ có Tài chính + Cài đặt, nên các việc CRM / kho của chị Hoa đặt thêm ở Cài đặt cho khỏi đi vòng:
    nhập Sheet CRM, hàng trả lại, số bán TikTok - Shopee trừ kho. */
 /* Kho bill giao dịch: việc đối chiếu của kế toán, chuyển khỏi menu vận hành (sale gửi bill ngay trong đơn / nút Thu tiền). */
@@ -337,7 +337,9 @@ function svAllowedMods(){
   // Ai được cấp một quyền Sản xuất (Thảo điều phối, kế toán kho, kỹ thuật...) thì thấy phân hệ Sản xuất.
   if(["sx.dieuphoi","sx.xuong","sx.kiemke","sx.kythuat","sx.congthuc"].some(k=>can(ME,k))||ME.phongBan==="KT")s.add("sx");if(s.has("b2b")||s.has("b2c"))s.add("b2blink");
   // Ai được cấp quyền nhắn agent (Tài khoản › Quyền agent) thì thấy mục AI Agent (chị Hoa 02/11: Uyên có quyền mà không thấy menu).
-  if(SV.agentChat&&SV.agentChat.length)s.add("agt");return s;
+  if(SV.agentChat&&SV.agentChat.length)s.add("agt");
+  // Quyền kiêm nhiệm CEO thêm cho người này (phanquyen.js) thì mở thêm khu của phòng kia trên menu.
+  if(typeof pqMod==="function")(ME.kiem||[]).forEach(k=>{const mo=pqMod(k);if(mo)s.add(mo)});return s;
 }
 // Phòng được dùng phân hệ nào thì người trong phòng xem được các trang của phân hệ đó (B2C, Sản xuất,
 // Tài chính, Nhân sự, Tổng quan); Marketing và Quản trị hệ thống vẫn theo quyền chi tiết từng người.

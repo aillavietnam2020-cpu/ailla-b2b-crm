@@ -1194,3 +1194,13 @@ tr.hn-dragging td{opacity:.5;background:#eef4ff}
 section.card.nv-big{position:fixed;inset:2vh 2vw;z-index:901;margin:0;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(15,23,42,.35)}
 section.card.nv-big .nv-list{flex:1;max-height:none}
 .nv-bigb{font-size:15px;line-height:1;padding:4px 9px}
+/* Nghỉ thai sản (thaisan.js) */
+.nts-hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nts-hd h3{margin:0}.nts-hd .sp{flex:1}
+.nts-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0}
+.nts-steps button{background:none;border:0;border-top:4px solid #dfe3ec;border-radius:0;padding:6px 4px;text-align:left;font:inherit;font-size:12.5px;color:#667085;cursor:pointer}
+.nts-steps button small{display:block;font-weight:400}.nts-steps button.done{border-color:var(--green);color:var(--green)}.nts-steps button.now{border-color:var(--blue);color:inherit;font-weight:700}.nts-steps button.sel{background:#f4f7fc}
+.nts-chk{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px dashed #e7eaf2;align-items:start}.nts-chk input{width:17px;height:17px;margin:2px 0 0}.nts-chk small{display:block;color:#667085}
+.nts-xong{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.nts-frm{grid-template-columns:repeat(2,minmax(0,1fr))}.nts-frm #ntsf-kq,.nts-frm .lc-err,.nts-frm .acts{grid-column:1/-1}
+@media(max-width:760px){.nts-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.nts-frm{grid-template-columns:minmax(0,1fr)}}
+#nv-nghi:disabled,.nts-xong .btn:disabled,#ntsf-ok:disabled{opacity:.45;cursor:default}
