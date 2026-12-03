@@ -72,8 +72,8 @@
     for(let i=PAGE_SETS.length-1;i>=0;i--)if(PAGE_SETS[i].adm)PAGE_SETS.splice(i,1);
     /* Chị Hoa 18/11: nhóm Thu chi gọn một dòng trên menu, các trang thành tab bên trong. */
     PAGE_SETS.push({adm:true,n:"Thu chi",ids:["cp_thu","so_cp","mh_po","cr_bill","cr_s_bill","doisoat"],labels:["Sổ thu","Sổ chi phí","Mua hàng","Kho bill giao dịch","Kho bill giao dịch","Đối soát tiền về"]});
-    /* Chị Hoa 03/12: cài tài khoản đang nằm mấy chỗ; gom Tài khoản, Phòng ban, Thư mục Drive các phòng thành một dòng menu, tab bên trong. */
-    PAGE_SETS.push({adm:true,n:"Tài khoản & phân quyền",ids:["nhansu","phongban","thumuc_gan"],labels:["Tài khoản & phân quyền","Phòng ban","Thư mục Drive các phòng"]});
+    /* Chị Hoa 03/12: cài tài khoản đang nằm mấy chỗ; gom Tài khoản, Phòng ban thành một dòng menu, tab bên trong. */
+    PAGE_SETS.push({adm:true,n:"Tài khoản & phân quyền",ids:["nhansu","phongban"],labels:["Tài khoản & phân quyền","Phòng ban"]});
   }else{
     const S={
       exec:[["",[["exec","Tổng quan vận hành"]]]],
