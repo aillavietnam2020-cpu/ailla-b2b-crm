@@ -28,6 +28,7 @@ import {
   type TrangThai,
 } from '../services/nghiPhep';
 import { loadSettings, ngayCongCua, resetDonCache } from './chamCong';
+import { dangNuoiCon } from './thaiSan';
 
 /**
  * Nghỉ phép & tăng ca, tạm ứng lương, phiếu lương của tôi (hub/src/nghiphep.js). Quy tắc ở services/nghiPhep.ts.
@@ -177,7 +178,8 @@ nghiPhepRoutes.post('/don', async (c) => {
   ]);
   const ten = me?.name || auth.user.id;
   const mo = buoi === 'gio' ? ` ${String(gio).replace('.', ',')} giờ (${ghiChu} ngày ${tu.slice(8)}/${tu.slice(5, 7)})` : LOAI_NGHI.includes(loai) ? ` ${soNgay} ngày (${tu.slice(8)}/${tu.slice(5, 7)}${den !== tu ? '–' + den.slice(8) + '/' + den.slice(5, 7) : ''})` : '';
-  await bellTo(db, st === 'lead' ? leads : hcnsIds(m), `${ten} gửi đơn ${LOAI_DON[loai].toLowerCase()}${mo}, chờ bạn duyệt`, st === 'lead' ? 'page:np_duyet' : 'page:np_ql');
+  const nuoi = loai === 'ot' && (await dangNuoiCon(db, (await hubPeople(db)).get(auth.user.id)?.maNS ?? '', tu)) ? ' (đang nuôi con dưới 12 tháng: chỉ làm thêm khi người lao động đồng ý)' : '';
+  await bellTo(db, st === 'lead' ? leads : hcnsIds(m), `${ten} gửi đơn ${LOAI_DON[loai].toLowerCase()}${mo}, chờ bạn duyệt${nuoi}`, st === 'lead' ? 'page:np_duyet' : 'page:np_ql');
   return ok(c, { id, st, soNgay });
 });
 

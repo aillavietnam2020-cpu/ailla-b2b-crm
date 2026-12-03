@@ -572,7 +572,7 @@ async function ccLuongLoad(thang){
   if(CCL[thang]&&(CCL[thang].loading||Date.now()-CCL[thang].at<60000))return false;CCL[thang]={loading:true,at:Date.now()};
   try{const r=await svApi("/api/hub/chamcong/thang?thang="+thang);const by={},mOf={};(D().users||[]).forEach(u=>{if(u.crm&&u.maNS)mOf[u.crm]=u.maNS});
     r.list.forEach(x=>{const ma=mOf[x.id];if(!ma)return;let ot=0,otCN=0;(x.ngay||[]).forEach(d=>{if(!d.ot)return;const w=new Date(d.n+"T00:00:00Z").getUTCDay();if(w===0||d.le)otCN+=d.ot;else ot+=d.ot});
-      by[ma]={bua:x.cong>0?x.cong:null,cc:x.cong>0?x.chuyenCan:null,ot,otCN,congHL:x.congHL,leHL:x.leHL||0,phepHL:x.phepHL||0,klNgay:x.klNgay||0,viPham:x.viPham||0,coDl:(x.cong||0)+(x.nghi||0)+(x.nghiPhep||0)>0}});
+      by[ma]={bua:x.cong>0?x.cong:null,cc:x.cong>0?x.chuyenCan:null,ot,otCN,congHL:x.congHL,leHL:x.leHL||0,phepHL:x.phepHL||0,klNgay:x.klNgay||0,viPham:x.viPham||0,tsNgay:x.tsNgay||0,coDl:(x.cong||0)+(x.nghi||0)+(x.nghiPhep||0)+(x.tsNgay||0)>0}});
     CCL[thang]={at:Date.now(),q:r.quyTac,by};return true}catch(e){CCL[thang]={at:Date.now(),err:1,by:{}};return false}
 }
 function ccLuong(ma,thang){const L=CCL[thang]||{},q=L.q||{tienTrua:25000,tienCC:200000},e=(L.by||{})[ma]||{};return {bua:e.bua??null,giaBua:q.tienTrua,cc:e.cc??null,tienCC:q.tienCC,ot:e.ot||0,otCN:e.otCN||0}}
