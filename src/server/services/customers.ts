@@ -22,7 +22,7 @@ import { spanOf } from '../lib/span';
  * doanh số kỳ, ngày đặt gần nhất, số ngày chưa đặt lại, ngưỡng tái mua áp dụng.
  */
 const LIST_SQL = `
-SELECT c.id, c.legacy_code, c.name, c.phone_text, c.province, c.tier_id, t.name AS tier_name,
+SELECT c.id, c.code, c.legacy_code, c.name, c.phone_text, c.province, c.tier_id, t.name AS tier_name,
        c.price_mode, c.legacy_tier_label, c.owner_id, u.display_name AS owner_name, u.legacy_name AS owner_legacy, c.stage, c.source,
        c.next_follow_up_at, (SELECT MAX(lo.order_date) FROM orders lo WHERE lo.customer_id = c.id AND lo.deleted_at IS NULL AND lo.approval_status = 'APPROVED') AS last_order_date, c.data_quality, c.data_quality_note, c.credit_limit, t.debt_limit,
        COALESCE(c.reorder_cycle_days, 30) AS reorder_cycle_days,
@@ -113,10 +113,10 @@ export async function listCustomers(
 
   if (filters.q) {
     where.push(
-      '(c.name LIKE ? OR c.phone_text LIKE ? OR c.province LIKE ? OR c.legacy_code LIKE ?)',
+      '(c.name LIKE ? OR c.phone_text LIKE ? OR c.province LIKE ? OR c.legacy_code LIKE ? OR c.code LIKE ?)',
     );
     const like = `%${filters.q}%`;
-    params.push(like, like, like, like);
+    params.push(like, like, like, like, like);
   }
   if (filters.stage) {
     where.push('c.stage = ?');

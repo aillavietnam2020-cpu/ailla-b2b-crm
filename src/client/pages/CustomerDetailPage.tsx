@@ -284,6 +284,10 @@ export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
         <div className="stack">
           <Card title="Thông tin khách hàng">
             <div className="stat-row">
+              <span className="muted">Mã khách hàng</span>
+              <strong>{c.code ?? '—'}</strong>
+            </div>
+            <div className="stat-row">
               <span className="muted">Mã cũ (Excel)</span>
               <strong>{c.legacy_code ?? '—'}</strong>
             </div>
