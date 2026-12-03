@@ -1,15 +1,18 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { nowIso } from '@shared/datetime';
+import { nowIso, vnDate } from '@shared/datetime';
 import type { AppEnv, AuthContext } from '../env';
 import { auditStatement } from '../lib/audit';
 import { canHr } from '../lib/hrAccess';
+import { bellTo } from '../lib/hubBell';
 import { badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { pack, unpack } from '../lib/pack';
 import { LEAD_ROLES } from '../lib/qtpb';
 import { neutralizeTags, type GuardUser } from '../lib/stateGuard';
 import { requirePermission } from '../middleware/rbac';
+import { CT_LOAI, kiemCt, nhacCt, type CtPhieu } from '../services/chinhThuc';
+import { loadMembers } from '../services/daoTao';
 import { loadMain } from './qtpb';
 
 /**
@@ -88,12 +91,14 @@ export type LuongData = {
   gan: Gan[];
   ganPx: GanPx[];
   thuong: Thuong[];
+  /** Phiếu lên chính thức. */
+  lct: CtPhieu[];
   /** Số đã chốt theo tháng, bảng lương đọc ở đây. */
   so: Record<string, Record<string, Record<string, number>>>;
   kpi: Record<string, KpiThang>;
 };
 
-const rong = (): LuongData => ({ ban: [], px: null, nk: [], gan: [], ganPx: [], thuong: [], so: {}, kpi: {} });
+const rong = (): LuongData => ({ ban: [], px: null, nk: [], gan: [], ganPx: [], thuong: [], lct: [], so: {}, kpi: {} });
 
 async function doc(db: D1Database): Promise<{ version: number; d: LuongData }> {
   const row = await db.prepare('SELECT version, data FROM hub_state WHERE id = ?').bind(ID).first<{ version: number; data: string }>();
@@ -294,6 +299,112 @@ luongRoutes.post('/bac/xu-ly', async (c) => {
   await ghiNhan(c.env.DB, auth, 'LUONG_BAC_' + b.viec.toUpperCase(), b.id, c.get('requestId'));
   return ok(c, await xem(c.env.DB, auth, d));
 });
+
+/* ---------- Phiếu lên chính thức: HCNS lập, CEO duyệt một lần (bậc ghi cùng lúc; hồ sơ đổi theo ở màn hình CEO) ---------- */
+const ngayS = z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Ngày không đúng');
+const ctS = z.object({
+  id: chu(60).default(''),
+  ma: chu(20).min(1),
+  tu: ngayS,
+  loai: z.enum(CT_LOAI),
+  soHd: chu(60).min(1, 'Điền số hợp đồng'),
+  ky: ngayS,
+  het: z.union([ngayS, z.literal('')]),
+  vt: chu().min(1, 'Chọn công thức'),
+  bac: chu(20).min(1),
+  deal: so,
+  ly: chu(500).default(''),
+  luong: so.refine((n) => n > 0, 'Chưa có lương cứng mới'),
+  nenBH: so,
+  luongCu: so,
+  nenBHCu: so,
+  nx: chu(1000).min(1, 'Ghi nhận xét thử việc'),
+});
+
+async function ceoIds(db: D1Database): Promise<string[]> {
+  const r = await db.prepare("SELECT id FROM users WHERE role = 'CEO' AND status = 'ACTIVE'").all<{ id: string }>();
+  return (r.results ?? []).map((x) => x.id);
+}
+
+luongRoutes.post('/chinhthuc', async (c) => {
+  const auth = c.get('auth');
+  const db = c.env.DB;
+  await canHrOr403(db, auth);
+  const { id: cu, ...b } = await than(c.req, ctS);
+  const loi = kiemCt(b);
+  if (loi) throw badRequest('INVALID', loi);
+  await chanKyDaChot(db, b.tu.slice(0, 7));
+  const nv = ((await loadMain(db))?.data as { staff?: { ma: string; ten: string; tt?: string }[] } | undefined)?.staff?.find((s) => s.ma === b.ma);
+  if (!nv) throw badRequest('MA', 'Không thấy hồ sơ nhân viên này');
+  if (nv.tt !== 'Thử việc') throw conflict('TRANG_THAI', 'Người này không còn ở trạng thái Thử việc');
+  let id = cu;
+  const d = await sua(db, auth.user.id, (x) => {
+    if (x.ganPx.some((p) => p.dong.some((r) => r.ma === b.ma && r.st === 'cho'))) throw conflict('DANG_CHO', 'Người này đang có phiếu điều chỉnh bậc chờ duyệt, xử lý phiếu đó trước');
+    if (x.lct.some((p) => p.ma === b.ma && p.id !== id && p.st !== 'tra')) throw conflict('DA_CO', 'Người này đã có phiếu lên chính thức');
+    const chung = { ...b, het: b.loai === CT_LOAI[1] ? '' : b.het, ten: nv.ten, st: 'cho' as const, tra: '', duyetName: '', duyetAt: '' };
+    if (id) {
+      const p = x.lct.find((y) => y.id === id && y.ma === b.ma);
+      if (!p || p.st === 'ok') throw conflict('TRANG_THAI', 'Phiếu này đã được duyệt hoặc đã rút');
+      Object.assign(p, chung);
+    } else {
+      id = 'ct_' + newId();
+      x.lct = [...x.lct, { ...toi(auth), id, ...chung }].slice(-300);
+    }
+  });
+  await ghiNhan(db, auth, 'LUONG_CHINHTHUC_GUI', id, c.get('requestId'));
+  if (!laCeo(auth)) await bellTo(db, await ceoIds(db), `Hành chính nhân sự gửi phiếu lên chính thức của ${nv.ten}, chờ duyệt`, 'page:hr_hd');
+  return ok(c, await xem(db, auth, d));
+});
+
+luongRoutes.post('/chinhthuc/xu-ly', async (c) => {
+  const auth = c.get('auth');
+  const db = c.env.DB;
+  await canHrOr403(db, auth);
+  const b = await than(c.req, z.object({ id: chu(60), dau: chu(60).default(''), viec: z.enum(['duyet', 'tra', 'rut']), ly: chu(500).default('') }));
+  if (b.viec !== 'rut') ceoOr403(auth);
+  if (b.viec === 'tra' && !b.ly) throw badRequest('LY', 'Ghi vì sao trả lại');
+  const truoc = (await doc(db)).d.lct.find((p) => p.id === b.id);
+  if (!truoc) throw notFound('Phiếu này không còn');
+  if (b.viec === 'duyet') await chanKyDaChot(db, truoc.tu.slice(0, 7));
+  const d = await sua(db, auth.user.id, (x) => {
+    const p = x.lct.find((y) => y.id === b.id);
+    if (!p || p.st === 'ok' || (b.viec !== 'rut' && p.st !== 'cho')) throw conflict('TRANG_THAI', 'Phiếu này không còn chờ duyệt');
+    if (b.viec === 'rut') {
+      if (p.by !== auth.user.id && !laCeo(auth)) throw forbidden('Chỉ người gửi hoặc CEO rút được');
+      x.lct = x.lct.filter((y) => y !== p);
+      return;
+    }
+    /* HCNS sửa phiếu trong lúc CEO đang xem thì không duyệt nhầm số mới. */
+    if (b.dau && b.dau !== p.luong + '|' + p.tu + '|' + p.bac) throw conflict('DA_SUA', 'Phiếu vừa được sửa, mở lại để xem số mới');
+    const me = toi(auth);
+    if (b.viec === 'tra') {
+      Object.assign(p, { st: 'tra', tra: b.ly });
+      return;
+    }
+    Object.assign(p, { st: 'ok', duyetName: me.byName, duyetAt: me.at });
+    const thang = p.tu.slice(0, 7);
+    x.gan = [...x.gan.filter((g) => !(g.ma === p.ma && g.tu === thang)), { ma: p.ma, vt: p.vt, bac: p.bac, deal: p.deal, ly: p.ly || 'Lên chính thức', tu: thang, at: me.at, duyetName: me.byName }];
+  });
+  await ghiNhan(db, auth, 'LUONG_CHINHTHUC_' + b.viec.toUpperCase(), b.id, c.get('requestId'));
+  if (b.viec !== 'rut' && truoc.by !== auth.user.id)
+    await bellTo(db, [truoc.by], `Phiếu lên chính thức của ${truoc.ten} ${b.viec === 'duyet' ? 'đã được duyệt' : 'bị trả lại: ' + b.ly}`, 'page:hr_hd');
+  return ok(c, await xem(db, auth, d));
+});
+
+/** Chạy mỗi sáng: còn 15 ngày hết thử việc mà chưa có phiếu thì nhắc Hành chính nhân sự. */
+export async function nhacChinhThuc(db: D1Database): Promise<number> {
+  const row = await db.prepare("SELECT data FROM hub_state WHERE id = 'hr'").first<{ data: string }>();
+  if (!row) return 0;
+  const hr = JSON.parse(await unpack(row.data)) as { ns?: Record<string, { hd?: { hetTV?: string } }> };
+  const main = (await loadMain(db))?.data as { staff?: { ma: string; ten: string; tt?: string }[] } | undefined;
+  const list = nhacCt(main?.staff ?? [], hr.ns ?? {}, (await doc(db)).d.lct, vnDate());
+  if (!list.length) return 0;
+  const ceo = await ceoIds(db);
+  if (!ceo[0]) return 0;
+  const hcns = Object.entries((await loadMembers(db, ceo[0])).users).filter(([, u]) => u.hr && u.role !== 'admin').map(([id]) => id);
+  for (const t of list) await bellTo(db, hcns.length ? hcns : ceo, t, 'page:hr_hd');
+  return list.length;
+}
 
 /* Nhập sai thì sửa ngay trên dòng đang chờ (người lập hoặc CEO). Phiếu đổi mã để màn hình cũ không duyệt nhầm số đã đổi. */
 luongRoutes.post('/bac/sua', async (c) => {
