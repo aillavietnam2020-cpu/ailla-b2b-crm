@@ -483,6 +483,6 @@ PAGES.thumuc_gan=pThuMuc;
 /* Menu (chạy sau menubang.js): bên vận hành một mục riêng ngay dưới "Công việc"; bên quản trị thêm vào Cấu hình › Tài khoản. */
 {
   const ADMH=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin";
-  if(ADMH){const c=MODULES.find(x=>x.k==="q_cfg");if(c){const g0=c.groups;c.groups=()=>{const G=g0();const tk=G.find(g=>g[0]==="Tài khoản");const it=MI("thumuc_gan","Thư mục Drive các phòng",u=>u.role==="admin"),iv=MI("thumuc","Thư mục làm việc");if(tk)tk[1].push(iv,it);else G.push(["Tài khoản",[iv,it]]);return G}}}
+  if(ADMH){const c=MODULES.find(x=>x.k==="q_cfg");if(c){const g0=c.groups;c.groups=()=>{const G=g0();const tk=G.find(g=>g[0]==="Tài khoản");const it=MI("thumuc_gan","Thư mục Drive các phòng",u=>u.role==="admin");if(tk)tk[1].push(it);else G.push(["Tài khoản",[it]]);/* chị Hoa 03/12: Thư mục làm việc không phải cài đặt, bỏ khỏi Cấu hình (vẫn có bên vận hành) */return G}}}
   else{const i=MODULES.findIndex(x=>x.k==="cv");MODULES.splice(i>=0?i+1:0,0,{k:"tm",zone:"",ic:"folder",n:"Thư mục làm việc",sub:"",hide:true,groups:()=>[["",[MI("thumuc","Thư mục làm việc")]]]})}
 }
