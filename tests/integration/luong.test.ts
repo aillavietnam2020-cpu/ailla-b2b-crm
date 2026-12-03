@@ -51,8 +51,15 @@ describe('Cài đặt lương trên máy chủ', () => {
     expect((await post('/bac', USERS.huyen, { tu: '2027-01', dong: [dong] })).status).toBe(400);
     const g = await post('/bac', USERS.huyen, { tu: '2027-01', dong: [{ ...dong, ly: 'tay nghề' }] });
     expect(g.status).toBe(200);
-    const id = g.body.data.ganPx[0].id as string;
+    const cu = g.body.data.ganPx[0].id as string;
     expect(g.body.data.gan).toHaveLength(0);
+    const moi = { id: cu, ...dong, bac: 'L2b', ly: 'nhập lại' };
+    expect((await post('/bac/sua', USERS.thao, moi)).status).toBe(403);
+    expect((await post('/bac/sua', USERS.huyen, { ...moi, ly: '' })).status).toBe(400);
+    const s = await post('/bac/sua', USERS.huyen, moi);
+    expect(s.body.data.ganPx[0].dong[0]).toMatchObject({ bac: 'L2b', st: 'cho' });
+    expect((await post('/bac/xu-ly', USERS.ceo, { id: cu, viec: 'duyet' })).status).toBe(404);
+    const id = s.body.data.ganPx[0].id as string;
     expect((await post('/bac/xu-ly', USERS.huyen, { id, viec: 'duyet' })).status).toBe(403);
     const d = await post('/bac/xu-ly', USERS.ceo, { id, viec: 'duyet' });
     expect(d.body.data.gan[0]).toMatchObject({ ma: 'NV02', deal: 9_000_000, tu: '2027-01' });
