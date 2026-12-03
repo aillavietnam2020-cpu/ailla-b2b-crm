@@ -9,7 +9,7 @@ import { formatVnd, formatVndNumber } from '@shared/money';
 import { vnDate } from '@shared/datetime';
 import { ApiError, api } from '../../lib/api';
 import { useApi, useDebounced } from '../../lib/hooks';
-import { useAuth } from '../../components/AuthProvider';
+import { savedMsg, usePriceEdit } from '../../lib/priceEdit';
 import { Card, ErrorBox, Modal, StateBlock, useToast } from '../../components/ui';
 
 interface CustomPriceCustomer {
@@ -140,9 +140,8 @@ export function parseMatrix(matrix: unknown[][]): ParsedFile | null {
  * Giá đổi theo ngày hiệu lực, đơn đã chốt giữ giá cũ.
  */
 export function CustomerPricesPage() {
-  const { can } = useAuth();
   const toast = useToast();
-  const canEdit = can('price.propose') || can('price.approve');
+  const canEdit = usePriceEdit() !== 'none';
 
   const [customerId, setCustomerId] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -171,12 +170,12 @@ export function CustomerPricesPage() {
 
   async function savePrice(item: CustomerPriceItem, amount: number | null) {
     try {
-      await api.put(`/api/customer-prices/${customerId}/item`, {
+      const res = await api.put(`/api/customer-prices/${customerId}/item`, {
         product_id: item.product_id,
         amount,
         valid_from: validFrom,
       });
-      toast.success(amount === null ? `Đã bỏ ${item.sku} khỏi bảng giá` : `Đã lưu giá ${item.sku}`);
+      toast.success(savedMsg(res, amount === null ? `Đã bỏ ${item.sku} khỏi bảng giá` : `Đã lưu giá ${item.sku}`));
       reload();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Không lưu được giá');
@@ -333,8 +332,8 @@ export function CustomerPricesPage() {
                   <AddPriceRow
                     customerId={current.id}
                     validFrom={validFrom}
-                    onDone={() => {
-                      toast.success('Đã thêm giá');
+                    onDone={(msg) => {
+                      toast.success(msg);
                       reload();
                     }}
                   />
@@ -483,7 +482,7 @@ function AddPriceRow({
 }: {
   customerId: string;
   validFrom: string;
-  onDone: () => void;
+  onDone: (message: string) => void;
 }) {
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<ProductItem | null>(null);
@@ -500,7 +499,7 @@ function AddPriceRow({
     setBusy(true);
     setError(null);
     try {
-      await api.put(`/api/customer-prices/${customerId}/item`, {
+      const res = await api.put(`/api/customer-prices/${customerId}/item`, {
         product_id: picked.id,
         amount: Math.round(Number(amount)),
         valid_from: validFrom,
@@ -508,7 +507,7 @@ function AddPriceRow({
       setPicked(null);
       setText('');
       setAmount('');
-      onDone();
+      onDone(savedMsg(res, 'Đã thêm giá'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không thêm được giá');
     } finally {
@@ -743,6 +742,7 @@ function ImportModal({
         replace_all: replaceAll,
       });
       const r = res.data;
+      if ((r as { pending?: boolean }).pending) return onDone(savedMsg(res, ''));
       onDone(
         `Đã cập nhật bảng giá: ${r.created_price} mã mới, ${r.changed_price} mã đổi giá, ${r.unchanged} mã không đổi` +
           (r.products_created ? `, tạo ${r.products_created} sản phẩm mới` : '') +

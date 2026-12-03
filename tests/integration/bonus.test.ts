@@ -110,7 +110,12 @@ describe('Doanh số lẻ và thưởng NPP', () => {
           ],
         },
       });
-    expect((await put(USERS.manager)).status).toBe(403);
+    expect((await put(USERS.thao)).status).toBe(403);
+    // Quản lý sửa: thành yêu cầu chờ CEO duyệt, chưa áp (chị Hoa 03/12).
+    const pend = await put(USERS.manager);
+    expect(pend.status).toBe(200);
+    expect(pend.body.data.pending).toBe(true);
+    expect(await ctx.db.prepare("SELECT COUNT(*) AS n FROM bonus_tiers WHERE customer_id = 'cus-thao-1'").first('n')).toBe(0);
     expect((await put(USERS.ceo)).status).toBe(200);
     const r = await ctx.request('/api/bonus/report?month=2026-10', { as: USERS.ceo });
     const row = r.body.data.rows.find(

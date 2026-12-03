@@ -66,6 +66,20 @@ export async function decideApproval(
   if (approval.status !== 'PENDING') {
     throw badRequest('APPROVAL_DECIDED', 'Yêu cầu này đã được xử lý.');
   }
+  // Sửa giá điều chỉnh / thưởng NPP / bảng giá riêng (chị Hoa 03/12): chỉ CEO duyệt, duyệt xong mới áp. Áp lỗi thì yêu cầu vẫn chờ.
+  if (approval.entity_type === 'PRICE_CHANGE') {
+    if (auth.user.role !== 'CEO') throw forbidden('Sửa giá chỉ CEO duyệt.');
+    if (decision === 'APPROVED') {
+      const row = await db.prepare('SELECT payload_json FROM approvals WHERE id = ?').bind(approvalId).first<{ payload_json: string }>();
+      const { applyPriceChange } = await import('./priceChange');
+      await applyPriceChange(db, auth, JSON.parse(row?.payload_json ?? '{}'), { requestId: ctx.requestId, ip: ctx.ip });
+    }
+    await db
+      .prepare(`UPDATE approvals SET status = ?, approver_id = ?, decided_at = ?, decision_note = ? WHERE id = ? AND status = 'PENDING'`)
+      .bind(decision, auth.user.id, nowIso(), note, approvalId)
+      .run();
+    return { approval_status: decision };
+  }
   // Yêu cầu vượt ngưỡng Quản lý: ngoài CEO, người được cấp quyền "duyệt ngoại lệ" (order.approve.exception) cũng duyệt được.
   const exceptionOk = approval.required_role === 'CEO' && auth.permissions.includes('order.approve.exception');
   if (!canDecideApproval(auth.user.role, approval.required_role) && !exceptionOk) {
