@@ -28,7 +28,7 @@ export type GuardUser = {
   [k: string]: unknown;
 };
 
-const PROTECT = ['role', 'perms', 'phongBan', 'active', 'team', 'username', 'pw', 'name', 'title', 'tt', 'maNS'] as const;
+const PROTECT = ['role', 'perms', 'kiem', 'phongBan', 'active', 'team', 'username', 'pw', 'name', 'title', 'tt', 'maNS'] as const;
 const LEAVE_TT = ['', 'phep', 'thaisan'];
 
 export function protectUsers(
