@@ -1,0 +1,85 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTestContext, seedBusinessData, seedUsers, USERS, type TestContext } from '../helpers/app';
+
+/** Cài đặt lương: ai xem, ai lập, ai duyệt. */
+let ctx: TestContext;
+const cfg = new Function(`${readFileSync('hub/src/luongcalc.js', 'utf8')}return LC_macdinh();`)() as Record<string, unknown>;
+const staff = (ma: string, pb: string) => ({ ma, ten: ma, pb, tt: 'Chính thức' });
+
+beforeEach(async () => {
+  ctx = createTestContext();
+  await seedUsers(ctx.db);
+  await seedBusinessData(ctx.db);
+  for (const id of ['user-thao', 'user-huyen', 'user-manager']) {
+    await ctx.request(`/api/admin/users/${id}/marketing`, { as: USERS.ceo, body: { mode: 'only' } });
+  }
+  const data = {
+    users: [
+      { id: 'u_chi', name: 'CEO', role: 'admin', crm: 'user-ceo', phongBan: '', perms: [], active: true },
+      { id: 'u_lead', name: 'Lead Content', role: 'lead', crm: 'user-manager', phongBan: 'CM', maNS: 'NV01', perms: [], active: true },
+      { id: 'u_nv', name: 'NV Content', role: 'content', crm: 'user-thao', phongBan: 'CM', maNS: 'NV02', perms: [], active: true },
+      { id: 'u_hr', name: 'HCNS', role: 'nhanvien', crm: 'user-huyen', phongBan: 'HCNS', maNS: 'NV03', perms: [], active: true },
+    ],
+    staff: [staff('NV01', 'CM'), staff('NV02', 'CM'), staff('NV04', 'SX')],
+    cards: [],
+    tasks: [],
+    hr: { loaded: true, ns: {} },
+  };
+  expect((await ctx.request('/api/hub/state', { as: USERS.ceo, method: 'PUT', body: { version: 0, data } })).status).toBe(200);
+});
+
+const post = (path: string, as: (typeof USERS)[keyof typeof USERS], body: unknown) => ctx.request(`/api/hub/luong${path}`, { as, method: 'POST', body });
+
+describe('Cài đặt lương trên máy chủ', () => {
+  it('đổi công thức: HCNS gửi, chỉ CEO duyệt; người thường không xem được', async () => {
+    const body = { tu: '2027-01', ly: 'áp dụng lần đầu', R: [], cfg };
+    expect((await post('/de-xuat', USERS.thao, body)).status).toBe(403);
+    const g = await post('/de-xuat', USERS.huyen, body);
+    expect(g.status).toBe(200);
+    expect((await post('/de-xuat', USERS.huyen, body)).status).toBe(409);
+    expect((await post('/de-xuat/xu-ly', USERS.huyen, { so: 1, viec: 'duyet' })).status).toBe(403);
+    const d = await post('/de-xuat/xu-ly', USERS.ceo, { so: 1, viec: 'duyet' });
+    expect(d.body.data.ban).toHaveLength(1);
+    expect(d.body.data.px).toBeNull();
+    const nv = await ctx.request('/api/hub/luong', { as: USERS.thao });
+    expect(nv.body.data).toEqual({ full: false, ceo: false, me: 'user-thao', thuong: [] });
+  });
+
+  it('bậc và deal riêng: deal phải có lý do, chỉ CEO duyệt', async () => {
+    const dong = { ma: 'NV02', vt: 'Content', bac: 'L2a', deal: 9_000_000 };
+    expect((await post('/bac', USERS.huyen, { tu: '2027-01', dong: [dong] })).status).toBe(400);
+    const g = await post('/bac', USERS.huyen, { tu: '2027-01', dong: [{ ...dong, ly: 'tay nghề' }] });
+    expect(g.status).toBe(200);
+    const id = g.body.data.ganPx[0].id as string;
+    expect(g.body.data.gan).toHaveLength(0);
+    expect((await post('/bac/xu-ly', USERS.huyen, { id, viec: 'duyet' })).status).toBe(403);
+    const d = await post('/bac/xu-ly', USERS.ceo, { id, viec: 'duyet' });
+    expect(d.body.data.gan[0]).toMatchObject({ ma: 'NV02', deal: 9_000_000, tu: '2027-01' });
+  });
+
+  it('thưởng: trưởng phòng duyệt người phòng mình; phòng chưa có trưởng phòng và chính trưởng phòng thì CEO', async () => {
+    const g = await post('/thuong', USERS.huyen, {
+      loai: 'nong', ten: 'Đơn gấp', thang: '2027-01', ly: 'chạy đơn', dong: ['NV01', 'NV02', 'NV04'].map((ma) => ({ ma, tien: 100_000 })),
+    });
+    expect(g.status).toBe(200);
+    const p = g.body.data.thuong[0];
+    expect(p.dong.map((r: { ai: string }) => r.ai)).toEqual(['', 'user-manager', '']);
+    const lead = await ctx.request('/api/hub/luong', { as: USERS.manager });
+    if (!lead.body.data.full) expect(lead.body.data.thuong[0].dong.map((r: { ma: string }) => r.ma)).toEqual(['NV02']);
+    expect((await post('/thuong/duyet', USERS.manager, { id: p.id, ma: 'NV04', dong_y: true })).status).toBe(403);
+    expect((await post('/thuong/duyet', USERS.thao, { id: p.id, ma: 'NV02', dong_y: true })).status).toBe(403);
+    expect((await post('/thuong/duyet', USERS.manager, { id: p.id, ma: 'NV02', dong_y: true })).status).toBe(200);
+    expect((await post('/thuong/duyet', USERS.ceo, { id: p.id, ma: 'NV04', dong_y: true })).status).toBe(200);
+    expect((await post('/thuong/rut', USERS.huyen, { id: p.id })).status).toBe(409);
+  });
+
+  it('kỳ lương đã chốt thì không nhận thêm thưởng', async () => {
+    const st = await ctx.request('/api/hub/state', { as: USERS.ceo });
+    const data = st.body.data.data;
+    data.hr.payroll = { '2027-01': { st: 'chot', rows: [] } };
+    expect((await ctx.request('/api/hub/state', { as: USERS.ceo, method: 'PUT', body: { version: st.body.data.version, data, hr: true } })).status).toBe(200);
+    const r = await post('/thuong', USERS.huyen, { loai: 'le', ten: 'Tết', thang: '2027-01', ly: 'Tết', dong: [{ ma: 'NV02', tien: 1 }] });
+    expect(r.status).toBe(409);
+  });
+});

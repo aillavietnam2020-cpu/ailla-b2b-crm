@@ -81,7 +81,8 @@ export type CcSettings = {
   ca: Ca[];
   quyTac: QuyTac;
   /** Ngày lễ, tết công ty cho nghỉ: không tính là ngày phải làm (trừ người được xếp ca ngày đó). */
-  ngayLe: { ngay: string; ten: string }[];
+  /** lich: nhóm (lịch làm) được nghỉ; bỏ trống = mọi người. */
+  ngayLe: { ngay: string; ten: string; lich?: string[] }[];
   pbLich: Record<string, string>;
   nguoiLich: Record<string, string>;
   macDinh: string;
@@ -224,7 +225,10 @@ export function normalizeSettings(v: unknown): CcSettings {
   const ngayLe = (Array.isArray(o.ngayLe) ? o.ngayLe : [])
     .map((x) => (x ?? {}) as Record<string, unknown>)
     .filter((x) => typeof x.ngay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.ngay))
-    .map((x) => ({ ngay: x.ngay as string, ten: String(x.ten ?? '').slice(0, 80) }))
+    .map((x) => {
+      const chon = Array.isArray(x.lich) ? x.lich.filter((i): i is string => typeof i === 'string' && ids.has(i)) : [];
+      return { ngay: x.ngay as string, ten: String(x.ten ?? '').slice(0, 80), ...(chon.length ? { lich: chon } : {}) };
+    })
     .sort((a, b) => a.ngay.localeCompare(b.ngay))
     .slice(0, 60);
   return { diem, lich, ca, ngayLe, quyTac: normQuyTac(o.quyTac), pbLich: map(o.pbLich, CC_DEFAULT.pbLich), nguoiLich: map(o.nguoiLich, {}), macDinh };
@@ -588,3 +592,7 @@ export function ccViewer(userId: string, serverRole: string, member: { pb: strin
   const lead = !!member && ['lead', 'truongphong'].includes(member.role) && !!member.pb;
   return { id: userId, all, pb: !all && lead ? member!.pb : null };
 }
+
+/** Ngày lễ công ty cho nghỉ có áp dụng cho người theo lịch này không. */
+export const leCho = (s: CcSettings, d: string, lichId: string): boolean =>
+  s.ngayLe.some((x) => x.ngay === d && (!x.lich?.length || x.lich.includes(lichId)));

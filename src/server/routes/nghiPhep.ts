@@ -8,7 +8,7 @@ import { bellTo, hrPrivate, hubPeople } from '../lib/hubBell';
 import { canHr } from '../lib/hrAccess';
 import { requirePermission } from '../middleware/rbac';
 import { loadMembers, type Members } from '../services/daoTao';
-import { dayRule, lichOf } from '../services/chamCong';
+import { dayRule, leCho, lichOf } from '../services/chamCong';
 import {
   coTheDuyet,
   gioNghi,
@@ -151,11 +151,11 @@ nghiPhepRoutes.post('/don', async (c) => {
   const me = m.users[auth.user.id];
   const pb = me?.pb ?? '';
   const lich = lichOf(s, auth.user.id, pb);
-  let soNgay = LOAI_NGHI.includes(loai) ? soNgayNghi(lich, tu, den, buoi, s.ngayLe.map((x) => x.ngay)) : 0;
+  let soNgay = LOAI_NGHI.includes(loai) ? soNgayNghi(lich, tu, den, buoi, s.ngayLe.filter((x) => leCho(s, x.ngay, lich.id)).map((x) => x.ngay)) : 0;
   if (buoi === 'gio') {
     const gTu = String(b.gioTu ?? '');
     const gDen = String(b.gioDen ?? '');
-    const r = gioNghi(lich, tu, gTu, gDen, dayRule(lich, tu, null, s.ngayLe.some((x) => x.ngay === tu)));
+    const r = gioNghi(lich, tu, gTu, gDen, dayRule(lich, tu, null, leCho(s, tu, lich.id)));
     if ('loi' in r) throw badRequest('GIO', r.loi);
     gio = r.gio;
     soNgay = r.soNgay;
@@ -204,7 +204,7 @@ async function guiNghiBu(c: Context<AppEnv>, b: Record<string, unknown>) {
   const d = ngayDaLamThem(nc.ngay, nc.lich, today, await ngayDaDung(db, auth.user.id)).find((x) => x.ngay === daLam);
   if (!d) throw badRequest('BU', 'Ngày này không có chấm công làm thêm, hoặc đã dùng cho đơn khác');
   const buoi: Buoi = b.buoi === 'sang' || b.buoi === 'chieu' ? b.buoi : 'ca';
-  const rule = NGAY.test(nghi) ? dayRule(nc.lich, nghi, null, s.ngayLe.some((x) => x.ngay === nghi)) : { lam: false, vao: 0, ra: 0, tinh: false };
+  const rule = NGAY.test(nghi) ? dayRule(nc.lich, nghi, null, leCho(s, nghi, nc.lich.id)) : { lam: false, vao: 0, ra: 0, tinh: false };
   const err = kiemNghiBu(d, { ngay: nghi, buoi }, rule, today, s.quyTac.hanBu);
   if (err) throw badRequest('BU', err);
   const leads = leadsCuaPhong(m.users, pb, auth.user.id);
@@ -247,7 +247,7 @@ async function guiLamBu(c: Context<AppEnv>, b: Record<string, unknown>) {
   const buoi: Buoi = can.buoi !== 'ca' ? can.buoi : b.buoi === 'sang' || b.buoi === 'chieu' ? b.buoi : 'ca';
   const buTu = String(b.buTu ?? '');
   const buDen = String(b.buDen ?? '');
-  const rule = NGAY.test(ngay) ? dayRule(nc.lich, ngay, null, s.ngayLe.some((x) => x.ngay === ngay)) : { lam: false, vao: 0, ra: 0 };
+  const rule = NGAY.test(ngay) ? dayRule(nc.lich, ngay, null, leCho(s, ngay, nc.lich.id)) : { lam: false, vao: 0, ra: 0 };
   const err = kiemBu(can, { ngay, buoi, tu: buTu, den: buDen }, rule, today, s.quyTac.hanBu);
   if (err) throw badRequest('BU', err);
   const gio = can.kieu === 'gio';

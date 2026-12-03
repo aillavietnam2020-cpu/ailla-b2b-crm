@@ -460,7 +460,7 @@ function pCcCaiDat(m){
     s.lich=s.lich.map((l,i)=>{const tn=$("#cc-ltn-"+i);if(!tn)return l;const t=tn.value||"";const b=l.cu||l;
       return {...l,tuNgay:t,cu:t?{gioVao:v("cc-cv-"+i)||b.gioVao,gioRa:v("cc-cr-"+i)||b.gioRa,truaTu:b.truaTu??l.truaTu,truaDen:b.truaDen??l.truaDen,anHan:Number(v("cc-ca-"+i))||0,thuBay:v("cc-c7-"+i)||b.thuBay,gioRaT7:v("cc-c8-"+i)||b.gioRaT7}:null}});
     s.ca=s.ca.map((c,i)=>({...c,ten:v("cc-cn-"+i)||c.ten,tu:v("cc-ct-"+i)??c.tu,den:v("cc-cd-"+i)??c.den}));
-    s.ngayLe=(s.ngayLe||[]).map((x,i)=>({ngay:v("cc-len-"+i)||x.ngay,ten:v("cc-let-"+i)??x.ten}));
+    s.ngayLe=(s.ngayLe||[]).map((x,i)=>({...x,ngay:v("cc-len-"+i)||x.ngay,ten:v("cc-let-"+i)??x.ten}));
     s.quyTac=Object.fromEntries(Object.keys(Q).map(k=>[k,Number(v("cc-q-"+k))||0]));
     const pl={};deps.forEach((d,i)=>{const x=v("cc-pb-"+i);if(x)pl[d.k]=x});s.pbLich=pl;s.macDinh=v("cc-md")||s.macDinh;
     ov.forEach(([id],i)=>{const x=v("cc-ov-"+i);if(x)s.nguoiLich[id]=x});

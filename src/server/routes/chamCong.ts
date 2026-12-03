@@ -17,6 +17,7 @@ import {
   donNghiTheoNguoi,
   daysFrom,
   daysOf,
+  leCho,
   lichOf,
   mondayOf,
   nearest,
@@ -125,7 +126,7 @@ async function loadBu(db: D1Database, s: CcSettings, pbOf: (id: string) => strin
     let kq: BuKq['kq'] = 'duyet';
     if (r.st === 'xong') {
       const lich = lichOf(s, r.user_id, pbOf(r.user_id));
-      const n = tongNgay(luot.get(r.user_id + '|' + r.tu) ?? [], lich, r.tu, r.tu === today, { q: s.quyTac, le: leOf(s, r.tu) });
+      const n = tongNgay(luot.get(r.user_id + '|' + r.tu) ?? [], lich, r.tu, r.tu === today, { q: s.quyTac, le: leCho(s, r.tu, lich.id) });
       kq = ketQuaBu({ kieu: r.bu_kieu, buoi: r.buoi, tu: r.bu_tu, den: r.bu_den }, n, lich, r.tu, today);
     }
     map.t.set(r.user_id + '|' + r.bu_ngay, { kq, ngay: r.tu, kieu: r.bu_kieu });
@@ -159,7 +160,7 @@ export async function ngayCongCua(db: D1Database, userId: string, pb: string | u
       ...tongNgay([...(list.filter((r) => r.ngay === d) as Luot[]), ...(may.get(userId + '|' + d) ?? [])], lich, d, d === today, {
         ca: xep.get(userId + '|' + d) ?? null,
         q: s.quyTac,
-        le: leOf(s, d),
+        le: leCho(s, d, lich.id),
         ...donOpt(don.get(userId)?.get(d)),
         ...buOpt(bu, userId, d),
       }),
@@ -211,7 +212,6 @@ async function loadDon(db: D1Database): Promise<Map<string, Map<string, DonNgay>
   return map;
 }
 const donOpt = (e?: DonNgay) => ({ don: e?.don ?? null, coPhep: !!e?.coPhep, ot: e?.ot ?? 0, kl: e?.kl ?? 0, pg: e?.pg ?? 0 });
-const leOf = (s: CcSettings, d: string) => s.ngayLe.some((x) => x.ngay === d);
 
 /** Máy chấm công: 'vp' máy văn phòng, 'xg' máy xưởng. */
 export const MAY: Record<string, string> = { vp: 'Máy văn phòng', xg: 'Máy xưởng' };
@@ -273,7 +273,7 @@ chamCongRoutes.get('/me', async (c) => {
   const ngay = daysOf(thang, today).map((d) => {
     const l = list.filter((r) => r.ngay === d) as Luot[];
     const m = may.get(auth.user.id + '|' + d) ?? [];
-    return { ngay: d, ...tongNgay([...l, ...m], lich, d, d === today, { ca: caOf(d), q: s.quyTac, le: leOf(s, d), ...donOpt(myDon?.get(d)), ...buOpt(bu, auth.user.id, d) }), luot: l.length, nguon: nguon(l, m) };
+    return { ngay: d, ...tongNgay([...l, ...m], lich, d, d === today, { ca: caOf(d), q: s.quyTac, le: leCho(s, d, lich.id), ...donOpt(myDon?.get(d)), ...buOpt(bu, auth.user.id, d) }), luot: l.length, nguon: nguon(l, m) };
   });
   return ok(c, {
     today,
@@ -281,7 +281,7 @@ chamCongRoutes.get('/me', async (c) => {
     thang,
     diem: (lich.diem.length ? s.diem.filter((d) => lich.diem.includes(d.id)) : s.diem).map((d) => ({ ten: d.ten, bk: d.bk })),
     lich,
-    rule: dayRule(lich, today, caOf(today), leOf(s, today)),
+    rule: dayRule(lich, today, caOf(today), leCho(s, today, lich.id)),
     caHomNay: caOf(today),
     caTuan: lich.kieu === 'ca' ? tuan.map((d) => ({ ngay: d, ca: caOf(d) })) : [],
     quyTac: s.quyTac,
@@ -619,7 +619,7 @@ chamCongRoutes.get('/ngay', async (c) => {
     const l = rows.filter((r) => r.user_id === p.id);
     const lich = lichOf(s, p.id, p.pb);
     const mm = may.get(p.id + '|' + ngay) ?? [];
-    return { ...p, lich: lich.ten, kieu: lich.kieu, nguon: nguon(l as Luot[], mm), ...tongNgay([...(l as Luot[]), ...mm], lich, ngay, ngay === today, { ca: xep.get(p.id + '|' + ngay) ?? null, q: s.quyTac, le: leOf(s, ngay), ...donOpt(don.get(p.id)?.get(ngay)), ...buOpt(bu, p.id, ngay) }), luot: l.map((r) => ({ loai: r.loai, at: r.at, kc: r.kc, diem: r.diem, trong: r.trong, ly_do: r.ly_do, acc: r.acc, xn: r.xn ?? null, quay: r.quay ?? null })) };
+    return { ...p, lich: lich.ten, kieu: lich.kieu, nguon: nguon(l as Luot[], mm), ...tongNgay([...(l as Luot[]), ...mm], lich, ngay, ngay === today, { ca: xep.get(p.id + '|' + ngay) ?? null, q: s.quyTac, le: leCho(s, ngay, lich.id), ...donOpt(don.get(p.id)?.get(ngay)), ...buOpt(bu, p.id, ngay) }), luot: l.map((r) => ({ loai: r.loai, at: r.at, kc: r.kc, diem: r.diem, trong: r.trong, ly_do: r.ly_do, acc: r.acc, xn: r.xn ?? null, quay: r.quay ?? null })) };
   });
   return ok(c, { ngay, today, vai: vai(cx.v, cx.hr), deps: cx.m.deps, list });
 });
@@ -650,7 +650,7 @@ chamCongRoutes.get('/thang', async (c) => {
       const l = mine.filter((r) => r.ngay === d) as Luot[];
       const mm = may.get(id + '|' + d) ?? [];
       src.set(d, nguon(l, mm));
-      return { ngay: d, ...tongNgay([...l, ...mm], lich, d, d === today, { ca: xep.get(id + '|' + d) ?? null, q: s.quyTac, le: leOf(s, d), ...donOpt(don.get(id)?.get(d)), ...buOpt(bu, id, d) }) };
+      return { ngay: d, ...tongNgay([...l, ...mm], lich, d, d === today, { ca: xep.get(id + '|' + d) ?? null, q: s.quyTac, le: leCho(s, d, lich.id), ...donOpt(don.get(id)?.get(d)), ...buOpt(bu, id, d) }) };
     });
     return {
       id,

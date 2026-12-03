@@ -1,0 +1,325 @@
+/* =====================================================================
+   CÀI ĐẶT LƯƠNG — giao diện (CEO duyệt demo 03/12). Phần tính ở luongcalc.js, dữ liệu và quyền ở /api/hub/luong.
+   HCNS sửa công thức / thang lương / bậc → "Đề xuất" → CEO duyệt mới áp dụng. Người chưa được duyệt bậc vẫn tính như cũ.
+   Thưởng lễ Tết và thưởng nóng là hai mục riêng.
+   ===================================================================== */
+const LC={d:null,at:0,err:"",p:null};
+const LCU={tab:"thang",loc:"",vt:"",bac:"L2a",gbs:"Digital Marketing / Ads",nhap:null,goc:0,sim:{cong:26,phep:0,bua:26,nghi:0,muon:0,tca:0,gio:0,tet:0,nong:0,thang:12,thnam:12,ds:0,qc:0,up:0,kh:0,video:0,dtct:0,dg:1,deal:0}};
+const lcCeo=()=>!!ME&&(ME.role==="admin"||isCeo());
+const lcLead=()=>!!ME&&["lead","truongphong"].includes(ME.role);
+const lcMoi=s=>String(s??"").trim().replace(/[<>"\[\]]/g,"");
+const lcTh=t=>t?t.slice(5)+"/"+t.slice(0,4):"";
+const lcThangNay=()=>hrNow().thang;
+const lcId=p=>p+Date.now().toString(36)+Math.floor(Math.random()*36).toString(36);
+
+async function lcLoad(force){
+  if(LC.p)return LC.p;if(!force&&LC.d&&Date.now()-LC.at<60000)return LC.d;
+  LC.p=(async()=>{try{LC.d=await svApi("/api/hub/luong");LC.err="";LC.at=Date.now()}catch(e){LC.err=e.message||"Không tải được";LC.at=Date.now()}finally{LC.p=null}return LC.d})();
+  return LC.p}
+const lcSan=()=>!!(LC.d&&LC.d.full);
+/* Gọi máy chủ rồi nhận lại toàn bộ dữ liệu lương mới nhất. */
+async function lcGoi(path,body){const r=await svApi("/api/hub/luong"+path,{method:"POST",body:JSON.stringify(body)});LC.d=r;LC.at=Date.now();return r}
+
+const lcBanCuoi=()=>lcSan()?(LC.d.ban.slice().sort((a,b)=>a.so-b.so).pop()||null):null;
+const lcGoc=()=>{const b=lcBanCuoi();return b?b.cfg:LC_macdinh()};
+const lcKey=()=>"ailla_luong_nhap_"+(ME&&ME.id);
+const lcPx=()=>lcSan()?LC.d.px:null;
+/* Bộ đang hiện trên màn: phiếu đang chờ (chỉ xem) hoặc bản nháp đang sửa (giữ trong máy này đến khi gửi). */
+function lcCfg(){
+  const px=lcPx();if(px)return px.cfg;
+  const so=(lcBanCuoi()||{}).so||0;
+  if(!LCU.nhap||LCU.goc!==so){let n=null;try{const s=JSON.parse(localStorage.getItem(lcKey())||"null");if(s&&s.goc===so)n=s.cfg}catch(e){}LCU.nhap=n||JSON.parse(JSON.stringify(lcGoc()));LCU.goc=so}
+  return LCU.nhap}
+const lcLuu=()=>{try{localStorage.setItem(lcKey(),JSON.stringify({goc:LCU.goc,cfg:LCU.nhap}))}catch(e){}};
+const lcBo=()=>{try{localStorage.removeItem(lcKey())}catch(e){}LCU.nhap=null};
+const lcSuaDuoc=()=>hrOk()&&!lcPx();
+
+/* ---------- Ai đang tính theo công thức mới ---------- */
+const lcGan=(ma,thang)=>lcSan()?(LC.d.gan.filter(g=>g.ma===ma&&g.tu<=thang).sort((a,b)=>a.tu.localeCompare(b.tu)).pop()||null):null;
+function lcAp(ma,thang){const g=lcGan(ma,thang);if(!g||!g.vt)return null;const b=LC_hieuLuc(LC.d.ban,thang);if(!b||!LC_vt(b.cfg,g.vt))return null;return {g,cfg:b.cfg}}
+const lcThuongDuyet=(ma,thang,loai)=>lcSan()?LC.d.thuong.filter(p=>p.thang===thang&&p.loai===loai).reduce((a,p)=>a+p.dong.filter(x=>x.ma===ma&&x.st==="ok").reduce((b,x)=>b+x.tien,0),0):0;
+const lcSo=(thang,ma)=>((lcSan()&&LC.d.so[thang])||{})[ma]||{};
+function lcVideoWin(ma,thang){const s=D().settings;return s.winnerBonus?Math.round(winnerBonus(ma,thang)/s.winnerBonus):0}
+function lcSoLieu(ma,thang){
+  const h=HRD(),cs=csOf(thang),st=staffBy(ma),cc=((h.cc[thang]||{})[ma])||null;
+  /* "Lấy công từ chấm công" ghi công hưởng lương đã gồm lễ, phép (có ô le); file HR MASTER thì công thực tế chưa gồm phép. */
+  const phep=cc?(+cc.phep||0)+(+cc.le||0):0,cong=!cc?cs.cong:cc.le!=null?Math.max(0,(+cc.cong||0)-phep):+cc.cong||0;
+  const x=typeof ccLuong==="function"?ccLuong(ma,thang):{bua:null,ot:0,otCN:0},tay=!!(cc&&(cc.ot||cc.otCN)),ot=(tay?+cc.ot:x.ot)||0,otCN=(tay?+cc.otCN:x.otCN)||0;
+  const n=lcSo(thang,ma),v=Object.assign({},n,{chuan:cs.cong,cong,phep,bua:x.bua!=null?x.bua:Math.floor(cong),nghi:cc?+cc.kl||0:0,muon:cc?+cc.muon||0:0,
+    tca:ot+(cs.ot?otCN*cs.otCN/cs.ot:otCN),thang:+thang.slice(5),thnam:LC_thangLam(st.ngayVao,thang),dg:n.dg!=null?n.dg:1,video:n.video!=null?n.video:lcVideoWin(ma,thang),
+    dtct:lcSo(thang,"_cty").dtct||0,tet:lcThuongDuyet(ma,thang,"le"),nong:lcThuongDuyet(ma,thang,"nong")});
+  return {v,cc,cong:cong+phep,tamTinh:!cc,ot,otCN}}
+
+function lcTongLai(r,tong){
+  const cs=r.cs,tnTT=tong-(r.pc.anTrua||0)-r.bh-cs.gtBan-r.npt*cs.gtNPT,thue=taxOf(tnTT,cs.bieu);
+  return Object.assign(r,{tong,tnTT,thue,thucLinh:tong-r.bh-thue-r.tu-r.mh})}
+{const _cu=calcRow;calcRow=function(ma,thang){
+  const P=((HRD().payroll||{})[thang])||null,chot=P&&P.rows&&P.rows.find(x=>x.ma===ma);if(chot)return chot;
+  const r0=_cu(ma,thang);if(!lcSan())return r0;
+  const th=(HRD().thuong[thang]||{})[ma]||{kpi:0,khac:0},ap=lcAp(ma,thang);
+  if(!ap){ /* chưa xếp bậc: tính như cũ, chỉ cộng thêm thưởng đã duyệt */
+    const them=[["Thưởng lễ, Tết",lcThuongDuyet(ma,thang,"le")],["Thưởng nóng",lcThuongDuyet(ma,thang,"nong")]].filter(x=>x[1]);
+    if(!them.length)return r0;const t=them.reduce((a,x)=>a+x[1],0);r0.khac+=t;r0.thCt=t;r0.them=them;return lcTongLai(r0,r0.tong+t)}
+  const s=lcSoLieu(ma,thang),k=LC_tinh(ap.cfg,ap.g.vt,ap.g.bac,Object.assign({},s.v,{deal:ap.g.deal}));
+  const S=f=>k.dong.filter(f).reduce((a,x)=>a+x.tien,0),pcId={an:"anTrua",xx:"xang",dth:"dt",cc:"cc",dh:"docHai"},pc={anTrua:0,xang:0,dt:0,cc:0,docHai:0};
+  k.dong.filter(x=>x.nhom==="pc"&&x.kieu!=="tc").forEach(x=>{const key=pcId[x.id]||"khac";pc[key]=(pc[key]||0)+x.tien});
+  const lCong=S(x=>x.nhom==="luong"||x.id==="phep"),pcT=Object.values(pc).reduce((a,b)=>a+b,0),ot=S(x=>x.nhom==="pc"&&x.kieu==="tc"),thCt=k.tong-lCong-pcT-ot;
+  const chiTiet=k.dong.filter(x=>x.tien).map(x=>[x.ten,x.tien]).concat([["KPI / thưởng nhập tay",th.kpi],["Thưởng khác nhập tay",th.khac]].filter(x=>x[1]));
+  const r=Object.assign({},r0,{cong:s.cong,tamTinh:s.tamTinh,bua:s.v.bua,luong:k.cung,lCong,pc,pcT,ot,kpi:th.kpi,khac:th.khac+thCt,thCt,wb:0,bac:ap.g.bac,vtL:ap.g.vt,chiTiet,loiCt:k.dong.filter(x=>x.loi).map(x=>x.ten+": "+x.gt)});
+  return lcTongLai(r,k.tong+th.kpi+th.khac)}}
+
+/* ---------- Hộp hỏi ---------- */
+function lcAsk(title,body,onok,nut="Lưu"){
+  crmModal(title,`<form class="lc-f" id="lc-f"><div class="lc-form">${body}</div><div class="lc-err" id="lc-err" role="alert"></div><div class="acts"><button type="button" class="btn" id="lc-huy">${onok?"Hủy":"Đóng"}</button>${onok?`<button class="btn pri" id="lc-ok">${nut}</button>`:""}</div></form>`,true);
+  $("#lc-huy").onclick=closeCM;
+  $("#lc-f").onsubmit=async e=>{e.preventDefault();if(!onok)return;const b=$("#lc-ok");b.disabled=true;
+    try{const er=await onok(Object.fromEntries(new FormData(e.target)),new FormData(e.target),e.target);if(er){$("#lc-err").textContent=er;b.disabled=false;return}closeCM();renderMain()}catch(x){$("#lc-err").textContent=x.message;b.disabled=false}}}
+const lcDs=R=>`<ol class="lc-ds">${R.map(r=>`<li>${esc(r)}</li>`).join("")||"<li>Không đổi gì so với bản đang áp dụng.</li>"}</ol>`;
+const lcHubId=crm=>((D().users||[]).find(u=>u.crm===crm)||{}).id;
+const lcCeoIds=d=>(d.users||[]).filter(u=>u.role==="admin"&&u.active!==false).map(u=>u.id);
+function lcBao(ids,text,ref){if(typeof notifyU!=="function")return;DB.mutate(ME.name,text,dt=>notifyU(dt,typeof ids==="function"?ids(dt):ids,text,ref))}
+async function lcViec(f,ok){try{await f();if(ok)toast(ok);renderMain()}catch(e){toast(e.message)}}
+
+/* ---------- Phiếu đổi cài đặt ---------- */
+function lcDemDoi(){return lcPx()?0:LC_khacNhau(lcGoc(),lcCfg()).length}
+const lcLichSu=()=>LC.d.nk.slice().reverse().slice(0,10).map(f=>`<div class="lc-ctc"><div class="lc-row"><b>Phiếu ${f.so}</b>${pill(f.st==="ok"?"đã duyệt, từ "+lcTh(f.tu):f.st==="rut"?"đã rút":"trả lại","ok"===f.st?"grn":"gry")}<span class="hint">${esc(f.byName)}</span></div><div>${esc(f.ly)}${f.tra?` · <b>Trả lại vì:</b> ${esc(f.tra)}`:""}</div></div>`).join("");
+function lcDeXuat(){
+  const px=lcPx();
+  if(px){const R=LC_khacNhau(lcGoc(),px.cfg);
+    lcAsk(`Phiếu ${px.so} đang chờ CEO duyệt`,`<div class="lc-rong"><b>${esc(px.byName)}</b> gửi · áp dụng từ ${lcTh(px.tu)}<br><b>Lý do:</b> ${esc(px.ly)}${lcBanCuoi()?lcDs(R):`<p>Đây là bộ cài đặt đầu tiên. Xem kỹ thang bảng lương, công thức ở các tab trước khi duyệt.</p>${R.length?lcDs(R):""}`}<div class="lc-row">${lcCeo()?`<button type="button" class="btn pri" data-lcpx="duyet">CEO duyệt</button><input id="lc-tra" placeholder="Lý do nếu trả lại" style="max-width:260px"><button type="button" class="btn" data-lcpx="tra">Trả lại</button>`:""}${lcCeo()||px.by===LC.d.me?`<button type="button" class="btn" data-lcpx="rut">Rút để sửa</button>`:""}</div></div><div class="lc-rong">${lcLichSu()}</div>`);
+    document.querySelectorAll("[data-lcpx]").forEach(b=>b.onclick=async()=>{const viec=b.dataset.lcpx,ly=viec==="tra"?lcMoi($("#lc-tra").value):"";if(viec==="tra"&&!ly){$("#lc-err").textContent="Ghi lý do trả lại.";return}
+      try{await lcGoi("/de-xuat/xu-ly",{so:px.so,viec,ly});if(viec==="rut"){LCU.nhap=JSON.parse(JSON.stringify(px.cfg));LCU.goc=(lcBanCuoi()||{}).so||0;lcLuu()}else{lcBo();const id=lcHubId(px.by);if(id)lcBao([id],`Phiếu cài đặt lương ${px.so} ${viec==="duyet"?"đã được duyệt, áp dụng từ "+lcTh(px.tu):"bị trả lại: "+ly}`,"hr_cdl")}closeCM();toast(viec==="duyet"?"Đã duyệt, bảng lương từ "+lcTh(px.tu)+" tính theo bộ mới":viec==="tra"?"Đã trả lại":"Đã rút");renderMain()}catch(e){$("#lc-err").textContent=e.message}});return}
+  const cfg=lcCfg(),R=LC_khacNhau(lcGoc(),cfg),dau=!lcBanCuoi();
+  if(!R.length&&!dau){lcAsk("Đề xuất thay đổi",`<div class="lc-rong">Chưa sửa gì. Sửa công thức, khoản, KPI hoặc thang lương rồi bấm lại nút này.</div><div class="lc-rong">${lcLichSu()}</div>`);return}
+  const loi=LC_loi(cfg);
+  lcAsk(dau?"Gửi CEO duyệt bộ cài đặt lương đầu tiên":"Đề xuất thay đổi",`<div class="lc-rong">${R.length?lcDs(R):"<p>Gửi nguyên bộ đang hiển thị để CEO duyệt lần đầu.</p>"}${loi.length?`<div class="note warn"><b>Cần sửa trước khi gửi:</b>${lcDs(loi)}</div>`:""}</div><label class="field">Áp dụng từ tháng<input name="tu" type="month" required min="${lcThangNay()}" value="${lcThangNay()}"></label><label class="field">Vì sao thay đổi<input name="ly" required></label>${R.length?`<div class="lc-rong"><button type="button" class="btn sm" id="lc-boh">Bỏ hết thay đổi</button></div>`:""}<div class="lc-rong">${lcLichSu()}</div>`,
+    async w=>{if(loi.length)return "Còn chỗ sai, sửa trước đã.";const ly=lcMoi(w.ly);if(!ly)return "Phải ghi lý do.";
+      await lcGoi("/de-xuat",{tu:w.tu,ly,R:R.length?R:["Áp dụng bộ cài đặt lương lần đầu"],cfg});lcBo();lcBao(lcCeoIds,`Có phiếu cài đặt lương chờ CEO duyệt: ${ly}`,"hr_cdl");toast("Đã gửi, chờ CEO duyệt")},"Gửi CEO duyệt");
+  if($("#lc-boh"))$("#lc-boh").onclick=()=>{lcBo();closeCM();renderMain()}}
+
+/* ---------- Bậc và lương cứng deal riêng ---------- */
+function lcBacForm(mas){
+  const cfg=lcGoc(),mot=mas.length===1,L=mas.map(staffBy);
+  const row=(x,i)=>{const g=lcGan(x.ma,"9999-12"),cu=nvNs(x.ma).luong||0;return `<tr data-lcr="${i}"><td><b>${esc(x.ten)}</b><small>${esc(x.viTri||pbName(x.pb))}${cu?" · đang trả "+nf(cu):""}</small></td><td><select name="vt${i}">${opt([["",mot?"Chọn công thức…":"Chưa xếp"]].concat(cfg.VT.map(v=>[v.ten,v.ten])),g?g.vt:"")}</select></td><td><select name="bac${i}">${opt(cfg.BN.map(b=>[b.ma,b.ma+" · "+b.vai]),g?g.bac:nvNs(x.ma).bac||"L2a")}</select></td><td><input name="deal${i}" type="number" min="0" step="1000" value="${g?g.deal||"":cu||""}"><small data-lcg="${i}"></small></td><td><input name="ly${i}" placeholder="bắt buộc nếu khác bậc"></td></tr>`};
+  lcAsk(mot?"Bậc và lương cứng · "+L[0].ten:"Xếp bậc cho nhiều người",`<div class="lc-rong">${lcBanCuoi()?"":`<div class="note warn">Bộ cài đặt lương chưa được CEO duyệt lần nào, nên bậc duyệt xong vẫn chưa đổi bảng lương cho tới khi bộ cài đặt được duyệt.</div>`}<p class="hint">Lương cứng thực tế mặc định bằng mức của bậc. Có deal riêng (cao hơn hoặc thấp hơn) thì điền số và lý do; để trống là đúng bậc. CEO duyệt mới áp dụng.</p></div><label class="field">Áp dụng từ tháng<input name="tu" type="month" required min="${lcThangNay()}" value="${lcThangNay()}"></label><div class="lc-rong tbl edit"><table><thead><tr><th>Người</th><th>Công thức (vị trí)</th><th>Bậc</th><th>Lương cứng thực tế</th><th>Lý do deal riêng</th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`,
+    async(w,fd,form)=>{const dong=[];for(let i=0;i<L.length;i++){const vt=w["vt"+i];if(!vt){if(mot)return "Chọn công thức cho người này.";continue}const p=LC_vt(cfg,vt),bac=w["bac"+i],k=LC_khung(cfg,bac,p.nhom),so=+w["deal"+i]||0,deal=so&&so!==k?so:0,ly=lcMoi(w["ly"+i]);
+        if(deal&&!ly)return `${L[i].ten}: lương khác bậc thì phải ghi lý do.`;dong.push({ma:L[i].ma,vt,bac,deal,ly})}
+      if(!dong.length)return "Chưa xếp ai.";await lcGoi("/bac",{tu:w.tu,dong});lcBao(lcCeoIds,`Có đề xuất bậc lương cho ${dong.length} người chờ CEO duyệt`,"hr_cdl");toast("Đã gửi, chờ CEO duyệt")},"Gửi CEO duyệt");
+  const goi=()=>L.forEach((x,i)=>{const f=$("#lc-f"),p=LC_vt(cfg,f["vt"+i].value),s=f.querySelector(`[data-lcg="${i}"]`);if(!p){s.textContent="";return}const k=LC_khung(cfg,f["bac"+i].value,p.nhom),so=+f["deal"+i].value||0,ch=so-k;
+    f["deal"+i].placeholder=k?nf(k):"nhập số";s.innerHTML=!p.nhom?"không xếp bậc":!so||!ch?"đúng mức bậc "+nf(k):`${ch>0?"cao hơn":"thấp hơn"} bậc ${nf(Math.abs(ch))}${so<cfg.SAN?' · <b class="t-red">dưới lương tối thiểu vùng</b>':""}`});
+  $("#lc-f").oninput=goi;goi()}
+const lcBacCho=()=>lcSan()?LC.d.ganPx.filter(p=>p.dong.some(r=>r.st==="cho")):[];
+function lcBacChoCard(){
+  const P=lcBacCho();if(!P.length)return "";
+  return `<section class="card"><div class="card-h"><h2>Bậc, deal riêng chờ CEO duyệt</h2></div>${P.map(p=>`<div class="lc-ctc"><div class="lc-row"><b>${esc(p.byName)}</b><span class="hint">áp dụng từ ${lcTh(p.tu)}</span><span class="sp"></span>${lcCeo()?`<button class="btn sm pri" data-lcbac="${p.id}||duyet">Duyệt cả phiếu</button>`:""}${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbac="${p.id}||rut">Rút</button>`:""}</div>${tbl(["Người","Công thức","Bậc","Lương cứng","Lý do",""],p.dong.filter(r=>r.st==="cho").map(r=>{const v=LC_vt(lcGoc(),r.vt),k=v?LC_khung(lcGoc(),r.bac,v.nhom):0;return `<tr><td><b>${esc(staffBy(r.ma).ten)}</b></td><td>${esc(r.vt)}</td><td>${esc(r.bac)}</td><td>${r.deal?`<b>${nf(r.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)+" <small>đúng bậc</small>"}</td><td>${esc(r.ly)}</td><td>${lcCeo()?`<button class="btn sm pri" data-lcbac="${p.id}|${r.ma}|duyet">Duyệt</button> <button class="btn sm" data-lcbac="${p.id}|${r.ma}|khong">Không</button>`:pill("chờ CEO","amb")}</td></tr>`}))}</div>`).join("")}</section>`}
+const lcCotBac=ma=>{const g=lcGan(ma,"9999-12"),cho=lcBacCho().some(p=>p.dong.some(r=>r.ma===ma&&r.st==="cho"));return (g&&g.vt?`<b>${esc(g.bac)}</b>${g.deal?" <small>deal riêng</small>":""}`:"—")+(cho?" "+pill("chờ duyệt","amb"):"")};
+function lcHoSoBox(ma){
+  if(!lcSan())return "";const L=LC.d.gan.filter(g=>g.ma===ma).sort((a,b)=>b.tu.localeCompare(a.tu)),cfg=lcGoc();
+  return `<section class="card"><div class="card-h"><h2>Bậc và lương cứng thực tế</h2><span class="sp"></span><button class="btn sm pri" data-lcxep="${ma}">Đề xuất bậc / deal riêng</button></div>${L.length?tbl(["Từ tháng","Công thức","Bậc","Lương cứng thực tế","Lý do","CEO duyệt"],L.map(g=>{const v=LC_vt(cfg,g.vt),k=v?LC_khung(cfg,g.bac,v.nhom):0;return `<tr><td>${lcTh(g.tu)}</td><td>${esc(g.vt||"tính như cũ")}</td><td>${esc(g.bac)}</td><td>${g.deal?`<b>${nf(g.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)}</td><td>${esc(g.ly||"")}</td><td>${esc(g.duyetName||"")}</td></tr>`})):`<p class="hint">Chưa xếp bậc theo cài đặt lương mới: bảng lương đang tính theo lương cơ bản như cũ.</p>`}</section>`}
+
+/* ---------- Phiếu thưởng ---------- */
+function lcNguoiDuyet(ma){const x=staffBy(ma);const u=(D().users||[]).find(u=>u.active!==false&&u.crm&&u.maNS!==ma&&u.phongBan===x.pb&&(typeof qpDeptLead==="function"?qpDeptLead(u):["lead","truongphong"].includes(u.role)));return u?u.name:"CEO"}
+function lcPhieuThuong(loai,ten0,thang0){
+  const L=D().staff.filter(x=>x.tt!=="Đã nghỉ"),nong=loai==="nong";
+  lcAsk(nong?"Phiếu đề xuất thưởng nóng":"Phiếu đề xuất thưởng lễ, Tết",`<label class="field">Tên đợt thưởng<input name="ten" required value="${esc(ten0||"")}" placeholder="${nong?"Ví dụ: Thưởng nóng đơn gấp":"Ví dụ: Thưởng Tết Dương lịch"}"></label><label class="field">Trả cùng lương tháng<input name="thang" type="month" required value="${thang0||lcThangNay()}"></label><label class="field">Lý do<input name="ly" required></label><label class="field">Điền một mức cho mọi người (đ)<input type="number" min="0" step="1000" id="lc-nhanh"></label><div class="lc-rong lc-cao tbl edit"><table><thead><tr><th>Người</th><th>Ai duyệt</th><th>Tiền thưởng (đ)</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.ten)}</b><small>${esc(pbName(x.pb))}</small></td><td>${esc(lcNguoiDuyet(x.ma))}</td><td><input type="number" min="0" step="1000" name="t_${x.ma}" data-lct placeholder="không thưởng"></td></tr>`).join("")}</tbody></table></div>`,
+    async w=>{const dong=L.map(x=>({ma:x.ma,tien:+w["t_"+x.ma]||0})).filter(r=>r.tien>0),ten=lcMoi(w.ten),ly=lcMoi(w.ly);if(!ten||!ly)return "Nhập tên đợt và lý do.";if(!dong.length)return "Nhập tiền cho ít nhất một người.";
+      const r=await lcGoi("/thuong",{loai,ten,thang:w.thang,ly,dong});const p=r.thuong[r.thuong.length-1];
+      lcBao(dt=>[...new Set(p.dong.flatMap(x=>x.ai?[(dt.users.find(u=>u.crm===x.ai)||{}).id]:lcCeoIds(dt)))].filter(Boolean),`Có phiếu ${nong?"thưởng nóng":"thưởng lễ, Tết"} chờ duyệt: ${ten}`,"lc_thuong");toast("Đã gửi duyệt")},"Gửi duyệt");
+  $("#lc-nhanh").oninput=e=>document.querySelectorAll("[data-lct]").forEach(i=>i.value=e.target.value)}
+function lcPhieuList(P){
+  return P.slice().reverse().map(p=>{const tong=p.dong.reduce((a,d)=>a+(d.st==="khong"?0:d.tien),0),rut=LC.d.full&&(lcCeo()||p.by===LC.d.me)&&p.dong.every(d=>d.st==="cho");
+    return `<div class="lc-ctc"><div class="lc-row"><b>Phiếu ${p.so} · ${esc(p.ten)}</b>${pill(p.loai==="nong"?"thưởng nóng":"lễ, Tết","gry")}<span class="hint">trả cùng lương ${lcTh(p.thang)} · ${esc(p.ly)} · ${esc(p.byName)} lập</span><span class="sp"></span><b>${nf(tong)}đ</b>${rut?`<button class="btn sm" data-lcrut="${p.id}">Rút phiếu</button>`:""}</div>${tbl(["Người","Số tiền","Duyệt"],p.dong.map(d=>`<tr><td>${esc(d.ten||staffBy(d.ma).ten)}</td><td class="n">${nf(d.tien)}</td><td>${d.st==="cho"?(lcCeo()||d.ai===LC.d.me?`<button class="btn sm pri" data-lcd="${p.id}|${d.ma}|1">Duyệt</button> <button class="btn sm" data-lcd="${p.id}|${d.ma}|0">Không</button>${d.ai&&d.ai!==LC.d.me?` <small>${esc(d.aiTen)} duyệt</small>`:""}`:pill("chờ "+d.aiTen,"amb")):pill((d.st==="ok"?"đã duyệt":"không duyệt")+(d.boi?" · "+d.boi:""),d.st==="ok"?"grn":"red")}</td></tr>`))}</div>`}).join("")}
+const lcChoToi=()=>!LC.d?0:(LC.d.thuong||[]).reduce((a,p)=>a+p.dong.filter(d=>d.st==="cho"&&(d.ai===LC.d.me||(lcCeo()&&!d.ai))).length,0);
+function pLcThuong(m){
+  if(!LC.d){m.innerHTML=H("Duyệt thưởng")+`<section class="card"><p class="empty">${esc(LC.err||"Đang tải…")}</p></section>`;lcLoad(!!LC.err&&Date.now()-LC.at>5000).then(()=>{if(PAGE==="lc_thuong"&&LC.d)renderMain()});return}
+  const P=LC.d.thuong||[];m.innerHTML=H("Duyệt thưởng","Phiếu thưởng lễ Tết và thưởng nóng cho người trong phòng")+`<section class="card">${P.length?lcPhieuList(P):`<p class="empty">Chưa có phiếu nào chờ bạn duyệt.</p>`}</section>`}
+
+/* ---------- Các tab của trang Cài đặt lương ---------- */
+const LC_TS={gio:[["tien","đ / giờ"]],cd:[["tien","đ / tháng"]],tien:[["tien","đ"]],cong:[["tien","đ / ngày công"]],bua:[["tien","đ / bữa"]],cc:[["tien","đ"],["nghi","nghỉ tối đa (ngày)"],["muon","muộn tối đa (lần)"]],dv:[["tien","đ mỗi"],["donvi","đếm theo"]],pt:[["pt","% doanh số"]],tc:[["heso","% lương giờ"]],t13:[["thang","trả vào tháng"],["tyle","% một tháng lương cứng"]],quy:[["tyle","% doanh thu"],["nguong","doanh thu tối thiểu (đ)"],["tongHs","tổng hệ số cả nhóm"],["hsBac","hệ số bậc"]]};
+const lcDis=()=>lcSuaDuoc()?"":"disabled";
+const lcDungO=(c,id)=>c.VT.filter(v=>v.L.some(x=>x.id===id)).map(v=>v.ten);
+function lcOMuc(c,k){
+  if(k.kieu==="bac")return `<span class="hint">theo bậc ở Thang bảng lương; có deal riêng thì lấy số deal</span>`;
+  if(k.kieu==="ct")return `<code>${esc(k.bt)}</code> <button class="btn sm" data-lcsuabt="${k.id}" ${lcDis()}>Sửa</button>`;
+  return `<div class="lc-muc">${LC_TS[k.kieu].map(([f,t])=>`<label>${f==="donvi"?`<select data-lck="${k.id}.donvi" ${lcDis()}>${opt(LC_chiso(c).map(x=>x.ten),k.donvi)}</select>`:`<input type="number" step="any" min="0" data-lck="${k.id}.${f}" value="${k[f]??""}" ${lcDis()}>`}<small>${t}</small></label>`).join("")}</div>`}
+const lcBangKhoan=(c,ns)=>`<div class="tbl edit"><table class="lc-bk"><thead><tr><th>Tên khoản</th><th>Cách tính</th><th>Mức</th><th>Điều kiện</th><th>Bảo hiểm</th><th></th></tr></thead><tbody>${ns.map(n=>(ns.length>1?`<tr class="lc-nhom"><td colspan="6">${LC_NHOM[n]}</td></tr>`:"")+c.K.filter(k=>k.nhom===n&&k.kieu!=="kpi").map(k=>`<tr><td><input data-lck="${k.id}.ten" value="${esc(k.ten)}" ${lcDis()} aria-label="Tên khoản"></td><td><small>${LC_KIEU[k.kieu]}</small></td><td>${lcOMuc(c,k)}</td><td><input data-lck="${k.id}.dk" value="${esc(k.dk||"")}" placeholder="không" ${lcDis()} aria-label="Điều kiện"></td><td><select data-lck="${k.id}.bh" ${lcDis()} aria-label="Tính bảo hiểm">${opt(["Không","Có","Cần xác nhận"],k.bh)}</select></td><td><button class="btn sm" data-lcxoak="${k.id}" ${lcDis()} aria-label="Xóa">×</button></td></tr>`).join("")).join("")}</tbody></table></div>`;
+function lcTabThang(c){
+  const g=(c.GOIY||{})[LCU.gbs]||[];
+  return `<section class="card"><div class="card-h"><h2>Thang bảng lương là gốc</h2></div><p>Mỗi người có một <b>bậc</b>. <b>Lương cứng thực tế</b> mặc định bằng mức của bậc; ai có <b>deal riêng</b> thì lấy số deal (cao hơn hoặc thấp hơn đều được), ghi lý do và CEO duyệt. Xếp bậc ở <b>Nhân sự › Nhân viên</b>.</p></section>
+  <section class="card"><div class="card-h"><h2>Bậc-nấc × hệ số nhóm nghề</h2><span class="hint">đơn vị nghìn đồng · ô gạch cam: lấy bằng lương tối thiểu vùng</span></div><div class="tbl"><table class="lc-mx"><thead><tr><th>Bậc</th>${c.HS.map(h=>`<th class="n">${esc(h.ten)}<br>${LC_so(h.hs)}</th>`).join("")}</tr></thead><tbody>${c.BN.map(b=>`<tr><th>${esc(b.ma)}</th>${c.HS.map(h=>`<td class="n${b.luong*h.hs<c.SAN?" lc-san":""}">${nf(LC_khung(c,b.ma,h.ten)/1000)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
+  <div class="lc-two"><section class="card"><div class="card-h"><h2>Bậc-nấc (hệ số 1,00)</h2></div><div class="tbl edit"><table><tbody>${c.BN.map((b,i)=>`<tr><td><b>${esc(b.ma)}</b> <small>${esc(b.vai)}</small></td><td><input type="number" min="0" step="1000" data-lcbn="${i}" value="${b.luong}" ${lcDis()} aria-label="Lương ${esc(b.ma)}"></td></tr>`).join("")}<tr><td><b>Lương tối thiểu vùng</b></td><td><input type="number" min="0" step="1000" data-lcsan value="${c.SAN}" ${lcDis()}></td></tr></tbody></table></div></section>
+  <section class="card"><div class="card-h"><h2>Hệ số theo nhóm nghề</h2></div><div class="tbl edit"><table><tbody>${c.HS.map((x,i)=>`<tr><td>${esc(x.ten)}</td><td><input type="number" min="0" step="0.01" data-lchs="${i}" value="${x.hs}" ${lcDis()} aria-label="Hệ số"></td></tr>`).join("")}</tbody></table></div></section></div>
+  <section class="card"><div class="card-h"><h2>Doanh số đạt mức nào thì xếp bậc nào</h2><select id="lc-gbs" style="width:auto">${opt(c.HS.map(h=>h.ten),LCU.gbs)}</select><span class="sp"></span><button class="btn sm" data-lcgyt ${lcDis()}>+ Thêm mốc</button></div><p class="hint">Bảng gợi ý khi xếp bậc, doanh số tính trung bình 3 tháng. Mốc Digital đang là ví dụ.</p>${g.length?`<div class="tbl edit"><table><thead><tr><th>Doanh số từ (triệu)</th><th>Xếp bậc</th><th></th></tr></thead><tbody>${g.map((x,i)=>`<tr><td><input type="number" min="0" data-lcgy="${i}.ds" value="${x.ds}" ${lcDis()}></td><td><select data-lcgy="${i}.bac" ${lcDis()}>${opt(c.BN.map(b=>[b.ma,b.ma+" · "+b.vai]),x.bac)}</select></td><td><button class="btn sm" data-lcgyx="${i}" ${lcDis()}>×</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Nhóm này chưa đặt mốc.</p>`}</section>`}
+const lcTabKhoan=c=>`<section class="card"><div class="card-h"><h2>Lương cứng, phụ cấp</h2><span class="hint">sửa thẳng trong ô</span><span class="sp"></span><button class="btn sm pri" data-lckmoi ${lcDis()}>+ Thêm khoản</button></div>${lcBangKhoan(c,["luong","pc"])}</section>
+  <section class="card"><div class="card-h"><h2>Thưởng khác</h2><span class="hint">tự điền tên và số tiền · KPI, OKR ở tab 3 · thưởng nóng ở tab 5</span><span class="sp"></span><button class="btn sm pri" data-lctmoi ${lcDis()}>+ Thêm thưởng</button></div>${lcBangKhoan(c,["thuong"])}</section>`;
+function lcTheKPI(c,k){
+  const ht=k.xet==="hoanthanh",dv=ht?"":LC_dv(c,k.cs),L=ht?k.moc:LC_xepMoc(k),sel=(f,t,ds)=>`<label class="field">${t}<select data-lck="${k.id}.${f}" ${lcDis()}>${opt(ds,k[f])}</select></label>`,nhan=k.thuong==="pt"?"%":k.thuong==="moi"?"đồng mỗi "+String(k.cs).toLowerCase():"đồng",dung=lcDungO(c,k.id);
+  return `<section class="card" data-lcthe="${k.id}"><div class="card-h"><input data-lck="${k.id}.ten" value="${esc(k.ten)}" class="lc-ten" ${lcDis()} aria-label="Tên">${pill(ht?"OKR":"KPI",ht?"amb":"grn")}<span class="sp"></span><button class="btn sm" data-lcxoak="${k.id}" ${lcDis()}>Xóa</button></div>
+  <div class="lc-form">${ht?`<label class="field">Chỉ tiêu tháng<input type="number" step="any" min="0" data-lck="${k.id}.chitieu" value="${k.chitieu}" ${lcDis()}></label><label class="field">Đơn vị<input data-lck="${k.id}.donvi" value="${esc(k.donvi||"")}" placeholder="video, khách, %…" ${lcDis()}></label>`:`<label class="field">Đo theo<span class="lc-cong"><select data-lck="${k.id}.cs" ${lcDis()}>${opt(LC_chiso(c).filter(x=>x.kpi).map(x=>x.ten),k.cs)}</select><button type="button" class="btn" data-lccsmoi="${k.id}" ${lcDis()} aria-label="Thêm tên chỉ số">+</button></span></label>`}${sel("thuong","Thưởng bằng",[["pt","% (phần trăm)"],["tien","Tiền (đồng)"]].concat(ht?[]:[["moi","Tiền cho mỗi đơn vị"]]))}${k.thuong==="pt"?sel("nen","% tính trên",["Doanh số","Doanh thu công ty","Lương cứng"]):""}${!ht&&k.thuong==="pt"&&k.cs===k.nen?sel("luy","Cách tính %",[["het","Trên toàn bộ"],["khuc","Lũy tiến từng khúc"]]):""}${ht?`<label class="lc-tick"><input type="checkbox" data-lck="${k.id}.thap" ${k.thap?"checked":""} ${lcDis()}> Càng thấp càng tốt</label>`:""}</div>
+  <div class="tbl edit"><table class="lc-moc"><thead><tr><th>${ht?"Đạt từ (% chỉ tiêu)":"Đến mức"+(dv?" ("+esc(dv)+")":"")}</th>${ht?"":"<th>Khoảng</th>"}<th>Thưởng (${esc(nhan)})</th><th></th></tr></thead><tbody>${L.map((x,i)=>{const o=k.moc.indexOf(x),tr=i?L[i-1].muc:null;return `<tr><td><input type="number" step="any" min="0" data-lcmoc="${k.id}.${o}.muc" value="${x.muc}" placeholder="trở lên" ${lcDis()}></td>${ht?"":`<td><small>${tr==null?(x.muc===""?"mọi mức":"đến "+LC_so(x.muc)):x.muc===""?"trên "+LC_so(tr):"trên "+LC_so(tr)+" đến "+LC_so(x.muc)}</small></td>`}<td><input type="number" step="any" min="0" data-lcmoc="${k.id}.${o}.v" value="${x.v}" ${lcDis()}></td><td><button class="btn sm" data-lcmocx="${k.id}.${o}" ${lcDis()} aria-label="Xóa mốc">×</button></td></tr>`}).join("")}</tbody></table></div>
+  <div class="lc-row"><button class="btn sm" data-lcmoct="${k.id}" ${lcDis()}>+ Thêm mốc</button><span class="sp"></span><span class="hint">Dùng cho: ${esc(dung.join(", ")||"chưa vị trí nào, thêm ở tab 6")}${k.dk?" · "+esc(k.dk):""}</span></div></section>`}
+const lcTabKpi=c=>[[false,"KPI","thưởng theo mốc số đạt được"],[true,"OKR","tự đặt tên mục tiêu và chỉ tiêu, thưởng khi đạt hoặc vượt"]].map(([ht,t,mo])=>`<section class="card"><div class="card-h"><h2>${t}</h2><span class="hint">${mo}</span><span class="sp"></span><button class="btn sm pri" data-lckpimoi="${ht?1:0}" ${lcDis()}>+ Thêm ${t}</button></div></section>${c.K.filter(k=>k.kieu==="kpi"&&(k.xet==="hoanthanh")===ht).map(k=>lcTheKPI(c,k)).join("")}`).join("");
+
+/* Ngày lễ lấy từ Cài đặt chấm công; tick nhóm (lịch làm) được nghỉ có lương, lưu ngay vào đó. */
+const LCL={s:null,err:"",busy:false};
+async function lcLeLoad(){if(LCL.busy)return;LCL.busy=true;try{LCL.s=await svApi("/api/hub/chamcong/caidat");LCL.err=""}catch(e){LCL.err=e.message}LCL.busy=false;if(PAGE==="hr_cdl")renderMain()}
+function lcTabLe(c){
+  if(!LCL.s&&!LCL.err)lcLeLoad();
+  const s=LCL.s,nay=hrNow().iso,L=s?(s.ngayLe||[]).filter(x=>x.ngay.slice(0,4)>=nay.slice(0,4)):[];
+  return `<section class="card"><div class="card-h"><h2>Phép, lễ Tết, tháng 13 trong công thức lương</h2></div><p class="hint">Tháng trả và mức tháng 13 đang là số ví dụ, sửa thẳng trong ô.</p>${lcBangKhoan(c,["le"])}</section>
+  <section class="card"><div class="card-h"><h2>Ngày lễ, ngày nghỉ có lương</h2><span class="sp"></span><button class="btn sm" data-go="cc_caidat">Thêm, sửa ngày ở Cài đặt chấm công</button></div>${!s?`<p class="empty">${esc(LCL.err||"Đang tải…")}</p>`:`<p class="hint">Tick nhóm (lịch làm) được nghỉ có lương. Lưu ngay.</p>${tbl(["Ngày","Tên"].concat(s.lich.map(l=>esc(l.ten)),[""]),L.map(x=>`<tr><td>${vndate(x.ngay)}</td><td><b>${esc(x.ten)}</b></td>${s.lich.map(l=>`<td><input type="checkbox" class="lc-o" data-lcle="${x.ngay}|${esc(l.id)}" ${!x.lich||!x.lich.length||x.lich.includes(l.id)?"checked":""} aria-label="${esc(x.ten)}: ${esc(l.ten)}"></td>`).join("")}<td><button class="btn sm" data-lctle="${x.ngay}">Đề xuất thưởng</button></td></tr>`))}`}</section>
+  <section class="card"><div class="card-h"><h2>Phiếu thưởng lễ, Tết</h2><span class="sp"></span><button class="btn sm pri" data-lctao="le">+ Đề xuất thưởng lễ, Tết</button></div>${lcPhieuList(LC.d.thuong.filter(p=>p.loai==="le"))||`<p class="empty">Chưa có phiếu.</p>`}</section>`}
+const lcTabNong=()=>`<section class="card"><div class="card-h"><h2>Thưởng nóng</h2><span class="hint">khoản riêng, không gắn với ngày lễ</span><span class="sp"></span><button class="btn sm pri" data-lctao="nong">+ Đề xuất thưởng nóng</button></div><p class="hint">Ai được thưởng, bao nhiêu thì lập phiếu. Trưởng phòng duyệt người phòng mình, chưa có trưởng phòng thì CEO duyệt. Duyệt xong tự vào lương tháng ghi trên phiếu, thành một khoản riêng tên “Thưởng nóng”.</p></section>
+  <section class="card"><div class="card-h"><h2>Phiếu thưởng nóng</h2></div>${lcPhieuList(LC.d.thuong.filter(p=>p.loai==="nong"))||`<p class="empty">Chưa có phiếu.</p>`}</section>`;
+
+/* Tab 6: công thức theo vị trí, bảng tính demo, chỉ số */
+const LC_NHAN={cong:"Ngày công (không gồm lễ, phép)",phep:"Ngày phép, lễ có lương",bua:"Số bữa ăn",nghi:"Số ngày nghỉ không lương",muon:"Số lần đi muộn",tca:"Giờ tăng ca",gio:"Số giờ làm",tet:"Thưởng lễ Tết đã duyệt (đ)",nong:"Thưởng nóng đã duyệt (đ)",thang:"Tháng lương (1–12)",thnam:"Số tháng làm trong năm",ds:"Doanh số cá nhân (đ)",qc:"Chi phí quảng cáo (%)",up:"Tỷ lệ upsale (%)",kh:"Khách tiếp cận",video:"Số video win",dtct:"Doanh thu công ty (đ)",dg:"Hệ số đánh giá"};
+const lcNhanO=(c,m)=>{if(m.startsWith("okr_")){const k=LC_k(c,m.slice(4));return `Đạt được · ${k.ten}${k.donvi?" ("+k.donvi+")":""}`}return LC_NHAN[m]||(LC_chiso(c).find(x=>x.ma===m)||{ten:m}).ten};
+function lcCanSo(c,x){const k=LC_k(c,x.id);if(!k)return [];if(k.kieu==="kpi"){const cs=LC_cs(c,k.cs),nen=LC_cs(c,k.nen);return [k.xet==="hoanthanh"?"okr_"+k.id:cs&&cs.ma].concat(k.thuong==="pt"?[nen&&nen.ma]:[]).filter(Boolean)}try{return LC_dich(c,LC_btCua(c,x)).dung}catch(e){return []}}
+const lcCanVT=(c,v)=>[...new Set(v.L.flatMap(x=>lcCanSo(c,x)))].filter(m=>!["luong","cung","chuan"].includes(m));
+function lcDemo(c){
+  if(!LC_vt(c,LCU.vt))LCU.vt=(c.VT[0]||{}).ten||"";const v=LC_vt(c,LCU.vt);if(!v)return "";
+  if(!c.BN.some(b=>b.ma===LCU.bac))LCU.bac=c.BN[0].ma;
+  const S=LCU.sim,r=LC_tinh(c,v.ten,LCU.bac,Object.assign({chuan:csOf(lcThangNay()).cong},S)),ch=S.deal-r.luong,can=lcCanVT(c,v).concat(["tet","nong"].filter(m=>!lcCanVT(c,v).includes(m)));
+  return `<section class="card" id="lc-demo"><div class="card-h"><h2>Bảng tính lương demo</h2><select data-lcvt style="width:auto" aria-label="Vị trí">${opt(c.VT.map(x=>x.ten),LCU.vt)}</select>${v.nhom?`<select data-lcvtb style="width:auto" aria-label="Bậc">${opt(c.BN.map(b=>[b.ma,`Bậc ${b.ma} · ${nf(LC_khung(c,b.ma,v.nhom))}đ`]),LCU.bac)}</select>`:""}</div>
+  <div class="lc-form">${v.nhom?`<label class="field">Lương cứng deal riêng (đ)<input type="number" min="0" step="1000" data-lcsim="deal" value="${S.deal||""}" placeholder="để trống = đúng bậc"></label>`:""}${can.map(m=>`<label class="field">${esc(lcNhanO(c,m))}<input type="number" step="any" min="0" data-lcsim="${m}" value="${S[m]??0}"></label>`).join("")}</div>
+  ${v.nhom?`<p>Lương cứng đang tính: <b>${nf(r.cung)}đ</b> · ${!(S.deal>0)||!ch?"đúng mức bậc "+LCU.bac:`${ch>0?"cao hơn":"thấp hơn"} bậc ${nf(Math.abs(ch))}đ`}${S.deal>0&&S.deal<c.SAN?` · <b class="t-red">thấp hơn lương tối thiểu vùng ${nf(c.SAN)}đ</b>`:""}</p>`:""}
+  ${tbl(["Khoản","Cách ra số","Tiền (đ)"],r.dong.map(x=>`<tr><td><b>${esc(x.ten)}</b></td><td><small class="${x.loi?"t-red":""}">${esc(x.gt)}</small></td><td class="n">${nf(x.tien)}</td></tr>`).concat([`<tr class="tot"><td colspan="2">Tổng thu nhập (chưa trừ bảo hiểm, thuế, tạm ứng)</td><td class="n">${nf(r.tong)}</td></tr>`]))}</section>`}
+function lcTabCt(c){
+  const bps=[...new Set(c.VT.map(x=>x.bp))],L=c.VT.filter(v=>!LCU.loc||v.bp===LCU.loc);
+  return `<section class="card"><div class="card-h"><h2>Công thức lương theo vị trí</h2><select id="lc-loc" style="width:auto">${opt([["","Mọi phòng ban"]].concat(bps.map(b=>[b,b])),LCU.loc)}</select><span class="sp"></span><button class="btn sm pri" data-lcctmoi ${lcDis()}>+ Thêm công thức</button></div>
+  ${L.map(v=>{const i=c.VT.indexOf(v);return `<div class="lc-ctc"><div class="lc-row"><b>${esc(v.ten)}</b><span class="hint">${esc(v.bp)}${v.nhom?" · hệ số "+LC_so(LC_heso(c,v.nhom)):" · không xếp bậc"}</span><span class="sp"></span><button class="btn sm" data-lcsua="${i}" ${lcDis()}>Sửa</button><button class="btn sm" data-lcxoact="${i}" ${lcDis()}>Xóa</button></div><div class="lc-bt"><b>Lương =</b> ${v.L.map((x,j)=>{const k=LC_k(c,x.id);return k?`<button type="button" class="lc-chip k-${k.kieu==="kpi"?"kpi":k.nhom}" data-lcchip="${i}.${j}">${esc(k.ten)}${x.bt?" ✎":""}</button>`:""}).join(" + ")||"(trống)"}</div></div>`}).join("")}
+  <p class="hint">Bấm tên một khoản để xem hoặc viết lại cách tính của riêng vị trí đó.</p></section>
+  ${lcDemo(c)}
+  <section class="card"><div class="card-h"><h2>Chỉ số để viết công thức</h2><span class="sp"></span><button class="btn sm" data-lccsmoi="" ${lcDis()}>+ Thêm chỉ số</button></div><div class="lc-nut">${LC_chiso(c).map(x=>`<span class="lc-cs"><b>[${esc(x.ten)}]</b> <small>${esc(x.nguon)}</small></span>`).join("")}</div></section>`}
+function lcFormCT(i){
+  const c=lcCfg(),moi=i==null,v=moi?{ten:"",bp:LCU.loc||c.VT[0]?.bp||"",nhom:"",L:["bac","phep","tet","t13","nong"].map(id=>({id}))}:c.VT[i],bps=[...new Set(c.VT.map(x=>x.bp))];
+  const nhom=[["Lương",k=>k.nhom==="luong"],["Phụ cấp",k=>k.nhom==="pc"],["Thưởng",k=>k.nhom==="thuong"&&k.kieu!=="kpi"],["Thưởng KPI & OKR",k=>k.kieu==="kpi"],["Phép, lễ Tết, tháng 13",k=>k.nhom==="le"],["Thưởng nóng",k=>k.nhom==="nong"]];
+  lcAsk(moi?"Thêm công thức lương":"Sửa công thức · "+v.ten,`<label class="field">Phòng ban<input name="bp" required list="lc-bps" value="${esc(v.bp)}"><datalist id="lc-bps">${bps.map(b=>`<option value="${esc(b)}">`).join("")}</datalist></label><label class="field">Vị trí<input name="ten" required value="${esc(v.ten)}" ${moi?"":"readonly"} placeholder="Ví dụ: Livestream"></label><label class="field">Nhóm nghề (hệ số lương)<select name="nhom">${opt([["","Không xếp bậc"]].concat(c.HS.map(h=>[h.ten,`${h.ten} · ${LC_so(h.hs)}`])),v.nhom)}</select></label><div class="lc-rong"><b>Lương gồm những khoản nào</b>${nhom.map(([t,f])=>`<div class="lc-nt"><small>${t}</small><div class="lc-nut">${c.K.filter(f).map(k=>`<label class="lc-tick"><input type="checkbox" name="k" value="${k.id}" ${v.L.some(x=>x.id===k.id)?"checked":""}> ${esc(k.ten)}</label>`).join("")}</div></div>`).join("")}</div>`,
+    (w,fd)=>{const ten=lcMoi(w.ten),bp=lcMoi(w.bp),ids=fd.getAll("k");if(!ten||!bp)return "Nhập phòng ban và vị trí.";if(moi&&LC_vt(c,ten))return "Vị trí này đã có công thức.";if(!ids.length)return "Chọn ít nhất một khoản.";if(ids.includes("bac")&&!w.nhom)return "Có “Lương cứng” theo bậc thì phải chọn nhóm nghề.";
+      const cu=v.L.filter(x=>ids.includes(x.id)),L=cu.concat(ids.filter(id=>!cu.some(x=>x.id===id)).map(id=>({id})));if(moi){c.VT.push({ten,bp,nhom:w.nhom,L});LCU.vt=ten;LCU.loc=""}else Object.assign(v,{bp,nhom:w.nhom,L});lcLuu()})}
+/* Ô viết công thức: bấm chỉ số để chèn, xem thử ngay. */
+function lcViet(title,cu,luu){
+  const c=lcCfg();
+  lcAsk(title,`<div class="lc-rong"><small>Bấm chỉ số để điền</small><div class="lc-nut">${LC_chiso(c).map(x=>`<button type="button" class="btn sm" data-lcchen="[${esc(x.ten)}]">${esc(x.ten)}</button>`).join("")}</div><div class="lc-nut">${[" + "," - "," * "," / ","(",")","%"," <= "," >= ","; "," VÀ "].map(t=>`<button type="button" class="btn sm" data-lcchen="${t}">${t.trim()||t}</button>`).join("")}<button type="button" class="btn sm" data-lcchen="NẾU( [Ngày nghỉ] <= 1 ; 200.000 ; 0)">NẾU…</button></div></div><label class="field lc-rong">Công thức<textarea name="bt" id="lc-bt" rows="3" required>${esc(cu)}</textarea></label><div class="lc-rong" id="lc-xem"></div>`,
+    w=>{try{LC_dich(c,w.bt)}catch(e){return e.message}luu(w.bt.trim());lcLuu()});
+  const o=$("#lc-bt"),xem=()=>{const x=$("#lc-xem");try{x.textContent="Thử với số ở bảng tính demo: "+nf(LC_chay(c,o.value,Object.assign({chuan:26,luong:LC_khung(c,LCU.bac,"Digital Marketing / Ads"),cung:LC_khung(c,LCU.bac,"Digital Marketing / Ads")},LCU.sim)))+"đ";x.className="lc-rong"}catch(e){x.textContent=e.message;x.className="lc-rong t-red"}};
+  document.querySelectorAll("[data-lcchen]").forEach(b=>b.onclick=()=>{o.setRangeText(b.dataset.lcchen,o.selectionStart,o.selectionEnd,"end");o.focus();xem()});o.oninput=xem;xem()}
+function lcThemCS(kid){const c=lcCfg();lcAsk("Thêm tên chỉ số",`<label class="field">Tên chỉ số<input name="ten" required placeholder="Ví dụ: Số đại lý mới"></label><label class="field">Số lấy từ đâu<input name="nguon" placeholder="Ví dụ: Trưởng bộ phận báo, HCNS nhập"></label>`,w=>{const ten=lcMoi(w.ten);if(!ten)return "Nhập tên.";if(LC_cs(c,ten))return "Đã có chỉ số này.";c.CS.push({ten,ma:lcId("x"),nguon:lcMoi(w.nguon)||"Nhập theo tháng",dv:"",kpi:true});if(kid)LC_k(c,kid).cs=ten;lcLuu()},"Thêm")}
+function lcThemKPI(ht){const c=lcCfg(),m=(muc,v)=>({muc,v});
+  lcAsk(ht?"Thêm OKR":"Thêm KPI",ht?`<label class="field">Tên mục tiêu<input name="ten" required placeholder="Ví dụ: Mở đại lý mới"></label><label class="field">Chỉ tiêu tháng này<input name="chitieu" type="number" step="any" min="0" required></label><label class="field">Đơn vị<input name="donvi" placeholder="đại lý, video, %…"></label>`:`<label class="field">Tên KPI<input name="ten" required></label><label class="field">Đo theo<select name="cs">${opt(LC_chiso(c).filter(x=>x.kpi).map(x=>x.ten),"Doanh số")}</select></label>`,
+    w=>{const ten=lcMoi(w.ten);if(!ten)return "Nhập tên.";c.K.push(Object.assign({id:lcId("p"),ten,nhom:"thuong",kieu:"kpi",dk:"",bh:"Không",nen:"Doanh số",luy:"het",thap:false},ht?{xet:"hoanthanh",donvi:lcMoi(w.donvi),chitieu:Math.max(0,+w.chitieu||0),thuong:"tien",moc:[m(100,0),m(110,0),m(120,0)]}:{xet:"giatri",cs:w.cs,thuong:"pt",chitieu:0,moc:[m(100,0),m("",0)]}));lcLuu()},"Thêm")}
+
+/* ---------- Trang ---------- */
+const LC_TABS=[["thang","1. Thang bảng lương"],["k","2. Lương cứng & phụ cấp"],["kpi","3. Thưởng KPI & OKR"],["le","4. Ngày lễ"],["nong","5. Thưởng nóng"],["ct","6. Công thức & lương demo"],["cs","Bảo hiểm, thuế, công chuẩn"]];
+const _lcCaiDatCu=pHrCaiDat;
+function pLcCaiDat(m){
+  if(!hrOk()){m.innerHTML=H("Cài đặt lương")+`<section class="card"><p>Trang này chỉ CEO, kế toán và phòng Hành chính nhân sự xem được.</p></section>`;return}
+  if(!lcSan()){m.innerHTML=H("Cài đặt lương")+`<section class="card"><p class="empty">${esc(LC.err||"Đang tải…")}</p></section>`;lcLoad(!!LC.err&&Date.now()-LC.at>5000).then(()=>{if(PAGE==="hr_cdl"&&lcSan())renderMain()});return}
+  const a=document.activeElement,giu=a&&m.contains(a)?[...a.attributes].filter(x=>x.name.startsWith("data-")).map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(""):"",y=scrollY;
+  const c=lcCfg(),px=lcPx(),b=lcBanCuoi(),n=lcDemDoi(),hl=LC_hieuLuc(LC.d.ban,lcThangNay());
+  const trang=px?`Phiếu ${px.so} đang chờ CEO duyệt: các ô bên dưới là bản đề xuất, tạm khóa.`:!b?"Chưa có bản nào được CEO duyệt: bảng lương vẫn tính như cũ.":hl?`Đang áp dụng bản phiếu ${hl.so}, từ ${lcTh(hl.tu)}.`:`Bản phiếu ${b.so} đã duyệt, bắt đầu áp dụng từ ${lcTh(b.tu)}.`;
+  m.innerHTML=H("Cài đặt lương","HCNS cài đặt, CEO duyệt mới áp dụng")+`<div class="filters"><span class="hint">${trang}${n?" Thay đổi đang nháp trên máy này, chưa gửi.":""}</span><span class="sp"></span><button class="btn" data-lctao="nong">Đề xuất thưởng nóng</button><button class="btn pri" data-lcdx>${px?"Phiếu đang chờ CEO duyệt":!b?"Gửi CEO duyệt lần đầu":n?`Đề xuất thay đổi (${n})`:"Đề xuất thay đổi"}</button></div>
+  ${lcBacChoCard()}<div class="tabs">${LC_TABS.map(([k,t])=>`<button data-lctab="${k}" class="${LCU.tab===k?"on":""}">${t}</button>`).join("")}</div><div id="lc-body" class="lc-body"></div>`;
+  const body=$("#lc-body");
+  if(LCU.tab==="cs"){_lcCaiDatCu(body);const h=body.querySelector(".ph"),tl=body.querySelector('[data-cdt="tl"]');if(h)h.remove();if(tl)tl.remove()}
+  else body.innerHTML={thang:lcTabThang,k:lcTabKhoan,kpi:lcTabKpi,le:lcTabLe,nong:lcTabNong,ct:lcTabCt}[LCU.tab](c);
+  if(giu){const o=m.querySelector(giu);if(o){o.focus({preventScroll:true});scrollTo(0,y)}}}
+PAGES.hr_cdl=pLcCaiDat;
+
+/* ---------- Bấm, sửa ô (bắt chung một chỗ) ---------- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||b.disabled||!ME)return;const d=b.dataset;
+  if(d.lctab){LCU.tab=d.lctab;renderMain()}
+  else if("lcdx" in d)lcDeXuat();
+  else if(d.lctao)lcPhieuThuong(d.lctao);
+  else if(d.lctle){const x=(LCL.s.ngayLe||[]).find(v=>v.ngay===d.lctle);lcPhieuThuong("le","Thưởng "+x.ten,x.ngay.slice(0,7))}
+  else if(d.lcxep)lcBacForm([d.lcxep]);
+  else if("lcxepn" in d)lcBacForm(D().staff.filter(x=>x.tt!=="Đã nghỉ"&&!lcBacCho().some(p=>p.dong.some(r=>r.ma===x.ma&&r.st==="cho"))).map(x=>x.ma));
+  else if(d.lcbac){const [id,ma,viec]=d.lcbac.split("|"),p=LC.d.ganPx.find(x=>x.id===id),dong=p.dong.filter(r=>r.st==="cho"&&(!ma||r.ma===ma));
+    lcViec(async()=>{await lcGoi("/bac/xu-ly",{id,ma,viec});if(viec==="rut")return;
+      if(viec==="duyet")DB.mutate(ME.name,"duyệt bậc lương",dt=>dong.forEach(r=>{const s=dt.staff.find(x=>x.ma===r.ma);if(s)s.bac=r.bac;if(dt.hr&&dt.hr.ns&&dt.hr.ns[r.ma])dt.hr.ns[r.ma].bac=r.bac}));
+      const nguoi=lcHubId(p.by);if(nguoi)lcBao([nguoi],`Đề xuất bậc lương của ${dong.map(r=>staffBy(r.ma).ten).join(", ")} ${viec==="duyet"?"đã được duyệt":"không được duyệt"}`,"hr_cdl")},viec==="rut"?"Đã rút":viec==="duyet"?"Đã duyệt":"Đã ghi không duyệt")}
+  else if(d.lcd){const [id,ma,ok]=d.lcd.split("|");lcViec(()=>lcGoi("/thuong/duyet",{id,ma,dong_y:ok==="1"}),ok==="1"?"Đã duyệt, tiền tự vào lương tháng trên phiếu":"Đã ghi không duyệt")}
+  else if(d.lcrut){if(confirm("Rút phiếu thưởng này?"))lcViec(()=>lcGoi("/thuong/rut",{id:d.lcrut}),"Đã rút phiếu")}
+  else if(!lcSan()||PAGE!=="hr_cdl")return;
+  else{const c=lcCfg(),xong=()=>{lcLuu();renderMain()};
+    if("lcctmoi" in d)lcFormCT(null);
+    else if(d.lcsua)lcFormCT(+d.lcsua);
+    else if(d.lcxoact){const v=c.VT[+d.lcxoact];if(confirm(`Xóa công thức ${v.ten}? Chỉ có hiệu lực sau khi CEO duyệt.`)){c.VT.splice(+d.lcxoact,1);xong()}}
+    else if(d.lcchip){const [i,j]=d.lcchip.split(".").map(Number),v=c.VT[i],x=v.L[j],k=LC_k(c,x.id);
+      if(k.kieu==="kpi"){LCU.tab="kpi";renderMain();const t=document.querySelector(`[data-lcthe="${k.id}"]`);if(t)t.scrollIntoView()}
+      else if(!lcSuaDuoc())lcAsk(`${k.ten} · ${v.ten}`,`<div class="lc-rong"><code>${esc(LC_btCua(c,x))}</code></div>`);
+      else lcViet(`Cách tính “${k.ten}” · ${v.ten}`,LC_btCua(c,x),bt=>{if(bt===LC_btMacDinh(k))delete x.bt;else x.bt=bt})}
+    else if(d.lcsuabt){const k=LC_k(c,d.lcsuabt);lcViet("Công thức · "+k.ten,k.bt==="0"?"":k.bt,bt=>k.bt=bt)}
+    else if("lckmoi" in d)lcAsk("Thêm khoản",`<label class="field">Tên khoản<input name="ten" required></label><label class="field">Thuộc nhóm<select name="nhom">${opt([["luong","Lương cứng"],["pc","Phụ cấp"]],"pc")}</select></label><label class="field">Cách tính<select name="kieu">${opt(["cd","cong","dv","pt","ct"].map(a=>[a,LC_KIEU[a]]),"cd")}</select></label>`,w=>{const ten=lcMoi(w.ten);if(!ten)return "Nhập tên khoản.";c.K.push({id:lcId("k"),ten,nhom:w.nhom,kieu:w.kieu,dk:"",bh:"Không",tien:0,pt:0,donvi:"Video win",bt:"0"});lcLuu()},"Thêm");
+    else if("lctmoi" in d)lcAsk("Thêm thưởng",`<label class="field">Tên thưởng<input name="ten" required></label><label class="field">Số tiền (đ)<input name="tien" type="number" min="0" step="1000" required></label>`,w=>{const ten=lcMoi(w.ten);if(!ten)return "Nhập tên thưởng.";c.K.push({id:lcId("t"),ten,nhom:"thuong",kieu:"tien",dk:"",bh:"Không",tien:Math.max(0,+w.tien||0)});lcLuu()},"Thêm");
+    else if(d.lcxoak){const k=LC_k(c,d.lcxoak),o=lcDungO(c,k.id);if(o.length)lcAsk("Chưa xóa được",`<div class="lc-rong">“${esc(k.ten)}” đang nằm trong công thức của: ${esc(o.join(", "))}. Bỏ khỏi các công thức đó trước.</div>`);else{c.K.splice(c.K.indexOf(k),1);xong()}}
+    else if(d.lckpimoi)lcThemKPI(d.lckpimoi==="1");
+    else if("lccsmoi" in d)lcThemCS(d.lccsmoi);
+    else if(d.lcmoct){const k=LC_k(c,d.lcmoct),s=k.moc.filter(x=>x.muc!=="").map(x=>+x.muc);k.moc.push({muc:Math.max(0,...s)+(k.xet==="hoanthanh"?10:LC_dv(c,k.cs)==="%"?5:500),v:0});xong()}
+    else if(d.lcmocx){const [id,i]=d.lcmocx.split("."),k=LC_k(c,id);if(k.moc.length>1){k.moc.splice(+i,1);xong()}}
+    else if("lcgyt" in d){const g=c.GOIY[LCU.gbs]=c.GOIY[LCU.gbs]||[];g.push({ds:g.length?Math.max(...g.map(x=>+x.ds))+200:0,bac:"L2a"});xong()}
+    else if(d.lcgyx){c.GOIY[LCU.gbs].splice(+d.lcgyx,1);xong()}}});
+document.addEventListener("change",async e=>{
+  const t=e.target,d=t.dataset||{};if(!ME||!lcSan())return;const so=()=>Math.max(0,+t.value||0);
+  if(d.lcso){const [thang,ma,k]=d.lcso.split("|");lcViec(()=>lcGoi("/so",{thang,ma,k,v:t.value===""?null:so()}),"Đã lưu");return}
+  if(d.lcle){const [ngay,id]=d.lcle.split("|"),s=LCL.s,x=s.ngayLe.find(v=>v.ngay===ngay),tat=s.lich.map(l=>l.id);let chon=x.lich&&x.lich.length?x.lich.slice():tat.slice();chon=t.checked?[...new Set(chon.concat(id))]:chon.filter(i=>i!==id);
+    if(!chon.length){toast("Phải còn ít nhất một nhóm được nghỉ. Muốn bỏ hẳn ngày này thì xóa ở Cài đặt chấm công.");t.checked=true;return}
+    x.lich=chon.length===tat.length?undefined:chon;const {people,deps,...body}=s;
+    try{const r=await svApi("/api/hub/chamcong/caidat",{method:"PUT",body:JSON.stringify(body)});LCL.s=Object.assign({},r,{people,deps});if(typeof CC!=="undefined"){CC.cfg=null;CC.me=null;CC.day=null;CC.mon=null}toast("Đã lưu")}catch(err){toast(err.message);LCL.s=null;renderMain()}return}
+  if(PAGE!=="hr_cdl")return;
+  if(d.lcsim)LCU.sim[d.lcsim]=so();
+  else if(t.id==="lc-gbs")LCU.gbs=t.value;
+  else if(t.id==="lc-loc")LCU.loc=t.value;
+  else if("lcvt" in d)LCU.vt=t.value;
+  else if("lcvtb" in d)LCU.bac=t.value;
+  else{if(!lcSuaDuoc())return;const c=lcCfg();
+    if(d.lck){const [id,f]=d.lck.split("."),k=LC_k(c,id);if(t.type==="checkbox")k[f]=t.checked;else if(t.type==="number")k[f]=f==="thang"?Math.max(1,Math.min(12,Math.round(so()||1))):so();else if(f==="ten"){const v=lcMoi(t.value);if(v)k.ten=v}else k[f]=String(t.value).trim().replace(/[<>]/g,"");if(f==="thuong")k.moc.forEach(x=>x.v=0)}
+    else if(d.lcmoc){const [id,i,f]=d.lcmoc.split(".");LC_k(c,id).moc[+i][f]=f==="muc"&&t.value===""?"":so()}
+    else if(d.lcbn)c.BN[+d.lcbn].luong=so();
+    else if(d.lchs)c.HS[+d.lchs].hs=so();
+    else if("lcsan" in d)c.SAN=so();
+    else if(d.lcgy){const [i,f]=d.lcgy.split(".");c.GOIY[LCU.gbs][+i][f]=f==="ds"?so():t.value}
+    else return;
+    lcLuu()}
+  setTimeout(renderMain,0)});
+
+/* ---------- Bảng lương: tải cài đặt trước khi tính, ô nhập số tháng ---------- */
+function lcSoCard(thang){
+  const khoa=!!(HRD().payroll||{})[thang],dong=[];let canCty=false;
+  D().staff.filter(x=>x.tt!=="Đã nghỉ").forEach(x=>{const ap=lcAp(x.ma,thang);if(!ap)return;const v=LC_vt(ap.cfg,ap.g.vt),can=lcCanVT(ap.cfg,v);if(can.includes("dtct"))canCty=true;
+    const tay=can.filter(m=>LC_NHAP.includes(m)||m.startsWith("okr_")||(ap.cfg.CS||[]).some(c=>c.ma===m));if(tay.length)dong.push({x,ap,tay})});
+  if(!dong.length&&!canCty)return "";const o=(ma,k,goi)=>khoa?nf(lcSo(thang,ma)[k]||0):`<input type="number" step="any" min="0" class="num" data-lcso="${thang}|${ma}|${k}" value="${lcSo(thang,ma)[k]??""}" placeholder="${goi}">`;
+  return `<section class="card"><div class="card-h"><h2>Số để tính thưởng KPI, OKR · ${lcTh(thang)}</h2><span class="hint">nhập xong ô nào lưu ô đó, bảng lương tự tính lại</span></div>${canCty?`<label class="field" style="max-width:320px">Doanh thu công ty tháng (đ)${o("_cty","dtct","0")}</label>`:""}${dong.length?tbl(["Người","Công thức","Số cần nhập"],dong.map(r=>`<tr><td><b>${esc(r.x.ten)}</b></td><td>${esc(r.ap.g.vt)}</td><td><div class="lc-muc">${r.tay.map(m=>`<label>${o(r.x.ma,m,m==="video"?String(lcVideoWin(r.x.ma,thang)):m==="dg"?"1":"0")}<small>${esc(lcNhanO(r.ap.cfg,m))}</small></label>`).join("")}</div></td></tr>`)):""}</section>`}
+{const _bl=PAGES.hr_bl;PAGES.hr_bl=m=>{
+  if(!LC.d&&!LC.err){m.innerHTML=H("Bảng lương")+`<section class="card"><p class="empty">Đang tải cài đặt lương…</p></section>`;lcLoad().then(()=>{if(PAGE==="hr_bl")renderMain()});return}
+  _bl(m);if(!HRD().loaded)return;const chot=$("#bl-chot");
+  if(!lcSan()){if(LC.err){if(chot){chot.disabled=true;chot.title="Chưa tải được cài đặt lương"}m.insertAdjacentHTML("beforeend",`<p class="note warn">Chưa tải được cài đặt lương (${esc(LC.err)}), tạm khóa nút chốt kỳ lương. Tải lại trang.</p>`);if(Date.now()-LC.at>15000)lcLoad(true).then(()=>{if(PAGE==="hr_bl"&&lcSan())renderMain()})}return}
+  if(Date.now()-LC.at>60000)lcLoad(true).then(()=>{if(PAGE==="hr_bl"&&!svTyping())renderMain()});
+  if(chot){const f=chot.onclick;chot.onclick=async()=>{await lcLoad(true);if(LC.err){toast("Chưa tải được cài đặt lương, chưa chốt: "+LC.err);return}if(typeof ccLuongLoad==="function")await ccLuongLoad(HRM);await f()}}
+  const cho=LC.d.thuong.filter(p=>p.thang===HRM).reduce((a,p)=>a+p.dong.filter(d=>d.st==="cho").length,0),loi=D().staff.filter(x=>{const g=lcGan(x.ma,HRM);return x.tt!=="Đã nghỉ"&&g&&g.vt&&!lcAp(x.ma,HRM)});
+  const bang=m.querySelector(".card.flush");if(!bang)return;
+  bang.insertAdjacentHTML("beforebegin",(cho?`<p class="note warn">${cho} dòng thưởng của kỳ này còn chờ duyệt, chưa vào lương.</p>`:"")+(loi.length&&!(HRD().payroll||{})[HRM]?`<p class="note warn">Đã xếp bậc nhưng chưa có công thức được duyệt cho kỳ này nên đang tính như cũ: ${loi.map(x=>esc(x.ten)).join(", ")}.</p>`:""));
+  bang.insertAdjacentHTML("afterend",lcSoCard(HRM))}}
+
+/* ---------- Trang Nhân viên: cột bậc, hộp bậc trong hồ sơ ---------- */
+["bac","nghe"].forEach(k=>{const i=LDK.findIndex(f=>f[0]===k);if(i>=0)LDK.splice(i,1)});
+{const _h=nvHoSo;nvHoSo=function(ma,ed){return _h(ma,ed)+lcHoSoBox(ma)}}
+{const _nv=PAGES.hr_nv;const f=m=>{_nv(m);if(!hrOk())return;if(!lcSan()){if(!LC.err)lcLoad().then(()=>{if(["hr_nv","hr_tq","hr"].includes(PAGE)&&lcSan())renderMain()});return}
+  const h=m.querySelector(".card.flush .card-h");if(h)h.insertAdjacentHTML("beforeend",`<button class="btn sm" data-lcxepn>Xếp bậc nhiều người</button>`);
+  const c=m.querySelector(".card.flush");if(c)c.insertAdjacentHTML("beforebegin",lcBacChoCard())};
+  PAGES.hr_nv=PAGES.hr_tq=PAGES.hr=f}
+
+/* ---------- Menu: trưởng phòng có trang Duyệt thưởng ---------- */
+PAGES.lc_thuong=pLcThuong;
+{const hr=MODULES.find(x=>x.k==="hr");if(hr){const g0=hr.groups;hr.groups=()=>g0().map(([g,its])=>[g,g==="Nhóm của tôi"?its.concat([MI("lc_thuong","Duyệt thưởng",u=>["lead","truongphong"].includes(u.role)&&!ccHr(u),()=>lcChoToi()||"")]):its])}}
+/* Người cần số liệu lương thì tải ngay khi mở web (sổ chi phí, bảng lương cùng dùng một số). */
+{const _rm=renderMain;let xong=false;renderMain=function(){_rm.apply(this,arguments);if(!xong&&ME&&DB.data&&(hrOk()||lcLead())){xong=true;lcLoad().then(d=>{if(d&&!svTyping())_rm()})}}}
+{const s=document.createElement("style");s.textContent=`.lc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;margin:6px 0}.lc-rong{grid-column:1/-1;min-width:0}.lc-body{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.lc-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}.lc-two>*{min-width:0}
+.lc-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lc-row .sp{flex:1}.lc-ctc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0;margin-bottom:8px}.lc-bt{line-height:2.4}
+.lc-chip{border-radius:8px;padding:2px 10px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1.8;cursor:pointer;color:var(--ink)}.lc-chip.k-kpi{background:#eaf7ef;border-color:#8fcfa6}.lc-chip.k-pc{border-color:#e6b45c}.lc-chip.k-luong{border-color:var(--navy)}
+.lc-nut{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}.lc-cs{border:1px solid var(--line);border-radius:9px;padding:4px 9px;font-size:13px}.lc-cs small{color:var(--muted)}.lc-nt{margin-top:8px}.lc-tick{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:13px;justify-self:start}.lc-tick input,.lc-o{width:18px;height:18px}
+.lc-muc{display:flex;gap:8px;flex-wrap:wrap}.lc-muc label{display:grid;gap:2px;width:130px}.lc-muc small{color:var(--muted);font-size:11px}.lc-bk td{vertical-align:middle}.lc-bk td:first-child,.lc-bk td:nth-child(4){min-width:160px}.lc-bk td:nth-child(5){min-width:130px}tr.lc-nhom td{font-weight:700;background:var(--canvas)}
+.lc-mx{min-width:900px;font-size:12.5px}.lc-mx th.n{white-space:normal;vertical-align:bottom}.lc-mx td.lc-san{background:repeating-linear-gradient(135deg,#fdecc8,#fdecc8 5px,transparent 5px,transparent 10px)}.lc-ten{font-weight:700;max-width:340px}.lc-moc{max-width:720px}.lc-cong{display:flex;gap:6px}.lc-cong select{flex:1}.lc-cong .btn{flex:none}
+.lc-f{display:grid;gap:12px}.lc-err{color:var(--red);font-size:13px}.lc-ds{margin:6px 0;padding-left:20px;display:grid;gap:4px;font-size:13px;overflow-wrap:anywhere}.lc-cao{max-height:320px;overflow:auto}.lc-f code,.lc-body code{background:var(--canvas);border-radius:6px;padding:2px 6px;overflow-wrap:anywhere}`;document.head.appendChild(s)}
