@@ -140,18 +140,24 @@ function pNpDuyet(m){
   <section class="card"><div class="card-h"><h2>Đã xử lý gần đây</h2></div>${xong.length?xong.map(x=>`<div class="np-item"><b>${esc(x.ten)} · ${esc(x.loaiTen)}</b><div class="hint">${npWhen(x)} · ${esc(npSL(x))}</div><div>${npSt(x)}</div></div>`).join(""):`<p class="empty">Chưa có.</p>`}</section></div>`;
   npBind(m,()=>npLoad("ql","/api/hub/nghiphep/duyet",true));
 }
+/* Ô thống kê tính theo kỳ chọn ở ô thời gian trên cùng (CEO 03/12: có người nghỉ mà ô tổng không hiện). Đơn tính vào kỳ theo ngày bắt đầu. */
+function npTong(list,tu,den){
+  const L=list.filter(x=>x.st==="xong"&&x.tu>=tu&&x.tu<=den),ng=L.filter(x=>npNghi(x.loai)),so=n=>String(Math.round(n*100)/100).replace(".",","),cong=a=>a.reduce((t,x)=>t+(Number(x.so_ngay)||0),0),loai=k=>cong(ng.filter(x=>x.loai===k));
+  return {ngay:so(cong(ng)),chiTiet:`${new Set(ng.map(x=>x.user_id)).size} người · phép ${so(loai("phep"))} · không lương ${so(loai("khongluong"))} · ốm ${so(loai("om"))}`,som:L.filter(x=>x.loai==="vesom").length,ot:so(L.filter(x=>x.loai==="ot").reduce((t,x)=>t+(x.gio||0),0))}}
 function pNpQl(m){
-  const R=NP.ql;if(!R||R.loading){m.innerHTML=H("Nghỉ phép & tăng ca")+`<section class="card"><p class="empty">Đang tải…</p></section>`;npLoad("ql","/api/hub/nghiphep/duyet");return}
+  const ky=typeof PERIOD!=="undefined"&&PERIOD&&PERIOD.from&&PERIOD.to?PERIOD:null,moc=new Date(Date.now()-62*864e5).toISOString().slice(0,10),tu=ky&&ky.from<moc?ky.from:"",url="/api/hub/nghiphep/duyet"+(tu?"?tu="+tu:"");
+  const nap=()=>{NP.ql={loading:true,tu};svApi(url).then(r=>{NP.ql=Object.assign(r,{tu})}).catch(e=>{NP.ql={err:e.message||"Không tải được",tu}}).then(npRedraw)};
+  const R=NP.ql;if(!R||R.loading||(R.tu||"")!==tu){m.innerHTML=H("Nghỉ phép & tăng ca")+`<section class="card"><p class="empty">Đang tải…</p></section>`;if(!R||!R.loading||(R.tu||"")!==tu)nap();return}
   if(R.err)return npErr(m,"Nghỉ phép & tăng ca",R.err);
   const F=NP.f,L=R.list.filter(x=>!F||(F==="cho"?x.st==="lead"||x.st==="hcns":x.st===F));
-  const nH=R.list.filter(x=>x.st==="hcns").length,nL=R.list.filter(x=>x.st==="lead").length,ot=R.list.filter(x=>x.loai==="ot"&&x.st==="xong").reduce((t,x)=>t+(x.gio||0),0);
-  m.innerHTML=H("Nghỉ phép & tăng ca")+`<div class="grid kpis">${kpi("Chờ HCNS duyệt",nH)}${kpi("Đang chờ Lead",nL)}${kpi("Giờ tăng ca đã duyệt (2 tháng)",String(ot).replace(".",","))}</div>
+  const nH=R.list.filter(x=>x.st==="hcns").length,nL=R.list.filter(x=>x.st==="lead").length,kyTu=ky?ky.from:moc,kyDen=ky?ky.to:"9999",T=npTong(R.list,kyTu,kyDen),kyTxt=ky?`${npDm(ky.from)} – ${npDm(ky.to)}`:"2 tháng";
+  m.innerHTML=H("Nghỉ phép & tăng ca")+`<div class="grid kpis">${kpi("Chờ HCNS duyệt",nH)}${kpi("Đang chờ Lead",nL)}${kpi("Ngày nghỉ đã duyệt",T.ngay)}${kpi("Xin về sớm / đến muộn",T.som)}${kpi("Giờ tăng ca đã duyệt",T.ot)}</div><p class="hint">Kỳ ${kyTxt} (đổi ở ô thời gian trên cùng). Ngày nghỉ đã duyệt: ${T.chiTiet}.</p>
   <div class="filters"><select id="np-ff"><option value="">Tất cả đơn</option><option value="cho"${F==="cho"?" selected":""}>Đang chờ duyệt</option><option value="hcns"${F==="hcns"?" selected":""}>Chờ HCNS</option><option value="xong"${F==="xong"?" selected":""}>Đã duyệt</option><option value="tuchoi"${F==="tuchoi"?" selected":""}>Từ chối</option></select><span class="sp"></span><button class="btn pri" data-npme="1">+ Tạo đơn</button><button class="btn" id="np-rl">Tải lại</button></div>
   <section class="card flush">${tbl(["Nhân viên","Loại","Ngày","Số lượng","Lý do","Trạng thái",""],L.map(x=>`<tr><td><b>${esc(x.ten)}</b><div class="hint">${esc(x.pbTen)}</div></td><td>${esc(x.loaiTen)}</td><td>${npWhen(x)}</td><td>${esc(npSL(x))}</td><td>${esc(x.ly_do)}</td><td>${npSt(x)}${x.leadTen?`<div class="hint">Lead: ${esc(x.leadTen)}</div>`:""}${x.tu_choi?`<div class="hint">${esc(x.tu_choi)}</div>`:""}</td><td>${npActs(x)}</td></tr>`))}</section>
   <section class="card"><div class="card-h"><h2>Quỹ phép năm ${new Date().getFullYear()}</h2><span class="hint">đã nghỉ = trước đây (hồ sơ) + đơn mới đã duyệt</span></div>${tbl(["Nhân viên","Phòng","Được hưởng","Đã nghỉ","Còn"],R.phep.filter(p=>p.ma).sort((a,b)=>a.con-b.con).map(p=>`<tr><td><b>${esc(p.ten)}</b><div class="hint">${esc(p.ma)}</div></td><td>${esc(p.pbTen)}</td><td class="n">${p.huong}</td><td class="n">${String(p.daCu+p.daMoi).replace(".",",")}</td><td class="n">${p.con<=1?pill(String(p.con).replace(".",","),"red"):String(p.con).replace(".",",")}</td></tr>`))}</section>
   <p class="hint">Đơn đã duyệt tự vào chấm công: nghỉ phép năm, nghỉ ốm không tính ngày nghỉ khi xét chuyên cần; xin về sớm / đến muộn không tính vi phạm; giờ tăng ca vào bảng chấm công tháng. Mốc duyệt vòng 2 sửa ở Cài đặt chấm công.</p>`;
-  $("#np-ff").onchange=e=>{NP.f=e.target.value;renderMain()};$("#np-rl").onclick=()=>npLoad("ql","/api/hub/nghiphep/duyet",true);
-  npBind(m,()=>npLoad("ql","/api/hub/nghiphep/duyet",true));
+  $("#np-ff").onchange=e=>{NP.f=e.target.value;renderMain()};$("#np-rl").onclick=()=>{nap();renderMain()};
+  npBind(m,()=>nap());
 }
 
 /* ---------- Kế toán, HCNS: tạm ứng ---------- */
