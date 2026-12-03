@@ -104,15 +104,15 @@ const ordCnt=()=>{try{return D().orders.filter(o=>o.trangThai!=="Xong").length||
 /* Marketing gồm 4 khu: Content & Media, Booking KOC, Livestream, Digital Marketing. Mỗi người chỉ thấy khu của team mình (chưa đặt team thì thấy hết). */
 const tm=(t,p)=>u=>{const T=userTeam(u);return (!T||T==="all"||T===t)&&(!p||p(u))};
 const CT=i=>[i[0],i[1],(u=>{const T=userTeam(u);return (!T||T==="all"||T==="content")&&i[2](u)}),i[3]];
-const MKT_G=()=>[
- ["",[MI("mkt_tq","Tổng quan",tm("content",u=>u.role!=="digital"),()=>{try{return rvQueue().length||""}catch(e){return ""}}),
+const MKT_G=()=>{if(typeof cmSetApply==="function")cmSetApply();const cmN=typeof cmMoi==="function"&&cmMoi();return [
+ ["",(cmN?cmMenu().concat([MI("nhaplieu","Nhập dữ liệu MKT",u=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&(u.role==="admin"||can(u,"baocao.tiktok")||can(u,"baocao.ads")||u.role==="lead"))]):[MI("mkt_tq","Tổng quan",tm("content",u=>u.role!=="digital"),()=>{try{return rvQueue().length||""}catch(e){return ""}}),
    ADM_ITEM("kehoach"),ADM_ITEM("research"),ADM_ITEM("lich","Calendar"),/* chị Hoa 02/11: bỏ mục Điều phối sản xuất ở thanh bên, điều phối làm ở Kế hoạch tháng › ② Điều phối */
    MI("lich_fb","Lịch đăng Fanpage",tm("content",u=>u.role==="admin"||u.role==="lead"||u.role==="content")),
    MI("kho_luutru","Kho lưu trữ video",tm("content",u=>u.role==="admin"||u.role==="lead"||u.role==="content"||u.role==="digital")),ADM_ITEM("win","Video win"),
    MI("order_c","Order từ Ads",tm("content",u=>can(u,"order.xem")||u.role==="content"||u.role==="lead"||u.role==="admin"),ordCnt),
    /* "Nhập báo cáo" chuyển về Cấu hình › Dữ liệu & sao lưu (Nhập dữ liệu MKT) bên web quản trị, ẩn ở menu Marketing (chị Hoa 04/11) */
-   MI("nhaplieu","Nhập dữ liệu MKT",u=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&(u.role==="admin"||can(u,"baocao.tiktok")||can(u,"baocao.ads")||u.role==="lead"))].filter(Boolean).map(CT)],
- ["",[MI("xuongvideo","Sản xuất video",tm("content"))]],
+   MI("nhaplieu","Nhập dữ liệu MKT",u=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&(u.role==="admin"||can(u,"baocao.tiktok")||can(u,"baocao.ads")||u.role==="lead")),MI("cm_bat","Dùng giao diện Content mới",tm("content",u=>u.role==="admin"))]).filter(Boolean).map(CT)],
+ ...(cmN?[]:[["",[MI("xuongvideo","Sản xuất video",tm("content"))]]]),
  /* Chị Hoa 02/11: team Content (Lead Content sẽ vận hành cả Booking) xem được Booking KOC và Thư viện video ads của Digital. */
  ["",[MI("bc_koc","Booking KOC",u=>{const T=userTeam(u);return T==="content"||((!T||T==="all"||T==="koc")&&(tq(u)||u.role==="admin"||T==="koc"))})]],
  ["",[MI("live","Livestream",tm("live"))]],
@@ -120,7 +120,7 @@ const MKT_G=()=>[
    MI("fb_ads","Báo cáo Ads theo ngày",tm("ads",dgOk)),
    MI("order","Order cho Content",tm("ads",u=>dgOk(u)||can(u,"order.xem")),ordCnt),
    /* Chị Hoa 02/11: team Digital xem thêm hiệu quả Sale B2C, kho video, video win (trang dùng chung với Kinh doanh / Content, chỉ hiện ở đây cho người team Digital). */
-   MI("dg_sale","Hiệu quả Sale B2C",u=>userTeam(u)==="ads"),MI("dg_kho","Kho video",u=>userTeam(u)==="ads"),MI("dg_win","Video win",u=>userTeam(u)==="ads"&&can(u,"win.xem")),MI("nhaplieu_ads","Nhập báo cáo Ads",u=>userTeam(u)==="ads"&&(can(u,"baocao.ads")||u.role==="digital"))].filter(Boolean)]];
+   MI("dg_sale","Hiệu quả Sale B2C",u=>userTeam(u)==="ads"),MI("dg_kho","Kho video",u=>userTeam(u)==="ads"),MI("dg_win","Video win",u=>userTeam(u)==="ads"&&can(u,"win.xem")),MI("nhaplieu_ads","Nhập báo cáo Ads",u=>userTeam(u)==="ads"&&(can(u,"baocao.ads")||u.role==="digital"))].filter(Boolean)]]};
 /* Menu: 8 mục lớn. "hide" = không hiện ở thanh bên (Trợ lý AI ở nút trên cùng, mục Của tôi ở chỗ bấm vào tên).
    "tabs" = các trang con hiện thành thanh tab trong trang, thanh bên chỉ còn một dòng. */
 const MODULES=[
