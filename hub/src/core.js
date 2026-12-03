@@ -81,6 +81,7 @@ const chanOwner=k=>((D().kenhPT||{})[k]||{}).chinh||"";
 /* người hỗ trợ kênh: nhiều người (phuDs), phu giữ người đầu tiên cho chỗ cũ đọc */
 const chanHelp=k=>{const p=(D().kenhPT||{})[k]||{};return Array.isArray(p.phuDs)&&p.phuDs.length?p.phuDs.filter(Boolean):(p.phu?[p.phu]:[])};
 const stepName=id=>(STEPS.find(s=>s.id===id)||{t:id}).t;
+const stepNameC=c=>!chOf(c.kenh).needId&&({edit:"Đang soạn",dvd:"Chờ duyệt"})[c.step]||stepName(c.step); // bài Fanpage ghi chữ của bài viết, không ghi chữ video
 const stepIdx=id=>STEPS.findIndex(s=>s.id===id);
 /* Cột trạng thái kiểu sheet (suy ra từ bước) */
 const sheetDuyet=c=>stepIdx(c.step)>=stepIdx("dang")?"Đã duyệt":(c.gopy||[]).length?"Cần sửa":"Chưa duyệt";
@@ -170,7 +171,7 @@ const MAX_FILE=10*1024*1024;
 /* ---------- Luồng thẻ ---------- */
 function nextAct(c){
   const fb=!chOf(c.kenh).needId,L=loaiOf(c);
-  return ({kb:L==="moi"?["Gửi duyệt kịch bản","dkb"]:["Bắt đầu edit","edit"],dkb:["Duyệt","quay"],quay:["Đã quay, chuyển sang edit","edit"],edit:["Edit xong, gửi duyệt","dvd"],worker:["Dựng xong, gửi duyệt","dvd"],dvd:fb?["Duyệt","dang"]:["Duyệt","dceo"],dceo:["Duyệt","dang"],dang:fb?["Đã đăng, lưu link bài","xong"]:["Đã đăng, lưu ID","xong"]})[c.step]||null;
+  return ({kb:L==="moi"?["Gửi duyệt kịch bản","dkb"]:["Bắt đầu edit","edit"],dkb:["Duyệt","quay"],quay:["Đã quay, chuyển sang edit","edit"],edit:fb?["Nộp duyệt","dvd"]:["Edit xong, gửi duyệt","dvd"],worker:["Dựng xong, gửi duyệt","dvd"],dvd:fb?["Duyệt","dang"]:["Duyệt","dceo"],dceo:["Duyệt","dang"],dang:fb?["Đã đăng, lưu link bài","xong"]:["Đã đăng, lưu ID","xong"]})[c.step]||null;
 }
 function canEditCard(u,c){if(!u)return false;if(can(u,"lich.sua_tat_ca"))return true;return can(u,"lich.sua_cua_minh")&&([c.nguoi,c.nguoiKB,c.nguoiEdit,c.nguoiQuay].includes(u.id)||chanOwner(c.kenh)===u.id||chanHelp(c.kenh).includes(u.id))}
 function canMove(u,c,to){
