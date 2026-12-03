@@ -2155,6 +2155,10 @@ table.data.cust-table th, table.data.cust-table td { white-space: nowrap; vertic
 table.data.cust-table .badge { margin-left: 0; }
 table.data.cust-table td .badge.orange { background: var(--orange-soft); color: var(--orange); font-weight: 700; padding: 1px 7px; }
 table.data.cust-table td .badge.orange::before { display: inline-block; }
-table.data.cust-table thead th:last-child { background: #f8f9fc; z-index: 4; }
-table.data.cust-table .actions { justify-content: flex-end; }
+table.data.cust-table thead th:last-child { background: #eef1f7; z-index: 4; }
+table.data.cust-table th:last-child, table.data.cust-table td:last-child { width: 44px; text-align: center; padding: 0 6px; }
+table.data.cust-table .rmb { padding: 0 9px; height: 22px; line-height: 1; font-size: 15px; font-weight: 700; }
+table.data.cust-table td a.rowlink { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; font-weight: 600; }
+table.data.cust-table tbody tr:nth-child(even) td:last-child { background: #f6f8fc; }
+table.data.cust-table tbody tr:hover td:last-child { background: #e9f0ff; }
 table.data.cust-table .cust-miss { color: var(--red); font-size: 12px; font-weight: 600; }

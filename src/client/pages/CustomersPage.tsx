@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CustomerListItem, PriceTier, UserSummary } from '@shared/types';
 import { CUSTOMER_STAGES, STAGE_LABELS } from '@shared/enums';
 import { formatVnDate, vnDate } from '@shared/datetime';
@@ -28,6 +29,21 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const debouncedQ = useDebounced(q);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const canDelete = can('customer.delete');
+  const navigate = useNavigate();
+  // Menu "⋯" ở cuối dòng: bấm mới hiện Chi tiết / Chuyển sale.
+  const [rowMenu, setRowMenu] = useState<{ c: CustomerListItem; top: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!rowMenu) return;
+    const close = () => setRowMenu(null);
+    document.addEventListener('click', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('click', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [rowMenu]);
+  // Khung bảng vừa khít tới chân màn hình để thanh kéo ngang luôn nhìn thấy (như Pancake).
+  const wrapRef = useRef<HTMLDivElement>(null);
 
   const query = new URLSearchParams({ page: '1', page_size: '100' });
   if (debouncedQ) query.set('q', debouncedQ);
@@ -42,6 +58,17 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const customers = useApi<CustomerListItem[]>(`/api/customers?${query.toString()}`);
   const users = useApi<UserSummary[]>('/api/users');
   const tiers = useApi<PriceTier[]>('/api/tiers');
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.maxHeight = `${Math.max(240, window.innerHeight - top - 12)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [customers.data, picked.size]);
 
   const closeCreate = () => {
     setShowCreate(false);
@@ -224,7 +251,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
               )}
             </div>
           )}
-          <div className="table-wrap tall">
+          <div className="table-wrap tall" ref={wrapRef}>
             <table className="data wide compact cust-table">
               <thead>
                 <tr>
@@ -363,16 +390,25 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                         {formatVnDate(customer.next_follow_up_at)}
                       </td>
                       <td>
-                        <div className="actions">
-                          <Link className="btn sm" to={`/${mode}/customers/${customer.id}`}>
-                            Chi tiết
-                          </Link>
-                          {can('customer.reassign') && (
-                            <button className="btn sm" onClick={() => setReassignTarget(customer)}>
-                              Chuyển sale
-                            </button>
-                          )}
-                        </div>
+                        <button
+                          type="button"
+                          className="btn sm rmb"
+                          title="Thao tác"
+                          aria-label="Thao tác"
+                          aria-haspopup="menu"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (rowMenu?.c.id === customer.id) return setRowMenu(null);
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setRowMenu({
+                              c: customer,
+                              top: Math.min(r.bottom + 4, window.innerHeight - 100),
+                              right: Math.max(8, window.innerWidth - r.right),
+                            });
+                          }}
+                        >
+                          ⋯
+                        </button>
                       </td>
                     </tr>
                   );
@@ -382,6 +418,21 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
           </div>
         </StateBlock>
       </Card>
+
+      {rowMenu &&
+        createPortal(
+          <div className="rmpop" role="menu" style={{ top: rowMenu.top, right: rowMenu.right }}>
+            <button type="button" onClick={() => navigate(`/${mode}/customers/${rowMenu.c.id}`)}>
+              Chi tiết
+            </button>
+            {can('customer.reassign') && (
+              <button type="button" onClick={() => setReassignTarget(rowMenu.c)}>
+                Chuyển sale
+              </button>
+            )}
+          </div>,
+          document.body,
+        )}
 
       {showCreate && (
         <CreateCustomerModal
