@@ -42,7 +42,8 @@
         /* Chị Hoa 18/11: nhóm "Báo cáo dòng tiền" gồm hai dòng: Dòng tiền và Thu chi (Thu chi có tab bên trong). */
         ["Báo cáo dòng tiền",[["tien_lich","Dòng tiền"],["cp_thu","Sổ thu"],["so_cp","Sổ chi phí"],["mh_po","Mua hàng"],["cr_bill","Kho bill giao dịch"],["cr_s_bill","Kho bill giao dịch"],["doisoat","Đối soát tiền về"]]],
         ["Công nợ",[["phai_thu","Công nợ khách hàng"],["mh_no","Công nợ nhà cung cấp"],["tcn_dc","Đối chiếu công nợ & tiền"]]],
-        ["Giá thành",[["sku","Giá vốn SKU"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
+        /* chị Hoa 03/12: Sản phẩm & combo (giá vốn món, giá vốn combo làm cơ sở P&L) chuyển từ Cấu hình về Giá thành */
+        ["Giá thành",[["sku","Giá vốn SKU"],["spcombo","Sản phẩm & combo"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
         /* Quy đổi mã các sàn đã chuyển sang Cấu hình › Sản phẩm & combo (28/10). Đồng bộ mã Kênh phân phối: bảng xếp vào Kho › Danh mục bên vận hành, nhưng web vận hành đang che hai trang này (opsview.js) nên tạm giữ ở đây. */
         /* Tài sản & CCDC (taisan.js, chị Hoa duyệt 28/10): khấu hao, phân bổ theo ngày, đổ vào Sổ chi phí và giá thành. */
         ["Tài sản & CCDC",[["ts_so","Tài sản cố định"],["ts_cc","Công cụ dụng cụ"],["ts_kh","Khấu hao & phân bổ tháng"]]],
@@ -51,7 +52,7 @@
       pd:[["",[["pheduyet","Phê duyệt"]]]],
       cfg:[["Quy tắc",[["qt_kt","Quy tắc kế toán"],["nguong","Ngưỡng cảnh báo & chỉ số"]]], /* chị Hoa 07/11: luật kế toán đặt một chỗ (quytacketoan.js) */
         ["Tài khoản",[["nhansu","Tài khoản & phân quyền"],["phongban","Phòng ban"]]],
-        ["Danh mục",[["spcombo","Sản phẩm & combo"],["sanpham","Sản phẩm"],/* chị Hoa 03/12: bỏ Kênh bán & phí (bảng % phí không còn dùng để tính P&L; P&L lấy phí thật từ báo cáo sàn) */["chiphidm","Danh mục chi phí"],["cr_rcv","Tài khoản nhận tiền"]]],
+        ["Danh mục",[["sanpham","Sản phẩm"],/* chị Hoa 03/12: bỏ Kênh bán & phí (bảng % phí không còn dùng để tính P&L; P&L lấy phí thật từ báo cáo sàn) */["chiphidm","Danh mục chi phí"],["cr_rcv","Tài khoản nhận tiền"]]],
         ["Chính sách bán hàng",[["cr_gia","Bảng giá"],["cr_dc","Giá điều chỉnh / khuyến mại"],["cr_thuong","Thưởng & xếp hạng NPP"],["cr_giagc","Bảng giá Kênh OEM"]]],
         ["Dữ liệu & sao lưu",[["nhaplieu","Nhập dữ liệu MKT"],["cr_import","Nhập dữ liệu CRM"],["caidat","Sao lưu dữ liệu"],["cr_audit","Nhật ký"]]],
         /* Bot phòng ban là cấu hình (ai duyệt đề xuất, bot làm được gì): chị Hoa 28/10 chuyển từ vận hành về đây. */
