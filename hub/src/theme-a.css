@@ -59,3 +59,10 @@ html.hostadm .tbl th{background:#fafafb}
 html.hostadm .tbl tbody tr:hover td{background:#fdf6f9}
 html.hostadm .spf-tbl td input:focus{outline-color:#e7357b}
 html.hostadm .drawer .in>#dx:focus-visible{outline-color:#e7357b}
+
+/* ---------- nút Ghi nhanh, nút chat trên thanh trên cùng ---------- */
+html.hostadm .gnbtn{background:#e7357b;border-radius:99px;box-shadow:0 4px 12px rgba(231,53,123,.22);transition:transform .12s,background .2s}
+html.hostadm .gnbtn:hover{background:#d82a6e;transform:translateY(-1px)}
+html.hostadm .gnbtn:active{transform:scale(.97)}
+html.hostadm .topbar .chatbtn{background:#fff0f6;color:#c21d63;border-color:#f6c3d8}
+html.hostadm .topbar .ppb,html.hostadm .topbar .zlbtn,html.hostadm .topbar .bell{border-radius:99px}
