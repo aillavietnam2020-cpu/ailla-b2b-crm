@@ -66,3 +66,42 @@ html.hostadm .gnbtn:hover{background:#d82a6e;transform:translateY(-1px)}
 html.hostadm .gnbtn:active{transform:scale(.97)}
 html.hostadm .topbar .chatbtn{background:#fff0f6;color:#c21d63;border-color:#f6c3d8}
 html.hostadm .topbar .ppb,html.hostadm .topbar .zlbtn,html.hostadm .topbar .bell{border-radius:99px}
+
+/* ---------- nút so giao diện (chân menu trái) ---------- */
+html.hostadm .gdsw{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:12px;color:#8a90a0}
+html.hostadm .gdsw span{margin-right:4px}
+html.hostadm .gdsw button{border:1px solid #e3e5ea;background:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:600;color:#4a4f5c;cursor:pointer}
+html.hostadm .gdsw button.on{background:#e7357b;border-color:#e7357b;color:#fff}
+
+/* =====================================================================
+   KIỂU B TRUNG TÍNH (html.hostadm.ui-b): nền sáng mát pha hồng + xanh ngọc, thẻ kính mờ,
+   hồng chỉ cho nút chính, màu phụ xanh ngọc.
+   ===================================================================== */
+html.hostadm.ui-b body{background:radial-gradient(1000px 560px at 92% -12%,rgba(255,205,226,.7) 0,transparent 58%),radial-gradient(1000px 620px at -8% 108%,rgba(170,230,220,.65) 0,transparent 56%),radial-gradient(700px 420px at 45% 40%,rgba(214,228,250,.5) 0,transparent 70%),#f3f6fa;background-attachment:fixed}
+html.hostadm.ui-b .side{background:rgba(255,255,255,.6);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-right:1px solid rgba(255,255,255,.85)}
+html.hostadm.ui-b .top.on,html.hostadm.ui-b .mi.on{background:#fff;color:#22262f;box-shadow:0 4px 14px rgba(30,60,90,.08),inset 3px 0 0 #e7357b}
+html.hostadm.ui-b .top.on .ic{color:#e7357b}
+html.hostadm.ui-b .top:hover,html.hostadm.ui-b .mi:hover{background:rgba(255,255,255,.75)}
+html.hostadm.ui-b .topbar{background:rgba(255,255,255,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:rgba(255,255,255,.85)}
+html.hostadm.ui-b .card,html.hostadm.ui-b .grid.kpis .kpi,html.hostadm.ui-b .xkstrip,html.hostadm.ui-b .dpstrip,html.hostadm.ui-b .kstrip{background:rgba(255,255,255,.68);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.95);box-shadow:0 10px 30px rgba(30,60,90,.07)}
+html.hostadm.ui-b .card .card{background:rgba(255,255,255,.6);backdrop-filter:none;-webkit-backdrop-filter:none}
+html.hostadm.ui-b .btn:not(.pri){background:rgba(255,255,255,.8)}
+html.hostadm.ui-b .btn:not(.pri):hover{background:#fff;color:#0d8f7c;border-color:#9fdcd0}
+html.hostadm.ui-b main a:not(.btn){color:#0d8f7c}
+html.hostadm.ui-b .tabs button.on,html.hostadm.ui-b .tbslot .sxtabs button.on,html.hostadm.ui-b .kgtabs button.on,html.hostadm.ui-b nav.settabs.uline button.on,html.hostadm.ui-b .sxtabs button.on{color:#0b7a6a;border-bottom-color:#14a38b}
+html.hostadm.ui-b .tabs button span,html.hostadm.ui-b .tabs .cnt,html.hostadm.ui-b .tbslot .sxtabs .cnt,html.hostadm.ui-b .kgtabs i{background:#e2f6f1;color:#0b7a6a}
+html.hostadm.ui-b .t-grn{color:#0d8f7c}html.hostadm.ui-b .p-grn{background:#e2f6f1;color:#0b7a6a}
+html.hostadm.ui-b .tbl{background:rgba(255,255,255,.75)}
+html.hostadm.ui-b .tbl tbody tr:hover td{background:rgba(226,246,241,.6)}
+html.hostadm.ui-b .chatbtn{background:#e2f6f1!important;color:#0b7a6a!important;border-color:#bfe9df!important}
+
+/* =====================================================================
+   DUNG HÒA (html.hostadm.ui-mix): giữ kiểu A (thẻ trắng đặc, dễ đọc),
+   mượn của B: nền pha nhẹ hồng + xanh ngọc ở góc, màu phụ xanh ngọc.
+   ===================================================================== */
+html.hostadm.ui-mix body{background:radial-gradient(900px 480px at 96% -10%,rgba(255,214,231,.55) 0,transparent 60%),radial-gradient(900px 520px at -6% 108%,rgba(180,233,222,.5) 0,transparent 58%),#f3f4f7;background-attachment:fixed}
+html.hostadm.ui-mix main a:not(.btn){color:#0d8f7c}
+html.hostadm.ui-mix .t-grn{color:#0d8f7c}html.hostadm.ui-mix .p-grn{background:#e2f6f1;color:#0b7a6a}
+html.hostadm.ui-mix .tabs button span,html.hostadm.ui-mix .tabs .cnt,html.hostadm.ui-mix .tbslot .sxtabs .cnt,html.hostadm.ui-mix .kgtabs i{background:#e2f6f1;color:#0b7a6a}
+html.hostadm.ui-mix .btn:not(.pri):hover{color:#0d8f7c;border-color:#9fdcd0}
+html.hostadm.ui-mix .tbl tbody tr:hover td{background:#f2fbf8}
