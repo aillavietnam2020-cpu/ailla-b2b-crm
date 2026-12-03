@@ -224,3 +224,13 @@ describe('Khuyến mại và combo TikTok mới chờ kế toán (16/11)', () =>
     expect(T.pdBuild(S, { role: 'MANAGER', uid: 'u', perms: ['order.approve.normal'] })).toHaveLength(0);
   });
 });
+
+describe('Sửa giá chờ CEO duyệt (PRICE_CHANGE, chị Hoa 03/12)', () => {
+  const ap = { id: 'pc1', entity_type: 'PRICE_CHANGE', entity_id: 'CHUNG', rule_code: 'ADJ_CREATE', required_role: 'CEO', status: 'PENDING', requester_name: 'Thảo', created_at: '2026-12-03T08:00:00Z', payload: { title: 'Thêm giá điều chỉnh: Tăng 2%', text: '+2% cho mọi sản phẩm', page: 'cr_dc' } };
+  it('chỉ CEO thấy, mở đúng trang giá', () => {
+    const ceo = T.pdBuild({ approvals: [ap] }, { role: 'CEO', perms: ['order.approve.normal', 'order.approve.exception'] });
+    expect(ceo).toHaveLength(1);
+    expect(ceo[0]).toMatchObject({ nd: 'Thêm giá điều chỉnh: Tăng 2%', sub: '+2% cho mọi sản phẩm', open: { page: 'cr_dc', path: '/admin/price-adjustments' } });
+    expect(T.pdBuild({ approvals: [ap] }, { role: 'MANAGER', perms: ['order.approve.normal', 'order.approve.exception'] })).toHaveLength(0);
+  });
+});

@@ -4,7 +4,7 @@ import { formatVnDate, vnDate } from '@shared/datetime';
 import { formatVnd } from '@shared/money';
 import { ApiError, api } from '../lib/api';
 import { useApi } from '../lib/hooks';
-import { useAuth } from '../components/AuthProvider';
+import { savedMsg, usePriceEdit } from '../lib/priceEdit';
 import { Card, Field, Modal, PageHead, StateBlock, useToast } from '../components/ui';
 
 interface Adj {
@@ -47,16 +47,16 @@ function describe(a: Adj): string {
  */
 export function PriceAdjustmentsPage() {
   const toast = useToast();
-  const { can } = useAuth();
+  const editMode = usePriceEdit();
   const list = useApi<Adj[]>('/api/price-adjustments');
   const [creating, setCreating] = useState(false);
-  const canEdit = can('price.approve');
+  const canEdit = editMode !== 'none';
   const rows = list.data ?? [];
 
   async function toggle(a: Adj) {
     try {
-      await api.post(`/api/price-adjustments/${a.id}/toggle`, { active: a.status !== 'ACTIVE' });
-      toast.success(a.status === 'ACTIVE' ? 'Đã tắt, về giá gốc' : 'Đã bật lại');
+      const res = await api.post(`/api/price-adjustments/${a.id}/toggle`, { active: a.status !== 'ACTIVE' });
+      toast.success(savedMsg(res, a.status === 'ACTIVE' ? 'Đã tắt, về giá gốc' : 'Đã bật lại'));
       list.reload();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Chưa thực hiện được');
@@ -65,8 +65,8 @@ export function PriceAdjustmentsPage() {
   async function remove(a: Adj) {
     if (!window.confirm(`Xóa điều chỉnh "${a.label}"? Giá về bảng giá gốc ngay.`)) return;
     try {
-      await api.post(`/api/price-adjustments/${a.id}/delete`, {});
-      toast.success('Đã xóa');
+      const res = await api.post(`/api/price-adjustments/${a.id}/delete`, {});
+      toast.success(savedMsg(res, 'Đã xóa'));
       list.reload();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Chưa xóa được');
@@ -278,7 +278,7 @@ function CreateModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
     setError(null);
     setFields({});
     try {
-      await api.post('/api/price-adjustments', {
+      const res = await api.post('/api/price-adjustments', {
         label,
         scope,
         product_ids: scope === 'PRODUCT' ? productIds : [],
@@ -291,7 +291,7 @@ function CreateModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
         valid_from: from,
         valid_to: to || null,
       });
-      toast.success('Đã thêm điều chỉnh giá');
+      toast.success(savedMsg(res, 'Đã thêm điều chỉnh giá'));
       onDone();
     } catch (e) {
       if (e instanceof ApiError) {
