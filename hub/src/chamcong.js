@@ -7,7 +7,7 @@
    - Mọi giờ giấc, ca, quy tắc (mốc hỏi lý do đi muộn, chuyên cần, tiền chuyên cần, ăn trưa) là ô điền ở Nhân sự › Cài đặt chấm công
      (CEO 04/11: không cố định trong code). Mặc định theo thông báo 01102026/TB-AILLA.
    - Trưởng nhóm xem và xếp ca phòng mình; CEO, HCNS, kế toán xem cả công ty. Cài đặt: CEO, HCNS.
-   - Chưa tự đổ vào bảng lương; HCNS vẫn chốt công ở Nhân sự › Chấm công. Máy chấm công cũ dùng song song tới khi CEO bảo tắt.
+   - Chưa tự đổ vào bảng lương; HCNS vẫn chốt công bằng nút Chốt công ở Bảng chấm công tháng. Máy chấm công cũ dùng song song tới khi CEO bảo tắt.
    - Máy chủ: /api/hub/chamcong (src/server/routes/chamCong.ts). Chữ trên màn hình theo vai trò, không xưng chị/em.
    ===================================================================== */
 const CC={me:null,meKey:"",day:null,dayKey:"",mon:null,monKey:"",cfg:null,xep:null,xepKey:"",xepEdit:{},tuan:"",thang:"",ngay:"",pb:"",open:{},busy:false,reason:null,err:""};
@@ -322,6 +322,8 @@ function pCcNgay(m){
   if($("#cc-goxn"))$("#cc-goxn").onclick=e=>{e.preventDefault();CC.xn=null;PAGE="cc_xn";render();scrollTo(0,0)};
 }
 
+/* Số người đã chốt công của tháng đang xem / số người đang làm. CEO 03/12: Chốt công không còn là mục menu riêng. */
+const ccDaChot=()=>{const C=HRD().cc[CC.thang||ccMonths()[0]]||{},L=D().staff.filter(x=>x.tt!=="Đã nghỉ");return pill(`${L.filter(x=>C[x.ma]&&C[x.ma].cong!=null).length}/${L.length}`,"gry")};
 /* ---------- Bảng chấm công tháng ---------- */
 function pCcThang(m){
   const R=CC.mon;if(!R||R.loading){m.innerHTML=H("Bảng chấm công tháng")+`<section class="card"><p class="empty">Đang tải…</p></section>`;ccLoadMon();return}
@@ -334,13 +336,14 @@ function pCcThang(m){
     const phu=a=>a.filter(Boolean).map(t=>`<div class="hint">${t}</div>`).join("");
     return `<tr class="cc-row" data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b> <span class="hint">${o?"▾":"▸"}</span><div class="hint">${esc(ccPbName(x.pb))} · ${esc(x.lich)}</div></td><td class="n">${x.cong}/${x.lamChuan}${phu([x.chamNgoai?`gồm ${x.chamNgoai} ngày ngoài VP`:"",x.choXn?pill(x.choXn+" ngoài VP chờ xác nhận","amb"):"",x.ngoai?pill(x.ngoai+" ngoài phạm vi","red"):""])}</td><td class="n"><b>${String(x.congHL??x.cong).replace(".",",")}</b>${phu([x.leHL?`gồm ${x.leHL} lễ`:"",x.klNgay?`trừ ${String(x.klNgay).replace(".",",")} không lương`:""])}</td><td class="n">${cd?dash(x.muonLan):"·"}${phu([x.muonNang?`${x.muonNang} lần quá ${Q.mocNang} phút`:"",x.canhBao?pill(x.canhBao+" lần chưa ghi lý do","red"):""])}</td><td class="n">${cd?dash(x.somLan):"·"}</td><td class="n">${cd?dash(x.nghi):"·"}${phu([x.nghiPhep?`+${x.nghiPhep} ngày phép`:"",x.daBu?`đã bù ${x.daBu}`:""])}</td><td class="n">${dash(x.quenRa)}</td><td class="n mono">${ccGio(x.phut)}</td><td>${x.chuyenCan===null?`<span class="hint" title="Chuyên cần chỉ áp dụng khối văn phòng">Không áp dụng</span>`:x.chuyenCan?pill("Đạt","grn"):pill("Không đạt","red")}</td></tr>${det}`});
   m.innerHTML=H("Bảng chấm công tháng",(R.vai.all?"Cả công ty":"Phòng "+esc(ccPbName(R.vai.pb)))+" · lấy từ máy chấm công và chấm điện thoại")+`
-  <div class="filters">${ccMonthSel("cc-m")}${R.vai.all&&pbs.length>1?`<select id="cc-pb"><option value="">Tất cả phòng</option>${pbs.map(p=>`<option value="${esc(p)}"${p===CC.pb?" selected":""}>${esc(ccPbName(p))}</option>`).join("")}</select>`:""}<span class="sp"></span>${ccLead(ME)||ccHr(ME)?`<button class="btn" id="cc-ngoai">Chấm ngoài VP${CC.xnCho?" "+pill(CC.xnCho+" chờ xác nhận","amb"):""}</button>`:""}${ccHr(ME)?`<button class="btn pri" id="cc-tai">Tải file chấm công</button>`:""}${typeof XLSX!=="undefined"?`<button class="btn" id="cc-xl">Xuất Excel</button>`:""}</div>
+  <div class="filters">${ccMonthSel("cc-m")}${R.vai.all&&pbs.length>1?`<select id="cc-pb"><option value="">Tất cả phòng</option>${pbs.map(p=>`<option value="${esc(p)}"${p===CC.pb?" selected":""}>${esc(ccPbName(p))}</option>`).join("")}</select>`:""}<span class="sp"></span>${ccLead(ME)||ccHr(ME)?`<button class="btn" id="cc-ngoai">Chấm ngoài VP${CC.xnCho?" "+pill(CC.xnCho+" chờ xác nhận","amb"):""}</button>`:""}${ccHr(ME)&&canHR()&&HRD().loaded?`<button class="btn" id="cc-chot">Chốt công ${ccDaChot()}</button>`:""}${ccHr(ME)?`<button class="btn pri" id="cc-tai">Tải file chấm công</button>`:""}${typeof XLSX!=="undefined"?`<button class="btn" id="cc-xl">Xuất Excel</button>`:""}</div>
   <section class="card flush"><div class="tbl cc-mon"><table><thead><tr><th>Người</th><th class="n" title="Ngày có chấm (tại chỗ hoặc ngoài văn phòng đã xác nhận) / ngày làm">Ngày chấm</th><th class="n" title="Ngày đi làm (trừ phần nghỉ không lương nửa ngày / theo giờ) + ngày nghỉ phép, ốm + ngày đã bù đủ + ngày lễ, Tết">Công hưởng lương</th><th class="n">Đi muộn</th><th class="n">Về sớm</th><th class="n">Ngày nghỉ</th><th class="n">Quên chấm ra</th><th class="n">Tổng giờ</th><th>Chuyên cần</th></tr></thead><tbody>${rows.join("")||`<tr><td colspan="9" class="empty">Chưa có dữ liệu.</td></tr>`}</tbody></table></div></section>
-  <details class="hint cc-how"><summary>Bấm vào tên để xem từng ngày · Cách tính</summary><p>Chuyên cần (${ccTien(Q.tienCC)}): đi muộn + về sớm không quá ${Q.ccLan} lần và không nghỉ quá ${Q.ccNghi} ngày, chỉ tính cho lịch được bật "Tính chuyên cần". Ngày nghỉ = ngày phải làm mà không chấm, không tính ngày lễ (điền ở Cài đặt) và ngày có đơn nghỉ phép năm, nghỉ ốm đã duyệt; nghỉ không lương vẫn tính. Đây là số tạm tính: chưa trừ lần về sớm có phép; HCNS xem lại rồi chốt công ở Nhân sự › Chấm công như trước. Bữa trưa (${ccTien(Q.tienTrua)}/bữa) = số ngày có chấm. Chấm ngoài văn phòng đã được xác nhận tính như ngày chấm bình thường. Dấu · là lịch giờ linh hoạt, không tính. Các mốc này sửa ở Nhân sự › Cài đặt chấm công.</p></details>`;
+  <details class="hint cc-how"><summary>Bấm vào tên để xem từng ngày · Cách tính</summary><p>Chuyên cần (${ccTien(Q.tienCC)}): đi muộn + về sớm không quá ${Q.ccLan} lần và không nghỉ quá ${Q.ccNghi} ngày, chỉ tính cho lịch được bật "Tính chuyên cần". Ngày nghỉ = ngày phải làm mà không chấm, không tính ngày lễ (điền ở Cài đặt) và ngày có đơn nghỉ phép năm, nghỉ ốm đã duyệt; nghỉ không lương vẫn tính. Đây là số tạm tính: chưa trừ lần về sớm có phép; HCNS xem lại rồi bấm nút Chốt công ở trang này để đưa số sang bảng lương. Bữa trưa (${ccTien(Q.tienTrua)}/bữa) = số ngày có chấm. Chấm ngoài văn phòng đã được xác nhận tính như ngày chấm bình thường. Dấu · là lịch giờ linh hoạt, không tính. Các mốc này sửa ở Nhân sự › Cài đặt chấm công.</p></details>`;
   m.querySelectorAll(".cc-row").forEach(r=>r.onclick=()=>{CC.open[r.dataset.id]=!CC.open[r.dataset.id];renderMain()});
   $("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.mon=null;CC.me=null;ccLoadMon(true)};
   if($("#cc-pb"))$("#cc-pb").onchange=e=>{CC.pb=e.target.value;renderMain()};
   if($("#cc-ngoai"))$("#cc-ngoai").onclick=()=>{CC.xn=null;PAGE="cc_xn";render();scrollTo(0,0)};
+  if($("#cc-chot"))$("#cc-chot").onclick=()=>{PAGE="hr_cc";render();scrollTo(0,0)};
   if($("#cc-tai"))$("#cc-tai").onclick=()=>{PAGE="cc_may";render();scrollTo(0,0)};
   if($("#cc-xl"))$("#cc-xl").onclick=()=>{
     const rowsX=[];L.forEach(x=>x.ngay.forEach(d=>{if(!d.lam&&!d.vao&&!d.ra)return;rowsX.push({"Người":x.name,"Phòng":ccPbName(x.pb),"Ngày":d.n,"Ca":d.ca||"","Vào":d.vao?ccHm(d.vao):"","Ra":d.ra?ccHm(d.ra):"","Lịch":x.lich,"Giờ làm (phút)":d.phut||"","Muộn (phút)":d.muon||"","Về sớm (phút)":d.som||"","Quên chấm ra":d.quenRa?"x":"","Ngoài phạm vi":d.ngoai?"x":"","Lý do đi muộn":d.lyDoMuon||(d.canhBao?"(chưa ghi)":""),"Nguồn":d.nguon==="ca hai"?"Máy + điện thoại":d.nguon==="may"?"Máy":d.nguon==="dt"?"Điện thoại":"","Nghỉ":d.le?"Lễ":(d.don||"")})}));
@@ -574,23 +577,24 @@ function ccLuong(ma,thang){const L=CCL[thang]||{},q=L.q||{tienTrua:25000,tienCC:
 
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cc_may"); // 03/12: không còn là mục menu, mở bằng nút "Tải file chấm công" ở Bảng chấm công tháng
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cc_xn"); // 03/12: chấm ngoài cũng là chấm công, mở từ Bảng chấm công tháng / Hôm nay / chuông
+if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("hr_cc"); // 03/12: mở bằng nút "Chốt công" ở Bảng chấm công tháng
 PAGES.cc_xn=pCcXn;PAGES.cc_may=pCcMay;PAGES.cc_toi=pCcToi;PAGES.cc_ngay=pCcNgay;PAGES.cc_thang=pCcThang;PAGES.cc_xepca=pCcXepCa;PAGES.cc_caidat=pCcCaiDat;
 
 /* Menu (chạy sau menubang.js). CEO 04/11: mọi thứ nằm trong mục Nhân sự; nhân viên dùng Của tôi.
-   - Nhân sự (CEO, HCNS): Chấm công (Hôm nay, Bảng chấm công tháng, Xếp ca, Chốt công tháng, Cài đặt chấm công),
+   - Nhân sự (CEO, HCNS): Chấm công (Hôm nay, Bảng chấm công tháng, Xếp ca, Cài đặt chấm công),
      Nghỉ phép & tạm ứng (nghiphep.js), rồi các nhóm cũ (Hồ sơ, Hiệu suất, Lương…).
    - Nhân sự (Lead): chỉ nhóm "Nhóm của tôi" (Hôm nay, Duyệt nghỉ phép & tăng ca, Xếp ca, Bảng chấm công tháng của phòng mình).
    - Của tôi: Chấm công (nghiphep.js thêm Nghỉ phép & tăng ca, Tạm ứng lương, Phiếu lương). */
 {
   const MOVED=["hr_nghi","hr_cc","cc_caidat","cc_xepca","cc_thang","cc_ngay","cc_may"];
   const hr=MODULES.find(x=>x.k==="hr");
-  if(hr){const g0=hr.groups;hr.groups=()=>{const G0=g0(),hrcc=G0.flatMap(([,its])=>its).find(i=>i[0]==="hr_cc");
+  if(hr){const g0=hr.groups;hr.groups=()=>{const G0=g0();
     const rest=G0.map(([g,its])=>[g==="Chấm công & hiệu suất"?"Hiệu suất":g,its.filter(i=>!MOVED.includes(i[0]))]);
     const lead=u=>ccLead(u)&&!ccHr(u),cho=k=>()=>(typeof NP!=="undefined"&&NP.cho[k])||"";
     const ketoan=u=>ccHr(u)||(typeof npKetoan==="function"&&npKetoan());
     const hs=rest.filter(([g])=>g==="Hồ sơ"),other=rest.filter(([g])=>g!=="Hồ sơ"); // CEO 04/11: Hồ sơ lên đầu mục Nhân sự
     return [...hs,["Nhóm của tôi",[MI("cc_ngay","Hôm nay",lead),MI("np_duyet","Duyệt nghỉ phép & tăng ca",lead,cho("lead")),MI("cc_xepca","Xếp ca",lead),MI("cc_thang","Bảng chấm công tháng",lead,()=>CC.xnCho||"")]],
-      ["Chấm công",[MI("cc_ngay","Hôm nay",ccHr),MI("cc_thang","Bảng chấm công tháng",ccHr,()=>CC.xnCho||""),MI("cc_xepca","Xếp ca",ccHr),...(hrcc?[[hrcc[0],"Chốt công tháng",hrcc[2],hrcc[3]]]:[]),MI("cc_caidat","Cài đặt chấm công",ccHr)]],
+      ["Chấm công",[MI("cc_ngay","Hôm nay",ccHr),MI("cc_thang","Bảng chấm công tháng",ccHr,()=>CC.xnCho||""),MI("cc_xepca","Xếp ca",ccHr),MI("cc_caidat","Cài đặt chấm công",ccHr)]],
       ["Nghỉ phép & tạm ứng",[MI("np_toi","Gửi đơn nghỉ, tăng ca"),MI("np_ql","Duyệt nghỉ phép & tăng ca",ccHr,cho("hcns")),MI("tu_ql","Tạm ứng lương",ketoan,cho("tu"))]],
       ...other]}}
   const me=MODULES.find(x=>x.k==="me");if(me){const g0=me.groups;me.groups=()=>{const G=g0();if(G[0]&&!G[0][1].some(i=>i[0]==="cc_toi"))G[0][1].unshift(MI("cc_toi","Chấm công"));return G}}
