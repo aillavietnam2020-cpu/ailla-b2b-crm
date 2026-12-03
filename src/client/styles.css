@@ -2221,3 +2221,6 @@ table.data.appr-table td:nth-child(3) { white-space: normal; min-width: 260px; }
 .bn-pick-list button:hover { background: #f1f4fa; }
 .bn-policy > .card + .card { margin-top: 8px; }
 @media (max-width: 700px) { .bn-policy .bn-group { grid-template-columns: 1fr; } .bn-pick input, .bn-pick-list { width: 100%; } }
+
+/* Bảng đã kéo độ rộng cột: chữ dài quá ô thì hiện "…" */
+table.rz-fixed td, table.rz-fixed th { overflow: hidden; text-overflow: ellipsis; }
