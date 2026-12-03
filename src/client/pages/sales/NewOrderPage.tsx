@@ -268,7 +268,10 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
           .filter((p) => !ownIds.has(p.id))
           .map((p) => ({ id: p.id, sku: p.sku, name: p.name + ' (chưa có giá riêng, nhập giá)', unit: p.unit, pack_size: p.pack_size, price: null })),
       ]
-    : (catalog.data?.products ?? []).map((p) => ({
+    : (catalog.data?.products ?? [])
+        // Khách Kênh phân phối: bỏ mã ngừng bán và mã chưa có giá cấp nào (hàng gia công, vật tư, quà) (chị Hoa 03/12).
+        .filter((p) => p.active !== 0 && Object.values(p.prices).some((v) => v !== null && v !== undefined))
+        .map((p) => ({
         id: p.id,
         sku: p.sku,
         name: p.name,

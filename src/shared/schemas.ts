@@ -376,6 +376,8 @@ export const listQuerySchema = z.object({
   due: z.enum(['today', 'overdue', 'upcoming']).optional(),
   data_quality: z.enum(['OK', 'NEEDS_REVIEW']).optional(),
   zalo: z.enum(['wait', 'none']).optional(),
+  /** kpp = chỉ khách Kênh phân phối, bỏ khách gia công (Kênh OEM) (chị Hoa 03/12). */
+  channel: z.enum(['kpp']).optional(),
   debt: z.enum(['exceeded', 'has_debt']).optional(),
   sort: z
     .enum([

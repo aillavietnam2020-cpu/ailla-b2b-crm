@@ -41,6 +41,7 @@ customerRoutes.get('/', requirePermission('customer.read.own'), async (c) => {
     due: query.due,
     dataQuality: query.data_quality,
     zalo: query.zalo,
+    channel: query.channel,
     sort: query.sort,
     month: c.req.query('month') ?? undefined,
     page: query.page,

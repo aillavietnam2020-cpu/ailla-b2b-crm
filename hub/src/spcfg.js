@@ -56,6 +56,10 @@ const SPCF_CSS=`<style>
 .spf-nb td.c{text-align:center}.spf-nb td.n{text-align:right;white-space:nowrap;position:relative}
 .spf-nb td.ny{color:var(--muted)}.spf-nb td.hl{background:var(--pink-soft);font-weight:700;color:#9d1b55}
 .spf-nb td.miss{text-align:center;color:#b9bec8;font-size:12px}
+.spf-nb tr.spf-off td{color:#9aa1ad;background:#fafafa}.spf-nm{cursor:text;border-bottom:1px dashed transparent}.spf-nm:hover{border-bottom-color:#c9ced8}
+.spf-nmin{width:100%;min-width:220px;height:28px;padding:0 6px;font:inherit}
+.spf-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 14px 8px;padding:6px 10px;background:#fdf2f7;border-radius:8px;font-size:13px}
+.spf-nb button.lnk{font-size:12px}
 .spf-nb td.cd{font-family:var(--fm);font-size:12px;color:var(--muted);white-space:nowrap}.spf-nb td.cd small{font-size:11px}
 .spf-nb tr.grp td{background:#fdf2f7;color:#9d1b55;font-weight:700;font-size:12.5px;padding:6px 10px}.spf-nb tr.grp td span{font-weight:500;color:var(--muted)}
 .spf-nb tbody tr:not(.grp):hover td{background:#fafbff}.spf-nb tbody tr:not(.grp):hover td.hl{background:#fde3ee}
@@ -462,16 +466,19 @@ function spcfB2bView(m,t,sub){
   const q=spcfFold(SPCF.q).trim(),perm=spcfB2bPerm(),ed=!!(SPCF.b2bEd&&perm),chg=SPCF.chg||(SPCF.chg={});
   if(SPCF.tier&&!T.some(x=>x.code===SPCF.tier))SPCF.tier="";
   const one=T.find(x=>x.code===SPCF.tier),cols=one?[one]:T,show=(LE?[LE]:[]).concat(cols);
-  const R=spcfB2bRows(SPCF.b2b.products||[]).filter(r=>(!q||spcfFold([r.le.sku,r.th&&r.th.sku,r.le.name,r.g,r.misa].join(" ")).includes(q))&&(!SPCF.miss||show.some(x=>r.le.prices[x.code]==null)));
+  /* chị Hoa 03/12: bảng giá Kênh phân phối bỏ mã chưa có giá cấp nào (hàng gia công, vật tư, quà) và mã ngừng bán; có ô bật để xem lại */
+  const R0=spcfB2bRows(SPCF.b2b.products||[]),fam=r=>[r.le,r.th].filter(Boolean),noT=r=>!fam(r).some(p=>T0.some(x=>p.prices[x.code]!=null)),off=r=>fam(r).every(p=>p.active===0);
+  const nNoT=R0.filter(r=>noT(r)&&!off(r)).length,nOff=R0.filter(off).length,mng=spcfB2bMng()&&!ed,pick=SPCF.pick||(SPCF.pick=new Set());
+  const R=R0.filter(r=>(SPCF.offShow?true:!off(r))&&(SPCF.noTShow?true:!noT(r)||off(r)&&SPCF.offShow)).filter(r=>(!q||spcfFold([r.le.sku,r.th&&r.th.sku,r.le.name,r.g,r.misa].join(" ")).includes(q))&&(!SPCF.miss||show.some(x=>r.le.prices[x.code]==null)));
   const G=[];R.forEach(r=>{let x=G.find(y=>y.g===r.g);if(!x)G.push(x={g:r.g,L:[]});x.L.push(r)});
   const cell=(r,x,cls)=>{const p=r.le,k=p.id+"|"+x.id,base=p.prices[x.code],eff=p.eff_prices?p.eff_prices[x.code]:base,adj=(p.adjusted||[]).find(a=>a.tier===x.code),c=chg[k];
     if(ed)return `<td class="n${c!==undefined?" chg":""}"><input class="spf-xin" data-k="${k}" inputmode="numeric" value="${c!==undefined?(c==null?"":nf(c)):base!=null?nf(base):""}" placeholder="chưa có"></td>`;
     if(base==null)return `<td class="miss">chưa có</td>`;
     return `<td class="n ${cls}"${adj?` title="Giá gốc ${nf(base)} · ${esc(adj.label)}"`:""}>${nf(eff!=null?eff:base)}${adj&&eff!==base?`<i class="spf-adj" aria-hidden="true"></i>`:""}</td>`};
-  const nc=4+cols.length+3;let i=0;
-  const head=`<tr><th style="width:46px">STT</th><th class="l">Sản phẩm</th><th style="width:76px">Quy cách</th><th style="width:104px">Giá niêm yết</th>${cols.map(x=>`<th style="width:${one?128:96}px">${esc(one?"Giá "+x.name:x.name)}</th>`).join("")}<th style="width:120px">Mã KPP</th><th style="width:120px">Mã MISA</th><th style="width:34px"></th></tr>`;
-  const body=G.map(g=>`<tr class="grp"><td colspan="${nc}">${esc(g.g)} <span>· ${g.L.length}</span></td></tr>`+g.L.map(r=>`<tr><td class="c">${++i}</td><td>${esc(r.le.name)}</td><td class="c">${esc(String(r.q||""))}</td>${LE?cell(r,LE,"ny"):"<td></td>"}${cols.map(x=>cell(r,x,one?"hl":"")).join("")}
-    <td class="cd">${esc(r.le.sku)}${r.th?`<br><small>thùng ${esc(r.th.sku)}</small>`:""}</td><td class="cd">${r.misa?esc(r.misa):`<small class="hint">chưa nối</small>`}</td><td class="c"><button class="lnk" data-spcfph="${esc(r.le.id)}" title="Lịch sử giá">🕘</button></td></tr>`).join("")).join("");
+  const nc=4+cols.length+3+(mng?1:0);let i=0;
+  const head=`<tr>${mng?`<th style="width:30px"><input type="checkbox" id="spcf-pkall" style="width:auto" title="Chọn hết" ${R.length&&R.every(r=>pick.has(r.le.id))?"checked":""}></th>`:""}<th style="width:46px">STT</th><th class="l">Sản phẩm</th><th style="width:76px">Quy cách</th><th style="width:104px">Giá niêm yết</th>${cols.map(x=>`<th style="width:${one?128:96}px">${esc(one?"Giá "+x.name:x.name)}</th>`).join("")}<th style="width:120px">Mã KPP</th><th style="width:120px">Mã MISA</th><th style="width:34px"></th></tr>`;
+  const body=G.map(g=>`<tr class="grp"><td colspan="${nc}">${esc(g.g)} <span>· ${g.L.length}</span></td></tr>`+g.L.map(r=>`<tr${off(r)?` class="spf-off"`:""}>${mng?`<td class="c"><input type="checkbox" data-spcfpk="${esc(r.le.id)}" style="width:auto" ${pick.has(r.le.id)?"checked":""}></td>`:""}<td class="c">${++i}</td><td>${mng?`<span class="spf-nm" data-spcfnm="${esc(r.le.id)}" title="Bấm để sửa tên">${esc(r.le.name)}</span>`:esc(r.le.name)}${off(r)?` <small class="t-red">ngừng bán</small>`:noT(r)?` <small class="hint">chưa có giá cấp</small>`:""}</td><td class="c">${esc(String(r.q||""))}</td>${LE?cell(r,LE,"ny"):"<td></td>"}${cols.map(x=>cell(r,x,one?"hl":"")).join("")}
+    <td class="cd">${esc(r.le.sku)}${r.th?`<br><small>thùng ${esc(r.th.sku)}</small>`:""}</td><td class="cd">${r.misa?esc(r.misa):`<small class="hint">chưa nối</small>`}</td><td class="c" style="white-space:nowrap"><button class="lnk" data-spcfph="${esc(r.le.id)}" title="Lịch sử giá">🕘</button>${mng?` <button class="lnk" data-spcfoff="${esc(r.le.id)}" data-v="${off(r)?1:0}" title="${off(r)?"Bán lại mã này":"Ngừng bán mã này (ẩn khỏi bảng giá và lên đơn, đơn cũ vẫn giữ)"}">${off(r)?"Bán lại":"Ngừng bán"}</button>`:""}</td></tr>`).join("")).join("");
   const nMiss=R.filter(r=>T0.some(x=>x.code!=="NHAN_VIEN"&&r.le.prices[x.code]==null)).length,nChg=Object.keys(chg).length;
   /* Sửa giá / thêm mã thành phiếu chờ chị duyệt (spbg.js); báo giá gửi khách theo cấp */
   const nNew=(SPCF.newP||[]).length;
@@ -479,13 +486,44 @@ function spcfB2bView(m,t,sub){
     :`<button class="btn" data-spbgbq="1">🖼 Báo giá gửi khách</button>${perm?`<button class="btn pri" data-spcfxe="1">✎ Sửa giá, thêm mã</button>`:""}`;
   spcfFrame(m,t,sub,{noCh:1,q:"Tìm tên, mã KPP, mã MISA…",count:nf(R.length)+" sản phẩm",tools,
     inner:`<div class="spf-tiers"><div class="settabs" style="margin:0">${[["","Tất cả cấp"]].concat(T.map(x=>[x.code,x.name])).map(([k,n])=>`<button class="${SPCF.tier===k?"on":""}" data-spcftier="${esc(k)}">${esc(n)}</button>`).join("")}</div>
-      <label class="inl" style="margin-left:auto;white-space:nowrap"><input type="checkbox" id="spcf-miss" ${SPCF.miss?"checked":""} style="width:auto"> Chỉ mã thiếu giá${nMiss?" ("+nMiss+")":""}</label></div>
+      <label class="inl" style="margin-left:auto;white-space:nowrap"><input type="checkbox" id="spcf-miss" ${SPCF.miss?"checked":""} style="width:auto"> Chỉ mã thiếu giá${nMiss?" ("+nMiss+")":""}</label>${nNoT?`<label class="inl" style="white-space:nowrap" title="Hàng gia công, vật tư, quà… chưa có giá cấp nào nên không bán ở Kênh phân phối"><input type="checkbox" id="spcf-notshow" ${SPCF.noTShow?"checked":""} style="width:auto"> Hiện mã chưa có giá cấp (${nNoT})</label>`:""}${nOff?`<label class="inl" style="white-space:nowrap"><input type="checkbox" id="spcf-offshow" ${SPCF.offShow?"checked":""} style="width:auto"> Hiện mã ngừng bán (${nOff})</label>`:""}</div>
+      ${mng&&pick.size?spcfB2bBulkBar(pick.size):""}
       ${ed?`<div class="note" style="margin:0 14px 10px">Gõ giá vào ô (giá mỗi chai / can), ô đã đổi tô vàng. Xóa trắng ô = bỏ giá cấp đó. Thêm sản phẩm bấm <b>+ Mã mới</b>. Sửa xong bấm <b>Lưu</b>: web lập phiếu điều chỉnh giá, giá chỉ đổi khi chị duyệt phiếu. Bấm <b>Hủy</b> là bỏ hết chỗ vừa sửa.</div>${typeof spbgNewView==="function"?spbgNewView():""}`:""}
       <div class="spf-nb"><table><thead>${head}</thead><tbody>${body||`<tr><td colspan="${nc}" class="spf-empty">Không có sản phẩm</td></tr>`}</tbody></table></div>
       <p class="hint pad" style="margin:0">Giá niêm yết = giá bán lẻ. Giá theo mỗi chai / can; quy cách = số chai / can một thùng. Giá hiệu lực ngày ${esc(spcfVN(SPCF.b2b.date||spcfToday()))}; ô có chấm hồng là giá đang có chương trình điều chỉnh (rê chuột để xem giá gốc). Bấm 🕘 xem lịch sử giá.</p>`,after:typeof spbgListView==="function"?spbgListView():""});
   m.querySelectorAll(".spf-xin").forEach(inp=>{inp.onkeydown=e=>{if(e.key==="Enter"){const all=[...m.querySelectorAll(".spf-xin")],n=all[all.indexOf(inp)+show.length];if(n)n.focus()}};
     inp.onfocus=()=>inp.select();inp.onchange=()=>{const k=inp.dataset.k,[pid,tid]=k.split("|"),p=SPCF.b2b.products.find(x=>x.id===pid),x=T0.find(y=>y.id===tid),old=p.prices[x.code],v=inp.value.trim()===""?null:spcfNum(inp.value);
       if(v===old)delete chg[k];else chg[k]=v;inp.value=v==null?"":nf(v);inp.parentNode.classList.toggle("chg",k in chg);const b=m.querySelector("[data-spcfxs]"),n=Object.keys(chg).length;if(b){const nn=(SPCF.newP||[]).length;b.textContent="Lưu"+(n+nn?" ("+(n?n+" ô":"")+(n&&nn?", ":"")+(nn?nn+" mã mới":"")+")":"")}}});
+  if(mng)spcfB2bMngBind(m,R);
+}
+/* ---------- Bảng giá ngang: sửa tên, gán nhóm, ngừng bán ngay trên bảng (chị Hoa 03/12) ----------
+   Người có quyền product.manage (CEO, quản lý). Gọi PATCH /api/products/:id và POST /api/products/bulk-group có sẵn.
+   Mã lẻ (…-C) và mã thùng cùng sản phẩm đổi cùng nhau; tên mã thùng chỉ đổi theo khi trước đó trùng tên mã lẻ. Mã KPP, mã MISA giữ nguyên. */
+const spcfB2bMng=()=>{const P=(typeof SV!=="undefined"&&SV.perms)||[];return P.includes("product.manage")};
+const spcfB2bFam=id=>{const P=(SPCF.b2b&&SPCF.b2b.products)||[],p=P.find(x=>x.id===id);if(!p)return[];const k=String(p.sku).replace(/-c$/i,"").toUpperCase();return P.filter(x=>String(x.sku).replace(/-c$/i,"").toUpperCase()===k)};
+async function spcfB2bGroups(){if(SPCF.grps)return SPCF.grps;try{SPCF.grps=await svApi("/api/product-groups")}catch(e){SPCF.grps=[]}return SPCF.grps}
+function spcfB2bBulkBar(n){const G=SPCF.grps||[];if(!SPCF.grps)spcfB2bGroups().then(()=>{if(/^(sp_|cr_(s_)?gia$)/.test(PAGE)&&!svTyping())renderMain()});
+  return `<div class="spf-bulk"><b>Đã chọn ${n} mã</b><select id="spcf-bgrp" style="width:auto"><option value="">Gán vào nhóm…</option>${G.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select><button class="btn sm" data-spcfboff="0">Ngừng bán</button><button class="btn sm" data-spcfboff="1">Bán lại</button><button class="btn sm" data-spcfbclr="1">Bỏ chọn</button></div>`}
+async function spcfB2bSetActive(ids,v){const all=[...new Set(ids.flatMap(id=>spcfB2bFam(id).map(p=>p.id)))];
+  try{for(const id of all)await svApi("/api/products/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({active:v})});toast((v?"Đã bán lại ":"Đã ngừng bán ")+ids.length+" sản phẩm")}catch(e){toast(e.message)}
+  SPCF.pick=new Set();spcfB2bLoad(true)}
+function spcfB2bMngBind(m,R){const pick=SPCF.pick,re=()=>renderMain();
+  m.querySelectorAll("[data-spcfpk]").forEach(c=>c.onchange=()=>{if(c.checked)pick.add(c.dataset.spcfpk);else pick.delete(c.dataset.spcfpk);re()});
+  const all=m.querySelector("#spcf-pkall");if(all)all.onchange=()=>{R.forEach(r=>all.checked?pick.add(r.le.id):pick.delete(r.le.id));re()};
+  const ns=m.querySelector("#spcf-notshow");if(ns)ns.onchange=()=>{SPCF.noTShow=ns.checked;re()};
+  const os=m.querySelector("#spcf-offshow");if(os)os.onchange=()=>{SPCF.offShow=os.checked;re()};
+  m.querySelectorAll("[data-spcfoff]").forEach(b=>b.onclick=()=>{const v=b.dataset.v==="1",p=spcfB2bFam(b.dataset.spcfoff)[0];if(!v&&!confirm("Ngừng bán "+(p?p.name:"")+"? Mã sẽ ẩn khỏi bảng giá và chỗ lên đơn; đơn cũ, báo cáo vẫn giữ. Bấm Bán lại để mở lại."))return;spcfB2bSetActive([b.dataset.spcfoff],v)});
+  m.querySelectorAll("[data-spcfboff]").forEach(b=>b.onclick=()=>{const v=b.dataset.spcfboff==="1";if(!v&&!confirm("Ngừng bán "+pick.size+" sản phẩm đã chọn?"))return;spcfB2bSetActive([...pick],v)});
+  const clr=m.querySelector("[data-spcfbclr]");if(clr)clr.onclick=()=>{SPCF.pick=new Set();re()};
+  const sg=m.querySelector("#spcf-bgrp");if(sg)sg.onchange=async()=>{if(!sg.value)return;const g=(SPCF.grps||[]).find(x=>x.id===sg.value),ids=[...new Set([...pick].flatMap(id=>spcfB2bFam(id).map(p=>p.id)))];
+    try{await svApi("/api/products/bulk-group",{method:"POST",body:JSON.stringify({ids,group_id:sg.value})});toast("Đã chuyển "+pick.size+" sản phẩm vào nhóm "+(g?g.name:""))}catch(e){toast(e.message)}SPCF.pick=new Set();spcfB2bLoad(true)};
+  /* Sửa tên tại chỗ: Enter hoặc bấm ra ngoài là lưu, Esc là thôi. Đang gõ thì không vẽ lại bảng. */
+  m.querySelectorAll("[data-spcfnm]").forEach(sp=>sp.onclick=()=>{if(sp.querySelector("input"))return;const id=sp.dataset.spcfnm,F=spcfB2bFam(id),p=F.find(x=>x.id===id);if(!p)return;const old=p.name;
+    sp.innerHTML=`<input class="spf-nmin" value="${esc(old)}">`;const inp=sp.querySelector("input");inp.focus();inp.select();let done=false;
+    const fin=async ok=>{if(done)return;done=true;const v=inp.value.trim();if(!ok||!v||v===old){sp.textContent=old;return}
+      if(v.length<2){toast("Tên cần ít nhất 2 ký tự");sp.textContent=old;return}sp.textContent=v;
+      try{for(const x of F)if(x.id===id||x.name===old)await svApi("/api/products/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({name:v})});F.forEach(x=>{if(x.id===id||x.name===old)x.name=v});toast("Đã đổi tên")}catch(e){toast(e.message);sp.textContent=old}};
+    inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();fin(true)}else if(e.key==="Escape"){e.preventDefault();fin(false)}};inp.onblur=()=>fin(true)});
 }
 async function spcfB2bHist(pid){const p=(SPCF.b2b.products||[]).find(x=>x.id===pid);if(!p)return;
   let R=[];try{R=await svApi("/api/products/"+encodeURIComponent(pid)+"/price-history")}catch(e){toast(e.message);return}

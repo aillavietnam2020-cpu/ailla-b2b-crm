@@ -48,7 +48,8 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   // Khung bảng vừa khít tới chân màn hình để thanh kéo ngang luôn nhìn thấy (như Pancake).
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  const query = new URLSearchParams({ page: '1', page_size: '100' });
+  // Khách gia công thuộc Kênh OEM, không hiện ở danh sách Kênh phân phối (chị Hoa 03/12).
+  const query = new URLSearchParams({ page: '1', page_size: '100', channel: 'kpp' });
   if (debouncedQ) query.set('q', debouncedQ);
   if (stage) query.set('stage', stage);
   if (owner) query.set('owner_id', owner);

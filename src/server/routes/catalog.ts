@@ -242,7 +242,7 @@ catalogRoutes.delete('/product-groups/:id', adminOnlyEndpoint, requirePermission
 });
 
 /** Chuyển nhiều sản phẩm vào một nhóm cùng lúc (group_id rỗng = bỏ khỏi nhóm). */
-catalogRoutes.post('/products/bulk-group', adminOnlyEndpoint, requirePermission('product.manage'), async (c) => {
+catalogRoutes.post('/products/bulk-group', requirePermission('product.manage'), async (c) => {
   const auth = c.get('auth');
   const b = (await c.req.json().catch(() => ({}))) as { ids?: unknown; group_id?: unknown };
   const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => String(x)))].filter(Boolean);
@@ -316,7 +316,8 @@ catalogRoutes.post('/products', requirePermission('product.manage'), async (c) =
   return ok(c, { id });
 });
 
-catalogRoutes.patch('/products/:id', adminOnlyEndpoint, requirePermission('product.manage'), async (c) => {
+/* chị Hoa 03/12: sửa tên, gán nhóm, ngừng bán ngay trên bảng giá ngang ở web vận hành; vẫn chỉ người có quyền product.manage (CEO, quản lý). */
+catalogRoutes.patch('/products/:id', requirePermission('product.manage'), async (c) => {
   const auth = c.get('auth');
   const id = c.req.param('id');
   const parsed = productUpdateSchema.safeParse(await c.req.json().catch(() => ({})));

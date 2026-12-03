@@ -54,3 +54,18 @@ describe('Mã khách KPP tự sinh (chị Hoa duyệt 03/12)', () => {
     expect(await maxCode()).toBe(n + 1);
   });
 });
+
+describe('Danh sách khách Kênh phân phối bỏ khách gia công (chị Hoa 03/12)', () => {
+  it('channel=kpp bỏ khách giá riêng không có cấp giá; không có channel thì vẫn đủ (Kênh OEM dùng)', async () => {
+    await ctx.db
+      .prepare(
+        `INSERT INTO customers (id, name, price_mode, tier_id, owner_id, created_at, updated_at)
+         VALUES ('cus-gc', 'Khách gia công', 'CUSTOM', NULL, 'user-thao', '2026-12-01', '2026-12-01')`,
+      )
+      .run();
+    const ids = async (qs: string) =>
+      (await ctx.request('/api/customers?page_size=200' + qs, { as: USERS.ceo })).body.data.map((c: { id: string }) => c.id);
+    expect(await ids('&channel=kpp')).not.toContain('cus-gc');
+    expect(await ids('')).toContain('cus-gc');
+  });
+});
