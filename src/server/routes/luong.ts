@@ -293,6 +293,25 @@ luongRoutes.post('/bac/xu-ly', async (c) => {
   return ok(c, await xem(c.env.DB, auth, d));
 });
 
+/* Nhập sai thì sửa ngay trên dòng đang chờ (người lập hoặc CEO). Phiếu đổi mã để màn hình cũ không duyệt nhầm số đã đổi. */
+luongRoutes.post('/bac/sua', async (c) => {
+  const auth = c.get('auth');
+  await canHrOr403(c.env.DB, auth);
+  const b = await than(c.req, ganS.extend({ id: chu(60) }));
+  if (b.deal > 0 && !b.ly) throw badRequest('LY', `${b.ma}: lương deal riêng phải ghi lý do`);
+  const { id, ...moi } = b;
+  const d = await sua(c.env.DB, auth.user.id, (x) => {
+    const p = x.ganPx.find((y) => y.id === id);
+    const r = p?.dong.find((y) => y.ma === moi.ma && y.st === 'cho');
+    if (!p || !r) throw notFound('Dòng này không còn chờ duyệt');
+    if (p.by !== auth.user.id && !laCeo(auth)) throw forbidden('Chỉ người lập phiếu hoặc CEO sửa được');
+    Object.assign(r, moi);
+    p.id = newId();
+  });
+  await ghiNhan(c.env.DB, auth, 'LUONG_BAC_SUA', moi.ma, c.get('requestId'));
+  return ok(c, await xem(c.env.DB, auth, d));
+});
+
 /* ---------- Phiếu thưởng: lễ Tết và thưởng nóng ---------- */
 luongRoutes.post('/thuong', async (c) => {
   const auth = c.get('auth');
