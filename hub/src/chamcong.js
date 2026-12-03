@@ -598,7 +598,8 @@ PAGES.cc_xn=pCcXn;PAGES.cc_may=pCcMay;PAGES.cc_toi=pCcToi;PAGES.cc_ngay=pCcNgay;
     const hs=rest.filter(([g])=>g==="Hồ sơ"),other=rest.filter(([g])=>g!=="Hồ sơ"); // CEO 04/11: Hồ sơ lên đầu mục Nhân sự
     return [...hs,["Nhóm của tôi",[MI("cc_ngay","Hôm nay",lead),MI("np_duyet","Duyệt nghỉ phép & tăng ca",lead,cho("lead")),MI("cc_xepca","Xếp ca",lead),MI("cc_thang","Bảng chấm công tháng",lead,()=>CC.xnCho||"")]],
       ["Chấm công",[MI("cc_ngay","Hôm nay",ccHr),MI("cc_thang","Bảng chấm công tháng",ccHr,()=>CC.xnCho||""),MI("cc_xepca","Xếp ca",ccHr),MI("cc_caidat","Cài đặt chấm công",ccHr)]],
-      ["Nghỉ phép & tạm ứng",[MI("np_toi","Gửi đơn nghỉ, tăng ca"),MI("np_ql","Duyệt nghỉ phép & tăng ca",ccHr,cho("hcns")),MI("tu_ql","Tạm ứng lương",ketoan,cho("tu"))]],
+      /* CEO 03/12: chỉ 2 mục; gửi đơn là nút "+ Tạo đơn" bên trong trang, không phải mục menu riêng. */
+      ["Nghỉ phép & tạm ứng",[MI("np_ql","Nghỉ phép",ccHr,cho("hcns")),MI("np_toi","Nghỉ phép",u=>!ccHr(u)),MI("tu_ql","Tạm ứng",ketoan,cho("tu")),MI("tu_toi","Tạm ứng",u=>!ketoan(u))]],
       ...other]}}
   const me=MODULES.find(x=>x.k==="me");if(me){const g0=me.groups;me.groups=()=>{const G=g0();if(G[0]&&!G[0][1].some(i=>i[0]==="cc_toi"))G[0][1].unshift(MI("cc_toi","Chấm công"));return G}}
 }
