@@ -495,16 +495,31 @@ const ccmHm=v=>{if(v==null||v==="")return "";if(v instanceof Date)return String(
 const ccmDay=v=>{if(v instanceof Date){const d=new Date(v.getTime()-v.getTimezoneOffset()*60000);return d.toISOString().slice(0,10)}
   if(typeof v==="number"){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}
   const x=String(v||"").trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);return x?`${x[3]}-${x[2].padStart(2,"0")}-${x[1].padStart(2,"0")}`:(/^\d{4}-\d{2}-\d{2}/.test(String(v))?String(v).slice(0,10):"")};
+/* Kiểu báo cáo "BẢNG CHI TIẾT CHẤM CÔNG": mỗi người một khối (dòng "Mã nhân viên: … Tên nhân viên: …"), dưới là bảng Ngày | Thứ | Vào/Ra 1–3 | Trễ… */
+function ccmBlocks(A){
+  const rows=[];let ma="",ten="",cG=null;
+  A.forEach((r,i)=>{const a=String(r[0]??"").normalize("NFC"),h=a.match(/Mã nhân viên\s*:\s*(\S+)\s+Tên nhân viên\s*:\s*(.*?)\s*(?:Bộ phận\s*:|$)/i);
+    if(h){ma=h[1];ten=h[2];cG=null;return}
+    if(!ma)return;
+    if(ccmFold(a)==="ngay"){const sub=(A[i+1]||[]).map(c=>ccmFold(c));cG=sub.map((c,j)=>c==="vao"||c==="ra"?j:-1).filter(j=>j>=0);return}
+    const ngay=cG&&cG.length?ccmDay(r[0]):"";if(!ngay)return;
+    rows.push({ma,ten,ngay,gio:cG.map(j=>ccmHm(r[j])).filter(Boolean),kh:""})});
+  return rows;
+}
+function ccmDone(rows){
+  if(!rows.length)throw new Error("Không đọc được dòng chấm công nào.");
+  const ds=rows.map(r=>r.ngay).sort();return {rows,tu:ds[0],den:ds[ds.length-1],ma:[...new Map(rows.map(r=>[r.ma,r.ten])).entries()]};
+}
 function ccmParse(buf){
   const wb=XLSX.read(buf,{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]],A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
-  const hi=A.findIndex(r=>r.some(c=>/^m[aã]\s*n\.?\s*vi[eê]n/i.test(ccmFold(c))));if(hi<0)throw new Error("Không thấy dòng tiêu đề \"Mã N.Viên\". File cần là bảng Chi tiết chấm công xuất từ máy.");
+  const hi=A.findIndex(r=>r.some(c=>/^m[aã]\s*n\.?\s*vi[eê]n/i.test(ccmFold(c))));if(hi<0){const b=ccmBlocks(A);if(b.length)return ccmDone(b)}
+  if(hi<0)throw new Error("Không thấy dòng tiêu đề \"Mã N.Viên\". File cần là bảng Chi tiết chấm công xuất từ máy.");
   const H=A[hi].map(c=>ccmFold(c)),col=n=>H.findIndex(h=>h===ccmFold(n));
   const cMa=col("Mã N.Viên"),cTen=col("Tên nhân viên"),cNgay=col("Ngày"),cKh=col("Kí hiệu"),cG=["Vào 1","Ra 1","Vào 2","Ra 2","Vào 3","Ra 3"].map(col).filter(i=>i>=0);
   if(cMa<0||cNgay<0||!cG.length)throw new Error("File thiếu cột Mã N.Viên, Ngày hoặc Vào / Ra.");
   const rows=[];A.slice(hi+1).forEach(r=>{const ma=String(r[cMa]??"").trim(),ngay=ccmDay(r[cNgay]);if(!ma||!ngay)return;
     const gio=cG.map(i=>ccmHm(r[i])).filter(Boolean);rows.push({ma,ten:String(r[cTen]??"").trim(),ngay,gio,kh:cKh>=0?String(r[cKh]??""):""})});
-  if(!rows.length)throw new Error("Không đọc được dòng chấm công nào.");
-  const ds=rows.map(r=>r.ngay).sort();return {rows,tu:ds[0],den:ds[ds.length-1],ma:[...new Map(rows.map(r=>[r.ma,r.ten])).entries()]};
+  return ccmDone(rows);
 }
 async function ccmLoad(){CCM.info={loading:true};try{CCM.info=await svApi("/api/hub/chamcong/may/map?may="+CCM.may)}catch(e){CCM.info={err:e.message}}ccRedraw()}
 function ccmSuggest(ten,people){const f=ccmFold(ten).replace(/\d+/g,"").trim();if(!f)return "";
@@ -524,7 +539,7 @@ function pCcMay(m){
   <section class="card"><div class="card-h"><h2>1. Chọn máy và file</h2></div>
     <div class="filters"><label class="inl">Máy chấm công <select id="ccm-may">${Object.entries(CCM_MAY).map(([k,t])=>`<option value="${k}"${k===CCM.may?" selected":""}>${t}</option>`).join("")}</select></label>
     <input type="file" id="ccm-f" accept=".xlsx,.xls,.csv"><span class="hint">${I.nap&&I.nap.n?`Đã nạp ${I.nap.n} dòng, từ ${vndate(I.nap.tu)} đến ${vndate(I.nap.den)}`:"Chưa nạp file nào cho máy này"}</span></div>
-    <p class="hint">File là bảng "Chi tiết chấm công" xuất từ máy (mỗi người mỗi ngày một dòng, có Vào 1, Ra 1…). Mỗi máy đánh mã riêng nên chọn đúng máy trước khi nạp. Nạp lại cùng kỳ thì web thay bằng file mới.</p>
+    <p class="hint">File là bảng "Chi tiết chấm công" xuất từ máy (dạng danh sách có Vào 1, Ra 1… hoặc dạng mỗi người một bảng). Mỗi máy đánh mã riêng nên chọn đúng máy trước khi nạp. Nạp lại cùng kỳ thì web thay bằng file mới.</p>
     ${F?`<p>${pill("Đã đọc","grn")} <b>${F.rows.length}</b> dòng · <b>${F.ma.length}</b> mã · từ ${vndate(F.tu)} đến ${vndate(F.den)}</p>`:""}</section>
   ${F?`<section class="card"><div class="card-h"><h2>2. Ghép mã trên máy với nhân viên trên web</h2><span class="hint">làm một lần cho mỗi máy, lần sau web tự nhớ</span></div>
     ${tbl(["Mã trên máy","Tên trên máy","Nhân viên trên web",""],[mapRows])}
