@@ -115,13 +115,13 @@ export function ReportsPage() {
 
             {/* B. KPI HIỆU SUẤT TỪNG SALE */}
             <div className="grid-2">
-              <Card title="Doanh thu theo nhân viên">
+              <Card title="Top 5 nhân viên theo doanh thu">
                 {data.by_sale.length === 0 ? (
                   <div className="empty">Kỳ này chưa có số liệu.</div>
                 ) : (
                   <BarChart
                     format={formatCompactVnd}
-                    data={data.by_sale.map((row) => ({
+                    data={data.by_sale.slice(0, 5).map((row) => ({
                       label: row.display_name,
                       sublabel: `${row.orders} đơn · AOV ${formatCompactVnd(row.aov)}`,
                       value: row.revenue,

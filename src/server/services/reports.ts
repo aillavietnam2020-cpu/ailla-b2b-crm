@@ -177,6 +177,8 @@ export async function salesDashboard(
        WHERE u.deleted_at IS NULL AND u.role = 'EMPLOYEE' AND u.kind = 'HUMAN'
          -- Kế toán (có quyền xác nhận tiền) không phải sale: không đưa vào bảng doanh thu theo nhân viên.
          AND NOT EXISTS (SELECT 1 FROM user_permissions up WHERE up.user_id = u.id AND up.permission = 'order.accounting.confirm')
+         -- Chỉ sale Kênh phân phối: bỏ tài khoản chỉ dùng trang vận hành (hub.only) và nhân viên kho.
+         AND NOT EXISTS (SELECT 1 FROM user_permissions up WHERE up.user_id = u.id AND up.permission IN ('hub.only', 'order.kho.process'))
          ${options.ownerId ? 'AND u.id = ?' : ''}
        GROUP BY u.id, u.display_name
        ORDER BY revenue DESC`,
