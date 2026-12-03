@@ -15,11 +15,12 @@ beforeEach(async () => {
   await ctx.db.prepare("UPDATE customers SET phone_normalized = '0912345678' WHERE id = 'cus-thao-1'").run();
   const r = await ctx.request('/api/zalo/nicks', { as: USERS.ceo, body: { name: 'Zalo Sale 1', owner_id: 'user-thao' } });
   nick = r.body.data.id;
+  // Bài thử không phụ thuộc giờ chạy: mở AI cả ngày, không hết hạn, không chờ. Phải cài TRƯỚC tin đầu tiên,
+  // vì tin khách tới mới xếp lệnh nhờ agent theo khung giờ (chạy sau 21h từng làm hỏng 3 bài, chặn deploy của chat khác).
+  await ctx.request('/api/zalo/ai-cfg', { method: 'PUT', as: USERS.manager, body: { hour_start: 0, hour_end: 24, ttl_min: 10080, min_gap_sec: 0, skip_staff_min: 0 } });
   await relay('/state', { nick_id: nick, status: 'ON' });
   await relay('/events', { nick_id: nick, events: [msg()] });
   conv = (await ctx.request('/api/zalo/convs', { as: USERS.thao })).body.data[0].id;
-  // Bài thử dùng giờ cố định: mở cả ngày, không hết hạn, không chờ, để kết quả không phụ thuộc giờ chạy.
-  await ctx.request('/api/zalo/ai-cfg', { method: 'PUT', as: USERS.manager, body: { hour_start: 0, hour_end: 24, ttl_min: 10080, min_gap_sec: 0, skip_staff_min: 0 } });
 });
 afterEach(() => vi.unstubAllGlobals());
 

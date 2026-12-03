@@ -83,8 +83,7 @@ function spcExcel(C){
    dòng đầu mỗi combo có mã sàn, trạng thái và nút Xác nhận / Lưu. Sửa xong chưa lưu thì giữ nháp ở SPCB.dr[key]. */
 const SPC_KOPT=[["sp","Sản phẩm"],["gift","Quà tặng"],["pack","Bao bì"],["skip","Bỏ qua"]];
 const spcDraft=c=>(SPCB.dr||{})[c.key];
-function spcComboView(C){
-  SPCB.dr=SPCB.dr||{};
+function spcComboList(C){
   const shops=[...new Set(C.combos.filter(c=>c.ch===SPCB.ch).flatMap(c=>c.shops))].sort();
   let L=C.combos.filter(c=>c.ch===SPCB.ch);
   if(SPCB.shop)L=L.filter(c=>c.shops.includes(SPCB.shop));
@@ -95,6 +94,17 @@ function spcComboView(C){
   if(q)L=L.filter(c=>q.split(/\s+/).every(w=>fold(c.sku+" "+c.variant+" "+c.parts.map(p=>p.code+" "+p.label).join(" ")).includes(w)));
   L.sort((a,b)=>(spcDraft(b)?1:0)-(spcDraft(a)?1:0)||b.orders-a.orders||a.sku.localeCompare(b.sku));
   const fo=[["all","Đang dùng"],["flag","Cần kế toán xác nhận"]].concat(C.g?[["gv","Chưa tính được giá vốn"]]:[],[["off","Đã ngừng dùng"]]);
+  return {L,shops,fo};
+}
+/* Thanh lọc combo (kênh, shop, trạng thái, tìm). */
+const spcComboBar=(C,L,shops,fo)=>`<div class="filters">
+    <div class="seg">${SPC_CH.map(([k,n])=>`<button class="${SPCB.ch===k?"on":""}" data-spch="${k}">${n} (${C.combos.filter(c=>c.ch===k&&c.active).length})</button>`).join("")}</div>
+    ${shops.length>1?`<select id="spc-shop"><option value="">Mọi ${SPCB.ch==="FACEBOOK"?"nguồn":"shop"} (${shops.length})</option>${opt(shops,SPCB.shop)}</select>`:""}
+    <select id="spc-f">${opt(fo,SPCB.f)}</select><input id="spc-q" placeholder="Tìm mã sàn, phân loại, mã sản phẩm…" value="${esc(SPCB.q)}" style="max-width:240px"><span class="hint">${nf(L.length)} combo</span></div>`;
+function spcComboView(C){
+  SPCB.dr=SPCB.dr||{};
+  if(APP_MODE==="admin")return spcComboLite(C);
+  const {L,shops,fo}=spcComboList(C);
   const can=SPCB.can,nm=code=>{const it=SPCB.items.get(spcLow(code));return it?it.name:""};
   const rows=[];
   L.slice(0,150).forEach(c=>{
@@ -111,14 +121,47 @@ function spcComboView(C){
        <td style="white-space:nowrap">${ed?(first?(dirty?`<button class="btn sm pri" data-spsv="${esc(c.key)}">Lưu</button> <button class="btn sm" data-spun2="${esc(c.key)}">Bỏ sửa</button>`:c.flag?`<button class="btn sm pri" data-spok="${esc(c.key)}" title="Combo quy đổi đúng: bỏ dấu cần xác nhận">✓ Xác nhận</button>`:"")+` <button class="btn sm" data-sped="${esc(c.key)}" title="Lịch sử sửa, đổi combo từ ngày, ngừng dùng">⋯</button>`:"")+(P.length>1?` <button class="btn sm" data-sprm2="${esc(c.key)}" data-j="${j}" title="Bỏ món này">✕</button>`:""):first?`<button class="btn sm" data-sped="${esc(c.key)}">${can?"Dùng lại / lịch sử":"Xem"}</button>`:""}</td></tr>`)});
     rows.push(`<tr><td></td><td colspan="${C.g?7:6}" style="padding-top:2px">${ed?`<a href="#" data-spadd3="${esc(c.key)}">+ thêm món</a>`:""}${C.g?` <span class="hint" style="float:right">Giá vốn 1 combo: <b>${x.u==null?"chưa tính được":nf(x.u)+"đ"}</b></span>`:""}</td></tr>`);
   });
-  return `<section class="card flush"><div class="card-h pad"><div class="filters">
-    <div class="seg">${SPC_CH.map(([k,n])=>`<button class="${SPCB.ch===k?"on":""}" data-spch="${k}">${n} (${C.combos.filter(c=>c.ch===k&&c.active).length})</button>`).join("")}</div>
-    ${shops.length>1?`<select id="spc-shop"><option value="">Mọi ${SPCB.ch==="FACEBOOK"?"nguồn":"shop"} (${shops.length})</option>${opt(shops,SPCB.shop)}</select>`:""}
-    <select id="spc-f">${opt(fo,SPCB.f)}</select><input id="spc-q" placeholder="Tìm mã sàn, phân loại, mã sản phẩm…" value="${esc(SPCB.q)}" style="max-width:240px"><span class="hint">${nf(L.length)} combo</span></div>
+  return `<section class="card flush"><div class="card-h pad">${spcComboBar(C,L,shops,fo)}
     ${can?`<button class="btn pri" data-spnew="1">+ Thêm combo</button>`:""}</div>
    <p class="hint pad" style="padding-top:0">Mỗi combo bán trên sàn gồm những món nào. Sửa mã, loại, số lượng ngay trong ô rồi bấm <b>Lưu</b>; combo có dấu ❓ đúng rồi thì bấm <b>✓ Xác nhận</b>. Lưu xong web tự tính lại phiếu xuất kho các ngày có đơn của mã đó. Nút ⋯: lịch sử sửa, shop đổi combo từ ngày, ngừng dùng.</p>
    ${rows.length?tbl(["Mã trên sàn","Mã kho","Tên sản phẩm","Loại","SL / 1 combo"].concat(C.g?["Giá vốn"]:[],["Trạng thái",""]),rows):`<p class="hint pad">Không có combo nào.</p>`}
    ${L.length>150?`<p class="hint pad">Đang hiện 150 / ${nf(L.length)} combo. Gõ vào ô tìm để thu hẹp.</p>`:""}</section>`;
+}
+/* QUẢN TRỊ (chị Hoa 03/12): trang này chủ yếu xem giá vốn, sửa combo / sản phẩm ở web vận hành.
+   Mỗi combo, mỗi sản phẩm một dòng (kiểu Pancake), bấm vào dòng mới hiện chi tiết. */
+const SPL_CSS=`<style>.spl td{white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis;padding-top:7px;padding-bottom:7px}.spl tr[data-spl],.spl tr[data-splp]{cursor:pointer}.spl tr[data-spl]:hover td,.spl tr[data-splp]:hover td{background:#f5f7ff}</style>`;
+const splParts=P=>P.filter(p=>p.kind!=="skip").map(p=>(p.qty!=1?p.qty+" × ":"")+p.code+(p.kind==="gift"?" (quà)":"")).join(" + ");
+function spcComboLite(C){
+  const {L,shops,fo}=spcComboList(C);
+  const rows=L.slice(0,300).map(c=>{const st=spcStatus(c,C.items,C.g),x=C.g?spcCost(c.parts,C.g):null,gom=splParts(c.parts);
+    return `<tr data-spl="${esc(c.key)}"${c.active?"":' class="muted"'}><td class="mono">${esc(c.sku)}</td><td title="${esc(c.variant||"")}">${esc(c.variant||"")}</td><td title="${esc(gom)}">${esc(gom)}</td><td class="n">${c.orders?nf(c.orders):""}</td>${C.g?`<td class="n">${x.u==null?`<span class="t-amb">chưa tính được</span>`:nf(x.u)}</td>`:""}<td>${pill(st[1],st[0])}</td></tr>`});
+  return SPL_CSS+`<section class="card flush"><div class="card-h pad">${spcComboBar(C,L,shops,fo)}</div>
+   ${rows.length?`<div class="spl">${tbl(["Mã trên sàn","Phân loại","Gồm","Số đơn"].concat(C.g?["Giá vốn 1 combo"]:[],["Trạng thái"]),rows)}</div>`:`<p class="hint pad">Không có combo nào.</p>`}
+   ${L.length>300?`<p class="hint pad">Đang hiện 300 / ${nf(L.length)} combo. Gõ vào ô tìm để thu hẹp.</p>`:""}</section>`;
+}
+function splComboOpen(c,C){
+  const nm=code=>{const it=SPCB.items.get(spcLow(code));return it?it.name:""},x=C.g?spcCost(c.parts,C.g):null,st=spcStatus(c,C.items,C.g);
+  const rows=c.parts.map(p=>{const gv=C.g&&C.g[spcLow(p.code)];return `<tr><td class="mono">${p.kind==="skip"?"":esc(p.code)}</td><td>${p.kind==="skip"?`<span class="hint">không trừ kho</span>`:esc(nm(p.code)||p.label)}</td><td>${esc((SPC_KOPT.find(k=>k[0]===p.kind)||["",""])[1])}</td><td class="n">${p.qty}</td>${C.g?`<td class="n">${p.kind==="skip"?"":gv?nf(gv.u*p.qty):`<span class="t-amb">chưa có</span>`}</td>`:""}</tr>`});
+  openDrawerHTML(`<h2 class="mono" style="margin:0 0 4px">${esc(c.sku)}</h2><p class="hint">${esc(SPC_CHN(c.ch))}${c.variant?" · "+esc(c.variant):""}${c.orders?" · "+nf(c.orders)+" đơn":""} · ${pill(st[1],st[0])}</p>
+    <p class="hint">${c.ch==="FACEBOOK"?"Nguồn":"Shop"}: ${esc(c.shops.join(", ")||"—")}${c.cur&&c.cur.from?" · áp dụng từ "+spcDd(c.cur.from)+"/"+c.cur.from.slice(0,4):""}</p>
+    ${tbl(["Mã kho","Tên sản phẩm","Loại","SL / 1 combo"].concat(C.g?["Giá vốn"]:[]),rows)}
+    ${C.g?`<p style="text-align:right;margin:10px 0">Giá vốn 1 combo: <b>${x.u==null?"chưa tính được":nf(x.u)+"đ"}</b></p>${x.miss.length?`<p class="hint t-amb">Thiếu giá vốn: ${esc(x.miss.join(", "))}</p>`:""}`:""}
+    <p class="hint">Sửa combo ở web vận hành › Cấu hình › Sản phẩm và combo.</p>`);
+}
+function spcProdLite(C,L){
+  const rows=L.slice(0,400).map(p=>`<tr data-splp="${esc(p.code)}"${p.active?"":' class="muted"'}><td class="mono">${esc(p.code)}</td><td title="${esc(p.name)}">${esc(p.name)}</td><td>${esc(p.unit||"")}</td><td>${p.cls==="TP"?"Thành phẩm":"Hàng hóa / quà"}</td>${C.g?`<td class="n" title="${esc(p.gv?p.gv.src:"")}">${p.gv?nf(p.gv.u):`<span class="t-amb">chưa có</span>`}</td>`:""}<td class="n">${p.used||""}</td></tr>`);
+  return `<div class="spl">${tbl(["Mã kho / MISA","Tên","ĐVT","Loại"].concat(C.g?["Giá vốn"]:[],["Trong combo"]),rows)}</div>`;
+}
+function splProdOpen(code,C){
+  const p=SPCB.prods.find(x=>x.code===code);if(!p)return;
+  const gv=C.g&&C.g[spcLow(p.code)],crm=SPCB.khomap.filter(k=>spcLow(k.misa_code)===spcLow(p.code)).map(k=>k.crm_sku);
+  const used=C.combos.filter(c=>c.active&&c.parts.some(x=>spcLow(x.code)===spcLow(p.code)));
+  openDrawerHTML(`<h2 style="margin:0 0 4px">${esc(p.name)}</h2><p class="hint"><span class="mono">${esc(p.code)}</span> · ${esc(p.unit||"")} · ${p.cls==="TP"?"Thành phẩm":"Hàng hóa / quà"}${p.active?"":" · ngừng dùng"}</p>
+    ${C.g?`<p>Giá vốn: <b>${gv?nf(gv.u)+"đ":"chưa có"}</b>${gv?` <span class="hint">(${esc(gv.src)})</span>`:""}</p>`:""}
+    <p class="hint">Mã bán Kênh phân phối: ${crm.length?esc(crm.join(", ")):"—"}</p>
+    <h3 style="margin:14px 0 6px">Nằm trong ${used.length} combo đang dùng</h3>
+    ${used.length?tbl(["Kênh","Mã trên sàn","Phân loại"].concat(C.g?["Giá vốn 1 combo"]:[]),used.slice(0,80).map(c=>{const x=C.g?spcCost(c.parts,C.g):null;return `<tr><td>${esc(SPC_CHN(c.ch))}</td><td class="mono">${esc(c.sku)}</td><td>${esc(c.variant||"")}</td>${C.g?`<td class="n">${x.u==null?"chưa tính được":nf(x.u)}</td>`:""}</tr>`})):""}
+    <p class="hint">Sửa sản phẩm ở web vận hành › Cấu hình › Sản phẩm và combo.</p>`);
 }
 /* Lưu một combo từ bảng (Lưu nháp hoặc Xác nhận nguyên trạng). */
 async function spcSaveInline(c,parts,msg){
@@ -136,6 +179,8 @@ function spcProdView(C){
   if(q)L=L.filter(p=>q.split(/\s+/).every(w=>fold(p.code+" "+p.name+" "+p.crm.join(" ")).includes(w)));
   L.sort((a,b)=>b.used-a.used||a.code.localeCompare(b.code));
   const fo=[["on","Đang dùng"],["combo","Đang nằm trong combo"]].concat(C.g?[["nogv","Chưa có giá vốn"]]:[],[["nokpp","Hàng hóa / quà chưa có mã bán"],["kpwait","Mã bán chờ duyệt"],["off","Ngừng dùng"]]);
+  const bar=`<div class="filters"><select id="spc-pf">${opt(fo,SPCB.pf)}</select><input id="spc-pq" placeholder="Tìm mã, tên…" value="${esc(SPCB.pq)}" style="max-width:240px"><span class="hint">${nf(L.length)} mã</span></div>`;
+  if(APP_MODE==="admin")return SPL_CSS+`<section class="card flush"><div class="card-h pad">${bar}</div>${spcProdLite(C,L)}${L.length>400?`<p class="hint pad">Đang hiện 400 / ${nf(L.length)}. Gõ vào ô tìm để thu hẹp.</p>`:""}</section>`;
   return `<section class="card flush"><div class="card-h pad"><div class="filters"><select id="spc-pf">${opt(fo,SPCB.pf)}</select><input id="spc-pq" placeholder="Tìm mã, tên…" value="${esc(SPCB.pq)}" style="max-width:240px"><span class="hint">${nf(L.length)} mã</span></div>
     ${SPCB.can?`<button class="btn pri" data-spadd="1">+ Thêm sản phẩm</button>`:""}</div>
    ${spcKpBanner()}<p class="hint pad" style="padding-top:0">Sản phẩm gốc = mã kho/MISA (thành phẩm, hàng hóa, quà). Một mã dùng chung cho kho, Kênh phân phối và combo các sàn.${C.g?" Giá vốn lấy ở Giá vốn SKU, chưa có thì lấy giá nhập kho bình quân.":""}</p>
@@ -159,6 +204,8 @@ function spcBind(m,C){
   m.querySelectorAll("[data-spcftto]").forEach(b=>b.onclick=()=>{if(typeof spcfTtOpen==="function")spcfTtOpen(b.dataset.spcftto)});
   m.querySelectorAll("[data-spbf]").forEach(b=>b.onclick=()=>{SPCB.bpf=b.dataset.spbf;renderMain()});keep("#spb-q",v=>SPCB.bq=v);
   m.querySelectorAll("[data-spch]").forEach(b=>b.onclick=()=>{SPCB.ch=b.dataset.spch;SPCB.shop="";renderMain()});
+  m.querySelectorAll("[data-spl]").forEach(r=>r.onclick=()=>{const c=C.combos.find(x=>x.key===r.dataset.spl);if(c)splComboOpen(c,C)});
+  m.querySelectorAll("[data-splp]").forEach(r=>r.onclick=()=>splProdOpen(r.dataset.splp,C));
   m.querySelectorAll("[data-sped]").forEach(b=>b.onclick=()=>{const c=C.combos.find(x=>x.key===b.dataset.sped);if(c)spcbEdit(c)});
   m.querySelectorAll("[data-spun]").forEach(b=>b.onclick=()=>spcbEdit(null,SPCB.un[+b.dataset.spun]));
   {const hd=m.querySelector("#spun-hd");if(hd)hd.onclick=spcUnHuongDan}
