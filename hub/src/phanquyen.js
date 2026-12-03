@@ -44,7 +44,11 @@ const PQ_CSS=`<style>
 .pq-kn span{flex:1}.pq-kn button.x2{border:0;background:none;font-size:18px;cursor:pointer;min-width:34px;min-height:34px;color:var(--mut,#667)}
 .pq-pick{border:1px dashed var(--pri,#5b4bdb);border-radius:10px;padding:10px;margin:0 0 12px}
 .pq-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:0 0 8px}.pq-row label{display:flex;flex-direction:column;font-size:12px;gap:3px}
-.pq-menu{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 0}.pq-menu label{display:flex;gap:6px;align-items:center;font-size:14px}
+.pq-menu{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 0}
+#drawerIn .pq-menu label,#drawerIn .pq-kn label,#drawerIn .pq-ck{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;width:auto!important;white-space:nowrap;font-size:14px;margin-bottom:0}
+#drawerIn .pq-ck{white-space:normal;margin:0 0 6px}
+#drawerIn .pq-menu input,#drawerIn .pq-kn input,#drawerIn .pq-ck input{width:18px!important;height:18px;min-height:0;flex:none;margin:0;padding:0}
+#drawerIn .pq-add{width:auto!important;display:inline-flex}
 </style>`;
 let PQ={u:null,d:null,tab:"x",pk:"",agents:null,acc:null,pi:-1,pd:null,ptab:"x"};
 function pqAgents(){if(PQ.agents)return Promise.resolve();return Promise.all([svApi("/api/agent-chat/agents").catch(()=>({agents:[]})),svApi("/api/agent-chat/access").catch(()=>[])]).then(([a,c])=>{PQ.agents=(a&&a.agents)||[];PQ.acc=c||[]})}
@@ -75,7 +79,7 @@ function pqDraw(){
       ${show.map(g=>`<label class="pq-ck"><input type="checkbox" data-pqa="${esc(g.id)}" ${d.ag.includes(g.id)?"checked":""}><span>${esc(g.name)}${pa.includes(g.id)?"":" <small>· ngoài phòng</small>"}</span></label>`).join("")||`<p class="hint">Phòng chưa có agent nào.</p>`}`}}
   else{
     const pick=PQ.pk?`<div class="pq-pick"><div class="pq-row"><label>Lấy quyền của phòng<select id="pq-pkp">${others.map(x=>`<option value="${x.k}" ${x.k===PQ.pk?"selected":""}>${esc(x.n)}</option>`).join("")}</select></label><button class="btn sm" id="pq-pkx">Xong</button></div>${pqDeptQ(D_.departments.find(x=>x.k===PQ.pk)).map(q=>q.k).filter(k=>pqItem(k)&&pqItem(k)[2]===tab).map(k=>ckl(k,"data-pqk")).join("")}</div>`:"";
-    body=`${PQ.pk?pick:others.length?`<button class="btn sm pri" id="pq-pk" style="margin-bottom:10px">+ Thêm quyền</button>`:""}
+    body=`${PQ.pk?pick:others.length?`<button class="btn sm pri pq-add" id="pq-pk" style="margin-bottom:10px">+ Thêm quyền</button>`:""}
     <div class="pq-sec"><h3>Quyền của phòng ${esc(p?p.n:"(chưa chọn phòng)")}</h3>${pqBDH(p)?`<p class="hint">Ban điều hành: tick các quyền cần cho người này.</p>${PQ_CAT.filter(x=>x[2]===tab).map(x=>ckl(x[0],"data-pqq")).join("")}`:mine.filter(k=>pqItem(k)&&pqItem(k)[2]===tab).map(k=>ckl(k,"data-pqq")).join("")||`<p class="hint">Phòng chưa có quyền loại này. Thêm ở nút Phòng ban › Set quyền.</p>`}</div>
     ${pqBDH(p)?"":`<div class="pq-sec"><h3>Kiêm nhiệm</h3>${kn.length?kn.map(k=>{const i=pqItem(k),o=D_.departments.find(x=>pqDeptQ(x).some(q=>q.k===k));return `<div class="pq-kn"><span>${esc(i[1])}${o?` <small>· ${esc(o.n)}</small>`:""}</span><button class="x2" data-pqrm="${k}" aria-label="Bỏ quyền">×</button></div>`}).join(""):`<p class="hint" style="margin:0">Chưa kiêm quyền nào.</p>`}</div>`}`}
   openDrawerHTML(PQ_CSS+`<h2>Phân quyền: ${esc(u.name)}</h2><p class="hint">${esc(u.title||"")}${p?" · "+esc(p.n):""}${!admin&&!pqBDH(p)?` · <button class="btn sm" id="pq-def">Về mặc định theo chức vụ</button>`:""}</p>
@@ -132,9 +136,9 @@ function pqPbDraw(){
   else if(t==="a")body=`<p class="hint">Người trong phòng được tick sẵn quyền nhắn các agent này khi bấm "Về mặc định theo chức vụ".</p>${PQ.agents===null?`<p class="hint">Đang tải…</p>`:(PQ.agents||[]).map(g=>`<label class="pq-ck"><input type="checkbox" data-pqpa="${esc(g.id)}" ${pd.agents.includes(g.id)?"checked":""}><span>${esc(g.name)}</span></label>`).join("")||`<p class="hint">Chưa có agent nào.</p>`}`;
   else body=`<p class="hint">Người trong phòng chỉ thấy các quyền này. Tích "chỉ trưởng phòng" thì nhân viên không được tick sẵn.</p>
     ${L.map(([q,j])=>`<div class="pq-kn"><span>${esc(pqItem(q.k)[1])}</span><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-pqtp="${j}" ${q.tp?"checked":""}> chỉ trưởng phòng</label><button class="x2" data-pqdq="${j}" aria-label="Bỏ quyền">×</button></div>`).join("")||`<p class="hint">Chưa có quyền nào.</p>`}
-    ${free.length?`<div class="pq-row" style="margin-top:10px"><select id="pq-addq"><option value="">Chọn quyền…</option>${free.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join("")}</select><button class="btn sm pri" id="pq-addqb">+ Thêm quyền</button></div>`:""}`;
+    ${free.length?`<div class="pq-row" style="margin-top:10px"><select id="pq-addq"><option value="">Chọn quyền…</option>${free.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join("")}</select><button class="btn sm pri pq-add" id="pq-addqb">+ Thêm quyền</button></div>`:""}`;
   openDrawerHTML(PQ_CSS+`<p><button class="btn sm" id="pq-back">‹ Danh sách phòng ban</button></p><h2>Set quyền phòng: ${esc(pd.n)}</h2>
-   <div class="pq-row"><label>Tên phòng<input id="pq-pn" value="${esc(pd.n)}"></label><label>Trưởng phòng<select id="pq-ptp">${opt([["","—"]].concat(users.map(u=>[u.id,u.name+(u.title?" · "+u.title:"")])),pd.truong)}</select></label></div>
+   <div class="pq-row"><label>Tên phòng<input id="pq-pn" value="${esc(pd.n)}"></label><label>Trưởng phòng<select id="pq-ptp">${opt([["","—"]].concat(pd.truong&&!users.some(u=>u.id===pd.truong)?[[pd.truong,(userName(pd.truong)||pd.truong)+" (cũ)"]]:[]).concat(users.map(u=>[u.id,u.name+(u.title?" · "+u.title:"")])),pd.truong)}</select></label></div>
    ${bdh?"":`<div class="hint" style="margin-top:6px"><b>Khu trên menu</b></div><div class="pq-menu">${Object.entries(PHANHE_N).map(([k,n])=>`<label><input type="checkbox" data-pqm="${k}" ${pd.phanHe.includes(k)?"checked":""}> ${esc(n)}</label>`).join("")}</div>`}
    <div class="pq-tabs"><button class="${t==="x"?"on":""}" data-pqpt="x">Quyền xem<b>${pd.quyen.filter(q=>pqItem(q.k)&&pqItem(q.k)[2]==="x").length}</b></button><button class="${t==="l"?"on":""}" data-pqpt="l">Quyền làm việc<b>${pd.quyen.filter(q=>pqItem(q.k)&&pqItem(q.k)[2]==="l").length}</b></button><button class="${t==="a"?"on":""}" data-pqpt="a">Quyền agent<b>${pd.agents.length}</b></button></div>
    ${body}<div class="acts"><button class="btn pri" id="pq-psave">Lưu</button></div>`);
