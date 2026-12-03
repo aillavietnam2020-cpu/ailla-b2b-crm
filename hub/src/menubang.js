@@ -52,7 +52,7 @@
       pd:[["",[["pheduyet","Phê duyệt"]]]],
       cfg:[["Quy tắc",[["qt_kt","Quy tắc kế toán"],["nguong","Ngưỡng cảnh báo & chỉ số"]]], /* chị Hoa 07/11: luật kế toán đặt một chỗ (quytacketoan.js) */
         ["Tài khoản",[["nhansu","Tài khoản & phân quyền"]]], /* 03/12: Phòng ban thành nút trên trang Tài khoản (phanquyen.js) */
-        ["Danh mục",[["sanpham","Sản phẩm"],/* chị Hoa 03/12: bỏ Kênh bán & phí (bảng % phí không còn dùng để tính P&L; P&L lấy phí thật từ báo cáo sàn) */["chiphidm","Danh mục chi phí"],["cr_rcv","Tài khoản nhận tiền"]]],
+        /* chị Hoa 03/12: bỏ nhóm Danh mục (Sản phẩm có ở vận hành, giá vốn ở Giá thành, Danh mục chi phí ở Sổ chi phí › Phân bổ, Tài khoản nhận tiền ở Kho bill giao dịch); Kênh bán & phí bỏ hẳn */
         /* chị Hoa 03/12: Chính sách bán hàng (bảng giá, giá điều chỉnh, thưởng NPP, giá OEM) chuyển sang web vận hành › Kinh doanh */
         ["Dữ liệu & sao lưu",[/* chị Hoa 03/12: bỏ Nhập dữ liệu MKT (đã có ở vận hành › Digital › Nhập báo cáo Ads) và Nhập dữ liệu CRM */["caidat","Sao lưu dữ liệu"],["cr_audit","Nhật ký"]]],
         /* Bot phòng ban là cấu hình (ai duyệt đề xuất, bot làm được gì): chị Hoa 28/10 chuyển từ vận hành về đây. */
@@ -60,12 +60,12 @@
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */
       agt:[["",["agentchat","hoithoaiagent","huanluyenagent",["ai","Trợ lý AI"]]]]};
     /* Chuyển hẳn sang web vận hành (đã có ở đó): sản xuất, kho, quy chuẩn, agent điều hành, bot. */
-    const DROP=["phongban","kenhban","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
+    const DROP=["phongban","kenhban","ngan_sach","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
     const Q=SRC.filter(m=>m.adm).map(m=>m.k);
     USED=Object.values(S).flatMap(ids);
     NEW=[mod("q_tq","home","Điều hành CEO","",S.tq,[],DROP),
       mod("q_tc","fin","Tài chính – Kế toán","",S.tc,[],DROP),
-      mod("q_ns","chart","Ngân sách & chi phí","",S.ns,[],DROP),
+      /* chị Hoa 03/12: bỏ Ngân sách & chi phí (tạm chưa dùng) */
       mod("q_pd","check","Phê duyệt","",S.pd,[],DROP),
       mod("q_agt","spark","AI Agent","",S.agt,[],DROP),
       mod("q_cfg","gear","Cấu hình","Hệ thống",S.cfg,Q,DROP)];

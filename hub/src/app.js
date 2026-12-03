@@ -40,7 +40,7 @@ function curMod(){const vm=visibleMods();if(!MOD){try{MOD=localStorage.getItem(S
 let _rLast="";
 /* Trang đã ẩn khỏi menu nhưng vẫn mở được khi bấm từ chỗ khác (Phê duyệt, Việc của tôi, Nhật ký chi…).
    Chị Hoa 29/10: ẩn menu xong mà nút dẫn tới trang đó bị đẩy về trang đầu (P&L) là sai luồng. Ẩn trang nào khỏi menu thì thêm vào đây. */
-const NAV_AN_MO=new Set(["cr_vc","cr_s_vc","cr_bill","cr_s_bill","cr_im","cr_import","cr_gia","cr_dc","cr_thuong","cr_giagc"/* 03/12: chuyển sang vận hành, bên quản trị vẫn mở được khi bấm từ trang khác */,"thongbao","matkhau","anhdaidien"]);
+const NAV_AN_MO=new Set(["cr_vc","cr_s_vc","cr_bill","cr_s_bill","cr_im","cr_import","cr_gia","cr_dc","cr_thuong","cr_giagc","sanpham","chiphidm","cr_rcv","ngan_sach"/* 03/12: chuyển sang vận hành, bên quản trị vẫn mở được khi bấm từ trang khác */,"thongbao","matkhau","anhdaidien"]);
 /* Chị Hoa 20/11: trang nhúng CRM (tạo đơn, khách hàng…) là khung iframe; vẽ lại trang là khung tải lại, mất đơn đang nhập.
    Các vòng làm mới nền gọi render()/renderMain() khi vẫn đang ở đúng trang đó thì giữ nguyên khung, không vẽ lại. */
 const embKey=()=>PAGE+"|"+MOD+"|"+(typeof CRM_SRC!=="undefined"&&CRM_SRC[PAGE]||"");
