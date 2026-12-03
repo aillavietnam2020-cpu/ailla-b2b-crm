@@ -11,7 +11,7 @@
 const cmMoi=()=>{try{return ((D()||{}).settings||{}).cmUi!=="cu"}catch(e){return true}};
 const CM_SET0=(()=>{const s=PAGE_SETS.find(x=>x.n==="Content");return s?{ids:s.ids.slice(),labels:s.labels.slice(),hide:(s.hide||[]).slice()}:null})();
 const CM_SET1={ids:["cm_tq","#tt","cm_kh","cm_kho","cm_cal","#fp","cm_fpkh","cm_fppa","cm_fplich","cm_fpluong","cm_fpkenh","#x","win","xuongvideo","cm_ord"],
- labels:["Tổng quan","TikTok","Kế hoạch tháng","Kho video","Calendar","Fanpage","Kế hoạch tháng","Pillar & angle","Lịch nội dung","Luồng bài","Quản lý kênh","","Kho video win","Xưởng sản xuất video ↗","Order từ Ads"],hide:[]};
+ labels:["Tổng quan","TikTok","Kế hoạch tháng","Kho video","Calendar","Fanpage","Kế hoạch tháng","Pillar & angle","Lịch nội dung","Luồng bài","Quản lý kênh","","Kho video win","Xưởng sản xuất video","Order từ Ads"],hide:[]};
 function cmSetApply(){const s=PAGE_SETS.find(x=>x.n==="Content");if(!s||!CM_SET0)return;const n=cmMoi()?CM_SET1:CM_SET0;s.ids=n.ids;s.labels=n.labels;s.hide=n.hide}
 const cmSeeC=u=>u.role==="admin"||u.role==="lead"||u.role==="content";
 function cmMenu(){return [MI("cm_tq","Tổng quan",tm("content",u=>u.role!=="digital"),()=>{try{return cmVids().filter(v=>v.st==="cho").length||""}catch(e){return ""}}),
@@ -335,7 +335,7 @@ PAGES.cm_kho=cmPage(()=>{const all=cmVids().filter(cmInKy),base=all.filter(v=>cm
  +cmGrid("cmkho",[{k:"ma",t:"Mã",w:150,html:v=>`<b>${esc(v.ma)}</b>`},{k:"ten",t:"Video",w:240,html:v=>`<span class="cm-ten" title="${esc(v.ten)}">${esc(v.ten)}</span>`},{k:"sp",t:"Sản phẩm",w:150,html:v=>esc(cmSpN(v.sp))},{k:"tuyen",t:"Tuyến",w:150,html:v=>esc(v.tuyen)},{k:"nguoi",t:"Người làm",w:130,html:v=>esc(v.nguoi)},{k:"kenh",t:"Kênh đăng",w:170,html:v=>v.kenh?esc(cmKn(v.kenh)):`<span class="hint">chưa phân bổ${v.goiY?" · gợi ý "+esc(cmKn(v.goiY)):""}</span>`},
   {k:"dung",t:"Dùng cho",w:110,html:v=>v.dung,off:1},{k:"nguon",t:"Nguồn",w:110,html:v=>v.nguon,off:1},{k:"st",t:"Trạng thái",w:120,html:v=>cmStP(v.st)},
   {k:"lich",t:"Lịch lên kênh",w:150,html:v=>v.st==="dang"?cmDM(v.dang):v.src==="card"&&!v.arch&&["cd","lich"].includes(v.st)&&lichEd?`<input type="date" data-lich="${esc(v.id)}" value="${v.lich}" min="${D().month}-01" max="${D().month}-${cmNDays(D().month)}">`:v.lich?cmDM(v.lich):'<span class="hint">—</span>'},
-  {k:"drive",t:"Link Drive",w:90,html:v=>cmLink(v.drive)},{k:"link",t:"Link bài đăng",w:100,html:v=>cmLink(v.link)},{k:"seed",t:"Seeding comment",w:130,html:v=>cmSeedTxt(v.id)},{k:"nop",t:"Ngày nộp",w:90,html:v=>cmDM(v.nop),off:1},{k:"duyet",t:"Ngày duyệt",w:95,html:v=>cmDM(v.duyet),off:1},
+  {k:"drive",t:"Link Drive",w:90,html:v=>cmLink(v.drive)},{k:"link",t:"Link bài đăng",w:100,html:v=>cmNoLink(v)?CM_NOL:cmLink(v.link)},{k:"seed",t:"Seeding comment",w:130,html:v=>cmSeedTxt(v.id)},{k:"nop",t:"Ngày nộp",w:90,html:v=>cmDM(v.nop),off:1},{k:"duyet",t:"Ngày duyệt",w:95,html:v=>cmDM(v.duyet),off:1},
   {k:"view",t:"Lượt xem",num:1,w:90,html:v=>v.view?nf(v.view):"—",off:1},{k:"don",t:"Số đơn",num:1,w:80,html:v=>v.st==="dang"?nf(v.don):"—"},{k:"gmv",t:"GMV",num:1,w:110,html:v=>v.st==="dang"?nf(v.gmv):"—"}],L.slice(0,600),
   {ro:1,bare:1,noAdd:1,tall:1,rowAttr:v=>`class="clk" data-pk="${esc(v.id)}"`,empty:"Không có video nào khớp bộ lọc."})
  +`<p class="hint">${L.length>600?`Hiện 600/${L.length} video, lọc thêm để xem tiếp. `:""}Đơn, GMV tự về khi có báo cáo. Kéo mép tiêu đề để đổi độ rộng cột, nút ▦ để ẩn hiện cột.</p>`});
@@ -385,10 +385,12 @@ function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.s
    ===================================================================== */
 const CM_COL=["#dbe8ff","#d9f3e4","#ffe9cc","#efe6ff","#fde2f0","#e0f2fe"];
 const cmColK=k=>{const L=cmTT().concat(CHANNELS.filter(c=>!c.needId).map(c=>c.k)),i=L.indexOf(k);return CM_COL[(i<0?5:i)%CM_COL.length]};
+const cmNoLink=v=>v.st==="dang"&&!v.link&&(v.dang||"")>="2026-12-01";
+const CM_NOL=`<b class="cm-nol">Chưa có link</b>`;
 PAGES.cm_cal=cmPage(()=>{const mon=cmMon(),K=CMS.calK,nd=cmNDays(mon),[y,mm]=mon.split("-").map(Number),first=(new Date(y,mm-1,1).getDay()+6)%7,td=new Date().toISOString().slice(0,10);
  const V=cmVids().filter(v=>!K||v.kenh===K),ev=V.filter(v=>(v.lich||v.dang||"").slice(0,7)===mon),wait=V.filter(v=>!v.arch&&v.st==="cd");
  const cells=[];for(let i=0;i<first;i++)cells.push(`<div class="d x"></div>`);for(let x=1;x<=nd;x++){const dd=mon+"-"+String(x).padStart(2,"0"),E=ev.filter(v=>(v.dang||v.lich)===dd);
-  cells.push(`<div class="d${dd===td?" now":""}"><b>${x}</b>${E.map(v=>`<span class="ev" style="background:${cmColK(v.kenh)}" ${v.src==="card"&&!v.arch?`data-oc="${esc(v.id)}"`:`data-pk="${esc(v.id)}"`} title="${esc(v.ma+" · "+v.ten+" · "+cmStT(v.st))}">${v.st==="dang"?"✓ ":""}${esc(v.ten)}</span>`).join("")}</div>`)}
+  cells.push(`<div class="d${dd===td?" now":""}"><b>${x}</b>${E.map(v=>`<span class="ev" style="background:${cmColK(v.kenh)}" ${v.src==="card"&&!v.arch?`data-oc="${esc(v.id)}"`:`data-pk="${esc(v.id)}"`} title="${esc(v.ma+" · "+v.ten+" · "+cmStT(v.st))}">${v.st==="dang"?"✓ ":""}${cmNoLink(v)?CM_NOL+" ":""}${esc(v.ten)}</span>`).join("")}</div>`)}
  return cmH("TikTok · Calendar "+cmMonL(mon),"Lịch lên kênh của mọi video. Đặt lịch ở Kho video hoặc ở thẻ video. Bấm một video trên lịch để mở thẻ.")
  +`<div class="cm-row" style="margin-bottom:10px"><button type="button" class="btn sm ${!K?"pri":""}" data-ck="">Tất cả kênh</button>${cmTT().concat(CHANNELS.filter(c=>!c.needId).map(c=>c.k)).map(a=>`<button type="button" class="btn sm ${K===a?"pri":""}" data-ck="${esc(a)}"><span class="cm-sq" style="background:${cmColK(a)}"></span>${esc(cmKn(a))}</button>`).join("")}<span class="sp"></span><small class="hint">✓ = đã đăng</small></div>
  <div class="cm-calw"><div class="cm-cal">${["T2","T3","T4","T5","T6","T7","CN"].map(x=>`<div class="h">${x}</div>`).join("")}${cells.join("")}</div>
@@ -565,7 +567,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f6f9ff}
 .cm-calw{display:grid;grid-template-columns:1fr 250px;gap:14px}@media(max-width:900px){.cm-calw{grid-template-columns:1fr}}
 .cm-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cm-cal .h{font-weight:600;text-align:center;font-size:12px;color:#667085}
 .cm-cal .d{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:7px;min-height:84px;padding:4px;font-size:11.5px;overflow:hidden}.cm-cal .d.x{background:transparent;border:0}.cm-cal .d.now{outline:2px solid #1f6feb}
-.cm-cal .ev{display:block;border-radius:5px;padding:2px 5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:#eef2f7}
+.cm-nol{color:#d92d20;font-weight:700}.cm-cal .ev{display:block;border-radius:5px;padding:2px 5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:#eef2f7}
 .ev.cm-s-y{background:#f1f5f9}.ev.cm-s-l{background:#dbeafe}.ev.cm-s-c{background:#fef3c7}.ev.cm-s-s{background:#fee2e2}.ev.cm-s-d{background:#ede9fe}.ev.cm-s-p{background:#dcfce7}
 span.ev[class*="cm-s-"]{border-radius:5px;padding:2px 8px;font-size:12px;margin-right:4px}
 .cm-tree{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px;align-self:start}
