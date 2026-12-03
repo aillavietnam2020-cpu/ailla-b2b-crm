@@ -500,5 +500,6 @@ clConnectCard=function(){return `<section class="card"><div class="card-h"><h2>K
 bindClConnect=function(){if($("#cl-save"))$("#cl-save").onclick=()=>{try{localStorage.setItem(CL_COMBO,$("#cl-combo").value.trim()||"Combo_Content")}catch(e){}toast("Đã lưu");renderMain()}};
 
 /* Ô ngày (chị Hoa 08/11): gõ năm "2026" thì vừa gõ số "2" trình duyệt đã báo đổi thành năm 0002, web lưu luôn và hiện 1902.
-   Năm chưa gõ đủ (trước 2000) thì chặn tin báo đổi, chờ gõ xong mới lưu. Chặn ở pha bắt sớm nên mọi ô ngày đều được. */
-["input","change"].forEach(ev=>addEventListener(ev,e=>{const x=e.target;if(x&&x.type==="date"&&x.value&&+x.value.slice(0,4)<2000)e.stopImmediatePropagation()},true));
+   Năm chưa gõ đủ thì chặn tin báo đổi, chờ gõ xong mới lưu. Chặn ở pha bắt sớm nên mọi ô ngày đều được.
+   Mốc là 1900 (03/12: mốc cũ 2000 làm không lưu được ngày sinh trước năm 2000). */
+["input","change"].forEach(ev=>addEventListener(ev,e=>{const x=e.target;if(x&&x.type==="date"&&x.value&&+x.value.slice(0,4)<1900)e.stopImmediatePropagation()},true));
