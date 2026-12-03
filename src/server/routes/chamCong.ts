@@ -329,6 +329,11 @@ chamCongRoutes.post('/may/la', async (c) => {
   const today = vnDate();
   const dk = await db.prepare('SELECT 1 AS x FROM cc_may_dk WHERE user_id = ?').bind(auth.user.id).first();
   if (!dk) return ok(c, { ghi: false });
+  // Đúng máy người đó vẫn chấm (cùng mã máy với lần chấm thành công gần nhất): chỉ là quét vân tay / Face ID hụt hoặc bấm hủy,
+  // không phải máy lạ, không ghi, không báo HCNS (chị Hoa 03/12/2026: báo nhầm Quỳnh, Nhung mỗi ngày).
+  const did = String(b.did ?? '').slice(0, 64);
+  const last = await db.prepare('SELECT did FROM cc_luot WHERE user_id = ? AND did IS NOT NULL ORDER BY at DESC LIMIT 1').bind(auth.user.id).first<{ did: string }>();
+  if (did && last && last.did === did) return ok(c, { ghi: false });
   const had = await db.prepare("SELECT 1 AS x FROM cc_may_canh_bao WHERE user_id = ? AND ngay = ? AND kieu = 'la'").bind(auth.user.id, today).first();
   const ten = tenMay(c.req.header('user-agent') ?? '');
   await db

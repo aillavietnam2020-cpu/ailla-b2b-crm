@@ -141,7 +141,9 @@ function ccPrep(force){if(CC_THB||(!force&&CC_TH&&Date.now()-CC_TH.at<240000))re
   svApi("/api/hub/chamcong/may/thu-thach",{method:"POST",body:"{}"}).then(t=>{const doi=!CC_TH||CC_TH.coMay!==t.coMay;CC_TH={...t,at:Date.now()};CC_THB=false;if(doi&&typeof PAGE!=="undefined"&&PAGE==="cc_toi")ccRedraw()}).catch(()=>{CC_THB=false})}
 async function ccXacMinh(){
   if(!window.PublicKeyCredential||!navigator.credentials)throw new CcLoi("Trình duyệt này chưa hỗ trợ vân tay / Face ID. Mở web bằng Chrome (Android) hoặc Safari (iPhone) rồi chấm lại.","KHONG_HO_TRO");
-  const t=CC_TH&&Date.now()-CC_TH.at<270000?CC_TH:await svApi("/api/hub/chamcong/may/thu-thach",{method:"POST",body:"{}"});CC_TH=null;
+  /* Chưa có mã xác nhận sẵn: không chờ mạng rồi mới hỏi Face ID (iPhone chặn, thành báo nhầm máy lạ). Lấy mã rồi nhờ bấm lại. */
+  if(!(CC_TH&&Date.now()-CC_TH.at<270000)){ccPrep(true);throw new CcLoi("Đang chuẩn bị xác nhận, đợi 1–2 giây rồi bấm chấm lại.","CHUAN_BI")}
+  const t=CC_TH;CC_TH=null;
   if(!t.coMay){
     let cr;try{cr=await navigator.credentials.create({publicKey:{challenge:ccB64.d(t.chal),rp:{id:t.rpId,name:"Ailla chấm công"},user:{id:ccB64.d(t.uid),name:t.ten||"nhanvien",displayName:t.ten||"Nhân viên"},
       pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}})}
