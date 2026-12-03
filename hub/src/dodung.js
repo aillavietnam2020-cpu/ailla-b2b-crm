@@ -95,7 +95,7 @@ function pDdTq(m){
 
 /* ---------- 2. Danh mục & tồn ---------- */
 function pDdTon(m){
-  const ok=ddFrame(m,"Đồ dùng & thiết bị","Còn bao nhiêu, để ở đâu, ai đang giữ",()=>{
+  const ok=ddFrame(m,"Đồ dùng & thiết bị","Số lượng tồn, vị trí, người đang giữ",()=>{
     const d=DDS.d,n=DDS.noi,q=foldName(DDS.q),hr=ddMe().hr;
     const L=d.items.filter(i=>i.active&&ddLoc(i,DDS.loai)&&(!q||foldName(i.ten+" "+i.ma).includes(q))&&(i.ton[n]||ddDangMuon(i.id,n)||i["min_"+n]||i["cho_"+n]||DDS.q||DDS.all));
     return `<div class="filters" style="gap:6px">${DD_LOC.map(([k,t])=>`<button class="btn sm${DDS.loai===k?" pri":""}" data-ddloai="${k}">${t}</button>`).join("")}
@@ -230,7 +230,7 @@ function pDdMau(m){
     return `<div class="filters" style="gap:6px">${ddTabs("mau",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-ym">＋ Yêu cầu hàng mẫu</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Người xin</th><th>Hàng mẫu</th><th class="n">Số lượng</th><th>Dùng cho</th><th>Cần trước</th><th>Trạng thái</th><th></th></tr></thead><tbody>
     ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.kho_ten||x.kho_code)}</b><div class="hint" style="margin:0">${esc(x.kho_code)}${x.xk?" · phiếu xuất "+esc(x.xk.doc_no):""}</div></td><td class="n">${ddN(x.sl)} ${esc(x.kho_dvt)}${x.xk&&x.xk.sl!==x.sl?`<div class="hint" style="margin:0">kho xuất ${ddN(x.xk.sl)}</div>`:""}</td><td>${esc(x.shoot_txt||x.ghi_chu||"")}</td><td>${ddDmy(x.can_ngay)}</td><td>${pill(...DD_MAU_ST[ddMauSt(x)])}${x.lead_name&&x.st!=="lead"?`<div class="hint" style="margin:0">${x.st==="tl"?"Trả lại":"Duyệt"}: ${esc(x.lead_name)}</div>`:""}${x.ly_do?`<div class="hint" style="margin:0">${esc(x.ly_do)}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>
-    <p class="hint">Kho bấm Xuất kho = web lập Phiếu xuất kho thành phẩm thật (lý do "Hàng mẫu Marketing"), trừ tồn kho thành phẩm, xem ở Kho thành phẩm › Phiếu xuất kho. Hàng về để ở kệ hàng mẫu, dùng còn thừa thì để lại cho lần sau.</p>`});
+    <p class="hint">Kho bấm Xuất kho = web lập Phiếu xuất kho thành phẩm thật (lý do "Hàng mẫu Marketing"), trừ tồn kho thành phẩm, xem ở Kho thành phẩm › Phiếu xuất kho. Hàng nhập để tại kệ hàng mẫu; phần chưa dùng hết giữ lại cho lần sau.</p>`});
   if(!ok)return;
   $("#dd-ym").onclick=()=>ddFormMau();
   ddWireActs(m,async a=>{const[k,id]=a.split(":"),x=DDS.d.mau.find(y=>y.id===id);
@@ -247,7 +247,7 @@ function ddFormMau(){const n=DDS.noi,S=ddShoots(),I=typeof KHO!=="undefined"&&KH
    <div class="row4"><label class="field">Số lượng<input id="ym-sl" type="number" value="1" min="1"></label><label class="field">Cần trước ngày<input type="date" id="ym-can" value="${ddToday()}"></label>
    <label class="field" style="grid-column:span 2">Dùng cho buổi quay<select id="ym-sq">${opt([["","Không thuộc buổi quay"]].concat(S.map(s=>[s.id,s.txt])),S[0]&&S[0].mine?S[0].id:"")}</select></label></div>
    <label class="field">Ghi chú / dùng làm gì<input id="ym-gc" placeholder="VD: lấy loại vỏ mới"></label>
-   ${coSan.length?`<p class="hint">${DD_NOI[n]} đang còn: ${coSan.map(i=>`${esc(i.ten)} ${ddN(i.ton[n])}`).join(" · ")}. Còn đủ thì lấy ở kệ bằng Phiếu lấy đồ, không cần xin kho.</p>`:""}
+   ${coSan.length?`<p class="hint">${DD_NOI[n]} đang còn: ${coSan.map(i=>`${esc(i.ten)} ${ddN(i.ton[n])}`).join(" · ")}. Nếu còn đủ, lấy tại kệ bằng Phiếu lấy đồ, không cần đề nghị xuất kho.</p>`:""}
    <div id="ym-e"></div><div class="filters" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDrawer()">Đóng</button><button class="btn pri" id="ym-ok">Gửi yêu cầu</button></div></form>`);
   if(typeof khoLoad==="function"&&!I.length&&!DDS.khoTry){DDS.khoTry=1;khoLoad().then(()=>{if(!$("#drawer").hidden&&$("#ym-l"))ddFormMau()}).catch(()=>{})}
   $("#ym-ok").onclick=async e=>{e.target.disabled=true;const sq=$("#ym-sq").value,s=S.find(x=>x.id===sq);

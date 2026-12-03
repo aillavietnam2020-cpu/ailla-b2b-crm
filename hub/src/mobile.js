@@ -496,7 +496,7 @@
   tnRecToggle=async function(room,btn){if(!narrow.matches)return _rt.apply(this,arguments);
     if(TN_REC)return;
     if(!navigator.mediaDevices||!window.MediaRecorder){toast("Máy này chưa ghi âm được trên trình duyệt");return}
-    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast("Chưa cho phép dùng micro. Vào cài đặt trình duyệt › Quyền trang web › Micro › Cho phép");return}
+    let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast("Chưa được cấp quyền micro. Cấp quyền tại Cài đặt trình duyệt › Quyền trang web › Micro.");return}
     const type=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t))||"";
     const rec=new MediaRecorder(st,type?{mimeType:type,audioBitsPerSecond:24000}:{}),parts=[],t0=Date.now();let send=false;
     const f=document.getElementById("tnf");const bar=document.createElement("div");bar.id="tnrecbar";

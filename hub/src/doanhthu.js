@@ -256,7 +256,7 @@ PAGES.dt_dc=pDtDoiChieu;
 MODULES.push({k:"q_dt",adm:true,zone:"Quản trị",ic:"chart",n:"Đối chiếu doanh thu",sub:"",groups:()=>[["",[MI("dt_dc","Đối chiếu doanh thu",()=>dtOk())]]]});
 
 /* ---------- Tổng quan web vận hành: doanh số theo đơn đã lên, thời gian thực (chị Hoa 06/11) ----------
-   "c theo dõi real time nên e cho c doanh thu tính theo đơn đã lên, thực tế giao cuối tháng chốt".
+   Doanh thu theo dõi real time, tính theo đơn đã lên; số giao thực tế chốt cuối tháng.
    Chỉ trong lúc vẽ trang Tổng quan bên vận hành (DTS.don): execNums / execOrders trả số theo đơn, cùng nguồn trang Kinh doanh —
    Facebook = doanh thu đơn chốt Pancake (đã trừ hủy), TikTok = GMV theo ngày đã nạp, Shopee = số theo ngày báo cáo đã tải (chưa có thì chỉ đếm đơn Poscake).
    Không áp khi đang tính số chốt / phân bổ (DTS.live, DTS.inPB) và không tự chốt trong lúc đó: lãi lỗ, P&L, báo cáo tháng giữ doanh thu thực (quy tắc 25/10). */

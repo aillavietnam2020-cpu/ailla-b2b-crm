@@ -40,7 +40,7 @@ function n3Body(d,led){
   else if(use!=null&&use>.85)W.push(["amb","Nợ gần chạm hạn mức ("+Math.round(use*100)+"%)","Nhắc khách thanh toán trước khi lên đơn mới."]);
   if(late>0)W.push(["red","Nợ quá 90 ngày: "+nf(Math.round(late))+" đ","Gọi đòi nợ; tiền khách trả sẽ trừ vào đơn cũ nhất trước."]);
   if(cyc&&since!=null&&since>cyc)W.push(["amb","Đã "+since+" ngày chưa mua lại (chu kỳ thường "+cyc+" ngày)","Sale nên gọi chăm sóc, hỏi nhu cầu nhập thêm."]);
-  if(d.stage==="LOST"||d.lost_reason)W.push(["blu","Khách đã ngừng mua"+(d.lost_reason?": "+d.lost_reason:""),"Xem có cách kéo lại không."]);
+  if(d.stage==="LOST"||d.lost_reason)W.push(["blu","Khách đã ngừng mua"+(d.lost_reason?": "+d.lost_reason:""),"Cần có phương án đưa khách quay lại."]);
   const acts=(d.activities||[]).slice(0,5),tasks=(d.tasks||[]).filter(t=>t.status!=="DONE"&&t.status!=="DA_XONG").slice(0,5);
   const led10=led.slice(-12).reverse();
   return `<div class="card pad n3h"><div><b class="n3n">${esc(d.name)}</b><div class="hint">${esc([d.tier_name||d.legacy_tier_label||"Chưa có cấp giá",d.province||"",d.phone_text||"",d.contact_person?"liên hệ: "+d.contact_person:""].filter(Boolean).join(" · "))}</div></div><div class="hint">Phụ trách: <b>${esc(d.owner_name||"—")}</b></div></div>

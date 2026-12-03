@@ -83,7 +83,7 @@ async function wkQueue(key){
   document.querySelectorAll("[data-wkok]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await one(b.dataset.wkok);toast("Đã xác nhận");wkLoad(true)}catch(e){toast(e.message||"Chưa xác nhận được");b.disabled=false}});
   document.querySelectorAll("[data-wkdate]").forEach(b=>b.onclick=async()=>{
     const cur=fd(b.dataset.swap||b.dataset.day);const v=prompt("Ngày tiền về đúng là ngày nào? (ngày/tháng/năm)",cur);if(!v)return;
-    const m=/^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/.exec(v);if(!m){toast("Gõ ngày dạng 05/10/2026");return}
+    const m=/^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/.exec(v);if(!m){toast("Nhập ngày theo dạng 05/10/2026");return}
     const iso=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
     const why=prompt("Lý do sửa ngày?","Nhập nhầm ngày/tháng");if(!why)return;
     try{await svApi(`/api/payments/${b.dataset.wkdate}/fix-date`,{method:"POST",body:JSON.stringify({paid_at:iso,reason:why})});toast("Đã sửa ngày");wkQueue(key);wkLoad(true)}catch(e){toast(e.message||"Chưa sửa được")}});
@@ -92,7 +92,7 @@ async function wkQueue(key){
     if(!confirm("Xóa khoản này? Hệ thống giữ lại bản ghi cũ trong nhật ký."))return;
     try{await svApi(`/api/payments/${b.dataset.wkdel}/void`,{method:"POST",body:JSON.stringify({reason:why})});toast("Đã xóa khoản");wkQueue(key);wkLoad(true)}catch(e){toast(e.message||"Chưa xóa được")}});
   const all=document.getElementById("wq-all");
-  if(all)all.onclick=async()=>{if(!confirm("Xác nhận "+rows.length+" khoản này? Đã đối chiếu bill/đơn rồi chứ?"))return;all.disabled=true;let ok=0,bad=0,last="";
+  if(all)all.onclick=async()=>{if(!confirm("Xác nhận "+rows.length+" khoản này (đã đối chiếu bill/đơn)?"))return;all.disabled=true;let ok=0,bad=0,last="";
     for(const r of rows){try{await one(r.id);ok++}catch(e){bad++;last=e.message||""}}
     toast("Đã xác nhận "+ok+" khoản"+(bad?", "+bad+" khoản chưa được: "+last:""));wkLoad(true);if(!bad)closeDrawer();else all.disabled=false};
 }
@@ -106,10 +106,10 @@ async function wkPreview(){
    <section class="card pad"><h3>1. Còn đơn thiếu tiền: ${A.n} khoản</h3>${A.n?`<p>Chia vào đơn <b>${nf(A.to_orders)} đ</b>. Phần còn thừa: trừ nợ cũ <b>${nf(A.to_old_debt)} đ</b>, thành số dư có <b>${nf(A.to_credit)} đ</b>.</p>${tbl(A.customers,[["Vào đơn",r=>nf(r.to_orders)],["Trừ nợ cũ",r=>nf(r.to_old_debt)],["Thành số dư có",r=>nf(r.to_credit)],["Số dư có hiện tại",r=>nf(r.credit_now)]])}<div class="acts"><button class="btn pri" id="pv-go">Chia ${A.n} khoản vào đơn</button></div>`:`<p class="hint">Không có khoản nào cần chia vào đơn.</p>`}</section>
    <section class="card pad"><h3>2. Khách không còn đơn nào thiếu: ${B.n} khoản</h3>${B.n?`<p>Tổng <b>${nf(B.amount)} đ</b>, chỉ còn tiền thừa (thường đã tính vào nợ cũ hoặc số dư có từ lúc ghi). Bấm bên dưới là <b>giữ nguyên số tiền</b>, chỉ bỏ khỏi danh sách việc, không đổi đơn nào, không đổi số dư có.</p>${tbl(B.customers,[["Số tiền",r=>nf(r.to_old_debt)],["Số dư có hiện tại",r=>nf(r.credit_now)]])}<div class="acts"><button class="btn" id="pv-keep">Đã kiểm, bỏ ${B.n} khoản khỏi danh sách</button></div>`:`<p class="hint">Không có khoản nào.</p>`}</section>`);
   const go=document.getElementById("pv-go"),keep=document.getElementById("pv-keep");
-  if(keep)keep.onclick=async()=>{if(!confirm("Giữ nguyên số tiền của "+B.n+" khoản, chỉ bỏ khỏi danh sách việc. Làm luôn?"))return;keep.disabled=true;
+  if(keep)keep.onclick=async()=>{if(!confirm("Giữ nguyên số tiền của "+B.n+" khoản, chỉ bỏ khỏi danh sách việc. Xác nhận thực hiện?"))return;keep.disabled=true;
     try{const r=await svApi("/api/payments/leftover-reviewed",{method:"POST",body:"{}"});toast("Đã bỏ "+r.marked+" khoản khỏi danh sách");closeDrawer();wkLoad(true)}catch(e){toast(e.message||"Chưa làm được");keep.disabled=false}};
   if(go)go.onclick=async()=>{
-    if(!confirm("Chia "+A.n+" khoản vào đơn: "+nf(A.to_orders)+" đ vào đơn, "+nf(A.to_credit)+" đ thành số dư có của khách. Việc này đổi trạng thái thu tiền của nhiều đơn. Làm luôn?"))return;
+    if(!confirm("Chia "+A.n+" khoản vào đơn: "+nf(A.to_orders)+" đ vào đơn, "+nf(A.to_credit)+" đ thành số dư có của khách. Việc này đổi trạng thái thu tiền của nhiều đơn. Xác nhận thực hiện?"))return;
     go.disabled=true;let done=0,alloc=0,credit=0,guard=0;
     try{for(;;){const r=await svApi("/api/payments/auto-allocate-all",{method:"POST",body:"{}"});done+=r.processed;alloc+=r.allocated;credit+=r.to_credit;toast("Đã chia "+done+" khoản, còn "+r.remaining+"…");if(!r.remaining||!r.processed||++guard>20)break}
       toast("Xong: chia "+done+" khoản, "+nf(alloc)+" đ vào đơn"+(credit?", "+nf(credit)+" đ giữ làm số dư có của khách":""));closeDrawer()}

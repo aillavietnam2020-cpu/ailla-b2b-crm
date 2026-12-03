@@ -39,7 +39,7 @@ function nlItems(d,uid){
   const cards=d.cards.filter(c=>nlMade(c)&&mkOf(c)===uid);
   const used=new Set(d.cards.map(c=>c.khoMa).filter(Boolean)),mk=MONTH.key;
   const kho=(d.kho||[]).filter(k=>k.link&&!used.has(k.ma)&&!/agency/i.test(k.agency||"")&&(k.nguoiId===uid||(!k.nguoiId&&uidByName(k.nguoi)===uid))&&String(k.ngaySX||"").slice(0,7)===mk);
-  const I=cards.map(c=>({id:c.id,sku:c.sku,kn:chOf(c.kenh).short,kenh:c.kenh,st:nlCardSt(c),sub:c.step==="dvd"?"Chờ duyệt V1":c.step==="dceo"?"Chờ duyệt V2":"",link:c.linkFinal||c.linkVideo||"",note:c.giao&&c.giao!==uid&&(c.nguoiLam||"")===uid?"Làm hộ dòng giao cho "+userName(c.giao):"",card:1}))
+  const I=cards.map(c=>({id:c.id,sku:c.sku,kn:chOf(c.kenh).short,kenh:c.kenh,st:nlCardSt(c),sub:c.step==="dvd"?"Chờ duyệt V1":c.step==="dceo"?"Chờ duyệt V2":"",link:c.linkFinal||c.linkVideo||"",note:c.giao&&c.giao!==uid&&(c.nguoiLam||"")===uid?"Làm thay "+userName(c.giao):"",card:1}))
     .concat(kho.map(k=>{const ok=/đã duyệt/i.test(k.duyet||"");return {id:k.ma,sku:k.sku||"",kn:NL_KHO,kenh:"",st:ok?"ok":"cho",sub:ok?"Đã duyệt, chưa phân bổ kênh":/ceo/i.test(k.duyet||"")?"Chờ CEO duyệt":"Chờ Lead duyệt",link:k.link,note:""}}));
   return {I,cards,kho}}
 /* KPI của người ở một sản phẩm (kênh "" = mọi kênh) */

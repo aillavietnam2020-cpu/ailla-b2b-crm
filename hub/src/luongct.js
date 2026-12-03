@@ -94,7 +94,7 @@ function lcDeXuat(){
   if(!R.length&&!dau){lcAsk("Đề xuất thay đổi",`<div class="lc-rong">Chưa sửa gì. Sửa công thức, khoản, KPI hoặc thang lương rồi bấm lại nút này.</div><div class="lc-rong">${lcLichSu()}</div>`);return}
   const loi=LC_loi(cfg);
   lcAsk(dau?"Gửi CEO duyệt bộ cài đặt lương đầu tiên":"Đề xuất thay đổi",`<div class="lc-rong">${R.length?lcDs(R):"<p>Gửi nguyên bộ đang hiển thị để CEO duyệt lần đầu.</p>"}${loi.length?`<div class="note warn"><b>Cần sửa trước khi gửi:</b>${lcDs(loi)}</div>`:""}</div><label class="field">Áp dụng từ tháng<input name="tu" type="month" required min="${lcThangNay()}" value="${lcThangNay()}"></label><label class="field">Vì sao thay đổi<input name="ly" required></label>${R.length?`<div class="lc-rong"><button type="button" class="btn sm" id="lc-boh">Bỏ hết thay đổi</button></div>`:""}<div class="lc-rong">${lcLichSu()}</div>`,
-    async w=>{if(loi.length)return "Còn chỗ sai, sửa trước đã.";const ly=lcMoi(w.ly);if(!ly)return "Phải ghi lý do.";
+    async w=>{if(loi.length)return "Còn lỗi, sửa trước khi tiếp tục.";const ly=lcMoi(w.ly);if(!ly)return "Phải ghi lý do.";
       await lcGoi("/de-xuat",{tu:w.tu,ly,R:R.length?R:["Áp dụng bộ cài đặt lương lần đầu"],cfg});lcBo();lcBao(lcCeoIds,`Có phiếu cài đặt lương chờ CEO duyệt: ${ly}`,"hr_cdl");toast("Đã gửi, chờ CEO duyệt")},"Gửi CEO duyệt");
   if($("#lc-boh"))$("#lc-boh").onclick=()=>{lcBo();closeCM();renderMain()}}
 

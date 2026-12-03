@@ -10,7 +10,7 @@ function qtkLoad(force){if(QTK.busy||(QTK.d&&!force))return;QTK.busy=true;
   Promise.all([svApi("/api/acc-rules"),svApi("/api/ceo-spend").catch(()=>null)]).then(([r,cs])=>{QTK.d=r;QTK.th=cs?+cs.threshold:null;QTK.err="";if(typeof KHO!=="undefined")KHO.rules=r.rules})
    .catch(e=>{QTK.err=e.message||"Chưa tải được"}).finally(()=>{QTK.busy=false;if(PAGE==="qt_kt")renderMain()})}
 function pQtKt(m){
-  const T="Quy tắc kế toán",S="Các luật kế toán web đang áp dụng. Đổi ở đây là cả web vận hành và quản trị làm theo.";
+  const T="Quy tắc kế toán",S="Các luật kế toán web đang áp dụng. Thay đổi tại đây áp dụng cho cả web vận hành và web quản trị.";
   if(!QTK.d){qtkLoad();m.innerHTML=H(T,S)+`<div class="card pad">${QTK.err?`<div class="note red">${esc(QTK.err)}</div>`:`<p class="hint">Đang tải…</p>`}</div>`;return}
   const R=QTK.d.rules,ed=QTK.d.can_edit,nf0=n=>(+n||0).toLocaleString("vi-VN");
   const qc=typeof ngCfg==="function"&&ngCfg()?Math.round(ngCfg().nguong.qcMax*1000)/10:38;
@@ -20,7 +20,7 @@ function pQtKt(m){
   const rows=[
     row("Kho","Cho phép xuất âm kho",R.allow_negative?"Phiếu xuất kho, pha chế, sản xuất trừ vật tư <b>vẫn ghi được</b> khi tồn không đủ; web hiện cảnh báo \"sẽ âm kho\" để kiểm lại.":"<b class=\"t-red\">Không cho ghi</b> phiếu xuất kho, pha chế, sản xuất trừ vật tư nếu làm tồn thành âm. Phải nhập kho hoặc kiểm tồn trước.",sw("qtk-neg",R.allow_negative)),
     row("Kho","Khóa sổ kho",R.lock_date?`Không ghi, sửa, hủy phiếu kho có ngày <b>từ ${esc(kDd(R.lock_date))} trở về trước</b>. Số đã chốt không bị đổi.`:"Chưa khóa: phiếu ngày nào cũng ghi, sửa, hủy được.",`<input type="date" id="qtk-lock" value="${esc(R.lock_date||"")}" ${ed?"":"disabled"}> ${ed&&R.lock_date?`<button type="button" class="lnk" id="qtk-unlock">Mở khóa</button>`:""}`),
-    row("Kho","Duyệt phiếu nhập / xuất trước khi trừ tồn","Chưa có bước duyệt: phiếu ghi xong là cộng / trừ tồn ngay; ai lập, lúc nào đều lưu trên phiếu. Muốn có bước duyệt thì báo để làm thêm.","<small class=\"hint\">Chưa có</small>"),
+    row("Kho","Duyệt phiếu nhập / xuất trước khi trừ tồn","Chưa có bước duyệt: phiếu ghi xong là cộng / trừ tồn ngay; ai lập, lúc nào đều lưu trên phiếu. Cần thêm bước duyệt: liên hệ quản trị web.","<small class=\"hint\">Chưa có</small>"),
     row("Giá vốn","Cách tính giá vốn","<b>Bình quân gia quyền</b> theo tháng: giá nguyên vật liệu = tổng tiền nhập (cả tồn đầu) chia tổng số lượng; giá vốn sản phẩm = định mức × giá đó.",go("mh_gianvl","Giá nguyên vật liệu")),
     row("Chi tiền","Ngưỡng chi phải CEO duyệt",QTK.th!=null?`Khoản chi từ <b>${nf0(QTK.th)} đ</b> trở lên chờ CEO duyệt ở trang Phê duyệt.`:"Khoản chi lớn chờ CEO duyệt ở trang Phê duyệt.",go("nguong","Đổi ở Ngưỡng cảnh báo")),
     row("Chi tiền","Nhóm chi phí trên phiếu chi","Phiếu chi ghi theo danh mục chi phí (khoản trực tiếp của kênh, chi phí chung, khoản chờ phân bổ) để vào đúng Sổ chi phí và lãi lỗ. Danh mục đặt ở trang Danh mục chi phí.",go("chiphidm","Danh mục chi phí")),
