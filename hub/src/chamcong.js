@@ -80,7 +80,10 @@ const ccDm=n=>n.slice(8)+"/"+n.slice(5,7);
 const ccVnNow=()=>new Date(Date.now()+7*3600e3);
 const ccAddDays=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*864e5).toISOString().slice(0,10);
 const ccMonths=()=>{const d=ccVnNow(),o=[];for(let i=0;i<6;i++){const x=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-i,1));o.push(x.toISOString().slice(0,7))}return o};
-const ccMonthSel=id=>`<select id="${id}">${ccMonths().map(k=>`<option value="${k}"${k===(CC.thang||ccMonths()[0])?" selected":""}>Tháng ${k.slice(5)}/${k.slice(0,4)}</option>`).join("")}</select>`;
+/* CEO 03/12: có ô thời gian trên cùng (trang quản trị) thì tháng lấy theo ô đó, không để thêm ô chọn tháng thứ hai. */
+const ccTopOn=()=>typeof APP_MODE!=="undefined"&&APP_MODE==="admin"&&typeof PERIOD!=="undefined"&&!!(PERIOD&&PERIOD.to);
+function ccSyncTop(){if(!ccTopOn())return;const cur=ccMonths()[0];let k=PERIOD.to.slice(0,7);if(k>cur)k=cur;if(k!==(CC.thang||cur)){CC.thang=k;CC.mon=null;CC.me=null}}
+const ccMonthSel=id=>ccTopOn()?"":`<select id="${id}">${ccMonths().map(k=>`<option value="${k}"${k===(CC.thang||ccMonths()[0])?" selected":""}>Tháng ${k.slice(5)}/${k.slice(0,4)}</option>`).join("")}</select>`;
 const ccPbName=k=>{const d=(CC.day&&CC.day.deps||CC.mon&&CC.mon.deps||CC.xep&&CC.xep.deps||[]).find(x=>x.k===k);return d?d.n:(k||"—")};
 const ccTien=n=>Number(n||0).toLocaleString("vi-VN")+"đ";
 const CC_T7={ca:"thứ Bảy làm cả ngày",nua:"thứ Bảy làm buổi sáng",nghi:"nghỉ thứ Bảy",nghi13:"nghỉ thứ Bảy tuần 1 và 3",nghi24:"nghỉ thứ Bảy tuần 2 và 4"};
@@ -186,7 +189,7 @@ let CC_TICK=0;
 function ccClock(){clearInterval(CC_TICK);CC_TICK=setInterval(()=>{const el=document.getElementById("cc-clock");if(!el||PAGE!=="cc_toi"){clearInterval(CC_TICK);return}const d=ccVnNow();el.textContent=[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,"0")).join(":")},1000)}
 
 /* ---------- Của tôi: nút chấm + ca + công trong tháng ---------- */
-function pCcToi(m){
+function pCcToi(m){ccSyncTop();
   try{if(ccPhone())ccPrep(false)}catch(e){}
   if(!CC.me){m.innerHTML=H("Chấm công")+(CC.err?`<section class="card"><p class="empty">${esc(CC.err)}</p></section>`:`<section class="card"><p class="empty">Đang tải…</p></section>`);ccLoadMe();return}
   const R=CC.me,L7=R.lich,T=R.tong,Q=R.quyTac,hn=R.homNay||[],vao=hn.find(x=>x.loai==="vao"),ra=hn.filter(x=>x.loai==="ra").pop(),today=R.today;
@@ -221,7 +224,7 @@ function pCcToi(m){
   $("#cc-go").onclick=()=>ccCham(loai);ccOutBind();
   if($("#cc-lymuon-ok"))$("#cc-lymuon-ok").onclick=async()=>{const v=($("#cc-lymuon2").value||"").trim();if(!v){toast("Ghi lý do trước khi lưu");return}
     try{await svApi("/api/hub/chamcong/ly-do-muon",{method:"POST",body:JSON.stringify({lyDo:v})});toast("Đã lưu lý do đi muộn");await ccLoadMe(true)}catch(e){toast(e.message)}};
-  $("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.me=null;ccLoadMe(true)};
+  if($("#cc-m"))$("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.me=null;ccLoadMe(true)};
   ccClock();
 }
 
@@ -325,7 +328,7 @@ function pCcNgay(m){
 /* Số người đã chốt công của tháng đang xem / số người đang làm. CEO 03/12: Chốt công không còn là mục menu riêng. */
 const ccDaChot=()=>{const C=HRD().cc[CC.thang||ccMonths()[0]]||{},L=D().staff.filter(x=>x.tt!=="Đã nghỉ");return pill(`${L.filter(x=>C[x.ma]&&C[x.ma].cong!=null).length}/${L.length}`,"gry")};
 /* ---------- Bảng chấm công tháng ---------- */
-function pCcThang(m){
+function pCcThang(m){ccSyncTop();
   const R=CC.mon;if(!R||R.loading){m.innerHTML=H("Bảng chấm công tháng")+`<section class="card"><p class="empty">Đang tải…</p></section>`;ccLoadMon();return}
   if(R.err){m.innerHTML=H("Bảng chấm công tháng")+`<section class="card"><p class="empty">${esc(R.err)}</p></section>`;return}
   const Q=R.quyTac,L=R.list.filter(x=>!CC.pb||x.pb===CC.pb).sort((a,b)=>a.pb.localeCompare(b.pb)||a.name.localeCompare(b.name));
@@ -335,12 +338,12 @@ function pCcThang(m){
     const det=o?`<tr class="cc-det"><td colspan="9">${tbl(["Ngày","Vào","Ra","Giờ làm","Ghi chú"],x.ngay.slice().reverse().filter(d=>d.lam||d.vao||d.ra).map(d=>`<tr><td>${ccDow(d.n)} ${ccDm(d.n)}${d.ca?`<div class="hint">${esc(d.ca)}</div>`:""}</td><td class="mono">${ccHm(d.vao)}</td><td class="mono">${ccHm(d.ra)}</td><td class="mono">${ccGio(d.phut)}</td><td>${ccNote(d)||(!d.vao&&!d.ra&&d.n!==R.today?pill("Không chấm","gry"):"")}${d.lyDoMuon?`<div class="hint">Lý do muộn: ${esc(d.lyDoMuon)}</div>`:""}${d.nguon?`<div class="hint">${d.nguon==="ca hai"?"Máy và điện thoại":d.nguon==="may"?"Chỉ có ở máy chấm công":"Chỉ có ở điện thoại"}</div>`:""}</td></tr>`))}</td></tr>`:"";
     const phu=a=>a.filter(Boolean).map(t=>`<div class="hint">${t}</div>`).join("");
     return `<tr class="cc-row" data-id="${esc(x.id)}"><td><b>${esc(x.name)}</b> <span class="hint">${o?"▾":"▸"}</span><div class="hint">${esc(ccPbName(x.pb))} · ${esc(x.lich)}</div></td><td class="n">${x.cong}/${x.lamChuan}${phu([x.chamNgoai?`gồm ${x.chamNgoai} ngày ngoài VP`:"",x.choXn?pill(x.choXn+" ngoài VP chờ xác nhận","amb"):"",x.ngoai?pill(x.ngoai+" ngoài phạm vi","red"):""])}</td><td class="n"><b>${String(x.congHL??x.cong).replace(".",",")}</b>${phu([x.leHL?`gồm ${x.leHL} lễ`:"",x.klNgay?`trừ ${String(x.klNgay).replace(".",",")} không lương`:""])}</td><td class="n">${cd?dash(x.muonLan):"·"}${phu([x.muonNang?`${x.muonNang} lần quá ${Q.mocNang} phút`:"",x.canhBao?pill(x.canhBao+" lần chưa ghi lý do","red"):""])}</td><td class="n">${cd?dash(x.somLan):"·"}</td><td class="n">${cd?dash(x.nghi):"·"}${phu([x.nghiPhep?`+${x.nghiPhep} ngày phép`:"",x.daBu?`đã bù ${x.daBu}`:""])}</td><td class="n">${dash(x.quenRa)}</td><td class="n mono">${ccGio(x.phut)}</td><td>${x.chuyenCan===null?`<span class="hint" title="Chuyên cần chỉ áp dụng khối văn phòng">Không áp dụng</span>`:x.chuyenCan?pill("Đạt","grn"):pill("Không đạt","red")}</td></tr>${det}`});
-  m.innerHTML=H("Bảng chấm công tháng",(R.vai.all?"Cả công ty":"Phòng "+esc(ccPbName(R.vai.pb)))+" · lấy từ máy chấm công và chấm điện thoại")+`
-  <div class="filters">${ccMonthSel("cc-m")}${R.vai.all&&pbs.length>1?`<select id="cc-pb"><option value="">Tất cả phòng</option>${pbs.map(p=>`<option value="${esc(p)}"${p===CC.pb?" selected":""}>${esc(ccPbName(p))}</option>`).join("")}</select>`:""}<span class="sp"></span>${ccLead(ME)||ccHr(ME)?`<button class="btn" id="cc-ngoai">Chấm ngoài VP${CC.xnCho?" "+pill(CC.xnCho+" chờ xác nhận","amb"):""}</button>`:""}${ccHr(ME)&&canHR()&&HRD().loaded?`<button class="btn" id="cc-chot">Chốt công ${ccDaChot()}</button>`:""}${ccHr(ME)?`<button class="btn pri" id="cc-tai">Tải file chấm công</button>`:""}${typeof XLSX!=="undefined"?`<button class="btn" id="cc-xl">Xuất Excel</button>`:""}</div>
+  m.innerHTML=H("Bảng chấm công tháng",(k=>"Tháng "+k.slice(5)+"/"+k.slice(0,4)+" · ")(CC.thang||ccMonths()[0])+(R.vai.all?"Cả công ty":"Phòng "+esc(ccPbName(R.vai.pb)))+" · lấy từ máy chấm công và chấm điện thoại")+`
+  <div class="filters">${ccMonthSel("cc-m")}${R.vai.all&&pbs.length>1?`<select id="cc-pb"><option value="">Tất cả phòng</option>${pbs.map(p=>`<option value="${esc(p)}"${p===CC.pb?" selected":""}>${esc(ccPbName(p))}</option>`).join("")}</select>`:""}<span class="sp"></span>${ccLead(ME)||ccHr(ME)?`<button class="btn" id="cc-ngoai">Chấm ngoài VP${CC.xnCho?" "+pill(CC.xnCho+" chờ xác nhận","amb"):""}</button>`:""}${ccHr(ME)&&canHR()&&HRD().loaded?`<button class="btn" id="cc-chot">Chốt công ${ccDaChot()}</button>`:""}${typeof XLSX!=="undefined"?`<button title="Xuất Excel" class="btn io" id="cc-xl">Xuất</button>`:""}${ccHr(ME)?`<button title="Tải file chấm công" class="btn io" id="cc-tai">Nhập</button>`:""}</div>
   <section class="card flush"><div class="tbl cc-mon"><table><thead><tr><th>Người</th><th class="n" title="Ngày có chấm (tại chỗ hoặc ngoài văn phòng đã xác nhận) / ngày làm">Ngày chấm</th><th class="n" title="Ngày đi làm (trừ phần nghỉ không lương nửa ngày / theo giờ) + ngày nghỉ phép, ốm + ngày đã bù đủ + ngày lễ, Tết">Công hưởng lương</th><th class="n">Đi muộn</th><th class="n">Về sớm</th><th class="n">Ngày nghỉ</th><th class="n">Quên chấm ra</th><th class="n">Tổng giờ</th><th>Chuyên cần</th></tr></thead><tbody>${rows.join("")||`<tr><td colspan="9" class="empty">Chưa có dữ liệu.</td></tr>`}</tbody></table></div></section>
   <details class="hint cc-how"><summary>Bấm vào tên để xem từng ngày · Cách tính</summary><p>Chuyên cần (${ccTien(Q.tienCC)}): đi muộn + về sớm không quá ${Q.ccLan} lần và không nghỉ quá ${Q.ccNghi} ngày, chỉ tính cho lịch được bật "Tính chuyên cần". Ngày nghỉ = ngày phải làm mà không chấm, không tính ngày lễ (điền ở Cài đặt) và ngày có đơn nghỉ phép năm, nghỉ ốm đã duyệt; nghỉ không lương vẫn tính. Đây là số tạm tính: chưa trừ lần về sớm có phép; HCNS xem lại rồi bấm nút Chốt công ở trang này để đưa số sang bảng lương. Bữa trưa (${ccTien(Q.tienTrua)}/bữa) = số ngày có chấm. Chấm ngoài văn phòng đã được xác nhận tính như ngày chấm bình thường. Dấu · là lịch giờ linh hoạt, không tính. Các mốc này sửa ở Nhân sự › Cài đặt chấm công.</p></details>`;
   m.querySelectorAll(".cc-row").forEach(r=>r.onclick=()=>{CC.open[r.dataset.id]=!CC.open[r.dataset.id];renderMain()});
-  $("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.mon=null;CC.me=null;ccLoadMon(true)};
+  if($("#cc-m"))$("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.mon=null;CC.me=null;ccLoadMon(true)};
   if($("#cc-pb"))$("#cc-pb").onchange=e=>{CC.pb=e.target.value;renderMain()};
   if($("#cc-ngoai"))$("#cc-ngoai").onclick=()=>{CC.xn=null;PAGE="cc_xn";render();scrollTo(0,0)};
   if($("#cc-chot"))$("#cc-chot").onclick=()=>{PAGE="hr_cc";render();scrollTo(0,0)};

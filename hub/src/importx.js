@@ -13,7 +13,7 @@ function xParse(rows,spec){
 }
 function xReadFile(f){return new Promise((res,rej)=>{if(typeof XLSX==="undefined"){toast("Cần mạng để đọc Excel");rej();return}const r=new FileReader();r.onload=()=>{try{const wb=XLSX.read(r.result,{type:"array"});const sheets=wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null})]);res(sheets)}catch(e){toast("Không đọc được file");rej(e)}};r.readAsArrayBuffer(f)})}
 function xExport(spec){if(typeof XLSX==="undefined"){toast("Cần mạng để xuất Excel");return}const R=spec.rows();const ws=XLSX.utils.aoa_to_sheet([spec.cols.map(c=>c[1])].concat(R.map(o=>spec.cols.map(c=>c[3]==="bool"?(o[c[0]]?"Có":"Ngừng"):o[c[0]]??""))));ws["!cols"]=spec.cols.map(c=>({wch:Math.max(12,c[1].length+2)}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,spec.sheet||"Du lieu");XLSX.writeFile(wb,spec.file+".xlsx")}
-function xBar(id,spec){return `<div class="xbar"><span class="xb-t">📄 ${esc(spec.hint||"Sửa trên Excel rồi tải lên lại để đồng bộ")}</span><span class="sp"></span><button class="btn" data-xe="${id}">⬇ Tải Excel hiện tại</button><label class="btn pri">⬆ Tải Excel lên<input type="file" accept=".xlsx,.xls,.csv" data-xi="${id}" hidden></label></div>`}
+function xBar(id,spec){return `<div class="xbar"><span class="xb-t">📄 ${esc(spec.hint||"Sửa trên Excel rồi tải lên lại để đồng bộ")}</span><span class="sp"></span><button title="Tải Excel hiện tại" class="btn io" data-xe="${id}">Xuất</button><label class="btn pri">⬆ Tải Excel lên<input type="file" accept=".xlsx,.xls,.csv" data-xi="${id}" hidden></label></div>`}
 const XSPEC={};
 function xBind(m){
   m.querySelectorAll("[data-xe]").forEach(b=>b.onclick=()=>xExport(XSPEC[b.dataset.xe]()));

@@ -948,7 +948,7 @@ function pKhoVo(m){
         <input id="vo-q" placeholder="Tìm vỏ theo tên, mã, dung tích (3.6, 500ml) hoặc theo tên thành phẩm…" value="${esc(S.q)}" style="flex:1 1 260px;min-width:200px">
         ${D.can_edit?`<button class="btn pri" id="vo-new">+ Thêm vỏ mới</button>`:""}
         
-        ${D.can_edit?`<button class="btn" id="vo-imp">Nạp từ file Excel</button><button class="btn" id="vo-tpl" title="Tải toàn bộ mã vỏ đang có để chốt mã rồi nạp lại">Tải danh sách mã hiện có</button><button class="btn" id="vo-rnl" title="Các vỏ đã đổi mã hoặc tên trên web, để chị Huệ đổi theo trên MISA">Tải danh sách đã đổi mã</button><input type="file" id="vo-file" accept=".xlsx,.xls" hidden>`:""}
+        ${D.can_edit?`<button title="Nạp từ file Excel" class="btn io" id="vo-imp">Nhập</button><button class="btn" id="vo-tpl" title="Tải toàn bộ mã vỏ đang có để chốt mã rồi nạp lại">Tải danh sách mã hiện có</button><button class="btn" id="vo-rnl" title="Các vỏ đã đổi mã hoặc tên trên web, để chị Huệ đổi theo trên MISA">Tải danh sách đã đổi mã</button><input type="file" id="vo-file" accept=".xlsx,.xls" hidden>`:""}
       </div>
       <div class="pad" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:0">
         <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm${S.nhom===""?" pri":""}" data-nh="">Tất cả (${all.length})</button>${KHO_VO_NHOM.map(x=>`<button class="btn sm${S.nhom===x[0]?" pri":""}" data-nh="${x[0]}">${x[1]} (${nh(x[0])})</button>`).join("")}</span>

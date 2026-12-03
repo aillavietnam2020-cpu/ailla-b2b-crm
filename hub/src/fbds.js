@@ -96,7 +96,7 @@ upWrap("bc_shopee","spe","Nạp báo cáo Shopee (kế toán tải file lên khi
     nav.insertAdjacentHTML("beforeend",`<button type="button" data-fbdtab="tbc" class="${FBD.tab==="tbc"?"on":""}">Báo cáo các tháng</button>`);
     if(tbc){nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.fbdtab==="tbc"));let x=nav.nextSibling;while(x){const n=x.nextSibling;x.remove();x=n}
       nav.insertAdjacentHTML("afterend",fdsThang());bcLinkBind(m);
-      const hh=m.querySelector("#fds-thang .card-h");if(hh)hh.insertAdjacentHTML("beforeend",`<button class="btn sm pri" id="fds-open" title="Kế toán tải file tiền về SPX, Best lên web khi agent chưa tải">⬆ Nạp báo cáo</button>`);
+      const hh=m.querySelector("#fds-thang .card-h");if(hh)hh.insertAdjacentHTML("beforeend",`<button class="btn sm io" id="fds-open" title="Kế toán tải file tiền về SPX, Best lên web khi agent chưa tải">Nhập</button>`);
       const ob=m.querySelector("#fds-open");if(ob)ob.onclick=()=>{UPD.k="fb";renderMain()}}
     nav.querySelectorAll("[data-fbdtab]").forEach(b=>b.onclick=()=>{FBD.tab=b.dataset.fbdtab;renderMain()});
     if(UPD.k==="fb")upDlg("fb","Nạp báo cáo Facebook (file tiền về SPX, Best)",box=>{box.innerHTML=fdsCard();fdsBind(box)})}catch(e){console.warn("báo cáo FB",e)}}}

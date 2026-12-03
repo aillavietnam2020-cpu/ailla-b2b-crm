@@ -53,7 +53,7 @@ function pSpcombo(m){
   const body=SPCB.tab==="bp"?spbAdminView():SPCB.tab==="sp"?spcProdView(C):SPCB.tab==="un"?spcUnView(C):spcComboView(C);
   /* Có mã bán sale tạo đang chờ: Trưởng phòng mở trang là hiện hộp duyệt (một lần mỗi lần tải). */
   if(SPCB.canCode&&(SPCB.kpPend||[]).length&&!SPCB.kpShown){SPCB.kpShown=1;setTimeout(()=>spcKppPending(),300)}
-  const xl=`<div class="acts" style="justify-content:flex-end;margin:0 0 8px"><button class="btn" id="spc-xl" title="Tải toàn bộ bảng quy đổi mã MISA: combo mọi kênh, sản phẩm gốc, mã chưa quy đổi">⬇ Tải Excel quy đổi mã MISA</button></div>`;
+  const xl=`<div class="acts" style="justify-content:flex-end;margin:0 0 8px"><button class="btn io" id="spc-xl" title="Tải toàn bộ bảng quy đổi mã MISA: combo mọi kênh, sản phẩm gốc, mã chưa quy đổi">Xuất</button></div>`;
   m.innerHTML=H(T,S)+kp+xl+tabs+body+(SPCB.can?"":`<p class="hint pad">Bạn chỉ xem. CEO và kế toán mới sửa được.</p>`);
   m.querySelectorAll("[data-spct]").forEach(b=>b.onclick=()=>{SPCB.tab=b.dataset.spct;renderMain()});
   const xb=m.querySelector("#spc-xl");if(xb)xb.onclick=()=>spcExcel(C);

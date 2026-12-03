@@ -30,7 +30,7 @@ function ntCard(dt,r,step,kenh,day,seq){
     view:+ntG(r,"View")||0,giuChan:+ntG(r,"Giữ chân %")||0,click:+ntG(r,"Click")||0,don:+ntG(r,"Đơn")||0,gmv:+ntG(r,"GMV")||0,step,gopy:[],history:[{t:new Date().toLocaleString("vi-VN"),who:"Nhập từ Excel",to:step}],files:[],createdAt:Date.now(),
     mix:"oneshot",loai:"moi",oneShot:true,giao:kb||ed,nguoiKB:kb,nguoiEdit:ed,duyet:"Đã duyệt",batDau:1,han:0,tuan,nhapExcel:true}
 }
-function ntBtnHtml(){return xvGive()?`<span class="ntbar"><button type="button" class="btn sm" data-ntimp="1" title="Nhập video đã đăng và video chờ đăng từ file Excel">⬆ Nhập hiệu quả từ Excel</button><input type="file" id="nt-file" accept=".xlsx,.xlsm,.xls" hidden></span>`:""}
+function ntBtnHtml(){return xvGive()?`<span class="ntbar"><button type="button" class="btn sm io" data-ntimp="1" title="Nhập video đã đăng và video chờ đăng từ file Excel">Nhập</button><input type="file" id="nt-file" accept=".xlsx,.xlsm,.xls" hidden></span>`:""}
 function ntBind(b){
   const bt=b.querySelector("[data-ntimp]"),fi=b.querySelector("#nt-file");if(!bt||!fi)return;
   bt.onclick=()=>fi.click();
