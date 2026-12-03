@@ -1178,3 +1178,9 @@ tr.hn-dragging td{opacity:.5;background:#eef4ff}
 .hn-ord .hn-l1 b,.hn-ord .hn-sub,.hn-ord .hn-items{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hn-ord .hn-l1 .hn-st{flex:none}.hn-ord .hn-sub,.hn-ord .hn-items{display:block}
 .hn-ogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}.hn-ocol{min-width:0;max-height:300px;overflow:auto}.hn-ocol .hn-sec{margin-top:0}
 @media (max-width:900px){.hn-ogrid{grid-template-columns:1fr}.hn-ocol{max-height:none}}
+
+/* Danh sách nhân viên phóng to (CEO 03/12) */
+.nv-bigbg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:900}
+section.card.nv-big{position:fixed;inset:2vh 2vw;z-index:901;margin:0;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(15,23,42,.35)}
+section.card.nv-big .nv-list{flex:1;max-height:none}
+.nv-bigb{font-size:15px;line-height:1;padding:4px 9px}

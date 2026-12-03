@@ -49,8 +49,8 @@ function pHrNV(m){
    ${tile("clock","c-vio","Sắp hết thử việc",tv.length,tv.length?sub(tv,c=>c<0?"quá "+(-c)+" ngày":"còn "+c+" ngày"):"Không có trong 15 ngày tới",!tv.length)}
   </div>
   <section class="card nv-strip"><span class="nv-sh"><span class="nv-ic c-amb sm">${ico("alert")}</span>Cần bổ sung hồ sơ</span>${W.map(w=>`<button type="button" class="nv-chip${NVF.w===w[0]?" on":""}" data-nvw="${w[0]}"><i class="dot d-${w[1]}"></i><b>${w[2].length}</b> ${w[3]}</button>`).join("")||`<span class="nv-ok">Hồ sơ đủ cả, không có gì cần bổ sung.</span>`}</section>
-  <section class="card flush"><div class="card-h pad"><h2>Danh sách nhân viên</h2><span class="sp"></span>
-   ${ed?`<button class="btn sm pri" id="nv-add">+ Thêm</button>`:""}<button title="Xuất Excel" class="btn sm io" id="nv-xl">Xuất</button><button title="Nhập Excel" class="btn sm io" data-go="hr_nap">Nhập</button><button class="btn sm" id="nv-in">In danh sách</button></div>
+  ${NVF.big?`<div class="nv-bigbg" id="nv-bigbg"></div>`:""}<section class="card flush${NVF.big?" nv-big":""}"><div class="card-h pad"><h2>Danh sách nhân viên</h2><span class="sp"></span>
+   ${ed?`<button class="btn sm pri" id="nv-add">+ Thêm</button>`:""}<button title="Xuất Excel" class="btn sm io" id="nv-xl">Xuất</button><button title="Nhập Excel" class="btn sm io" data-go="hr_nap">Nhập</button><button class="btn sm" id="nv-in">In danh sách</button><button type="button" class="btn sm nv-bigb" id="nv-big" title="${NVF.big?"Thu nhỏ (Esc)":"Phóng to bảng"}">${NVF.big?"✕":"⛶"}</button></div>
    <div class="filters pad"><input id="nv-q" placeholder="Tìm mã, tên, CCCD, MST, số điện thoại…" value="${esc(NVF.q)}" style="max-width:300px"><select id="nv-pb">${opt([["","Mọi phòng ban"]].concat(d.departments.map(p=>[p.k,p.n])),NVF.pb)}</select><select id="nv-tt">${opt([["dang","Đang làm"],["Chính thức","Chính thức"],["Thử việc","Thử việc"],["Theo giờ","Theo giờ"],["Nghỉ phép","Nghỉ phép"],["Nghỉ thai sản","Nghỉ thai sản"],["Tạm nghỉ","Tạm nghỉ"],["Đã nghỉ","Đã nghỉ"],["all","Tất cả"]],NVF.tt)}</select><span class="hint">${L.length} người</span>${WS?`<span class="nv-flt">Đang lọc theo cảnh báo <button type="button" id="nv-wclr" aria-label="Bỏ lọc">✕</button></span>`:""}</div>
    <div class="tbl nv-list"><table><thead><tr><th>STT</th><th>Mã NV</th><th>Họ và tên</th><th>Giới tính</th><th>Ngày sinh</th><th>Phòng ban</th><th class="nv-vt">Vị trí</th><th>Ngày vào làm</th><th class="nv-hd">Loại hợp đồng</th><th>Bậc</th><th class="n">Lương cơ bản</th><th>Trạng thái</th></tr></thead><tbody>
    ${L.map((x,i)=>{const n=nvNs(x.ma),hs=n.hs||{};return `<tr data-nv="${x.ma}" class="${x.ma===NVF.sel?"on":""}"><td>${i+1}</td><td class="mono">${x.ma}</td><td><b>${esc(x.ten)}</b></td><td>${esc(hs.gioi||n.gioi||"")}</td><td>${vndate(hs.ngaySinh)}</td><td>${esc(pbName(x.pb))}</td><td class="nv-vt" title="${esc(x.viTri||"")}">${esc(x.viTri||"")}</td><td>${vndate(x.ngayVao)}</td><td class="nv-hd">${esc((n.hd||{}).loai||"")}</td><td>${typeof lcCotBac==="function"?lcCotBac(x.ma):"—"}</td><td class="n">${n.luong?nf(n.luong):"—"}</td><td><i class="dot d-${ttTone(x.tt)}"></i> ${esc(x.tt||"")}</td></tr>`}).join("")||`<tr><td colspan="12" class="empty">Không có ai khớp bộ lọc.</td></tr>`}
@@ -58,8 +58,11 @@ function pHrNV(m){
   ${NVF.sel?nvHoSo(NVF.sel,ed):""}`;
   m.querySelectorAll("[data-nvw]").forEach(b=>b.onclick=()=>{NVF.w=NVF.w===b.dataset.nvw?"":b.dataset.nvw;renderMain()});if($("#nv-wclr"))$("#nv-wclr").onclick=()=>{NVF.w="";renderMain()};
   $("#nv-q").onchange=e=>{NVF.q=e.target.value;renderMain()};$("#nv-pb").onchange=e=>{NVF.pb=e.target.value;renderMain()};$("#nv-tt").onchange=e=>{NVF.tt=e.target.value;renderMain()};
-  m.querySelectorAll("[data-nv]").forEach(r=>r.onclick=()=>{NVF.sel=r.dataset.nv;NVF.edit="";renderMain();setTimeout(()=>{const p=$("#nv-hs");if(p)p.scrollIntoView({behavior:"smooth",block:"start"})},30)});
-  $("#nv-xl").onclick=()=>nvExcel(L);$("#nv-in").onclick=()=>nvPrintList(L);
+  m.querySelectorAll("[data-nv]").forEach(r=>r.onclick=()=>{NVF.sel=r.dataset.nv;NVF.edit="";NVF.big=false;renderMain();setTimeout(()=>{const p=$("#nv-hs");if(p)p.scrollIntoView({behavior:"smooth",block:"start"})},30)});
+  $("#nv-xl").onclick=()=>nvExcel(L);
+  /* CEO 03/12: nút phóng to, bảng mở thành khung lớn gần kín màn hình; Esc hoặc bấm nền để thu nhỏ. */
+  const nvBig=v=>{NVF.big=v;renderMain()};$("#nv-big").onclick=()=>nvBig(!NVF.big);if($("#nv-bigbg"))$("#nv-bigbg").onclick=()=>nvBig(false);
+  if(!window.__nvEsc){window.__nvEsc=1;addEventListener("keydown",e=>{if(e.key==="Escape"&&NVF.big){NVF.big=false;renderMain()}})}$("#nv-in").onclick=()=>nvPrintList(L);
   if($("#nv-add"))$("#nv-add").onclick=nvAddForm;
   if(NVF.sel)nvBind(NVF.sel,ed);
 }
