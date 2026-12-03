@@ -205,7 +205,8 @@ function qpAddHub(x,crm){
   const un=foldName(x.name).replace(/[^a-z0-9]+/g,".").replace(/^\.|\.$/g,"")||"nv";
   DB.mutate(ME.name,"thêm nhân sự "+x.name+" (Quản trị phòng)",d=>{if(d.users.some(u=>u.crm===crm))return;const id=uid("u_");
     d.users.push({id,username:un,name:x.name,role,title:x.title||"",phongBan:x.dept,team:"",active:true,crm,perms:[],needPerm:true,cap:x.cap||""});
-    if(typeof nsdbFromUser==="function")nsdbFromUser(d,id,null,x.start_date||hrNow().iso);
+    const k=typeof nsdbFromUser==="function"&&nsdbFromUser(d,id,null,x.start_date||hrNow().iso);
+    if(k&&k.created&&x.kind==="Chính thức")k.r.tt="Chính thức";
     const leads=qpLeadIds(d,x.dept);
     if(typeof notifyU==="function")notifyU(d,leads,`Người mới ${x.name} đã có tài khoản · vào Nhân sự › Nhân sự & phân quyền để set quyền`,"qp_ns")});
 }
