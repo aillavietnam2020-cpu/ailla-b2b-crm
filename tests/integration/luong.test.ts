@@ -53,11 +53,12 @@ describe('Cài đặt lương trên máy chủ', () => {
     expect(g.status).toBe(200);
     const cu = g.body.data.ganPx[0].id as string;
     expect(g.body.data.gan).toHaveLength(0);
-    const moi = { id: cu, ...dong, bac: 'L2b', ly: 'nhập lại' };
+    const moi = { id: cu, ...dong, bac: 'L2b', ly: 'nhập lại', pc: { dh: 500_000 } };
+    expect((await post('/bac/sua', USERS.huyen, { ...moi, deal: 0, ly: '' })).status).toBe(400);
     expect((await post('/bac/sua', USERS.thao, moi)).status).toBe(403);
     expect((await post('/bac/sua', USERS.huyen, { ...moi, ly: '' })).status).toBe(400);
     const s = await post('/bac/sua', USERS.huyen, moi);
-    expect(s.body.data.ganPx[0].dong[0]).toMatchObject({ bac: 'L2b', st: 'cho' });
+    expect(s.body.data.ganPx[0].dong[0]).toMatchObject({ bac: 'L2b', st: 'cho', pc: { dh: 500_000 } });
     expect((await post('/bac/xu-ly', USERS.ceo, { id: cu, viec: 'duyet' })).status).toBe(404);
     const id = s.body.data.ganPx[0].id as string;
     expect((await post('/bac/xu-ly', USERS.huyen, { id, viec: 'duyet' })).status).toBe(403);

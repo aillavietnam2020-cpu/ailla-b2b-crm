@@ -74,7 +74,7 @@ type Ai = { by: string; byName: string; at: string };
 type Ban = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[]; duyetName: string; duyetAt: string };
 type Px = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[] };
 type Nk = Ai & { so: number; tu: string; ly: string; R: string[]; st: 'ok' | 'tra' | 'rut'; tra: string; duyetName: string };
-type GanDong = { ma: string; vt: string; bac: string; deal: number; ly: string };
+type GanDong = { ma: string; vt: string; bac: string; deal: number; ly: string; pc?: Record<string, number> };
 type Gan = GanDong & { tu: string; at: string; duyetName: string };
 type GanPx = Ai & { id: string; tu: string; dong: (GanDong & { st: 'cho' | 'ok' | 'khong' })[] };
 type ThuongDong = { ma: string; tien: number; ai: string; aiTen: string; st: 'cho' | 'ok' | 'khong'; luc: string; boi: string };
@@ -246,14 +246,16 @@ luongRoutes.post('/de-xuat/xu-ly', async (c) => {
 });
 
 /* ---------- Bậc, vị trí, lương cứng deal riêng của từng người ---------- */
-const ganS = z.object({ ma: chu(20).min(1), vt: chu(), bac: chu(20), deal: so, ly: chu(500).default('') });
+/* pc: phụ cấp cố định HCNS điền riêng cho người này (id khoản → số tiền); không có thì lấy mức chung. */
+const ganS = z.object({ ma: chu(20).min(1), vt: chu(), bac: chu(20), deal: so, ly: chu(500).default(''), pc: z.record(khoa, so).optional() });
+const thieuLy = (r: { deal: number; pc?: Record<string, number>; ly: string }) => (r.deal > 0 || Object.keys(r.pc ?? {}).length > 0) && !r.ly;
 
 luongRoutes.post('/bac', async (c) => {
   const auth = c.get('auth');
   await canHrOr403(c.env.DB, auth);
   const b = await than(c.req, z.object({ tu: thangS, dong: z.array(ganS).min(1).max(200) }));
   await chanKyDaChot(c.env.DB, b.tu);
-  for (const r of b.dong) if (r.deal > 0 && !r.ly) throw badRequest('LY', `${r.ma}: lương deal riêng phải ghi lý do`);
+  for (const r of b.dong) if (thieuLy(r)) throw badRequest('LY', `${r.ma}: lương hoặc phụ cấp riêng phải ghi lý do`);
   if (new Set(b.dong.map((r) => r.ma)).size !== b.dong.length) throw badRequest('TRUNG', 'Mỗi người một dòng');
   const d = await sua(c.env.DB, auth.user.id, (x) => {
     const cho = new Set(x.ganPx.flatMap((p) => p.dong.filter((r) => r.st === 'cho').map((r) => r.ma)));
@@ -298,14 +300,14 @@ luongRoutes.post('/bac/sua', async (c) => {
   const auth = c.get('auth');
   await canHrOr403(c.env.DB, auth);
   const b = await than(c.req, ganS.extend({ id: chu(60) }));
-  if (b.deal > 0 && !b.ly) throw badRequest('LY', `${b.ma}: lương deal riêng phải ghi lý do`);
+  if (thieuLy(b)) throw badRequest('LY', `${b.ma}: lương hoặc phụ cấp riêng phải ghi lý do`);
   const { id, ...moi } = b;
   const d = await sua(c.env.DB, auth.user.id, (x) => {
     const p = x.ganPx.find((y) => y.id === id);
     const r = p?.dong.find((y) => y.ma === moi.ma && y.st === 'cho');
     if (!p || !r) throw notFound('Dòng này không còn chờ duyệt');
     if (p.by !== auth.user.id && !laCeo(auth)) throw forbidden('Chỉ người lập phiếu hoặc CEO sửa được');
-    Object.assign(r, moi);
+    Object.assign(r, { pc: undefined }, moi);
     p.id = newId();
   });
   await ghiNhan(c.env.DB, auth, 'LUONG_BAC_SUA', moi.ma, c.get('requestId'));

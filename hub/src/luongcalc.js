@@ -132,7 +132,7 @@ function LC_tinh(cfg,vtTen,bac,v){
   const p=LC_vtNguoi(cfg,vtTen,v.ma);if(!p)throw new Error("Chưa có công thức cho vị trí “"+vtTen+"”.");
   const luong=LC_khung(cfg,bac,p.nhom),cung=+v.deal>0?+v.deal:luong,V=Object.assign({},v,{luong,cung});
   const dong=p.L.map(x=>{const k=LC_k(cfg,x.id);if(!k)return null;let tien=0,gt="",loi=false;
-    try{if(k.kieu==="kpi")[tien,gt]=LC_tinhKPI(cfg,k,V);else{gt=LC_btCua(cfg,x);tien=LC_chay(cfg,gt,V)}}catch(e){loi=true;gt=e.message}
+    try{if(k.kieu==="cd"&&V.pc&&V.pc[k.id]!=null){tien=+V.pc[k.id];gt="HCNS điền riêng"}else if(k.kieu==="kpi")[tien,gt]=LC_tinhKPI(cfg,k,V);else{gt=LC_btCua(cfg,x);tien=LC_chay(cfg,gt,V)}}catch(e){loi=true;gt=e.message}
     return {id:k.id,ten:k.ten,nhom:k.nhom,kieu:k.kieu,tien:Math.round(tien),gt,loi}}).filter(Boolean);
   /* Thưởng đã được duyệt thì luôn trả, kể cả công thức vị trí không kê khoản đó. */
   [["tet","tet","Thưởng lễ, Tết","le"],["nong","nong","Thưởng nóng","nong"]].forEach(([id,ma,ten,nhom])=>{if(+V[ma]>0&&!dong.some(r=>r.id===id))dong.push({id,ten,nhom,kieu:"ct",tien:Math.round(+V[ma]),gt:"Phiếu đã duyệt"})});
