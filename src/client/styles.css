@@ -2149,3 +2149,12 @@ table.data.order-lines td .btn.sm { padding-left: 8px; padding-right: 8px; }
 .zl-q b { display: block; color: #4b54d1; font-size: 11.5px; }
 .zl-st { width: 110px; height: 110px; object-fit: contain; display: block; }
 .zl-m audio { max-width: 240px; height: 36px; }
+
+/* Bảng khách Kênh phân phối (03/12): mọi dòng một hàng, nhãn thẳng mép trái, cột nút cùng nền tiêu đề */
+table.data.cust-table th, table.data.cust-table td { white-space: nowrap; vertical-align: middle; }
+table.data.cust-table .badge { margin-left: 0; }
+table.data.cust-table td .badge.orange { background: var(--orange-soft); color: var(--orange); font-weight: 700; padding: 1px 7px; }
+table.data.cust-table td .badge.orange::before { display: inline-block; }
+table.data.cust-table thead th:last-child { background: #f8f9fc; z-index: 4; }
+table.data.cust-table .actions { justify-content: flex-end; }
+table.data.cust-table .cust-miss { color: var(--red); font-size: 12px; font-weight: 600; }

@@ -225,7 +225,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
             </div>
           )}
           <div className="table-wrap tall">
-            <table className="data wide compact">
+            <table className="data wide compact cust-table">
               <thead>
                 <tr>
                   {canDelete && (
@@ -241,6 +241,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     </th>
                   )}
                   <th>Khách hàng</th>
+                  <th>Số điện thoại</th>
                   <th>Khu vực</th>
                   <th>Cấp giá</th>
                   <th>Giai đoạn</th>
@@ -289,23 +290,27 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                         <Link to={`/${mode}/customers/${customer.id}`} className="rowlink">
                           {customer.name}
                         </Link>
-                        <span className="muted cust-phone">{formatPhone(customer.phone_text)}</span>
-                        {customer.data_quality === 'NEEDS_REVIEW' && (
-                          <div
-                            className="cust-review"
-                            title={customer.data_quality_note ?? 'Cần kiểm tra dữ liệu'}
-                          >
-                            ● {customer.data_quality_note ?? 'Cần kiểm tra dữ liệu'}
-                          </div>
+                      </td>
+                      <td className="nowrap">
+                        {customer.phone_text ? (
+                          <>
+                            {formatPhone(customer.phone_text)}
+                            {customer.data_quality === 'NEEDS_REVIEW' && (
+                              <span
+                                className="cust-miss"
+                                title={customer.data_quality_note ?? 'Cần kiểm tra dữ liệu'}
+                              >
+                                {' '}●
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="cust-miss">Thiếu số</span>
                         )}
                       </td>
                       <td>{customer.province ?? '—'}</td>
                       <td>
-                        {customer.tier_name ?? (
-                          <span className="badge red">
-                            {customer.legacy_tier_label ?? 'Chưa map cấp'}
-                          </span>
-                        )}
+                        {customer.tier_name ?? <span className="muted">—</span>}
                       </td>
                       <td>
                         <StageBadge stage={customer.stage} />
@@ -334,7 +339,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                             {formatVnDate(customer.last_order_date)}
                             <span
                               className={`cust-sub ${customer.reorder_due ? 'error' : 'muted'}`}
-                              style={{ display: 'block', marginLeft: 0, fontSize: 11 }}
+                              style={{ fontSize: 11 }}
                             >
                               {customer.reorder_due
                                 ? `Quá hạn ${customer.days_since_order} ngày`
