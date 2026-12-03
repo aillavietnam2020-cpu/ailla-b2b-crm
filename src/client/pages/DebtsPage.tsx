@@ -55,22 +55,13 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
         </div>
       </div>
 
-      <div className="kpis">
-        <Kpi label="Dư nợ cũ đầu kỳ" value={formatVnd(totals?.opening_debt ?? 0)} hint="Đóng băng theo batch import" />
-        <Kpi
-          label="Phải thu (công nợ chính thức)"
-          value={formatVnd(totals?.receivable ?? totals?.official_debt ?? 0)}
-          hint={`Khách còn nợ, kế toán đã xác nhận${totals?.overpaid ? ` · khách trả thừa ${formatVnd(totals.overpaid)}` : ''} · cùng số quản trị › Công nợ khách hàng`}
-        />
-        <Kpi
-          label="Công nợ dự kiến"
-          value={formatVnd(totals?.projected_debt ?? 0)}
-          hint={`Chờ ghi nợ ${formatVnd(totals?.pending_charges ?? 0)}`}
-        />
+      <div className="kpis kpi-slim">
+        <Kpi label="Dư nợ cũ đầu kỳ" value={formatVnd(totals?.opening_debt ?? 0)} />
+        <Kpi label="Phải thu (công nợ chính thức)" value={formatVnd(totals?.receivable ?? totals?.official_debt ?? 0)} />
+        <Kpi label="Công nợ dự kiến" value={formatVnd(totals?.projected_debt ?? 0)} />
         <Kpi
           label="Khách vượt hạn mức"
           value={totals?.customers_exceeded ?? 0}
-          hint={totals?.customers_exceeded ? 'Cần xử lý ngay' : 'Trong ngưỡng'}
           tone={totals?.customers_exceeded ? 'bad' : 'good'}
         />
       </div>

@@ -9,6 +9,7 @@ import type {
   OrderRevisionSnapshot,
 } from '@shared/types';
 import { formatVnDate, formatVnDateTime } from '@shared/datetime';
+import { ALERT_LABELS, type AlertCode } from '@shared/enums';
 import type { Permission } from '@shared/permissions';
 import { formatVnd, formatVndNumber } from '@shared/money';
 import { ApiError, api } from '../lib/api';
@@ -311,7 +312,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
         </Card>
       )}
 
-      <div style={{ height: 18 }} />
+      <div style={{ height: 8 }} />
 
       <Card bodyClass="">
         <StateBlock
@@ -489,8 +490,8 @@ export function ApprovalTable({
           </button>
         </div>
       )}
-      <div className="table-wrap">
-        <table className="data">
+      <div className="table-wrap" style={{ minHeight: 0 }}>
+        <table className="data appr-table">
           <thead>
             <tr>
               <th>Đối tượng</th>
@@ -510,20 +511,20 @@ export function ApprovalTable({
                   ) : (
                     <strong>{approval.entity_label ?? approval.entity_id.slice(0, 8)}</strong>
                   )}
-                  <div className="muted">{formatVnDateTime(approval.created_at)}</div>
+                  <span className="muted"> · {formatVnDateTime(approval.created_at)}</span>
                 </td>
                 <td>
-                  <span
-                    className={`badge ${approval.rule_code === 'ORDER_STANDARD' ? 'blue' : 'orange'}`}
-                  >
-                    {approval.rule_code === 'PRICE_VERSION' ? 'Đổi giá' : approval.rule_code === 'TIER_CHANGE' ? 'Đổi cấp khách' : approval.rule_code}
-                  </span>
+                  {approval.rule_code === 'PRICE_VERSION'
+                    ? 'Đổi giá'
+                    : approval.rule_code === 'TIER_CHANGE'
+                      ? 'Đổi cấp khách'
+                      : approval.rule_code === 'ORDER_STANDARD'
+                        ? 'Duyệt đơn'
+                        : (ALERT_LABELS[approval.rule_code as AlertCode] ?? approval.rule_code)}
                 </td>
                 <td>{approval.reason}</td>
                 <td>
-                  <span className={`badge ${approval.required_role === 'CEO' ? 'red' : 'purple'}`}>
-                    {approval.required_role === 'CEO' ? 'CEO duyệt' : 'Quản lý duyệt'}
-                  </span>
+                  {approval.required_role === 'CEO' ? 'CEO' : 'Quản lý'}
                 </td>
                 <td>{approval.requester_name}</td>
                 <td>

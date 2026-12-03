@@ -11,7 +11,6 @@ import { useApi, useDebounced } from '../lib/hooks';
 import { Card, Field, Modal, StageBadge, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import { hubPeriodParam } from '../lib/hubPeriod';
-import { ZaloCell, useZaloStatus } from '../components/ZaloBox';
 
 export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const { me, can } = useAuth();
@@ -21,8 +20,13 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [stage, setStage] = useState('');
   const [owner, setOwner] = useState('');
   const [quality, setQuality] = useState('');
-  const [zaloF, setZaloF] = useState('');
-  const zalo = useZaloStatus();
+  const [showFilter, setShowFilter] = useState(false);
+  useEffect(() => {
+    if (!showFilter) return;
+    const close = () => setShowFilter(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [showFilter]);
   const [sort, setSort] = useState('follow_up');
   const [showCreate, setShowCreate] = useState(params.get('new') === '1');
   const [reassignTarget, setReassignTarget] = useState<CustomerListItem | null>(null);
@@ -50,8 +54,8 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   if (stage) query.set('stage', stage);
   if (owner) query.set('owner_id', owner);
   if (quality) query.set('data_quality', quality);
-  if (zaloF) query.set('zalo', zaloF);
   if (sort) query.set('sort', sort);
+  const activeFilters = [stage, owner, quality].filter(Boolean).length;
   // Doanh số theo tháng đang chọn ở thanh thời gian trên cùng của Trang quản trị.
   query.set('month', hubPeriodParam());
 
@@ -63,7 +67,14 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
       const el = wrapRef.current;
       if (!el) return;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.maxHeight = `${Math.max(240, window.innerHeight - top - 12)}px`;
+      let h = window.innerHeight - top - 8;
+      el.style.maxHeight = `${Math.max(240, h)}px`;
+      // Phần đệm bên dưới (lề trang, khung) làm trang vẫn cuộn: trừ nốt phần dư.
+      const over = document.documentElement.scrollHeight - window.innerHeight;
+      if (over > 0) {
+        h -= over;
+        el.style.maxHeight = `${Math.max(240, h)}px`;
+      }
     };
     fit();
     window.addEventListener('resize', fit);
@@ -139,7 +150,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
       </div>
 
       <Card bodyClass="">
-        <div className="toolbar">
+        <div className="toolbar cust-toolbar">
           <div className="search">
             <input
               value={q}
@@ -147,73 +158,93 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
               placeholder="Tìm tên, số điện thoại, tỉnh thành, mã cũ…"
             />
           </div>
-          <select className="select" value={stage} onChange={(e) => setStage(e.target.value)}>
-            <option value="">Tất cả giai đoạn</option>
-            {CUSTOMER_STAGES.map((s) => (
-              <option key={s} value={s}>
-                {STAGE_LABELS[s]}
-              </option>
-            ))}
-          </select>
-          {mode === 'admin' && (
-            <select className="select" value={owner} onChange={(e) => setOwner(e.target.value)}>
-              <option value="">Tất cả nhân viên</option>
-              <option value="UNASSIGNED">Chưa phân công</option>
-              {(users.data ?? [])
-                .filter((u) => u.role === 'EMPLOYEE')
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.display_name}
-                  </option>
-                ))}
-            </select>
-          )}
-          <select className="select" value={quality} onChange={(e) => setQuality(e.target.value)}>
-            <option value="">Mọi chất lượng dữ liệu</option>
-            <option value="NEEDS_REVIEW">Cần kiểm tra dữ liệu</option>
-            <option value="OK">Dữ liệu đủ</option>
-          </select>
-          <select className="select" value={zaloF} onChange={(e) => setZaloF(e.target.value)} title="Lọc theo tin Zalo">
-            <option value="">Zalo: tất cả</option>
-            <option value="wait">Zalo: khách đang chờ trả lời</option>
-            <option value="none">Zalo: chưa có hội thoại</option>
-          </select>
-          <label className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            Sắp xếp
-            <select
-              className="select"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              title="Sắp xếp danh sách"
+          <div className="cust-filter" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className={`btn sm cust-filter-btn${activeFilters ? ' on' : ''}`}
+              title="Bộ lọc và sắp xếp"
+              aria-label="Bộ lọc và sắp xếp"
+              onClick={() => setShowFilter((v) => !v)}
             >
-              <option value="follow_up">Theo lịch chăm sóc</option>
-              <option value="name">Theo tên A → Z</option>
-              <option value="name_desc">Theo tên Z → A</option>
-              <option value="newest">Mới thêm trước</option>
-              <option value="last_order">Đơn gần nhất trước</option>
-              <option value="debt">Công nợ cao nhất</option>
-              <option value="revenue_month">Doanh số tháng cao → thấp</option>
-              <option value="revenue_month_asc">Doanh số tháng thấp → cao</option>
-              <option value="revenue">Doanh số cộng dồn cao nhất</option>
-              <option value="province">Theo tỉnh / thành</option>
-              <option value="tier">Theo cấp giá</option>
-              <option value="stage">Theo giai đoạn</option>
-              {mode === 'admin' && <option value="owner">Theo sale phụ trách</option>}
-            </select>
-          </label>
-          <button
-            className="btn"
-            title="Bỏ hết bộ lọc (tìm kiếm, giai đoạn, sale, chất lượng dữ liệu) để thấy lại toàn bộ khách. Không đổi cách sắp xếp."
-            onClick={() => {
-              setQ('');
-              setStage('');
-              setOwner('');
-              setQuality('');
-              setZaloF('');
-            }}
-          >
-            Xóa bộ lọc
-          </button>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M3 5h18l-7 8v6l-4-2v-4z" />
+              </svg>
+              {activeFilters > 0 && <b>{activeFilters}</b>}
+            </button>
+            {showFilter && (
+              <div className="cust-filter-pop">
+                <label>
+                  Giai đoạn
+                  <select className="select" value={stage} onChange={(e) => setStage(e.target.value)}>
+                    <option value="">Tất cả</option>
+                    {CUSTOMER_STAGES.map((s) => (
+                      <option key={s} value={s}>
+                        {STAGE_LABELS[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === 'admin' && (
+                  <label>
+                    Sale phụ trách
+                    <select className="select" value={owner} onChange={(e) => setOwner(e.target.value)}>
+                      <option value="">Tất cả</option>
+                      <option value="UNASSIGNED">Chưa phân công</option>
+                      {(users.data ?? [])
+                        .filter((u) => u.role === 'EMPLOYEE')
+                        .map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.display_name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  Dữ liệu
+                  <select className="select" value={quality} onChange={(e) => setQuality(e.target.value)}>
+                    <option value="">Tất cả</option>
+                    <option value="NEEDS_REVIEW">Cần kiểm tra dữ liệu</option>
+                    <option value="OK">Dữ liệu đủ</option>
+                  </select>
+                </label>
+                <label>
+                  Sắp xếp
+                  <select
+                    className="select"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                    title="Sắp xếp danh sách"
+                  >
+                    <option value="follow_up">Theo lịch chăm sóc</option>
+                    <option value="name">Theo tên A → Z</option>
+                    <option value="name_desc">Theo tên Z → A</option>
+                    <option value="newest">Mới thêm trước</option>
+                    <option value="last_order">Đơn gần nhất trước</option>
+                    <option value="debt">Công nợ cao nhất</option>
+                    <option value="revenue_month">Doanh số tháng cao → thấp</option>
+                    <option value="revenue_month_asc">Doanh số tháng thấp → cao</option>
+                    <option value="revenue">Doanh số cộng dồn cao nhất</option>
+                    <option value="province">Theo tỉnh / thành</option>
+                    <option value="tier">Theo cấp giá</option>
+                    <option value="stage">Theo giai đoạn</option>
+                    {mode === 'admin' && <option value="owner">Theo sale phụ trách</option>}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => {
+                    setStage('');
+                    setOwner('');
+                    setQuality('');
+                  }}
+                >
+                  Xóa bộ lọc
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <StateBlock
@@ -222,10 +253,9 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
           empty={(customers.data ?? []).length === 0}
           emptyText="Không tìm thấy khách hàng phù hợp."
         >
-          {canDelete && (
+          {canDelete && picked.size > 0 && (
             <div
               style={{
-                minHeight: 46,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
@@ -236,19 +266,13 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                 fontSize: 13.5,
               }}
             >
-              {picked.size ? (
-                <>
-                  <b>Đã chọn {picked.size} khách</b>
-                  <button className="btn sm" style={{ color: '#b42318' }} onClick={() => void deletePicked()}>
-                    Xóa
-                  </button>
-                  <button className="btn sm" onClick={() => setPicked(new Set())}>
-                    Bỏ chọn
-                  </button>
-                </>
-              ) : (
-                <span className="muted">Tick ô ở đầu dòng để chọn nhiều khách rồi xóa một lần.</span>
-              )}
+              <b>Đã chọn {picked.size} khách</b>
+              <button className="btn sm" style={{ color: '#b42318' }} onClick={() => void deletePicked()}>
+                Xóa
+              </button>
+              <button className="btn sm" onClick={() => setPicked(new Set())}>
+                Bỏ chọn
+              </button>
             </div>
           )}
           <div className="table-wrap tall" ref={wrapRef}>
@@ -273,7 +297,6 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                   <th>Cấp giá</th>
                   <th>Giai đoạn</th>
                   {mode === 'admin' && <th>Sale</th>}
-                  <th title="Tin Zalo: khách đang chờ trả lời bao lâu, hoặc lần nhắn gần nhất">Zalo</th>
                   <th
                     className="right"
                     title="Doanh số tháng này theo giá nhập (giá cấp của khách)"
@@ -287,6 +310,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     Doanh số lẻ (đ)
                   </th>
                   <th>Nhập gần nhất</th>
+                  <th title="Số ngày từ đơn gần nhất so với chu kỳ nhập lại của khách">Chu kỳ nhập</th>
                   <th className="right">Công nợ chính thức (đ)</th>
                   <th
                     className="right"
@@ -295,6 +319,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     Dự kiến (đ)
                   </th>
                   <th>Chăm sóc tiếp</th>
+                  <th className="fill" />
                   <th></th>
                 </tr>
               </thead>
@@ -343,9 +368,6 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                         <StageBadge stage={customer.stage} />
                       </td>
                       {mode === 'admin' && <td>{customer.owner_short ?? '_'}</td>}
-                      <td className="nowrap">
-                        <ZaloCell s={zalo[customer.id]} />
-                      </td>
                       <td className="right nowrap">
                         {customer.revenue_month ? (
                           <strong>{formatVndNumber(customer.revenue_month)}</strong>
@@ -362,19 +384,18 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       </td>
                       <td className="nowrap">
                         {customer.last_order_date ? (
-                          <>
-                            {formatVnDate(customer.last_order_date)}
-                            <span
-                              className={`cust-sub ${customer.reorder_due ? 'error' : 'muted'}`}
-                              style={{ fontSize: 11 }}
-                            >
-                              {customer.reorder_due
-                                ? `Quá hạn ${customer.days_since_order} ngày`
-                                : `${customer.days_since_order ?? 0}/${customer.reorder_cycle_days ?? 30} ngày`}
-                            </span>
-                          </>
+                          formatVnDate(customer.last_order_date)
                         ) : (
                           <span className="muted">Chưa mua</span>
+                        )}
+                      </td>
+                      <td className="nowrap">
+                        {!customer.last_order_date ? (
+                          <span className="muted">—</span>
+                        ) : customer.reorder_due ? (
+                          <span className="cust-miss">Quá hạn {customer.days_since_order} ngày</span>
+                        ) : (
+                          `${customer.days_since_order ?? 0}/${customer.reorder_cycle_days ?? 30} ngày`
                         )}
                       </td>
                       <td className="right nowrap">
@@ -389,6 +410,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       >
                         {formatVnDate(customer.next_follow_up_at)}
                       </td>
+                      <td className="fill" />
                       <td>
                         <button
                           type="button"

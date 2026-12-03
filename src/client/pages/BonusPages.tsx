@@ -553,7 +553,7 @@ function TierEditor({
   if (readOnly) {
     const nameOf = (code: string) => khoItems.find((k) => k.code === code)?.name ?? code;
     return (
-      <div className="table-wrap" style={{ padding: '0 8px 12px' }}>
+      <div className="table-wrap" style={{ padding: '0 4px 4px', minHeight: 0 }}>
         <table className="tier-table tier-view">
           <thead>
             <tr>
@@ -597,7 +597,7 @@ function TierEditor({
     );
   }
   return (
-    <div className="table-wrap" style={{ padding: '0 8px 12px' }}>
+    <div className="table-wrap" style={{ padding: '0 4px 4px', minHeight: 0 }}>
       <table className="tier-table">
         <thead>
           <tr>
@@ -777,43 +777,34 @@ function PolicyPanel() {
   const overrideIds = new Set((pol.data?.overrides ?? []).map((o) => o.customer_id));
 
   return (
-    <div>
-      <p className="muted" style={{ margin: '0 0 12px' }}>
-        {ceo
-          ? 'Đặt mốc thưởng tháng và năm theo doanh số lẻ. Có cơ chế chung; khách có cơ chế riêng thì dùng riêng, thay hẳn cơ chế chung.'
-          : 'Chỉ xem. Muốn thêm, sửa hoặc xóa mốc thưởng thì vào Trang quản trị.'}
-      </p>
-      <Card title="Áp dụng cho">
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            value={scope}
-            onChange={(e) => setScope(e.target.value)}
-            className="bn-select"
-          >
-            <option value="">Cơ chế CHUNG (mọi khách)</option>
-            {(pol.data?.overrides ?? []).map((o) => (
-              <option key={o.customer_id} value={o.customer_id}>
-                Riêng: {o.customer_name}
+    <div className="bn-policy">
+      <div className="bn-scope">
+        <b>Áp dụng cho</b>
+        <select value={scope} onChange={(e) => setScope(e.target.value)} className="bn-select">
+          <option value="">Cơ chế CHUNG (mọi khách)</option>
+          {(pol.data?.overrides ?? []).map((o) => (
+            <option key={o.customer_id} value={o.customer_id}>
+              Riêng: {o.customer_name}
+            </option>
+          ))}
+          {(ceo ? (custs.data ?? []) : [])
+            .filter((c) => !overrideIds.has(c.id))
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                Tạo cơ chế riêng cho: {c.name}
               </option>
             ))}
-            {(ceo ? (custs.data ?? []) : [])
-              .filter((c) => !overrideIds.has(c.id))
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  Tạo cơ chế riêng cho: {c.name}
-                </option>
-              ))}
-          </select>
-          {scope !== '' && (
-            <span className="muted">
-              {overrideIds.has(scope)
-                ? 'Khách này đang có cơ chế riêng.'
-                : 'Khách này đang theo cơ chế chung. Nhập mốc riêng rồi lưu để tạo cơ chế riêng.'}
-            </span>
-          )}
-        </div>
-      </Card>
-      <div style={{ height: 12 }} />
+        </select>
+        <span className="muted">
+          {scope !== ''
+            ? overrideIds.has(scope)
+              ? 'Khách này đang có cơ chế riêng.'
+              : 'Khách này đang theo cơ chế chung. Nhập mốc riêng rồi lưu để tạo cơ chế riêng.'
+            : ceo
+              ? 'Mốc thưởng theo doanh số lẻ. Khách có cơ chế riêng thì dùng riêng, thay hẳn cơ chế chung.'
+              : 'Chỉ xem. Muốn sửa mốc thưởng thì vào Trang quản trị.'}
+        </span>
+      </div>
       <Card
         title={scope === '' ? 'Thưởng THÁNG (chung)' : 'Thưởng THÁNG (riêng khách)'}
         action={
@@ -833,7 +824,7 @@ function PolicyPanel() {
           <p className="muted">Xóa hết các dòng rồi Lưu nếu muốn khách này quay về cơ chế chung.</p>
         )}
       </Card>
-      <div style={{ height: 12 }} />
+      <div style={{ height: 8 }} />
       <Card
         title={
           scope === '' ? 'Thưởng NĂM (chung, theo doanh số lẻ lũy kế)' : 'Thưởng NĂM (riêng khách)'

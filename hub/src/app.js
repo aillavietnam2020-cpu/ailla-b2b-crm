@@ -722,3 +722,6 @@ function pSanPham(m){
   m.querySelectorAll("[data-addk]").forEach(b=>b.onclick=()=>{const c=C.find(x=>x.k===b.dataset.addk);const err=addPlanProduct(ME,c.k,"Test",c.kenh||"TikTok chính",0);if(err){toast(err);return}toast("Đã thêm "+c.n+" vào kế hoạch tháng. Đặt mục tiêu ở Kế hoạch › Bước 2, thêm tuyến ở Pillar & tuyến");renderMain()});
   if($("#spf"))$("#spf").onsubmit=e=>{e.preventDefault();const k=$("#sp-k").value.trim().toUpperCase();if(C.some(c=>c.k===k)||OTHER_PRODUCTS.some(c=>c.k===k)&&k!=="LS"&&k!=="XR"){toast("Mã đã có");return}DB.mutate(ME.name,"thêm sản phẩm "+$("#sp-t").value,dt=>dt.catalog.push({k,n:$("#sp-t").value,nhom:$("#sp-g").value,c:$("#sp-c").value,gia:+$("#sp-p").value||0,mo:$("#sp-mo").value,pain:$("#sp-pain").value,claim:$("#sp-cl").value,kenh:"TikTok chính",active:true}));toast("Đã thêm vào danh mục");renderMain()};
 }
+/* 03/12 chị Hoa: khung nhúng CRM (khách hàng, đơn...) kéo vừa tới chân màn hình, không để khoảng xám thừa bên dưới */
+function fitEmb(){if(innerWidth<=760)return;document.querySelectorAll(".crmembed").forEach(e=>{const h=Math.max(420,Math.round(innerHeight-(e.getBoundingClientRect().top+scrollY)-8));if(e.style.height!==h+"px")e.style.height=h+"px"})}
+addEventListener("resize",fitEmb);if(document.body)new MutationObserver(fitEmb).observe(document.body,{childList:true,subtree:true});
