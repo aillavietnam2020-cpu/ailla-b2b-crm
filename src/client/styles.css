@@ -2205,3 +2205,6 @@ table.data.appr-table td:nth-child(3) { white-space: normal; min-width: 260px; }
 .bn-table td.bn-gift { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 .bn-table .bn-pay { margin-left: 8px; }
 .bn-table .bn-rank { min-width: 22px; height: 22px; font-size: 12px; }
+
+/* Bảng đã kéo độ rộng cột: chữ dài quá ô thì hiện "…" */
+table.rz-fixed td, table.rz-fixed th { overflow: hidden; text-overflow: ellipsis; }

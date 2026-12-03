@@ -1211,3 +1211,6 @@ td{white-space:nowrap}
 td.wide,td.wrap,td.auto-wrap,td:has(textarea){white-space:normal;min-width:260px}
 .dmtbl td,.hn-list td,.tcp td,.nv-2 td{overflow:hidden;text-overflow:ellipsis}
 }
+
+/* Bảng đã kéo độ rộng cột: chữ dài quá ô thì hiện "…" */
+table.rz-fixed td,table.rz-fixed th{overflow:hidden;text-overflow:ellipsis}
