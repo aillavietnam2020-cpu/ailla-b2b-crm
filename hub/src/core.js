@@ -144,7 +144,7 @@ const DB={
   data:null,
   async load(){try{const s=localStorage.getItem(STORE_KEY);if(s){const d=JSON.parse(s);if(d&&d.version==="2.3.0"){(d.products||[]).forEach(p=>{if(p.k==="TD"&&p.huong==="Giữ")p.huong="Đẩy mạnh";if(p.k==="SAP"&&p.huong==="Giữ nhẹ")p.huong="Đẩy nhẹ"});d.version=APP_VERSION;this.data=ensureShape(d);this.save();return}if(d&&d.version==="2.1.0"){d.catalog=catalog0();d.products.forEach(p=>{const c=d.catalog.find(x=>x.k===p.k);if(c)Object.assign(c,{n:p.n,gia:p.gia,mo:p.mo,pain:p.pain,claim:p.claim})});d.version=APP_VERSION;this.data=ensureShape(d);this.save();return}if(d&&d.version===APP_VERSION){this.data=ensureShape(d);this.save();return}}}catch(e){}this.data=ensureShape(seedData());for(const u of this.data.users)u.pw=await hashPw(u.username,DEMO_PASSWORD);this.save()},
   save(){this.data.updatedAt=Date.now();try{localStorage.setItem(STORE_KEY,JSON.stringify(this.data))}catch(e){toast("Không lưu được trên trình duyệt này")}},
-  mutate(who,msg,fn){fn(this.data);this.data.activity.unshift({t:nowHM(),d:today(),who,msg});this.data.activity=this.data.activity.slice(0,400);this.save()},
+  mutate(who,msg,fn){fn(this.data);if(typeof maVideoAssign==="function")maVideoAssign(this.data);this.data.activity.unshift({t:nowHM(),d:today(),who,msg});this.data.activity=this.data.activity.slice(0,400);this.save()},
   async reset(){try{localStorage.removeItem(STORE_KEY)}catch(e){}this.data=null;await this.load()},
 };
 const D=()=>DB.data;
@@ -247,6 +247,15 @@ function newCard(d,o){
     yTuong:hk,noiDung:"",canhQuay:"",hookText:"",daoCu:"",caption:"",nguoi:"",goiy:tu?tu.nguoi:"",host:"",nguoiDung:chOf(kenh).needId?"Worker":"",ngayQuay:"",linkVideo:"",linkFinal:"",ceo:"CẦN KIỂM TRA",ngayDang:"",linkDang:"",tiktokId:"",
     briefHinh:"",linkAnh:"",ketQua:"",order:"",winSrc:"",view:0,giuChan:0,click:0,don:0,gmv:0,step:"cg",gopy:[],history:[],files:[],createdAt:Date.now()},o,{id});
 }
+/* mã video theo sản phẩm (CEO 04/12): video TikTok có link từ nay tự có mã TD-001, TL-001… (đánh số riêng từng sản phẩm).
+   Video cũ giữ mã TT-: lần chạy đầu chụp danh sách thẻ đã có video vào d.maVideoCu, không ghi gì vào thẻ cũ. */
+function maVideoAssign(d){if(!d||!Array.isArray(d.cards))return;
+  if(!Array.isArray(d.maVideoCu))d.maVideoCu=d.cards.filter(c=>c.linkVideo||c.linkFinal||["dvd","dceo","dang","xong"].includes(c.step)).map(c=>c.id);
+  const cu=new Set(d.maVideoCu);let all=null;
+  d.cards.forEach(c=>{if(c.maVideo||cu.has(c.id)||!c.sku||c.fpId||!chOf(c.kenh).needId||!(c.linkVideo||c.linkFinal))return;
+    all=all||d.cards.concat((d.luuTru||{}).cards||[]);const seq=d.maSeq=d.maSeq||{},p=c.sku+"-";
+    const n=Math.max(+seq[c.sku]||0,...all.filter(x=>String(x.maVideo||"").startsWith(p)).map(x=>+String(x.maVideo).slice(p.length)||0))+1;
+    seq[c.sku]=n;c.maVideo=p+String(n).padStart(3,"0")})}
 function publishPlan(d){
   /* Kế hoạch tháng là quỹ video, không sinh thẻ rải ngày nữa: video được tạo khi lên danh sách hook ở buổi quay */
   if(!d.plan.legacyPublish){d.plan.published={at:today(),cards:d.cards.length};return 0}

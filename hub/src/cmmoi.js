@@ -73,7 +73,7 @@ function cmVids(){const d=D();if(CM_VC&&CM_VC.u===d.updatedAt&&CM_VC.n===(d.card
   const st=c.step==="xong"?"dang":c.step==="dang"?(+c.day?"lich":"cd"):["dvd","dceo"].includes(c.step)?"cho":(c.gopy||[]).length?"sua":"lam";
   const duyet=k?cmIsoVN((k.leadOk&&k.leadOk.at)||k.duyetAt)||k.ngaySX||"":at(["dceo","dang","xong"]);
   const ord=!!c.order;
-  out.push({src:"card",id:c.id,ma:c.id,arch,rp:!!c.repostOf,ten:c.hookText||c.yTuong||c.tuyen||c.id,noTen:!(c.hookText||c.yTuong||c.tuyen),sp:c.sku||"",tuyen:c.tuyen||"",nguoi:userName(c.nguoiEdit||c.nguoiKB||c.nguoi)||c.nguoiEditTen||"",
+  out.push({src:"card",id:c.id,ma:c.maVideo||c.id,arch,rp:!!c.repostOf,ten:c.hookText||c.yTuong||c.tuyen||c.id,noTen:!(c.hookText||c.yTuong||c.tuyen),sp:c.sku||"",tuyen:c.tuyen||"",nguoi:userName(c.nguoiEdit||c.nguoiKB||c.nguoi)||c.nguoiEditTen||"",
    kenh:c.kenh||"",st,nop:(k&&k.ngaySX)||at(["dvd"]),duyet:st==="lam"||st==="cho"||st==="sua"?"":duyet,lich:st==="lich"&&!arch?cmDayIso(th,c.day):"",dang:st==="dang"?(cmDayIso(th,c.ngayDang)||at(["xong"])):"",
    drive:c.linkFinal||c.linkVideo||(k&&k.link)||"",link:c.linkDang||"",tid:c.tiktokId||"",view:+c.view||0,don:+c.don||0,gmv:+c.gmv||0,
    nguon:ord?"Order từ Ads":(k&&k.agency)||c.nguoiDung==="Agency"?"Agency":"Inhouse",dung:ord?"Ads Facebook":chOf(c.kenh).needId?"TikTok":"Page",order:c.order||"",kb:c.noiDung||"",cap:c.caption||"",ceo:c.step==="dceo"})};
@@ -316,7 +316,7 @@ CM_B.cm_kh=m=>{const mon=cmMon();m.querySelectorAll("[data-giu]").forEach(s=>{s.
 const CM_FF=[["st","Trạng thái",()=>CM_ST.map(x=>[x[0],x[1]])],["kenh","Kênh đăng",()=>CHANNELS.map(c=>[c.k,cmKn(c.k)]).concat([["","Chưa có kênh"]])],["sp","Sản phẩm",()=>[...new Set(cmVids().map(v=>v.sp).filter(Boolean))].map(s=>[s,cmSpN(s)])],
  ["nguoi","Nhân sự",()=>[...new Set(cmVids().map(v=>v.nguoi).filter(Boolean))].sort()],["tuyen","Tuyến",()=>[...new Set(cmVids().map(v=>v.tuyen).filter(Boolean))].sort()],["nguon","Nguồn",()=>["Inhouse","Agency","Order từ Ads"]],["dung","Dùng cho",()=>["TikTok","Page","Ads Facebook"]]];
 const cmFfO=k=>CM_FF.find(x=>x[0]===k)[2]().map(x=>Array.isArray(x)?x:[x,x]);
-const cmFfOK=(v,skipSt)=>Object.entries(CMS.ff).every(([k,f])=>{if(skipSt&&k==="st"||!f.v.length)return true;const h=f.v.includes(v[k]);return f.ex?!h:h})&&(!CMS.kq||(v.ma+" "+v.ten+" "+v.nguoi).toLowerCase().includes(CMS.kq.toLowerCase()));
+const cmFfOK=(v,skipSt)=>Object.entries(CMS.ff).every(([k,f])=>{if(skipSt&&k==="st"||!f.v.length)return true;const h=f.v.includes(v[k]);return f.ex?!h:h})&&(!CMS.kq||(v.ma+" "+v.id+" "+v.ten+" "+v.nguoi).toLowerCase().includes(CMS.kq.toLowerCase()));
 /* thời gian ở nút đầu trang: video có ngày nộp / duyệt / lịch / đăng trong kỳ, hoặc đang dở dang (chưa đăng) thì luôn hiện */
 const cmInKy=v=>[v.nop,v.duyet,v.lich,v.dang].some(cmIn)||(!v.arch&&v.st!=="dang");
 const CM_SO=[["moi","Mới nộp trước"],["lich","Lịch lên kênh gần nhất"],["gmv","GMV cao nhất"],["don","Nhiều đơn nhất"]];

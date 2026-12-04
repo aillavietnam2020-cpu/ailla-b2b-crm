@@ -159,7 +159,7 @@ DB.save=function(){SV.pending.push(()=>{});svSchedule()};
 function pillarTuyen(d,p){return (d.tuyen||[]).filter(t=>t.kenh===p.kenh&&t.sku===p.sku)}
 function syncPillars(d){(d.pillars||[]).forEach(p=>{const T=pillarTuyen(d,p);if(T.length)p.kh=T.reduce((a,t)=>a+(+t.kh||0),0)})}
 DB.mutate=function(who,msg,fn){
-  const act=d=>{fn(d);syncPillars(d);d.activity.unshift({t:nowHM(),d:today(),who,msg});d.activity=d.activity.slice(0,400);d.updatedAt=Date.now()};
+  const act=d=>{fn(d);syncPillars(d);if(typeof maVideoAssign==="function")maVideoAssign(d);d.activity.unshift({t:nowHM(),d:today(),who,msg});d.activity=d.activity.slice(0,400);d.updatedAt=Date.now()};
   act(this.data);SV.pending.push(act);svSchedule();
 };
 DB.reset=async function(){toast("Bản trên máy chủ không xoá về dữ liệu mẫu được.")};
