@@ -113,6 +113,12 @@ videoLinkRoutes.post('/', async (c) => {
       const dup = !id
         ? false
         : seen.has(id) || cards.some((x) => has(x.linkVideo, id) || has(x.linkFinal, id)) || (d.kho ?? []).some((k) => has(k.link, id));
+      /* trùng với video nào (Uyên 04/12: báo trùng mà không biết video nào đã có) */
+      const dupOf = !dup
+        ? ''
+        : seen.has(id)
+          ? 'link lặp trong danh sách'
+          : cards.find((x) => has(x.linkVideo, id) || has(x.linkFinal, id))?.id ?? (d.kho ?? []).find((k) => has(k.link, id))?.ma ?? '';
       if (id) seen.add(id);
       const sku = dup ? '' : (it.sp && (prods.find((p) => p.k === it.sp)?.k || guessSku(it.sp, prods))) || guessSku(name, prods);
       /* Kênh chọn riêng từng link (chị Hoa 07/11): chọn kênh thì điền vào dòng trống của kênh đó; KHÔNG chọn thì
@@ -132,7 +138,7 @@ videoLinkRoutes.post('/', async (c) => {
       let to = '';
       if (!kn) {
         const st = !id ? 'bad' : dup ? 'dup' : !sku ? 'nosku' : 'kho';
-        return { url: it.url, name, sku, sp: sku ? prods.find((p) => p.k === sku)?.n ?? sku : '', to: '', kenh: '', kenhSel: '', nguon: it.nguon, nguoi: maker(it.nguoi), kenhs, st, opts: [] as string[] };
+        return { url: it.url, name, sku, sp: sku ? prods.find((p) => p.k === sku)?.n ?? sku : '', to: '', kenh: '', kenhSel: '', nguon: it.nguon, nguoi: maker(it.nguoi), kenhs, st, dupOf, opts: [] as string[] };
       }
       if (it.to) {
         if (opts.some((x) => x.id === it.to) && !used.has(it.to)) to = it.to;
@@ -140,7 +146,7 @@ videoLinkRoutes.post('/', async (c) => {
       if (to) used.add(to);
       /* kênh đã hết dòng trống: tạo dòng mới khi lưu (làm vượt kế hoạch vẫn nộp được) */
       const st = !id ? 'bad' : dup ? 'dup' : !sku ? 'nosku' : !to ? 'new' : 'ok';
-      return { url: it.url, name, sku, sp: sku ? prods.find((p) => p.k === sku)?.n ?? sku : '', to, kenh: to ? cards.find((x) => x.id === to)?.kenh ?? '' : '', kenhSel: it.kenh, nguon: it.nguon, nguoi: maker(it.nguoi), kenhs, st, opts: opts.map((x) => x.id) };
+      return { url: it.url, name, sku, sp: sku ? prods.find((p) => p.k === sku)?.n ?? sku : '', to, kenh: to ? cards.find((x) => x.id === to)?.kenh ?? '' : '', kenhSel: it.kenh, nguon: it.nguon, nguoi: maker(it.nguoi), kenhs, st, dupOf, opts: opts.map((x) => x.id) };
     });
     const go = plan.filter((p) => p.st === 'ok' || p.st === 'kho' || p.st === 'new');
     if (b.dry || !go.length) return ok(c, { plan, saved: 0, drive: !!key });
