@@ -34,7 +34,7 @@ agentShopeeRoutes.get('/inputs', async (c) => {
   return ok(c, await agentInputs(c.env.DB, ky, 'SHOPEE'));
 });
 
-/** Các tháng đã lưu theo shop: bản đủ tháng (den = null) hay giữa tháng đến ngày nào. */
+/** Các tháng đã lưu theo shop: bản đủ tháng (den = null) hay giữa tháng đến ngày nào. Có phí sàn + quảng cáo để agent soi lại sau khi nạp (04/12/2026). */
 agentShopeeRoutes.get('/months', async (c) => {
   const rows = await c.env.DB.prepare('SELECT ky, shop, summary, updated_at FROM spe_month ORDER BY ky, shop').all<{
     ky: string;
@@ -45,8 +45,8 @@ agentShopeeRoutes.get('/months', async (c) => {
   return ok(
     c,
     (rows.results ?? []).map((r) => {
-      const s = JSON.parse(r.summary) as { den?: string | null; dt?: number; don?: number };
-      return { ky: r.ky, shop: r.shop, den: s.den ?? null, dt: s.dt ?? null, don: s.don ?? null, updated_at: r.updated_at };
+      const s = JSON.parse(r.summary) as { den?: string | null; dt?: number; don?: number; phi?: number; ads?: number };
+      return { ky: r.ky, shop: r.shop, den: s.den ?? null, dt: s.dt ?? null, don: s.don ?? null, phi: s.phi ?? null, ads: s.ads ?? null, updated_at: r.updated_at };
     }),
   );
 });

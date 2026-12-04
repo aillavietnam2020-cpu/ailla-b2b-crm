@@ -29,7 +29,7 @@ async function makeAgent(name: string, scopes: string[]) {
   expect(res.status).toBe(201);
   return res.body.data as { id: string; token: string };
 }
-const month = (ky: string, den: string | null, dt = 100) => ({ data: { ky, M: { den } }, summary: { ky, den, dt, don: 1 }, files: { orders: 'a.xlsx' } });
+const month = (ky: string, den: string | null, dt = 100) => ({ data: { ky, M: { den } }, summary: { ky, den, dt, don: 1, phi: -7, ads: 9 }, files: { orders: 'a.xlsx' } });
 
 describe('Agent nạp báo cáo TikTok', () => {
   it('agent không có phạm vi Báo cáo sàn thì không đọc, không ghi được', async () => {
@@ -45,7 +45,7 @@ describe('Agent nạp báo cáo TikTok', () => {
     expect((await agentCall(a.token, '/api/agent/tiktok/month/2026-10', 'PUT', month('2026-10', '2026-10-21', 200))).status).toBe(200);
     expect((await agentCall(a.token, '/api/agent/tiktok/month/2026-10', 'PUT', month('2026-10', '2026-10-07'))).status).toBe(409);
     const ms = await agentCall(a.token, '/api/agent/tiktok/months');
-    expect(ms.body.data[0]).toMatchObject({ ky: '2026-10', den: '2026-10-21', dt: 200, locked: false });
+    expect(ms.body.data[0]).toMatchObject({ ky: '2026-10', den: '2026-10-21', dt: 200, don: 1, phi: -7, ads: 9, locked: false });
     const log = await ctx.db.prepare("SELECT actor_type, source FROM audit_logs WHERE action = 'TTS_MONTH_SAVE'").all<any>();
     expect(log.results).toHaveLength(2);
     expect(log.results[0]).toMatchObject({ actor_type: 'AGENT', source: 'agent-tiktok' });
@@ -86,7 +86,7 @@ describe('Agent nạp báo cáo TikTok', () => {
 describe('Agent nạp báo cáo Shopee', () => {
   const spe = (ky: string, shop: string, den: string | null, dt = 100) => ({
     data: { rows: [] },
-    summary: { ky, shop, den, dt, days: { [`${ky}-01`]: [dt, -10, 30, 60, 1, 5], 'x': [1] } },
+    summary: { ky, shop, den, dt, phi: -10, ads: 5, days: { [`${ky}-01`]: [dt, -10, 30, 60, 1, 5], 'x': [1] } },
     files: { orders: 'a.xlsx' },
   });
   it('cần phạm vi Báo cáo sàn; ghi đúng bảng spe_month, chặn bản cũ hơn và bản giữa tháng đè bản đủ tháng', async () => {
@@ -107,7 +107,7 @@ describe('Agent nạp báo cáo Shopee', () => {
     expect((await agentCall(a.token, '/api/agent/shopee/month/2026-10/aillavn1', 'PUT', spe('2026-10', 'aillavn1', null, 300))).status).toBe(200);
     expect((await agentCall(a.token, '/api/agent/shopee/month/2026-10/aillavn1', 'PUT', spe('2026-10', 'aillavn1', '2026-10-30'))).status).toBe(409);
     const ms = await agentCall(a.token, '/api/agent/shopee/months');
-    expect(ms.body.data).toEqual([expect.objectContaining({ ky: '2026-10', shop: 'aillavn1', den: null, dt: 300 })]);
+    expect(ms.body.data).toEqual([expect.objectContaining({ ky: '2026-10', shop: 'aillavn1', den: null, dt: 300, phi: -10, ads: 5 })]);
     const web = await ctx.request('/api/hub/shopee/months', { as: USERS.ceo });
     expect(web.body.data[0].summary.days).toEqual({ '2026-10-01': [300, -10, 30, 60, 1, 5] });
     const log = await ctx.db.prepare("SELECT actor_type, source FROM audit_logs WHERE action = 'SPE_MONTH_SAVE'").all<any>();
