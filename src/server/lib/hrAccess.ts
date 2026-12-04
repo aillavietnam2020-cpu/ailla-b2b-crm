@@ -103,3 +103,37 @@ export async function setAccountStatus(
   }
   return done;
 }
+
+/**
+ * Người được CEO giao duyệt phiếu điều chỉnh bậc (quyền "luong.duyetbac"). Giống hr_grant: danh sách tin cậy chỉ cập nhật
+ * khi CEO ghi bản dữ liệu chung. Kèm mã nhân sự để chặn tự duyệt dòng của chính mình.
+ */
+export const BAC_DUYET_KEY = 'bac_duyet';
+export type NguoiDuyetBac = { crm: string; maNS: string };
+
+export function bacDuyetFromUsers(users: (HubUser & { role?: string; maNS?: string })[] | undefined): NguoiDuyetBac[] {
+  return (users ?? [])
+    .filter((u) => !!u && !!u.crm && u.active !== false && u.role !== 'admin' && !!u.perms?.includes('luong.duyetbac'))
+    .map((u) => ({ crm: String(u.crm), maNS: String(u.maNS ?? '') }));
+}
+
+export async function saveBacDuyet(db: D1Database, list: NguoiDuyetBac[], userId: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    )
+    .bind(BAC_DUYET_KEY, JSON.stringify(list), nowIso(), userId)
+    .run();
+}
+
+export async function loadBacDuyet(db: D1Database): Promise<NguoiDuyetBac[]> {
+  const row = await db.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(BAC_DUYET_KEY).first<{ data: string }>();
+  if (!row) return [];
+  try {
+    const v = JSON.parse(row.data);
+    return Array.isArray(v) ? (v as NguoiDuyetBac[]) : [];
+  } catch {
+    return [];
+  }
+}

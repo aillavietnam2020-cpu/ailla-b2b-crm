@@ -23,6 +23,7 @@ export const HARD_PERMS = new Set([
   'pl.xem',
   'ketqua.xem_tat_ca',
   'luong.quanly',
+  'luong.duyetbac',
   'nhansu.quanly',
   'nhansu.duyet',
   'caidat.quanly',

@@ -6,7 +6,7 @@ import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/
 import { auditStatement } from '../lib/audit';
 import type { AuthContext } from '../env';
 import { requirePermission } from '../middleware/rbac';
-import { canHr, dropHrGrant, hrGrantFromUsers, saveHrGrant, setAccountStatus } from '../lib/hrAccess';
+import { bacDuyetFromUsers, canHr, dropHrGrant, hrGrantFromUsers, saveBacDuyet, saveHrGrant, setAccountStatus } from '../lib/hrAccess';
 import { membersFromHub, saveMembers } from '../services/daoTao';
 import { accountChanges, neutralizeTags, protectStaff, protectUsers, type GuardUser } from '../lib/stateGuard';
 import { diffForLog, leadOf, protectQtpb, type LeadCtx } from '../lib/qtpb';
@@ -258,6 +258,7 @@ hubRoutes.put('/state', async (c) => {
     await saveSecure();
     await saveHr();
     if (isCeo && Array.isArray(data.users)) await saveHrGrant(c.env.DB, hrGrantFromUsers(data.users as never), auth.user.id);
+    if (isCeo && Array.isArray(data.users)) await saveBacDuyet(c.env.DB, bacDuyetFromUsers(data.users as never), auth.user.id);
     await saveDtMembers();
     await syncAccounts();
     return ok(c, { version: 1, updated_at: now });
@@ -273,6 +274,7 @@ hubRoutes.put('/state', async (c) => {
   await saveSecure();
   await saveHr();
   if (isCeo && Array.isArray(data.users)) await saveHrGrant(c.env.DB, hrGrantFromUsers(data.users as never), auth.user.id);
+  if (isCeo && Array.isArray(data.users)) await saveBacDuyet(c.env.DB, bacDuyetFromUsers(data.users as never), auth.user.id);
   await saveDtMembers();
   await syncAccounts();
   // Nhật ký quản trị phòng: ghi những gì Lead vừa đổi trong phòng mình (CEO / Quản lý xem và hoàn tác).

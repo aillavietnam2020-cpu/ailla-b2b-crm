@@ -15,7 +15,7 @@
 const QP={tab:"ns",req:null,reqBusy:false,log:null,logBusy:false,logDept:"",pt:"",ctx:null};
 const QP_LEADR=["lead","truongphong"];
 const QP_NEWR=["nhanvien","content","digital"];
-const QP_HARD=new Set(["gia.xem_von","chiphi.xem","chiphi.nhap","pl.xem","ketqua.xem_tat_ca","luong.quanly","nhansu.quanly","nhansu.duyet","caidat.quanly","thietlap.quanly","sanpham.quanly","quychuan.sua","kehoach.duyet","sx.kiemke","sx.congthuc","qtpb.hoantac"]);
+const QP_HARD=new Set(["gia.xem_von","chiphi.xem","chiphi.nhap","pl.xem","ketqua.xem_tat_ca","luong.quanly","luong.duyetbac","nhansu.quanly","nhansu.duyet","caidat.quanly","thietlap.quanly","sanpham.quanly","quychuan.sua","kehoach.duyet","sx.kiemke","sx.congthuc","qtpb.hoantac"]);
 const QP_HARD_RE=/(luong|chiphi|^gia\.|giavon|loinhuan|^pl\.|^kho\.hoan|^sx\.kiemke|debt|congno|caidat|khoaso)/i;
 const qpHard=p=>QP_HARD.has(p)||QP_HARD_RE.test(p);
 const qpCfg=()=>{const q=(D()&&D().qtpb)||{},c=q.cfg||{};return {depts:Array.isArray(c.depts)?c.depts:["CM"],leads:c.leads&&typeof c.leads==="object"?c.leads:{},cap:c.cap||{},duyet:c.duyet==="CEO"?"CEO":"HCNS"}};

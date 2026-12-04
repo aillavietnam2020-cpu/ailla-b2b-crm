@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { nowIso, vnDate } from '@shared/datetime';
 import type { AppEnv, AuthContext } from '../env';
 import { auditStatement } from '../lib/audit';
-import { canHr } from '../lib/hrAccess';
+import { canHr, loadBacDuyet } from '../lib/hrAccess';
 import { bellTo } from '../lib/hubBell';
 import { badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
@@ -17,7 +17,9 @@ import { loadMain } from './qtpb';
 
 /**
  * CÀI ĐẶT LƯƠNG (CEO duyệt demo 03/12). Dữ liệu ở ngăn riêng hub_state 'luong', chỉ đi qua đường này:
- *  - CEO / kế toán / HCNS (canHr) xem và lập phiếu. Đổi công thức, thang lương, bậc và deal riêng: CHỈ CEO duyệt.
+ *  - CEO / kế toán / HCNS (canHr) xem và lập phiếu. Đổi công thức, thang lương: CHỈ CEO duyệt.
+ *    Phiếu điều chỉnh bậc (CEO 04/12): người được CEO giao quyền "luong.duyetbac" duyệt, CEO vẫn duyệt thay được;
+ *    không ai ngoài CEO duyệt dòng của chính mình.
  *  - Số KPI tháng: trưởng phòng gửi số phòng mình (ghi theo báo cáo nào) hoặc HCNS nhập / web kéo; HCNS xác nhận rồi chốt;
  *    chỉ số đã chốt mới vào lương. Không qua bước kế toán (CEO 03/12).
  *  - Phiếu thưởng (lễ Tết, thưởng nóng là hai loại riêng): trưởng phòng của người được thưởng duyệt từng dòng,
@@ -185,7 +187,11 @@ async function ghiNhan(db: D1Database, auth: AuthContext, action: string, entity
 
 /** Phần trả về cho người xem: HR/CEO xem hết; người khác chỉ thấy dòng thưởng mình phải duyệt. */
 async function xem(db: D1Database, auth: AuthContext, d: LuongData) {
-  if (await canHr(db, auth)) return { full: true, ceo: laCeo(auth), me: auth.user.id, ...d };
+  if (await canHr(db, auth)) {
+    const giao = await loadBacDuyet(db);
+    const toiGiao = giao.find((x) => x.crm === auth.user.id);
+    return { full: true, ceo: laCeo(auth), me: auth.user.id, duyetBac: !!toiGiao, maToi: toiGiao?.maNS ?? '', bacGiao: giao.map((x) => x.maNS), ...d };
+  }
   const m = await mainNs(db);
   const thuong = d.thuong
     .map((p) => ({ ...p, dong: p.dong.filter((x) => x.ai === auth.user.id).map((x) => ({ ...x, ten: m.staff.find((s) => s.ma === x.ma)?.ten ?? x.ma })) }))
@@ -255,6 +261,15 @@ luongRoutes.post('/de-xuat/xu-ly', async (c) => {
 const ganS = z.object({ ma: chu(20).min(1), vt: chu(), bac: chu(20), deal: so, ly: chu(500).default(''), pc: z.record(khoa, so).optional() });
 const thieuLy = (r: { deal: number; pc?: Record<string, number>; ly: string }) => (r.deal > 0 || Object.keys(r.pc ?? {}).length > 0) && !r.ly;
 
+/** Phiếu bậc mới: báo người được giao duyệt; dòng không ai trong đó duyệt được (hoặc chưa giao ai) thì báo CEO. */
+async function baoPhieuBac(db: D1Database, auth: AuthContext, mas: string[]): Promise<void> {
+  const giao = await loadBacDuyet(db);
+  const nhan = giao.filter((g) => g.crm !== auth.user.id && mas.some((m) => m !== g.maNS)).map((g) => g.crm);
+  const canCeo = mas.filter((m) => giao.every((g) => g.maNS === m)).length;
+  if (nhan.length) await bellTo(db, nhan, `Có phiếu điều chỉnh bậc ${mas.length} dòng chờ duyệt`, 'page:hr_xb');
+  if (canCeo && !laCeo(auth)) await bellTo(db, await ceoIds(db), `Có ${canCeo} dòng phiếu điều chỉnh bậc chờ CEO duyệt`, 'page:hr_xb');
+}
+
 luongRoutes.post('/bac', async (c) => {
   const auth = c.get('auth');
   await canHrOr403(c.env.DB, auth);
@@ -269,6 +284,7 @@ luongRoutes.post('/bac', async (c) => {
     x.ganPx = [...x.ganPx, { ...toi(auth), id: newId(), tu: b.tu, dong: b.dong.map((r) => ({ ...r, st: 'cho' as const })) }].slice(-200);
   });
   await ghiNhan(c.env.DB, auth, 'LUONG_BAC_DE_XUAT', b.tu, c.get('requestId'));
+  await baoPhieuBac(c.env.DB, auth, b.dong.map((r) => r.ma));
   return ok(c, await xem(c.env.DB, auth, d));
 });
 
@@ -277,11 +293,16 @@ luongRoutes.post('/bac/xu-ly', async (c) => {
   await canHrOr403(c.env.DB, auth);
   /* ma rỗng = mọi dòng còn chờ của phiếu */
   const b = await than(c.req, z.object({ id: chu(60), ma: chu(20).default(''), viec: z.enum(['duyet', 'khong', 'rut']) }));
-  if (b.viec !== 'rut') ceoOr403(auth);
+  const giao = b.viec === 'rut' || laCeo(auth) ? undefined : (await loadBacDuyet(c.env.DB)).find((x) => x.crm === auth.user.id);
+  if (b.viec !== 'rut' && !laCeo(auth) && !giao) throw forbidden('Chỉ CEO hoặc người được giao duyệt phiếu điều chỉnh bậc');
   const d = await sua(c.env.DB, auth.user.id, (x) => {
     const p = x.ganPx.find((y) => y.id === b.id);
-    const dong = p?.dong.filter((r) => r.st === 'cho' && (!b.ma || r.ma === b.ma)) ?? [];
+    let dong = p?.dong.filter((r) => r.st === 'cho' && (!b.ma || r.ma === b.ma)) ?? [];
     if (!p || !dong.length) throw notFound('Không còn dòng nào chờ duyệt');
+    if (giao) {
+      dong = dong.filter((r) => r.ma !== giao.maNS);
+      if (!dong.length) throw forbidden('Dòng của chính người duyệt: CEO duyệt');
+    }
     if (b.viec === 'rut') {
       if (p.by !== auth.user.id && !laCeo(auth)) throw forbidden('Chỉ người gửi hoặc CEO rút được');
       p.dong = p.dong.filter((r) => !dong.includes(r));
