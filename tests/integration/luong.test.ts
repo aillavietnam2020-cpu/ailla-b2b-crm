@@ -46,6 +46,15 @@ describe('Cài đặt lương trên máy chủ', () => {
     expect(nv.body.data).toEqual({ full: false, ceo: false, me: 'user-thao', thuong: [] });
   });
 
+  it('phiếu điều chỉnh thang lương: số đề nghị còn trên phiếu bị trả để sửa và gửi lại', async () => {
+    const thang = [{ k: 'bn:L2a', v: 8_000_000 }];
+    expect((await post('/de-xuat', USERS.huyen, { tu: '2027-01', ly: 'tăng L2a', R: [], cfg, thang })).body.data.px.thang).toEqual(thang);
+    const tra = await post('/de-xuat/xu-ly', USERS.ceo, { so: 1, viec: 'tra', ly: 'xem lại' });
+    expect(tra.body.data.nk[0]).toMatchObject({ st: 'tra', tra: 'xem lại', thang });
+    expect(tra.body.data.nk[0].cfg).toBeUndefined();
+    expect(tra.body.data.ban).toHaveLength(0);
+  });
+
   it('bậc và deal riêng: deal phải có lý do, chỉ CEO duyệt', async () => {
     const dong = { ma: 'NV02', vt: 'Content', bac: 'L2a', deal: 9_000_000 };
     expect((await post('/bac', USERS.huyen, { tu: '2027-01', dong: [dong] })).status).toBe(400);

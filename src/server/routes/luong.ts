@@ -77,8 +77,10 @@ const cfgS = z.object({
 type Cfg = z.infer<typeof cfgS>;
 type Ai = { by: string; byName: string; at: string };
 type Ban = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[]; duyetName: string; duyetAt: string };
-type Px = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[] };
-type Nk = Ai & { so: number; tu: string; ly: string; R: string[]; st: 'ok' | 'tra' | 'rut'; tra: string; duyetName: string };
+/** thang: những số thang lương HCNS đề nghị đổi, giữ lại trên phiếu để phiếu bị trả hoặc đã rút còn "sửa và gửi lại". */
+type ThangDoi = { k: string; v: number }[];
+type Px = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[]; thang?: ThangDoi };
+type Nk = Ai & { so: number; tu: string; ly: string; R: string[]; st: 'ok' | 'tra' | 'rut'; tra: string; duyetName: string; thang?: ThangDoi };
 type GanDong = { ma: string; vt: string; bac: string; deal: number; ly: string; pc?: Record<string, number> };
 type Gan = GanDong & { tu: string; at: string; duyetName: string };
 type GanPx = Ai & { id: string; tu: string; dong: (GanDong & { st: 'cho' | 'ok' | 'khong' })[] };
@@ -225,11 +227,12 @@ luongRoutes.get('/', async (c) => ok(c, await xem(c.env.DB, c.get('auth'), (awai
 luongRoutes.post('/de-xuat', async (c) => {
   const auth = c.get('auth');
   await canHrOr403(c.env.DB, auth);
-  const b = await than(c.req, z.object({ tu: thangS, ly: chu(500).min(1, 'Phải ghi lý do'), R: z.array(chu(2000)).max(300), cfg: cfgS }));
+  const thang = z.array(z.object({ k: chu(160), v: so })).max(120).optional();
+  const b = await than(c.req, z.object({ tu: thangS, ly: chu(500).min(1, 'Phải ghi lý do'), R: z.array(chu(2000)).max(300), cfg: cfgS, thang }));
   const d = await sua(c.env.DB, auth.user.id, (x) => {
     if (x.px) throw conflict('DANG_CHO', 'Đang có một phiếu chờ CEO duyệt. Rút phiếu đó rồi gửi lại.');
     const n = Math.max(0, ...x.ban.map((p) => p.so), ...x.nk.map((p) => p.so)) + 1;
-    x.px = { ...toi(auth), so: n, tu: b.tu, ly: b.ly, R: b.R, cfg: b.cfg };
+    x.px = { ...toi(auth), so: n, tu: b.tu, ly: b.ly, R: b.R, cfg: b.cfg, ...(b.thang ? { thang: b.thang } : {}) };
   });
   await ghiNhan(c.env.DB, auth, 'LUONG_DE_XUAT', String(d.px?.so ?? ''), c.get('requestId'));
   return ok(c, await xem(c.env.DB, auth, d));
