@@ -256,6 +256,13 @@ function maVideoAssign(d){if(!d||!Array.isArray(d.cards))return;
     all=all||d.cards.concat((d.luuTru||{}).cards||[]);const seq=d.maSeq=d.maSeq||{},p=c.sku+"-";
     const n=Math.max(+seq[c.sku]||0,...all.filter(x=>String(x.maVideo||"").startsWith(p)).map(x=>+String(x.maVideo).slice(p.length)||0))+1;
     seq[c.sku]=n;c.maVideo=p+String(n).padStart(3,"0")})}
+/* mã mới đồng bộ mọi trang (CEO 04/12): chữ TT-xxxx hiện trên màn hình đổi thành mã theo sản phẩm nếu video đã có; chỉ đổi chữ hiển thị, data-id và dữ liệu giữ nguyên */
+let MAV_C=null;
+function maVideoMap(){const d=typeof DB!=="undefined"&&DB.data;if(!d||!d.cards)return null;if(MAV_C&&MAV_C.u===d.updatedAt&&MAV_C.n===d.cards.length)return MAV_C.m;
+  const m={};let k=0;d.cards.concat((d.luuTru||{}).cards||[]).forEach(c=>{if(c.maVideo){m[c.id]=c.maVideo;k++}});MAV_C={u:d.updatedAt,n:d.cards.length,m:k?m:null};return MAV_C.m}
+function maVideoText(root){const m=maVideoMap();if(!m||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let t;
+  while((t=w.nextNode())){const v=t.nodeValue;if(v.indexOf("TT-")<0)continue;const r=v.replace(/TT-\d{4,}/g,x=>m[x]||x);if(r!==v)t.nodeValue=r}}
+if(typeof MutationObserver!=="undefined"&&typeof document!=="undefined"&&document.documentElement)new MutationObserver(L=>{for(const x of L)x.addedNodes.forEach(n=>{if(n.nodeType===1)maVideoText(n);else if(n.nodeType===3&&n.parentNode)maVideoText(n.parentNode)})}).observe(document.documentElement,{childList:true,subtree:true});
 function publishPlan(d){
   /* Kế hoạch tháng là quỹ video, không sinh thẻ rải ngày nữa: video được tạo khi lên danh sách hook ở buổi quay */
   if(!d.plan.legacyPublish){d.plan.published={at:today(),cards:d.cards.length};return 0}
