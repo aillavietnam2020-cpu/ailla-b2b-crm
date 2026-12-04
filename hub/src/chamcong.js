@@ -472,7 +472,7 @@ function pCcCaiDat(m){
   };
   m.querySelectorAll("[data-ipadd]").forEach(b=>b.onclick=async()=>{pull();try{const r=await svApi("/api/hub/chamcong/ip");const d=s.diem[Number(b.dataset.ipadd)];if(!r.key){toast("Chưa đọc được mạng đang dùng");return}if(!(d.ip||[]).includes(r.key))d.ip=[...(d.ip||[]),r.key];renderMain();const sv=$("#cc-save");if(sv)sv.click()}catch(e){toast(e.message)}});
   m.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{pull();s.diem.splice(Number(b.dataset.del),1);renderMain()});
-  $("#cc-lemo").onclick=()=>{PAGE="hr_ngayle";renderMain();scrollTo(0,0)};
+  $("#cc-lemo").onclick=()=>{PAGE="hr_ngayle";render();scrollTo(0,0)};
   m.querySelectorAll("[data-cadel]").forEach(b=>b.onclick=()=>{pull();s.ca.splice(Number(b.dataset.cadel),1);renderMain()});
   m.querySelectorAll("[data-ovdel]").forEach(b=>b.onclick=()=>{pull();delete s.nguoiLich[b.dataset.ovdel];renderMain()});
   $("#cc-ova").onclick=()=>{const p=v("cc-ovp");if(!p){toast("Chọn người trước");return}pull();s.nguoiLich[p]=v("cc-ovl");renderMain()};
