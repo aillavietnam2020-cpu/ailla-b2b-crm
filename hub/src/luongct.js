@@ -264,7 +264,8 @@ function pLcCaiDat(m){
   if(giu){const o=m.querySelector(giu);if(o){o.focus({preventScroll:true});scrollTo(0,y)}}}
 PAGES.hr_cdl=pLcCaiDat;
 /* Đường tắt từ chuông nhắc và Cài đặt chấm công: mở thẳng tab Ngày lễ. */
-PAGES.hr_ngayle=m=>{LCU.tab="le";LCL.s=null;LCL.err="";PAGE="hr_cdl";renderMain()};
+PAGES.hr_ngayle=()=>{LCU.tab="le";LCL.s=null;LCL.err="";MOD="";PAGE="hr_cdl";setTimeout(render,0)};
+if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("hr_ngayle"); // không là mục menu, thiếu dòng này thì bị đẩy về trang đầu
 
 /* ---------- Bấm, sửa ô (bắt chung một chỗ) ---------- */
 document.addEventListener("click",e=>{
