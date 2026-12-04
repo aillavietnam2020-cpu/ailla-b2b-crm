@@ -337,7 +337,7 @@ PAGES.cm_kho=cmPage(()=>{const all=cmVids().filter(cmInKy),base=all.filter(v=>cm
  +cmGrid("cmkho",[{k:"ma",t:"Mã",w:150,html:v=>`<b>${esc(v.ma)}</b>`},{k:"ten",t:"Video",w:240,html:v=>v.noTen?'<span class="hint">—</span>':`<span class="cm-ten" title="${esc(v.ten)}">${esc(v.ten)}</span>`},{k:"sp",t:"Sản phẩm",w:150,html:v=>esc(cmSpN(v.sp))},{k:"tuyen",t:"Tuyến",w:150,html:v=>esc(v.tuyen)},{k:"nguoi",t:"Người làm",w:130,html:v=>esc(v.nguoi)},{k:"kenh",t:"Kênh đăng",w:170,html:v=>v.kenh?esc(cmKn(v.kenh)):`<span class="hint">chưa phân bổ${v.goiY?" · gợi ý "+esc(cmKn(v.goiY)):""}</span>`},
   {k:"dung",t:"Dùng cho",w:110,html:v=>v.dung,off:1},{k:"nguon",t:"Nguồn",w:110,html:v=>v.nguon,off:1},{k:"st",t:"Trạng thái",w:120,html:v=>cmStV(v)},
   {k:"lich",t:"Lịch lên kênh",w:150,html:v=>v.st==="dang"?cmDM(v.dang):v.src==="card"&&!v.arch&&["cd","lich"].includes(v.st)&&lichEd?`<input type="date" data-lich="${esc(v.id)}" value="${v.lich}" min="${D().month}-01" max="${D().month}-${cmNDays(D().month)}">`:v.lich?cmDM(v.lich):'<span class="hint">—</span>'},
-  {k:"drive",t:"Link Drive",w:90,html:v=>cmLink(v.drive)},{k:"link",t:"Link bài đăng",w:150,html:v=>cmLinkEd(v)?cmLinkIn(v,"data-lk"):cmNoLink(v)?CM_NOL:cmLink(v.link)},{k:"seed",t:"Seeding comment",w:130,html:v=>cmSeedTxt(v.id)},{k:"nop",t:"Ngày nộp",w:90,html:v=>cmDM(v.nop),off:1},{k:"duyet",t:"Ngày duyệt",w:95,html:v=>cmDM(v.duyet),off:1},
+  {k:"drive",t:"Link Drive",w:150,html:v=>cmDrEd(v)?cmDrIn(v,"data-dr"):cmLink(v.drive)},{k:"link",t:"Link bài đăng",w:150,html:v=>cmLinkEd(v)?cmLinkIn(v,"data-lk"):cmNoLink(v)?CM_NOL:cmLink(v.link)},{k:"seed",t:"Seeding comment",w:130,html:v=>cmSeedTxt(v.id)},{k:"nop",t:"Ngày nộp",w:90,html:v=>cmDM(v.nop),off:1},{k:"duyet",t:"Ngày duyệt",w:95,html:v=>cmDM(v.duyet),off:1},
   {k:"view",t:"Lượt xem",num:1,w:90,html:v=>v.view?nf(v.view):"—",off:1},{k:"don",t:"Số đơn",num:1,w:80,html:v=>v.st==="dang"?nf(v.don):"—"},{k:"gmv",t:"GMV",num:1,w:110,html:v=>v.st==="dang"?nf(v.gmv):"—"}],L.slice(0,600),
   {ro:1,bare:1,noAdd:1,tall:1,rowAttr:v=>`class="clk" data-pk="${esc(v.id)}"`,empty:"Không có video nào khớp bộ lọc."})
  +`<p class="hint">${L.length>600?`Hiện 600/${L.length} video, lọc thêm để xem tiếp. `:""}Đơn, GMV tự về khi có báo cáo. Kéo mép tiêu đề để đổi độ rộng cột, nút ▦ để ẩn hiện cột.</p>`});
@@ -354,11 +354,19 @@ CM_B.cm_kho=m=>{const ffs=k=>CMS.ff[k]=CMS.ff[k]||{v:[],ex:0,multi:1};
  m.querySelectorAll("[data-fx]").forEach(x=>x.onclick=()=>{const [k,a]=x.dataset.fx.split("|");CMS.ff[k].v=CMS.ff[k].v.filter(y=>y!==a);renderMain()});
  const cl=m.querySelector("#cmkclr");if(cl)cl.onclick=()=>{CMS.ff={};renderMain()};
  m.querySelectorAll("[data-lich]").forEach(i=>{i.onclick=e=>e.stopPropagation();i.onchange=()=>cmSetLich(i.dataset.lich,i.value)});
+ m.querySelectorAll("[data-dr]").forEach(i=>{i.onclick=e=>e.stopPropagation();i.onchange=()=>cmSetDrive(i.dataset.dr,i.value)});
  m.querySelectorAll("[data-lk]").forEach(i=>{i.onclick=e=>e.stopPropagation();i.onchange=()=>cmSetLink(i.dataset.lk,i.value)})};
 document.addEventListener("click",()=>{if((CMS.fm||CMS.som)&&PAGE==="cm_kho"){CMS.fm=0;CMS.som=0;renderMain()}});
 /* dán link bài đăng ở Kho video: video Chờ đăng/Đã lên lịch thì ghi là đã đăng, video đã đăng thì sửa link (Uyên báo 04/12 không dán được) */
 function cmLinkEd(v){if(v.src!=="card"||v.arch||!["cd","lich","dang"].includes(v.st))return false;const c=D().cards.find(x=>x.id===v.id);return !!c&&!!ME&&((typeof xvGive==="function"&&xvGive())||c.nguoi===ME.id||c.nguoiEdit===ME.id||chanOwner(c.kenh)===ME.id)}
 const cmLinkIn=(v,at)=>`<input type="url" class="cm-lki${cmNoLink(v)?" nol":""}" ${at}="${esc(v.id)}" value="${esc(v.link)}" placeholder="${cmNoLink(v)?"Chưa có link":"Dán link bài đăng"}">`;
+/* video mới chưa nộp: dán link Drive ngay ở Kho video là gửi Lead duyệt V1 (Uyên báo 04/12), cùng đường với Điều phối */
+function cmDrEd(v){if(v.src!=="card"||v.arch||!["lam","sua"].includes(v.st))return false;const c=D().cards.find(x=>x.id===v.id);if(!c||!ME||c.fpId||!chOf(c.kenh).needId)return false;
+ return (typeof xvGive==="function"&&xvGive())||["content","nhanvien","lead"].includes(ME.role)||chanOwner(c.kenh)===ME.id||(typeof chanHelp==="function"&&chanHelp(c.kenh).includes(ME.id))}
+const cmDrIn=(v,at)=>`<input type="url" class="cm-lki" ${at}="${esc(v.id)}" value="${esc(v.drive)}" placeholder="Dán link Drive gửi duyệt">`;
+function cmSetDrive(id,l){l=String(l||"").trim();if(!l)return;if(!/^https?:\/\//i.test(l)){toast("Dán link Drive đầy đủ (bắt đầu bằng https://)");renderMain();return}
+ DB.mutate(ME.name,"dán link video "+id+", gửi Lead duyệt",d=>{const c=d.cards.find(x=>x.id===id);if(!c)return;c.linkVideo=l;if(c.linkFinal)c.linkFinal=l;if(typeof bvGuiDuyet==="function")bvGuiDuyet(d,c);else if(["cg","kb","dkb","quay","edit"].includes(c.step))c.step="dvd"});
+ toast("Đã gửi "+id+" chờ Lead duyệt");renderMain()}
 function cmSetLink(id,l){l=String(l||"").trim();const c=D().cards.find(x=>x.id===id);if(!c)return;
  if(c.step==="xong"){if(scSet(id,"linkDang",l)===false){renderMain();return}toast(l?"Đã lưu link bài đăng":"Đã xóa link bài đăng");renderMain();return}
  if(!l)return;const fb=!chOf(c.kenh).needId,m2=l.match(/[0-9]{19}/);if(!fb&&!m2){toast("Link TikTok phải có dãy 19 số sau /video/");renderMain();return}if(dupAlert(l,[id])){renderMain();return}
@@ -376,7 +384,7 @@ function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.s
  $("#drawerIn").innerHTML=`<div class="cm-pkh"><div class="cm-row"><small class="hint">Kho video › ${esc(v.ma)}</small><span class="sp"></span>${act}<button type="button" class="btn sm" id="pkx">✕</button></div>${c&&ed?`<input id="pkten" class="cm-pkten" value="${v.noTen?"":esc(v.ten)}" placeholder="Đặt tên video (không bắt buộc)">`:`<h2>${esc(v.ten)}</h2>`}</div>
  <div class="cm-props">${pr("Trạng thái",cmStV(v))}${pr("Sản phẩm",kEd?`<select id="pksp">${(D().products||[]).map(p=>`<option value="${esc(p.k)}" ${p.k===v.sp?"selected":""}>${esc(cmSpN(p.k))}</option>`).join("")}</select>`:esc(cmSpN(v.sp)||"—"))}${pr("Tuyến",esc(v.tuyen||"—"))}${pr("Kênh đăng",v.kenh?esc(cmKn(v.kenh)):pb||'<span class="hint">chưa phân bổ</span>')}${pr("Dùng cho",esc(v.dung))}
  ${pr("Người làm",esc(v.nguoi||"—"))}${pr("Nguồn",esc(v.nguon)+(v.order?" · "+esc(v.order):""))}${pr("Lịch lên kênh",v.lich?cmDM(v.lich):v.st==="dang"?cmDM(v.dang):'<span class="hint">phân bổ kênh xong mới đặt lịch</span>')}
- ${pr("Ngày nộp · duyệt · đăng",`${cmDM(v.nop)} · ${cmDM(v.duyet)} · ${cmDM(v.dang)}`)}${pr("Link Drive",kEd?`<input type="url" id="pkdr" value="${esc(v.drive)}" placeholder="Dán link Drive">`:cmLink(v.drive))}${pr("Link bài đăng",cmLinkEd(v)?cmLinkIn(v,"data-pklk"):v.link?cmLink(v.link):'<span class="hint">đăng xong dán link ở thẻ</span>')}</div>
+ ${pr("Ngày nộp · duyệt · đăng",`${cmDM(v.nop)} · ${cmDM(v.duyet)} · ${cmDM(v.dang)}`)}${pr("Link Drive",cmDrEd(v)?cmDrIn(v,"data-pkdr2"):kEd?`<input type="url" id="pkdr" value="${esc(v.drive)}" placeholder="Dán link Drive">`:cmLink(v.drive))}${pr("Link bài đăng",cmLinkEd(v)?cmLinkIn(v,"data-pklk"):v.link?cmLink(v.link):'<span class="hint">đăng xong dán link ở thẻ</span>')}</div>
  ${gan}<div class="cm-pks"><h4>Kết quả</h4><div class="cm-krow c3">${[["Lượt xem",v.view?nf(v.view):"—"],["Số đơn",v.st==="dang"?nf(v.don):"—"],["GMV",v.st==="dang"?nf(v.gmv)+" đ":"—"]].map(([a,b])=>`<div class="cm-k1"><small>${a}</small><b>${b}</b></div>`).join("")}</div></div>
  ${v.kb?`<div class="cm-pks"><h4>Kịch bản</h4><div class="cm-bl">${esc(v.kb)}</div></div>`:""}
  <div class="cm-pks"><h4>Caption</h4>${c&&ed?`<textarea id="pkcap" rows="2">${esc(c.caption||"")}</textarea>`:`<div class="cm-bl">${esc(v.cap||"—")}</div>`}</div>
@@ -391,6 +399,7 @@ function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.s
  $$("#drawerIn [data-tgx]").forEach(b=>b.onclick=()=>xm("bỏ hashtag",x=>{x.tag=(x.tag||[]).filter((_,j)=>j!==+b.dataset.tgx)}));
  $$("#drawerIn [data-sd]").forEach(cb=>cb.onchange=()=>xm("đánh dấu seeding",x=>{if(x.seed&&x.seed[+cb.dataset.sd])x.seed[+cb.dataset.sd][1]=cb.checked?1:0}));
  const sa=$("#pksa");if(sa)sa.onclick=()=>{const t=$("#pksd").value.trim();if(t)xm("thêm comment seeding",x=>{x.seed=(x.seed||[]).concat([[t,0]])})};
+ const pdr2=$("#drawerIn [data-pkdr2]");if(pdr2)pdr2.onchange=()=>{cmSetDrive(id,pdr2.value);cmPeek(id)};
  const plk=$("#drawerIn [data-pklk]");if(plk)plk.onchange=()=>{cmSetLink(id,plk.value);cmPeek(id)};
  const ksv=(f,val,msg)=>{DB.mutate(ME.name,"sửa video kho "+v.ma,d=>{const k=(d.kho||[]).find(x=>x.ma===v.ma);if(!k)return;k[f]=val;if(f==="sku")k.skuText=cmSpN(val)});toast(msg);renderMain();cmPeek(id)};
  const psp=$("#pksp");if(psp)psp.onchange=()=>ksv("sku",psp.value,"Đã đổi sản phẩm");
