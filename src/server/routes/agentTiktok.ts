@@ -112,8 +112,8 @@ agentTiktokRoutes.get('/months', async (c) => {
   return ok(
     c,
     (rows.results ?? []).map((r) => {
-      const s = JSON.parse(r.summary) as { den?: string | null; dt?: number; don?: number };
-      return { ky: r.ky, den: s.den ?? null, dt: s.dt ?? null, don: s.don ?? null, locked: !!r.locked_at, updated_at: r.updated_at };
+      const s = JSON.parse(r.summary) as { den?: string | null; dt?: number; don?: number; phi?: number; ads?: number };
+      return { ky: r.ky, den: s.den ?? null, dt: s.dt ?? null, don: s.don ?? null, phi: s.phi ?? null, ads: s.ads ?? null, locked: !!r.locked_at, updated_at: r.updated_at };
     }),
   );
 });
