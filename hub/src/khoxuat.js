@@ -12,7 +12,7 @@ async function xpLoad(){
   if(XP.busy)return;XP.busy=true;
   try{
     const P=kPer();
-    const [a,b,ed]=await Promise.all([kApi("/b2b-pending"),kApi("/b2b-shipped?from="+P.from+"&to="+P.to),svApi("/api/orders/ship-edits").catch(()=>[])]);
+    const [a,b,ed]=await Promise.all([kApi("/b2b-pending?kiem=1"),kApi("/b2b-shipped?from="+P.from+"&to="+P.to),svApi("/api/orders/ship-edits").catch(()=>[])]);
     XP.rows=a;XP.done=b;XP.edits=ed;XP.doneKey=P.from+"|"+P.to;XP.err="";XP.at=Date.now()}
   catch(e){XP.err=e.message||"Không tải được"}
   XP.busy=false;if(PAGE==="kho_xuat_b2b")renderMain()}
@@ -27,10 +27,11 @@ function xpPending(){
   const today=xpToday();
   const rows=R.map(o=>{
     const due=o.ship_date||o.need_date||"",late=due&&due<today,soon=due&&due===today;
-    return `<tr><td><b>${esc(o.order_no)}</b></td><td>${esc(o.customer_name)}</td>
+    const kiem=o.kho_status==="CHO_KIEM_KHO";
+    return `<tr><td><b>${esc(o.order_no)}</b>${kiem?`<br><small class="hint">Chờ kho kiểm</small>`:""}</td><td>${esc(o.customer_name)}</td>
       <td>${due?`<span class="pill p-${late?"red":soon?"amb":"gry"}">${late?"Quá hẹn ":soon?"Hôm nay ":""}${xpDate(due)}</span>`:`<span class="hint">Không hẹn</span>`}</td>
       <td class="n">${o.lines.length} mã</td><td>${esc(o.owner_name||"")}</td>
-      <td class="nowrap"><button class="btn sm" data-xp-print="${o.id}">In phiếu xuất kho</button>${xpKho()?` <button class="btn sm pri" data-xp-open="${o.id}">Ghi thực xuất</button>`:""}</td></tr>`}).join("");
+      <td class="nowrap"><button class="btn sm" data-xp-print="${o.id}">In phiếu xuất kho</button>${xpKho()&&!kiem?` <button class="btn sm pri" data-xp-open="${o.id}">Ghi thực xuất</button>`:""}</td></tr>`}).join("");
   return `<section class="card flush" id="xp-sec">${head}${tbl(["Mã đơn","Khách","Ngày hẹn xuất","Số mã","Sale",""],[rows])}</section>`}
 /* Yêu cầu sửa phiếu xuất đang chờ duyệt: kho gửi kèm lý do, quản lý điều phối / CEO duyệt hoặc từ chối. */
 function xpEdits(){
