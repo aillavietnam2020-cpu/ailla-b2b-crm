@@ -709,7 +709,28 @@ chamCongRoutes.put('/caidat', async (c) => {
   const db = c.env.DB;
   const cx = await ctx(db, auth);
   if (!(cx.v.all && cx.hr)) throw forbidden('Chỉ CEO và HCNS đổi được cài đặt chấm công');
-  const s = normalizeSettings(await c.req.json().catch(() => null));
+  const body = (await c.req.json().catch(() => null)) as { ngayLe?: unknown } | null;
+  const s = normalizeSettings(body);
+  // Ngày lễ sửa ở Cài đặt lương (PUT /ngayle): lưu cài đặt chấm công không gửi ngày lễ thì giữ nguyên danh sách đang có.
+  if (!Array.isArray(body?.ngayLe)) s.ngayLe = (await loadSettings(db)).ngayLe;
+  await luuCaiDat(db, auth.user.id, s);
+  return ok(c, s);
+});
+
+/** Chỉ đổi danh sách ngày lễ (trang Cài đặt lương), không đụng phần còn lại của cài đặt chấm công. */
+chamCongRoutes.put('/ngayle', async (c) => {
+  const auth = c.get('auth');
+  const db = c.env.DB;
+  const cx = await ctx(db, auth);
+  if (!(cx.v.all && cx.hr)) throw forbidden('Chỉ CEO và HCNS đổi được ngày lễ');
+  const body = (await c.req.json().catch(() => null)) as { ngayLe?: unknown } | null;
+  if (!Array.isArray(body?.ngayLe)) throw badRequest('NGAYLE', 'Thiếu danh sách ngày lễ');
+  const s = normalizeSettings({ ...(await loadSettings(db)), ngayLe: body.ngayLe });
+  await luuCaiDat(db, auth.user.id, s);
+  return ok(c, s);
+});
+
+async function luuCaiDat(db: D1Database, actorId: string, s: ReturnType<typeof normalizeSettings>) {
   const now = nowIso();
   await db.batch([
     db
@@ -717,11 +738,10 @@ chamCongRoutes.put('/caidat', async (c) => {
         `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
          ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
       )
-      .bind(CC_SETTINGS_KEY, JSON.stringify(s), now, auth.user.id),
-    auditStatement(db, { actorId: auth.user.id, action: 'CC_CAIDAT', entityType: 'CHAM_CONG', entityId: CC_SETTINGS_KEY, after: s }),
+      .bind(CC_SETTINGS_KEY, JSON.stringify(s), now, actorId),
+    auditStatement(db, { actorId, action: 'CC_CAIDAT', entityType: 'CHAM_CONG', entityId: CC_SETTINGS_KEY, after: s }),
   ]);
-  return ok(c, s);
-});
+}
 
 /** Xếp ca một tuần (từ thứ Hai): người làm theo ca trong phạm vi (CEO, HCNS: mọi người; trưởng nhóm: phòng mình). */
 chamCongRoutes.get('/xepca', async (c) => {

@@ -424,7 +424,6 @@ function pCcCaiDat(m){
       ${lf("Giờ cũ: ra thứ Bảy",`<input type="time" id="cc-c8-${i}" value="${c.gioRaT7}">`)}
     </div></div>`};
   const rowCa=(c,i)=>`<tr><td><input id="cc-cn-${i}" value="${esc(c.ten)}" placeholder="Ví dụ: Ca tối"></td><td><input type="time" id="cc-ct-${i}" value="${c.tu}"> – <input type="time" id="cc-cd-${i}" value="${c.den}"></td><td><button class="btn sm danger" data-cadel="${i}">Xóa</button></td></tr>`;
-  const rowLe=(x,i)=>`<tr><td><input type="date" id="cc-len-${i}" value="${x.ngay}"></td><td><input id="cc-let-${i}" value="${esc(x.ten)}" placeholder="Ví dụ: Quốc khánh"></td><td><button class="btn sm danger" data-ledel="${i}">Xóa</button></td></tr>`;
   const qIn=(k,lb,max,step)=>`<label>${lb}<input type="number" id="cc-q-${k}" min="0" max="${max}" step="${step||1}" value="${Q[k]}"></label>`;
   const ov=Object.entries(s.nguoiLich);
   setTimeout(()=>m.querySelectorAll("[data-doimay]").forEach(b=>b.onclick=async()=>{if(!confirm("Cho người này đổi máy chấm công? Máy cũ sẽ không chấm được nữa, lần chấm tới trên máy mới sẽ đăng ký lại."))return;
@@ -449,10 +448,8 @@ function pCcCaiDat(m){
     <div class="cc-form">${qIn("mocLyDo","Muộn quá bao nhiêu phút thì hỏi lý do",240)}${qIn("mocNang","Mốc muộn nặng, đếm riêng (phút)",240)}${qIn("ccLan","Chuyên cần: tối đa số lần muộn + về sớm / tháng",31)}${qIn("ccNghi","Chuyên cần: tối đa số ngày nghỉ / tháng",31)}${qIn("tienCC","Tiền chuyên cần (đồng / tháng)",100000000,1000)}${qIn("tienTrua","Hỗ trợ ăn trưa (đồng / bữa)",10000000,1000)}${qIn("mocVong2","Nghỉ từ bao nhiêu ngày thì HCNS duyệt vòng 2",60)}${qIn("tuMax","Tạm ứng mỗi lần phải dưới (đồng)",1000000000,100000)}${qIn("hanBu","Làm bù trong vòng bao nhiêu ngày",120)}</div>
     <p class="hint">Mặc định theo thông báo 01102026: được trễ 5 phút (ô Được trễ của lịch), muộn quá 10 phút hỏi lý do và đếm riêng, chuyên cần 200.000đ khi muộn + về sớm không quá 2 lần và nghỉ không quá 2 ngày, ăn trưa 25.000đ/bữa. Chưa tự trừ vào lương.</p>
   </section>
-  <section class="card"><div class="card-h"><h2>Ngày lễ, tết công ty cho nghỉ</h2></div>
-    ${tbl(["Ngày","Tên",""],(s.ngayLe||[]).map(rowLe))}
-    <div class="filters"><button class="btn" id="cc-leadd">Thêm ngày lễ</button><button class="btn" id="cc-lefix">Thêm ngày lễ cố định (1/1, 30/4, 1/5, 2/9)</button></div>
-    <p class="hint">Ngày 25 hằng tháng web nhắc HCNS điền ngày lễ tháng sau. Ngày lễ không tính là ngày phải đi làm nên không bị tính nghỉ khi xét chuyên cần (thông báo 01102026). Người làm ca được xếp ca ngày lễ thì vẫn tính đi làm.</p>
+  <section class="card"><div class="card-h"><h2>Ngày lễ, tết công ty cho nghỉ</h2><span class="sp"></span><button class="btn sm" id="cc-lemo">Mở Ngày lễ ở Cài đặt lương</button></div>
+    <p class="hint">Ngày lễ thêm, sửa ở Cài đặt lương › Ngày lễ. Chấm công tự nhận theo danh sách đó.</p>
   </section>
   <section class="card"><div class="card-h"><h2>Phòng ban theo lịch nào</h2></div>
     <div class="cc-form">${deps.map((d,i)=>`<label>${esc(d.n)}${lichSel("cc-pb-"+i,s.pbLich[d.k]||"","Mặc định ("+esc((s.lich.find(l=>l.id===s.macDinh)||{}).ten||"")+")")}</label>`).join("")}<label>Mặc định cho phòng chưa chọn${lichSel("cc-md",s.macDinh)}</label></div>
@@ -469,18 +466,13 @@ function pCcCaiDat(m){
     s.lich=s.lich.map((l,i)=>{const tn=$("#cc-ltn-"+i);if(!tn)return l;const t=tn.value||"";const b=l.cu||l;
       return {...l,tuNgay:t,cu:t?{gioVao:v("cc-cv-"+i)||b.gioVao,gioRa:v("cc-cr-"+i)||b.gioRa,truaTu:b.truaTu??l.truaTu,truaDen:b.truaDen??l.truaDen,anHan:Number(v("cc-ca-"+i))||0,thuBay:v("cc-c7-"+i)||b.thuBay,gioRaT7:v("cc-c8-"+i)||b.gioRaT7}:null}});
     s.ca=s.ca.map((c,i)=>({...c,ten:v("cc-cn-"+i)||c.ten,tu:v("cc-ct-"+i)??c.tu,den:v("cc-cd-"+i)??c.den}));
-    s.ngayLe=(s.ngayLe||[]).map((x,i)=>({...x,ngay:v("cc-len-"+i)||x.ngay,ten:v("cc-let-"+i)??x.ten}));
     s.quyTac=Object.fromEntries(Object.keys(Q).map(k=>[k,Number(v("cc-q-"+k))||0]));
     const pl={};deps.forEach((d,i)=>{const x=v("cc-pb-"+i);if(x)pl[d.k]=x});s.pbLich=pl;s.macDinh=v("cc-md")||s.macDinh;
     ov.forEach(([id],i)=>{const x=v("cc-ov-"+i);if(x)s.nguoiLich[id]=x});
   };
   m.querySelectorAll("[data-ipadd]").forEach(b=>b.onclick=async()=>{pull();try{const r=await svApi("/api/hub/chamcong/ip");const d=s.diem[Number(b.dataset.ipadd)];if(!r.key){toast("Chưa đọc được mạng đang dùng");return}if(!(d.ip||[]).includes(r.key))d.ip=[...(d.ip||[]),r.key];renderMain();const sv=$("#cc-save");if(sv)sv.click()}catch(e){toast(e.message)}});
   m.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{pull();s.diem.splice(Number(b.dataset.del),1);renderMain()});
-  m.querySelectorAll("[data-ledel]").forEach(b=>b.onclick=()=>{pull();s.ngayLe.splice(Number(b.dataset.ledel),1);renderMain()});
-  $("#cc-leadd").onclick=()=>{pull();(s.ngayLe=s.ngayLe||[]).push({ngay:"",ten:""});renderMain()};
-  $("#cc-lefix").onclick=()=>{pull();const y=new Date().getFullYear(),now=new Date(Date.now()+7*3600e3).toISOString().slice(0,10),F=[["01-01","Tết Dương lịch"],["04-30","Giải phóng miền Nam"],["05-01","Quốc tế Lao động"],["09-02","Quốc khánh"]];let n=0;
-    s.ngayLe=s.ngayLe||[];[y,y+1].forEach(yy=>F.forEach(([md,t])=>{const d=yy+"-"+md;if(d>=now&&!s.ngayLe.some(x=>x.ngay===d)){s.ngayLe.push({ngay:d,ten:t});n++}}));s.ngayLe.sort((a,b)=>a.ngay.localeCompare(b.ngay));
-    toast(n?`Đã thêm ${n} ngày, bấm Lưu cài đặt. Tết Nguyên đán, Giỗ Tổ, nghỉ bù điền theo thông báo nhà nước.`:"Các ngày lễ cố định đã có đủ");renderMain()};
+  $("#cc-lemo").onclick=()=>{PAGE="hr_ngayle";renderMain();scrollTo(0,0)};
   m.querySelectorAll("[data-cadel]").forEach(b=>b.onclick=()=>{pull();s.ca.splice(Number(b.dataset.cadel),1);renderMain()});
   m.querySelectorAll("[data-ovdel]").forEach(b=>b.onclick=()=>{pull();delete s.nguoiLich[b.dataset.ovdel];renderMain()});
   $("#cc-ova").onclick=()=>{const p=v("cc-ovp");if(!p){toast("Chọn người trước");return}pull();s.nguoiLich[p]=v("cc-ovl");renderMain()};
@@ -489,9 +481,9 @@ function pCcCaiDat(m){
   $("#cc-here").onclick=async()=>{pull();try{const c=await ccPos();s.diem.push({id:"d"+Date.now(),ten:s.diem.length?"Điểm "+(s.diem.length+1):"Văn phòng",lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),bk:Math.max(100,Math.min(300,Math.round((c.accuracy||0)*2)))});CC.hereErr="";renderMain();const b=$("#cc-save");if(b)b.click()}catch(e){CC.hereErr=e.message;renderMain()}}; // lấy được vị trí là lưu luôn, khỏi quên bấm Lưu
   $("#cc-save").onclick=async()=>{pull();
     const bad=s.diem.filter(d=>d.lat===""||!isFinite(d.lat)||!isFinite(d.lng));if(bad.length){toast("Có điểm chưa đúng tọa độ: "+bad.map(d=>d.ten).join(", "));return}
-    const badLe=(s.ngayLe||[]).filter(x=>!x.ngay);if(badLe.length){toast("Có ngày lễ chưa chọn ngày");return}
     const badCa=s.ca.filter(c=>!c.ten||!c.tu||!c.den||c.den<=c.tu);if(badCa.length){toast("Ca chưa đủ tên hoặc giờ kết thúc phải sau giờ bắt đầu: "+badCa.map(c=>c.ten||"(chưa đặt tên)").join(", "));return}
-    try{const r=await svApi("/api/hub/chamcong/caidat",{method:"PUT",body:JSON.stringify(s)});CC.cfg={...r,people:s.people,deps:s.deps};CC.me=null;CC.day=null;CC.mon=null;CC.xep=null;toast("Đã lưu cài đặt chấm công. Đổi tên điểm thì sửa ô tên rồi bấm Lưu cài đặt.");renderMain()}catch(e){toast(e.message)}};
+    const {ngayLe,...gui}=s;
+    try{const r=await svApi("/api/hub/chamcong/caidat",{method:"PUT",body:JSON.stringify(gui)});CC.cfg={...r,people:s.people,deps:s.deps};CC.me=null;CC.day=null;CC.mon=null;CC.xep=null;toast("Đã lưu cài đặt chấm công. Đổi tên điểm thì sửa ô tên rồi bấm Lưu cài đặt.");renderMain()}catch(e){toast(e.message)}};
 }
 
 /* ---------- Nạp file máy chấm công (CEO, HCNS): đọc file "Chi tiết chấm công" xuất từ máy, ghép mã, lưu ---------- */

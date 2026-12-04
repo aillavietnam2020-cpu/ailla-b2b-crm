@@ -183,11 +183,28 @@ const lcTabKpi=c=>[[false,"KPI","thưởng theo mốc số đạt được"],[tr
 /* Ngày lễ lấy từ Cài đặt chấm công; tick nhóm (lịch làm) được nghỉ có lương, lưu ngay vào đó. */
 const LCL={s:null,err:"",busy:false};
 async function lcLeLoad(){if(LCL.busy)return;LCL.busy=true;try{LCL.s=await svApi("/api/hub/chamcong/caidat");LCL.err=""}catch(e){LCL.err=e.message}LCL.busy=false;if(PAGE==="hr_cdl")renderMain()}
+/* Ngày lễ dùng chung với chấm công: đọc lại danh sách mới nhất, sửa, rồi chỉ lưu phần ngày lễ. */
+async function lcLeLuu(sua){
+  const moi=await svApi("/api/hub/chamcong/caidat"),L=moi.ngayLe||[],loi=sua(L,moi);if(loi)return loi;
+  const r=await svApi("/api/hub/chamcong/ngayle",{method:"PUT",body:JSON.stringify({ngayLe:L})});
+  LCL.s=Object.assign({},r,{people:moi.people,deps:moi.deps});if(typeof CC!=="undefined"){CC.cfg=null;CC.me=null;CC.day=null;CC.mon=null}}
+function lcLeForm(cu){
+  const x=cu?(LCL.s.ngayLe||[]).find(v=>v.ngay===cu):null;
+  lcAsk(x?"Sửa ngày lễ":"Thêm ngày lễ",`<label class="field">Ngày<input name="ngay" type="date" min="${hrNow().iso.slice(0,4)}-01-01" value="${x?x.ngay:""}" required></label><label class="field">Tên<input name="ten" value="${esc(x?x.ten:"")}" placeholder="Ví dụ: Quốc khánh" required></label>`,async w=>{
+    const ten=lcMoi(w.ten);if(!w.ngay)return "Chọn ngày.";if(!ten)return "Nhập tên ngày lễ.";
+    const loi=await lcLeLuu(L=>{if(w.ngay!==cu&&L.some(v=>v.ngay===w.ngay))return "Ngày này đã có trong danh sách.";
+      const i=L.findIndex(v=>v.ngay===cu);if(cu&&i<0)return "Ngày này vừa bị xóa, đóng cửa sổ rồi mở lại trang.";
+      if(cu)L[i]={...L[i],ngay:w.ngay,ten};else L.push({ngay:w.ngay,ten})});
+    if(loi)return loi;toast("Đã lưu")})}
+async function lcLeCoDinh(){
+  const nay=hrNow().iso,y=+nay.slice(0,4),F=[["01-01","Tết Dương lịch"],["04-30","Giải phóng miền Nam"],["05-01","Quốc tế Lao động"],["09-02","Quốc khánh"]];let n=0;
+  await lcLeLuu(L=>{[y,y+1].forEach(yy=>F.forEach(([md,ten])=>{const ngay=yy+"-"+md;if(ngay>=nay&&!L.some(v=>v.ngay===ngay)){L.push({ngay,ten});n++}}));return n?"":"co"});
+  toast(n?`Đã thêm ${n} ngày. Tết Nguyên đán, Giỗ Tổ, nghỉ bù thêm theo thông báo nhà nước.`:"Các ngày lễ cố định đã có đủ");renderMain()}
 function lcTabLe(c){
   if(!LCL.s&&!LCL.err)lcLeLoad();
   const s=LCL.s,nay=hrNow().iso,L=s?(s.ngayLe||[]).filter(x=>x.ngay.slice(0,4)>=nay.slice(0,4)):[];
   return `<section class="card"><div class="card-h"><h2>Phép, lễ Tết, tháng 13 trong công thức lương</h2></div><p class="hint">Tháng trả và mức tháng 13 đang là số ví dụ, sửa thẳng trong ô.</p>${lcBangKhoan(c,["le"])}</section>
-  <section class="card"><div class="card-h"><h2>Ngày lễ, ngày nghỉ có lương</h2><span class="sp"></span><button class="btn sm" data-go="cc_caidat">Thêm, sửa ngày ở Cài đặt chấm công</button></div>${!s?`<p class="empty">${esc(LCL.err||"Đang tải…")}</p>`:`<p class="hint">Tick nhóm (lịch làm) được nghỉ có lương. Lưu ngay.</p>${tbl(["Ngày","Tên"].concat(s.lich.map(l=>esc(l.ten)),[""]),L.map(x=>`<tr><td>${vndate(x.ngay)}</td><td><b>${esc(x.ten)}</b></td>${s.lich.map(l=>`<td><input type="checkbox" class="lc-o" data-lcle="${x.ngay}|${esc(l.id)}" ${!x.lich||!x.lich.length||x.lich.includes(l.id)?"checked":""} aria-label="${esc(x.ten)}: ${esc(l.ten)}"></td>`).join("")}<td><button class="btn sm" data-lctle="${x.ngay}">Đề xuất thưởng</button></td></tr>`))}`}</section>
+  <section class="card"><div class="card-h"><h2>Ngày lễ, ngày nghỉ có lương</h2><span class="sp"></span>${s?`<button class="btn sm" data-lclefix="1">Thêm lễ cố định (1/1, 30/4, 1/5, 2/9)</button><button class="btn sm pri" data-lclemoi="1">+ Thêm ngày lễ</button>`:""}</div>${!s?`<p class="empty">${esc(LCL.err||"Đang tải…")}</p>`:`<p class="hint">Thêm, sửa, tick nhóm (lịch làm) được nghỉ có lương ngay tại đây. Lưu ngay, chấm công tự nhận. Web nhắc HCNS ngày 25 hằng tháng điền ngày lễ tháng sau.</p>${tbl(["Ngày","Tên"].concat(s.lich.map(l=>esc(l.ten)),[""]),L.map(x=>`<tr><td>${vndate(x.ngay)}</td><td><b>${esc(x.ten)}</b></td>${s.lich.map(l=>`<td><input type="checkbox" class="lc-o" data-lcle="${x.ngay}|${esc(l.id)}" ${!x.lich||!x.lich.length||x.lich.includes(l.id)?"checked":""} aria-label="${esc(x.ten)}: ${esc(l.ten)}"></td>`).join("")}<td style="white-space:nowrap"><button class="btn sm" data-lclesua="${x.ngay}">Sửa</button> <button class="btn sm danger" data-lclexoa="${x.ngay}">Xóa</button> <button class="btn sm" data-lctle="${x.ngay}">Đề xuất thưởng</button></td></tr>`))}`}</section>
   <section class="card"><div class="card-h"><h2>Phiếu thưởng lễ, Tết</h2><span class="sp"></span><button class="btn sm pri" data-lctao="le">+ Đề xuất thưởng lễ, Tết</button></div>${lcPhieuList(LC.d.thuong.filter(p=>p.loai==="le"))||`<p class="empty">Chưa có phiếu.</p>`}</section>`}
 const lcTabNong=()=>`<section class="card"><div class="card-h"><h2>Thưởng nóng</h2><span class="hint">khoản riêng, không gắn với ngày lễ</span><span class="sp"></span><button class="btn sm pri" data-lctao="nong">+ Đề xuất thưởng nóng</button></div><p class="hint">Ai được thưởng, bao nhiêu thì lập phiếu. Trưởng phòng duyệt người phòng mình, chưa có trưởng phòng thì CEO duyệt. Duyệt xong tự vào lương tháng ghi trên phiếu, thành một khoản riêng tên “Thưởng nóng”.</p></section>
   <section class="card"><div class="card-h"><h2>Phiếu thưởng nóng</h2></div>${lcPhieuList(LC.d.thuong.filter(p=>p.loai==="nong"))||`<p class="empty">Chưa có phiếu.</p>`}</section>`;
@@ -246,6 +263,8 @@ function pLcCaiDat(m){
   else body.innerHTML={thang:lcTabThang,k:lcTabKhoan,kpi:lcTabKpi,le:lcTabLe,nong:lcTabNong,ct:lcTabCt}[LCU.tab](c);
   if(giu){const o=m.querySelector(giu);if(o){o.focus({preventScroll:true});scrollTo(0,y)}}}
 PAGES.hr_cdl=pLcCaiDat;
+/* Đường tắt từ chuông nhắc và Cài đặt chấm công: mở thẳng tab Ngày lễ. */
+PAGES.hr_ngayle=m=>{LCU.tab="le";LCL.s=null;LCL.err="";PAGE="hr_cdl";renderMain()};
 
 /* ---------- Bấm, sửa ô (bắt chung một chỗ) ---------- */
 document.addEventListener("click",e=>{
@@ -253,6 +272,10 @@ document.addEventListener("click",e=>{
   if(d.lctab){LCU.tab=d.lctab;renderMain()}
   else if("lcdx" in d)lcDeXuat();
   else if(d.lctao)lcPhieuThuong(d.lctao);
+  else if(d.lclemoi)lcLeForm("");
+  else if(d.lclesua)lcLeForm(d.lclesua);
+  else if(d.lclefix)lcLeCoDinh().catch(x=>toast(x.message));
+  else if(d.lclexoa){const x=(LCL.s.ngayLe||[]).find(v=>v.ngay===d.lclexoa);if(x&&confirm(`Xóa ngày lễ ${vndate(x.ngay)} ${x.ten}? Chấm công sẽ tính ngày này là ngày thường.`))lcLeLuu(L=>{const i=L.findIndex(v=>v.ngay===x.ngay);if(i>=0)L.splice(i,1)}).then(()=>{toast("Đã xóa");renderMain()}).catch(e=>toast(e.message))}
   else if(d.lctle){const x=(LCL.s.ngayLe||[]).find(v=>v.ngay===d.lctle);lcPhieuThuong("le","Thưởng "+x.ten,x.ngay.slice(0,7))}
   else if(d.lcxep)lcBacForm([d.lcxep]);
   else if(d.lcbsua){const [id,ma]=d.lcbsua.split("|"),p=LC.d.ganPx.find(x=>x.id===id),r=p&&p.dong.find(x=>x.ma===ma&&x.st==="cho");if(r)lcBacForm([ma],{},{id,r,tu:p.tu})}
@@ -288,10 +311,10 @@ document.addEventListener("click",e=>{
     else if(d.lcgyx){c.GOIY[LCU.gbs].splice(+d.lcgyx,1);xong()}}});
 document.addEventListener("change",async e=>{
   const t=e.target,d=t.dataset||{};if(!ME||!lcSan())return;const so=()=>Math.max(0,+t.value||0);
-  if(d.lcle){const [ngay,id]=d.lcle.split("|"),s=LCL.s,x=s.ngayLe.find(v=>v.ngay===ngay),tat=s.lich.map(l=>l.id);let chon=x.lich&&x.lich.length?x.lich.slice():tat.slice();chon=t.checked?[...new Set(chon.concat(id))]:chon.filter(i=>i!==id);
-    if(!chon.length){toast("Phải còn ít nhất một nhóm được nghỉ. Muốn bỏ hẳn ngày này thì xóa ở Cài đặt chấm công.");t.checked=true;return}
-    x.lich=chon.length===tat.length?undefined:chon;const {people,deps,...body}=s;
-    try{const r=await svApi("/api/hub/chamcong/caidat",{method:"PUT",body:JSON.stringify(body)});LCL.s=Object.assign({},r,{people,deps});if(typeof CC!=="undefined"){CC.cfg=null;CC.me=null;CC.day=null;CC.mon=null}toast("Đã lưu")}catch(err){toast(err.message);LCL.s=null;renderMain()}return}
+  if(d.lcle){const [ngay,id]=d.lcle.split("|"),bat=t.checked;
+    try{const loi=await lcLeLuu((L,moi)=>{const x=L.find(v=>v.ngay===ngay),tat=moi.lich.map(l=>l.id);if(!x)return "Ngày này vừa bị xóa.";let chon=x.lich&&x.lich.length?x.lich.slice():tat.slice();chon=bat?[...new Set(chon.concat(id))]:chon.filter(i=>i!==id);
+      if(!chon.length)return "Phải còn ít nhất một nhóm được nghỉ. Muốn bỏ hẳn ngày này thì bấm Xóa.";x.lich=chon.length===tat.length?undefined:chon});
+      if(loi){toast(loi);t.checked=!bat}else toast("Đã lưu")}catch(err){toast(err.message);LCL.s=null;renderMain()}return}
   if(PAGE!=="hr_cdl")return;
   if(d.lcsim)LCU.sim[d.lcsim]=so();
   else if(t.id==="lc-gbs")LCU.gbs=t.value;
