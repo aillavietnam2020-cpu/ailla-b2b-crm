@@ -8,6 +8,8 @@ let ctx: TestContext;
 let nick = '';
 let conv = '';
 beforeEach(async () => {
+  // Tin trong bài ghi ngày 27/11: cho đồng hồ đứng ở 9h sáng 27/11 (giờ VN), để bài không hỏng khi chạy ngày sau (quá hạn 7 ngày) hay buổi tối.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-11-27T02:00:00Z') });
   ctx = createTestContext();
   ctx.env.AGENT_RELAY_KEY = 'khoa-thu';
   await seedUsers(ctx.db);
@@ -22,7 +24,10 @@ beforeEach(async () => {
   await relay('/events', { nick_id: nick, events: [msg()] });
   conv = (await ctx.request('/api/zalo/convs', { as: USERS.thao })).body.data[0].id;
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const relay = async (path: string, body?: unknown): Promise<{ status: number; body: any; raw: Response }> => {
