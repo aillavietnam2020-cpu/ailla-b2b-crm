@@ -31,20 +31,21 @@ const clStk=s=>String(s||"").replace(/[\s.\-]/g,"");
 const clCan=()=>typeof ME!=="undefined"&&ME&&(canLuong()||(typeof npKetoan==="function"&&npKetoan()));
 /* Danh sách người nhận của kỳ: số thực lĩnh từ bản chốt, ngân hàng, trạng thái chi. */
 function clRows(ky){const P=payPeriod(ky),chi=(P.chi||{}).list||{};
-  return (P.rows||[]).map(r=>{const hs=(HRD().ns[r.ma]||{}).hs||{},stk=clStk(hs.stk),b=clBank(hs.nh),c=chi[r.ma]||null,tien=Math.round(+r.thucLinh||0);
-    return {ma:r.ma,ten:r.ten,pb:r.pb,tien,stk,nh:hs.nh||"",bank:b,st:c?c.st:"",at:c&&c.at||"",by:c&&c.by||"",ok:!!(stk&&b&&tien>0)}})}
+  return (P.rows||[]).map(r=>{const hs=(HRD().ns[r.ma]||{}).hs||{},stk=clStk(hs.stk),b=clBank(hs.nh),c=chi[r.ma]||null,cho=typeof pcCho==="function"&&pcCho(ky,r.ma),tien=Math.round(+r.thucLinh||0);
+    return {ma:r.ma,ten:r.ten,pb:r.pb,tien,stk,nh:hs.nh||"",bank:b,cho,st:c?c.st:"",at:c&&c.at||"",by:c&&c.by||"",ok:!!(stk&&b&&tien>0&&!cho)}})}
 function clSave(ky,why,f){DB.mutate(ME.name,why,dt=>{const p=dt.hr.payroll[ky];if(!p)return;p.chi=p.chi||{list:{}};p.chi.list=p.chi.list||{};f(p.chi,dt)})}
 
 function pClQr(m){
   if(!clCan()){m.innerHTML=H("Chi lương bằng QR")+`<section class="card"><p class="empty">Chỉ CEO, người quản lý lương và Kế toán dùng trang này.</p></section>`;return}
   if(!HRD().loaded){m.innerHTML=H("Chi lương bằng QR")+hrEmpty();return}
+  if(typeof lcLoad==="function"&&!LC.err&&(!LC.d||Date.now()-LC.at>30000)){const lan=!LC.d;lcLoad(true).then(()=>{if(PAGE==="cl_qr"&&!CL.q)renderMain()});if(lan){m.innerHTML=H("Chi lương bằng QR")+`<section class="card"><p class="empty">Đang tải…</p></section>`;return}}
   HRM=hrmFromPeriod();const ky=HRM,P=payPeriod(ky),kyT=`${ky.slice(5)}/${ky.slice(0,4)}`;
   if(P.st==="nhap"){m.innerHTML=H("Chi lương bằng QR","Kỳ "+kyT)+`<section class="card"><p class="empty">Bảng lương tháng ${kyT} chưa chốt. Chốt ở Nhân sự › Bảng lương trước khi chi lương. Đổi tháng ở ô chọn thời gian trên cùng.</p></section>`;return}
   if(typeof mhAccts==="function"&&typeof MH!=="undefined"&&!MH.accts)mhAccts().then(()=>{if(PAGE==="cl_qr")renderMain()});
   const R=clRows(ky),tong=R.reduce((t,x)=>t+Math.max(0,x.tien),0),da=R.filter(x=>x.st==="da"),daT=da.reduce((t,x)=>t+x.tien,0);
   const thieu=R.filter(x=>!x.stk),saiNh=R.filter(x=>x.stk&&!x.bank),con=R.filter(x=>x.ok&&x.st!=="da");
   const accts=(typeof MH!=="undefined"&&MH.accts)||[],acct=(P.chi||{}).acct||CL.acct||"";
-  const st=x=>x.st==="da"?pill("Đã chi","grn")+`<div class="hint">${esc(x.at)}${x.by?" · "+esc(x.by):""}</div>`:x.tien<=0?pill("Không có tiền phải chi","gry"):!x.stk?pill("Chưa có số tài khoản","red"):!x.bank?pill("Chưa nhận ra ngân hàng","amb"):x.st==="bo"?pill("Bỏ qua, chi sau","amb"):pill("Chưa chi","gry");
+  const st=x=>x.st==="da"?pill("Đã chi","grn")+`<div class="hint">${esc(x.at)}${x.by?" · "+esc(x.by):""}</div>`:x.cho?pill("Còn giải trình, phiếu chờ","amb"):x.tien<=0?pill("Không có tiền phải chi","gry"):!x.stk?pill("Chưa có số tài khoản","red"):!x.bank?pill("Chưa nhận ra ngân hàng","amb"):x.st==="bo"?pill("Bỏ qua, chi sau","amb"):pill("Chưa chi","gry");
   const bankCell=x=>!x.stk?`<span class="hint">HCNS bổ sung ở hồ sơ nhân viên</span>`:x.bank?`${esc(x.bank.ten)} · <span class="mono">${esc(x.stk)}</span>`
     :`<select data-clnh="${esc(x.ma)}"><option value="">Chọn ngân hàng${x.nh?` (hồ sơ ghi "${esc(x.nh)}")`:""}</option>${CL_BANK.map(b=>`<option value="${esc(b[0])}">${esc(b[0])}</option>`).join("")}</select> <span class="mono">${esc(x.stk)}</span>`;
   m.innerHTML=H("Chi lương bằng QR",`Kỳ ${kyT} · ${P.st==="phathanh"?"đã phát hành phiếu lương":"đã chốt"}`)+`
@@ -54,7 +55,7 @@ function pClQr(m){
     <p class="hint">Quét mã bằng app ngân hàng của công ty (app nào cũng được). App hiện tên chủ tài khoản thật: so với tên nhân viên trước khi chuyển. Tài khoản doanh nghiệp cần người duyệt lệnh thì bấm "Đã chi" sau khi lệnh đã duyệt xong.</p></section>
   ${saiNh.length?`<div class="note">${saiNh.length} người có số tài khoản nhưng tên ngân hàng trong hồ sơ chưa nhận ra được. Chọn ngân hàng ở cột bên dưới, web lưu luôn vào hồ sơ.</div>`:""}
   <section class="card flush nomlist"><div class="tbl"><table><thead><tr><th>Nhân viên</th><th>Ngân hàng · số tài khoản</th><th class="n">Thực lĩnh</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-  ${R.map(x=>`<tr><td><b>${esc(x.ten)}</b><div class="hint">${esc(x.ma)} · ${esc(pbName(x.pb))}</div></td><td>${bankCell(x)}</td><td class="n"><b>${nf(x.tien)}</b></td><td>${st(x)}</td><td>${x.st==="da"&&canLuong()?`<button class="btn sm" data-clhuy="${esc(x.ma)}">Bỏ đánh dấu</button>`:x.ok&&x.st!=="da"?`<button class="btn sm" data-clone="${esc(x.ma)}">Mã QR</button>`:""}</td></tr>`).join("")}</tbody></table></div></section>
+  ${R.map(x=>`<tr><td><b>${esc(x.ten)}</b><div class="hint">${esc(x.ma)} · ${esc(pbName(x.pb))}</div></td><td>${bankCell(x)}</td><td class="n"><b>${nf(x.tien)}</b></td><td>${st(x)}</td><td>${x.st==="da"&&lcCeo()?`<button class="btn sm" data-clhuy="${esc(x.ma)}">Bỏ đánh dấu</button>`:x.ok&&x.st!=="da"?`<button class="btn sm" data-clone="${esc(x.ma)}">Mã QR</button>`:""}</td></tr>`).join("")}</tbody></table></div></section>
   <p class="hint">Số tiền là Thực lĩnh trong bảng lương đã chốt. Đã chi tự vào Dòng tiền (dòng Lương, bảo hiểm) và nhân viên thấy "Đã nhận lương" ở Phiếu lương của mình. Chi phí lương đã vào Sổ chi phí từ bảng lương chốt nên không ghi thêm ở đó.</p>`;
   const acEl=$("#cl-acct");if(acEl)acEl.onchange=()=>{CL.acct=acEl.value;clSave(ky,"chọn tài khoản chi lương "+ky,c=>{c.acct=acEl.value})};
   const need=f=>()=>{const v=(($("#cl-acct")||{}).value||"").trim();if(!v){toast("Chọn tài khoản công ty dùng để chi lương trước");$("#cl-acct").focus();return}CL.acct=v;f()};

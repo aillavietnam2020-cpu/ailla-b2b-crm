@@ -39,6 +39,7 @@ import { dashboardRoutes } from './routes/dashboards';
 import { hubRoutes } from './routes/hub';
 import { qtpbRoutes } from './routes/qtpb';
 import { luongRoutes } from './routes/luong';
+import { luongPhieuRoutes } from './routes/luongPhieu';
 import { qtpbBangRoutes } from './routes/qtpbBang';
 import { qtpbFlowRoutes } from './routes/qtpbFlow';
 import { videoLinkRoutes } from './routes/videoLinks';
@@ -182,6 +183,7 @@ export function createApp() {
   app.route('/api/hub/qtpb/flow', qtpbFlowRoutes);
   app.route('/api/hub/qtpb', qtpbRoutes);
   app.route('/api/hub/luong', luongRoutes);
+  app.route('/api/hub/luong', luongPhieuRoutes);
   app.route('/api/hub/kho', khoRoutes);
   app.route('/api/hub/phache', phacheRoutes);
   app.route('/api/hub/cskh', cskhRoutes);

@@ -9,6 +9,7 @@ import { requirePermission } from '../middleware/rbac';
 import { bacDuyetFromUsers, canHr, dropHrGrant, hrGrantFromUsers, saveBacDuyet, saveHrGrant, setAccountStatus } from '../lib/hrAccess';
 import { membersFromHub, saveMembers } from '../services/daoTao';
 import { accountChanges, neutralizeTags, protectStaff, protectUsers, type GuardUser } from '../lib/stateGuard';
+import { giuKyDaTra, type HrNgan } from '../services/phieuChinh';
 import { diffForLog, leadOf, protectQtpb, type LeadCtx } from '../lib/qtpb';
 import { approvedNewcomers, writeQtpbLog } from '../services/qtpbStore';
 import { revokeAllSessions } from '../lib/session';
@@ -224,6 +225,9 @@ hubRoutes.put('/state', async (c) => {
     // Trình duyệt chỉ gửi phần nhân sự khi đã nhận được nó (hr_ok); không có quyền thì bỏ qua.
     if (!(body as { hr?: unknown }).hr || Object.keys(hrSec).length === 0) return;
     if (!(await canHr(c.env.DB, auth))) return;
+    // Đã trả lương cho ai thì chấm công chốt, KPI, phiếu lương tháng đó của người đó không đổi được nữa (CEO 05/12).
+    const cuHr = await c.env.DB.prepare('SELECT data FROM hub_state WHERE id = ?').bind(HR_ID).first<{ data: string }>();
+    if (cuHr) giuKyDaTra(JSON.parse(await unpack(cuHr.data)) as HrNgan, hrSec as HrNgan);
     await c.env.DB.prepare(
       `INSERT INTO hub_state (id, version, data, updated_at, updated_by) VALUES (?, 1, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET version = hub_state.version + 1, data = excluded.data,

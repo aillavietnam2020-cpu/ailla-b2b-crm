@@ -12,6 +12,7 @@ import { LEAD_ROLES } from '../lib/qtpb';
 import { neutralizeTags, type GuardUser } from '../lib/stateGuard';
 import { requirePermission } from '../middleware/rbac';
 import { CT_LOAI, kiemCt, nhacCt, type CtPhieu } from '../services/chinhThuc';
+import type { GiaiTrinh, Pdc, XacNhan } from '../services/phieuChinh';
 import { loadMembers } from '../services/daoTao';
 import { loadMain } from './qtpb';
 
@@ -100,18 +101,22 @@ export type LuongData = {
   /** Số đã chốt theo tháng, bảng lương đọc ở đây. */
   so: Record<string, Record<string, Record<string, number>>>;
   kpi: Record<string, KpiThang>;
+  /** Phản hồi phiếu lương: giải trình, xác nhận, phiếu điều chỉnh công / KPI (routes/luongPhieu.ts). */
+  gt: GiaiTrinh[];
+  xn: Record<string, Record<string, XacNhan>>;
+  pdc: Pdc[];
 };
 
-const rong = (): LuongData => ({ ban: [], px: null, nk: [], gan: [], ganPx: [], thuong: [], lct: [], so: {}, kpi: {} });
+const rong = (): LuongData => ({ ban: [], px: null, nk: [], gan: [], ganPx: [], thuong: [], lct: [], so: {}, kpi: {}, gt: [], xn: {}, pdc: [] });
 
-async function doc(db: D1Database): Promise<{ version: number; d: LuongData }> {
+export async function doc(db: D1Database): Promise<{ version: number; d: LuongData }> {
   const row = await db.prepare('SELECT version, data FROM hub_state WHERE id = ?').bind(ID).first<{ version: number; data: string }>();
   if (!row) return { version: 0, d: rong() };
   return { version: row.version, d: { ...rong(), ...(JSON.parse(await unpack(row.data)) as Partial<LuongData>) } };
 }
 
 /** Đọc – sửa – ghi có kiểm phiên bản: hai người bấm cùng lúc không đè mất của nhau. */
-async function sua(db: D1Database, userId: string, f: (d: LuongData) => void): Promise<LuongData> {
+export async function sua(db: D1Database, userId: string, f: (d: LuongData) => void): Promise<LuongData> {
   for (let i = 0; i < 4; i += 1) {
     const cur = await doc(db);
     f(cur.d);
@@ -140,7 +145,7 @@ async function chanKyDaChot(db: D1Database, thang: string): Promise<void> {
 
 type NguoiMain = GuardUser & { maNS?: string };
 type MainNs = { users: NguoiMain[]; staff: { ma: string; ten: string; pb: string }[]; leads: Record<string, string> };
-async function mainNs(db: D1Database): Promise<MainNs> {
+export async function mainNs(db: D1Database): Promise<MainNs> {
   const m = await loadMain(db);
   const data = (m?.data ?? {}) as { users?: NguoiMain[]; staff?: MainNs['staff']; qtpb?: { cfg?: { leads?: Record<string, string> } } };
   return { users: data.users ?? [], staff: data.staff ?? [], leads: data.qtpb?.cfg?.leads ?? {} };
@@ -156,17 +161,17 @@ export function nguoiDuyetThuong(m: MainNs, ma: string): { ai: string; aiTen: st
   return pb && u?.crm ? { ai: u.crm, aiTen: String(u.name ?? 'Trưởng phòng') } : { ai: '', aiTen: 'CEO' };
 }
 
-const laCeo = (a: AuthContext) => a.user.role === 'CEO';
-const toi = (a: AuthContext): Ai => ({ by: a.user.id, byName: String(a.user.display_name ?? ''), at: nowIso() });
+export const laCeo = (a: AuthContext) => a.user.role === 'CEO';
+export const toi = (a: AuthContext): Ai => ({ by: a.user.id, byName: String(a.user.display_name ?? ''), at: nowIso() });
 
-async function canHrOr403(db: D1Database, a: AuthContext): Promise<void> {
+export async function canHrOr403(db: D1Database, a: AuthContext): Promise<void> {
   if (!(await canHr(db, a))) throw forbidden('Chỉ CEO, kế toán và Hành chính nhân sự');
 }
 const ceoOr403 = (a: AuthContext) => {
   if (!laCeo(a)) throw forbidden('Chỉ CEO duyệt');
 };
 
-async function than<S extends z.ZodTypeAny>(req: { text(): Promise<string> }, s: S): Promise<z.output<S>> {
+export async function than<S extends z.ZodTypeAny>(req: { text(): Promise<string> }, s: S): Promise<z.output<S>> {
   const raw = await req.text();
   if (raw.length > 300_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
   let j: unknown;
@@ -183,12 +188,12 @@ async function than<S extends z.ZodTypeAny>(req: { text(): Promise<string> }, s:
   return r.data;
 }
 
-async function ghiNhan(db: D1Database, auth: AuthContext, action: string, entityId: string, requestId: string): Promise<void> {
+export async function ghiNhan(db: D1Database, auth: AuthContext, action: string, entityId: string, requestId: string): Promise<void> {
   await auditStatement(db, { actorId: auth.user.id, action, entityType: 'HUB', entityId, ip: null, requestId }).run();
 }
 
 /** Phần trả về cho người xem: HR/CEO xem hết; người khác chỉ thấy dòng thưởng mình phải duyệt. */
-async function xem(db: D1Database, auth: AuthContext, d: LuongData) {
+export async function xem(db: D1Database, auth: AuthContext, d: LuongData) {
   if (await canHr(db, auth)) {
     const giao = await loadBacDuyet(db);
     const toiGiao = giao.find((x) => x.crm === auth.user.id);
@@ -363,7 +368,7 @@ const ctS = z.object({
   nx: chu(1000).min(1, 'Ghi nhận xét thử việc'),
 });
 
-async function ceoIds(db: D1Database): Promise<string[]> {
+export async function ceoIds(db: D1Database): Promise<string[]> {
   const r = await db.prepare("SELECT id FROM users WHERE role = 'CEO' AND status = 'ACTIVE'").all<{ id: string }>();
   return (r.results ?? []).map((x) => x.id);
 }
@@ -521,8 +526,13 @@ luongRoutes.post('/thuong/rut', async (c) => {
 
 /* ---------- Số KPI tháng: gửi → HCNS xác nhận → chốt. ma = mã nhân viên, k = chỉ số ---------- */
 const maS = z.string().regex(/^[A-Za-z0-9_-]{1,20}$/);
+export function tinhSoDigital(o: Record<string, number>): void {
+  if (o.dtg === undefined) return;
+  o.ds = Math.max(0, o.dtg - (o.dth ?? 0));
+  if (o.dtg > 0 && o.cpqc !== undefined) o.qc = Math.round((o.cpqc / o.dtg) * 10000) / 100;
+}
 const thangKpi = (x: LuongData, thang: string): KpiThang => (x.kpi[thang] ??= { o: {}, chot: null, nk: [] });
-const ghiNk = (t: KpiThang, ai: Ai, viec: string) => {
+export const ghiNk = (t: KpiThang, ai: Ai, viec: string) => {
   t.nk = [...t.nk, `${ai.at.slice(0, 16).replace('T', ' ')} ${ai.byName}: ${viec}`].slice(-60);
 };
 const chanSoChot = (t: KpiThang) => {
@@ -607,11 +617,7 @@ luongRoutes.post('/kpi/chot', async (c) => {
       const [ma = '', k = ''] = key.split('|');
       (ra[ma] ??= {})[k] = (t.o[key] as KpiO).v;
     }
-    for (const o of Object.values(ra)) {
-      if (o.dtg === undefined) continue;
-      o.ds = Math.max(0, o.dtg - (o.dth ?? 0));
-      if (o.dtg > 0 && o.cpqc !== undefined) o.qc = Math.round((o.cpqc / o.dtg) * 10000) / 100;
-    }
+    Object.values(ra).forEach(tinhSoDigital);
     x.so[b.thang] = ra;
     t.chot = { byName: me.byName, at: me.at };
     ghiNk(t, me, `chốt ${keys.length} số`);
