@@ -564,11 +564,22 @@ async function ccLuongLoad(thang){
   if(CCL[thang]&&(CCL[thang].loading||Date.now()-CCL[thang].at<60000))return false;CCL[thang]={loading:true,at:Date.now()};
   try{const r=await svApi("/api/hub/chamcong/thang?thang="+thang);const by={},mOf={};(D().users||[]).forEach(u=>{if(u.crm&&u.maNS)mOf[u.crm]=u.maNS});
     r.list.forEach(x=>{const ma=mOf[x.id];if(!ma)return;let ot=0,otCN=0;(x.ngay||[]).forEach(d=>{if(!d.ot)return;const w=new Date(d.n+"T00:00:00Z").getUTCDay();if(w===0||d.le)otCN+=d.ot;else ot+=d.ot});
-      by[ma]={bua:x.cong>0?x.cong:null,cc:x.cong>0?x.chuyenCan:null,ot,otCN,congHL:x.congHL,leHL:x.leHL||0,phepHL:x.phepHL||0,klNgay:x.klNgay||0,viPham:x.viPham||0,tsNgay:x.tsNgay||0,coDl:(x.cong||0)+(x.nghi||0)+(x.nghiPhep||0)+(x.tsNgay||0)>0}});
-    CCL[thang]={at:Date.now(),q:r.quyTac,by};return true}catch(e){CCL[thang]={at:Date.now(),err:1,by:{}};return false}
+      by[ma]={bua:x.cong>0?x.cong:null,cc:x.cong>0?x.chuyenCan:null,ot,otCN,congHL:x.congHL,leHL:x.leHL||0,phepHL:x.phepHL||0,klNgay:x.klNgay||0,viPham:x.viPham||0,tsNgay:x.tsNgay||0,coDl:(x.cong||0)+(x.nghi||0)+(x.nghiPhep||0)+(x.tsNgay||0)>0,nghi:x.nghi||0,xetCC:typeof x.chuyenCan==="boolean"}});
+    CCL[thang]={at:Date.now(),q:r.quyTac,by,coCham:r.list.some(x=>x.cong>0)};return true}catch(e){CCL[thang]={at:Date.now(),err:1,by:{}};return false}
 }
-function ccLuong(ma,thang){const L=CCL[thang]||{},q=L.q||{tienTrua:25000,tienCC:200000},e=(L.by||{})[ma]||{};return {bua:e.bua??null,giaBua:q.tienTrua,cc:e.cc??null,tienCC:q.tienCC,ot:e.ot||0,otCN:e.otCN||0}}
-{const o=PAGES.hr_bl;if(o)PAGES.hr_bl=m=>{o(m);if(typeof HRM!=="undefined"&&HRM)ccLuongLoad(HRM).then(ch=>{if(ch&&PAGE==="hr_bl")renderMain()});const h=m.querySelector(".card.flush");if(h)h.insertAdjacentHTML("afterend",`<p class="hint">Ăn trưa = số bữa (ngày có chấm công điện thoại, chưa dùng điện thoại thì theo ngày công) × đơn giá; chuyên cần, giờ tăng ca đã duyệt lấy từ chấm công điện thoại. Đơn giá, tiền chuyên cần sửa ở Nhân sự › Cài đặt chấm công.</p>`)}}
+/* CEO 05/12: đã chốt công thì ăn trưa, chuyên cần tự đi theo số đã chốt. Lấy số của chấm công rồi cộng trừ đúng phần HCNS sửa:
+   "them" = ngày đi làm đã chốt trừ ngày đi làm theo chấm công (không tính lễ, phép). Không sửa gì thì ra y như chấm công. */
+function ccTheoChot(e,c,q){
+  const r2=n=>Math.round(n*100)/100,le=c.le!=null?+c.le||0:e.leHL||0,phep=+c.phep||0;
+  const them=r2((+c.cong||0)-phep-le-((e.congHL||0)-(e.phepHL||0)-(e.leHL||0)));
+  const nghi=r2((e.nghi||0)-them-(phep-(e.phepHL||0)));
+  return {bua:Math.max(0,Math.ceil(r2((e.bua||0)+them))),cc:e.xetCC?(+c.muon||0)<=q.ccLan&&nghi<=q.ccNghi:null}}
+function ccLuong(ma,thang){const L=CCL[thang]||{},q=L.q||{tienTrua:25000,tienCC:200000,ccLan:3,ccNghi:2},e=(L.by||{})[ma],c=typeof HRD==="function"?((HRD().cc||{})[thang]||{})[ma]:null;
+  const t=e&&L.coCham&&c&&c.cong!=null?ccTheoChot(e,c,q):{bua:e?.bua??null,cc:e?.cc??null};
+  return {bua:t.bua,giaBua:q.tienTrua,cc:t.cc,tienCC:q.tienCC,ot:e?.ot||0,otCN:e?.otCN||0}}
+{const o=PAGES.hr_bl;if(o)PAGES.hr_bl=m=>{o(m);if(typeof HRM!=="undefined"&&HRM)ccLuongLoad(HRM).then(ch=>{if(ch&&PAGE==="hr_bl")renderMain()});const h=m.querySelector(".card.flush");if(h)h.insertAdjacentHTML("afterend",`<p class="hint">Ăn trưa = số bữa × đơn giá. Số bữa và chuyên cần tính theo chấm công; đã chốt công thì tự đổi theo số đã chốt (thêm công thêm bữa, bớt công bớt bữa). Giờ tăng ca đã duyệt lấy từ chấm công. Đơn giá, tiền chuyên cần sửa ở Nhân sự › Cài đặt chấm công.</p>`)}}
+/* Trang Chốt công cũng cần số chấm công để hiện bữa ăn, chuyên cần đúng như Bảng lương. */
+{const o=PAGES.hr_cc;if(o)PAGES.hr_cc=m=>{o(m);if(typeof HRM!=="undefined"&&HRM)ccLuongLoad(HRM).then(ch=>{if(ch&&PAGE==="hr_cc"&&!svTyping())renderMain()})}}
 
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cc_may"); // 03/12: không còn là mục menu, mở bằng nút "Tải file chấm công" ở Bảng chấm công tháng
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cc_xn"); // 03/12: chấm ngoài cũng là chấm công, mở từ Bảng chấm công tháng / Hôm nay / chuông
