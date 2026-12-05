@@ -292,6 +292,23 @@ luongRoutes.post('/bac', async (c) => {
   return ok(c, await xem(c.env.DB, auth, d));
 });
 
+/* Đổi tháng áp dụng của phiếu bậc còn chờ (đầu tháng còn tính lương tháng trước). Cấp mã mới như khi sửa dòng, màn duyệt đang mở số cũ không duyệt nhầm. */
+luongRoutes.post('/bac/thang', async (c) => {
+  const auth = c.get('auth');
+  await canHrOr403(c.env.DB, auth);
+  const b = await than(c.req, z.object({ id: chu(60), tu: thangS }));
+  await chanKyDaChot(c.env.DB, b.tu);
+  const d = await sua(c.env.DB, auth.user.id, (x) => {
+    const p = x.ganPx.find((y) => y.id === b.id);
+    if (!p || !p.dong.some((r) => r.st === 'cho')) throw notFound('Phiếu này không còn chờ duyệt');
+    if (p.by !== auth.user.id && !laCeo(auth)) throw forbidden('Chỉ người lập phiếu hoặc CEO đổi được');
+    p.tu = b.tu;
+    p.id = newId();
+  });
+  await ghiNhan(c.env.DB, auth, 'LUONG_BAC_DOI_THANG', b.tu, c.get('requestId'));
+  return ok(c, await xem(c.env.DB, auth, d));
+});
+
 luongRoutes.post('/bac/xu-ly', async (c) => {
   const auth = c.get('auth');
   await canHrOr403(c.env.DB, auth);

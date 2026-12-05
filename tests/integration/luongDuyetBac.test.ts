@@ -46,6 +46,19 @@ describe('Duyệt phiếu điều chỉnh bậc theo quyền được giao', () 
     expect((await goi('/bac/xu-ly', USERS.ceo, { id, viec: 'duyet' })).body.data.gan).toHaveLength(2);
   });
 
+  it('đổi tháng phiếu đang chờ: người lập hoặc CEO; mã phiếu đổi, duyệt xong theo tháng mới', async () => {
+    await ghi([], 0);
+    const g = await goi('/bac', USERS.huyen, { tu: '2026-12', dong: [dong('NV02')] });
+    const id = g.body.data.ganPx[0].id as string;
+    expect((await goi('/bac/thang', USERS.thao, { id, tu: '2026-11' })).status).toBe(403);
+    const d = await goi('/bac/thang', USERS.huyen, { id, tu: '2026-11' });
+    expect(d.body.data.ganPx[0].tu).toBe('2026-11');
+    const moi = d.body.data.ganPx[0].id as string;
+    expect((await goi('/bac/xu-ly', USERS.ceo, { id, viec: 'duyet' })).status).toBe(404);
+    expect((await goi('/bac/xu-ly', USERS.ceo, { id: moi, viec: 'duyet' })).body.data.gan[0].tu).toBe('2026-11');
+    expect((await goi('/bac/thang', USERS.ceo, { id: moi, tu: '2026-10' })).status).toBe(404);
+  });
+
   it('phiếu mới báo người được giao; người không phải CEO tự đặt quyền thì không ăn', async () => {
     await ghi(['luong.duyetbac'], 0);
     await goi('/bac', USERS.ceo, { tu: '2027-04', dong: [dong('NV02')] });

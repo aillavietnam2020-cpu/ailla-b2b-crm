@@ -173,7 +173,11 @@ const lcCanToi=r=>lcCeo()?((LC.d.bacGiao||[]).every(m=>m===r.ma)):lcDuocDuyet(r)
 const lcDongCho=()=>lcBacCho().flatMap(p=>p.dong.filter(r=>r.st==="cho").map(r=>({p,r})));
 function lcBacChoCard(){
   const P=lcBacCho();if(!P.length)return "";
-  return `<section class="card"><div class="card-h"><h2>Phiếu điều chỉnh bậc chờ duyệt</h2></div>${P.map(p=>`<div class="lc-ctc"><div class="lc-row"><b>${esc(p.byName)}</b><span class="hint">áp dụng từ ${lcTh(p.tu)}</span><span class="sp"></span>${p.dong.some(r=>r.st==="cho"&&lcDuocDuyet(r))?`<button class="btn sm pri" data-lcbac="${p.id}||duyet">${p.dong.every(r=>r.st!=="cho"||lcDuocDuyet(r))?"Duyệt cả phiếu":"Duyệt các dòng được duyệt"}</button>`:""}${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbac="${p.id}||rut">Rút cả phiếu</button>`:""}</div>${tbl(["Người","Công thức","Bậc","Lương cứng","Lý do",""],p.dong.filter(r=>r.st==="cho").map(r=>{const v=LC_vt(lcGoc(),r.vt),k=v?LC_khung(lcGoc(),r.bac,v.nhom):0;return `<tr><td><b>${esc(staffBy(r.ma).ten)}</b></td><td>${esc(r.vt)}</td><td>${esc(r.bac)}</td><td>${r.deal?`<b>${nf(r.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)+" <small>đúng bậc</small>"}${r.pc&&lcPcChu(r)?`<small>${lcPcChu(r)}</small>`:""}</td><td>${esc(r.ly)}</td><td>${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbxl="${p.id}|${r.ma}">Xử lý</button>`:pill("chờ CEO","amb")}</td></tr>`}))}</div>`).join("")}</section>`}
+  return `<section class="card"><div class="card-h"><h2>Phiếu điều chỉnh bậc chờ duyệt</h2></div>${P.map(p=>`<div class="lc-ctc"><div class="lc-row"><b>${esc(p.byName)}</b><span class="hint">áp dụng từ ${lcTh(p.tu)}</span>${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbthang="${p.id}">Đổi tháng</button>`:""}<span class="sp"></span>${p.dong.some(r=>r.st==="cho"&&lcDuocDuyet(r))?`<button class="btn sm pri" data-lcbac="${p.id}||duyet">${p.dong.every(r=>r.st!=="cho"||lcDuocDuyet(r))?"Duyệt cả phiếu":"Duyệt các dòng được duyệt"}</button>`:""}${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbac="${p.id}||rut">Rút cả phiếu</button>`:""}</div>${tbl(["Người","Công thức","Bậc","Lương cứng","Lý do",""],p.dong.filter(r=>r.st==="cho").map(r=>{const v=LC_vt(lcGoc(),r.vt),k=v?LC_khung(lcGoc(),r.bac,v.nhom):0;return `<tr><td><b>${esc(staffBy(r.ma).ten)}</b></td><td>${esc(r.vt)}</td><td>${esc(r.bac)}</td><td>${r.deal?`<b>${nf(r.deal)}</b> <small>deal riêng, bậc ${nf(k)}</small>`:nf(k)+" <small>đúng bậc</small>"}${r.pc&&lcPcChu(r)?`<small>${lcPcChu(r)}</small>`:""}</td><td>${esc(r.ly)}</td><td>${lcCeo()||p.by===LC.d.me?`<button class="btn sm" data-lcbxl="${p.id}|${r.ma}">Xử lý</button>`:pill("chờ CEO","amb")}</td></tr>`}))}</div>`).join("")}</section>`}
+function lcBacDoiThang(id){
+  const p=LC.d.ganPx.find(x=>x.id===id);if(!p)return;const n=p.dong.filter(r=>r.st==="cho").length;
+  lcAsk("Đổi tháng áp dụng",`<label class="field">Áp dụng từ tháng<input name="tu" type="month" required value="${p.tu}"></label><p class="hint lc-rong">Đổi cho cả ${n} dòng đang chờ duyệt trên phiếu này. Kỳ lương đã chốt thì không chọn được.</p>`,
+    async w=>{if(w.tu===p.tu)return;await lcGoi("/bac/thang",{id,tu:w.tu});toast("Đã đổi, phiếu áp dụng từ "+lcTh(w.tu))},"Lưu")}
 /* Một dòng phiếu: bấm "Xử lý" mới hiện Duyệt, Sửa, Không duyệt. */
 function lcBacXuLy(id,ma){
   const p=LC.d.ganPx.find(x=>x.id===id),r=p&&p.dong.find(x=>x.ma===ma&&x.st==="cho");if(!r)return;
@@ -335,6 +339,7 @@ document.addEventListener("click",e=>{
   else if(d.lctle){const x=(LCL.s.ngayLe||[]).find(v=>v.ngay===d.lctle);lcPhieuThuong("le","Thưởng "+x.ten,x.ngay.slice(0,7))}
   else if(d.lcxep)lcBacForm([d.lcxep]);
   else if(d.lcbsua){const [id,ma]=d.lcbsua.split("|"),p=LC.d.ganPx.find(x=>x.id===id),r=p&&p.dong.find(x=>x.ma===ma&&x.st==="cho");if(r)lcBacForm([ma],{},{id,r,tu:p.tu})}
+  else if(d.lcbthang)lcBacDoiThang(d.lcbthang);
   else if(d.lcbxl){const [id,ma]=d.lcbxl.split("|");lcBacXuLy(id,ma)}
   else if("lcmoxb" in d){PAGE="hr_xb";renderMain();scrollTo(0,0)}
   else if(d.lcxb){const [ma,bac]=d.lcxb.split("|");lcBacForm([ma],bac?{[ma]:bac}:{})}
