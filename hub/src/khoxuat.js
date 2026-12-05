@@ -31,7 +31,7 @@ function xpPending(){
     return `<tr><td><b>${esc(o.order_no)}</b>${kiem?`<br><small class="hint">Chờ kho kiểm</small>`:""}</td><td>${esc(o.customer_name)}</td>
       <td>${due?`<span class="pill p-${late?"red":soon?"amb":"gry"}">${late?"Quá hẹn ":soon?"Hôm nay ":""}${xpDate(due)}</span>`:`<span class="hint">Không hẹn</span>`}</td>
       <td class="n">${o.lines.length} mã</td><td>${esc(o.owner_name||"")}</td>
-      <td class="nowrap"><button class="btn sm" data-xp-print="${o.id}">In phiếu xuất kho</button>${xpKho()&&!kiem?` <button class="btn sm pri" data-xp-open="${o.id}">Ghi thực xuất</button>`:""}</td></tr>`}).join("");
+      <td class="nowrap"><button class="btn sm" data-xp-print="${o.id}">In phiếu xuất kho</button>${xpKho()&&!kiem?` <button class="btn sm pri" data-xp-open="${o.id}">Ghi thực xuất</button>`:""}${kiem&&xpKiemOk()?` <button class="btn sm pri" data-xp-kiem="${o.id}">Kiểm kho</button>`:""}</td></tr>`}).join("");
   return `<section class="card flush" id="xp-sec">${head}${tbl(["Mã đơn","Khách","Ngày hẹn xuất","Số mã","Sale",""],[rows])}</section>`}
 /* Yêu cầu sửa phiếu xuất đang chờ duyệt: kho gửi kèm lý do, quản lý điều phối / CEO duyệt hoặc từ chối. */
 function xpEdits(){
@@ -53,6 +53,7 @@ function xpBind(sec){
   if($("#xp-re"))$("#xp-re").onclick=()=>xpLoad();
   sec.querySelectorAll("[data-xp-print]").forEach(b=>b.onclick=()=>window.open("/print/orders/"+b.dataset.xpPrint+"?type=ship","_blank"));
   sec.querySelectorAll("[data-xp-open]").forEach(b=>b.onclick=()=>xpOpen(b.dataset.xpOpen));
+  sec.querySelectorAll("[data-xp-kiem]").forEach(b=>b.onclick=()=>xpKiem(b.dataset.xpKiem));
   sec.querySelectorAll("[data-xp-view]").forEach(b=>b.onclick=()=>xpView(b.dataset.xpView));
   sec.querySelectorAll("[data-xp-edit]").forEach(b=>b.onclick=()=>xpEdit(b.dataset.xpEdit));
   sec.querySelectorAll("[data-xp-dec]").forEach(b=>b.onclick=async()=>{
@@ -104,6 +105,33 @@ function xpView(id){
    ${xpProd(o).some(l=>l.shipped!==l.qty)?`<p class="note amb">Số kho ghi thực xuất khác số trên đơn. Xuất sai số thì bấm <b>Sửa phiếu xuất</b> ở danh sách để ghi lại số đúng.</p>`:""}
    <div class="acts" style="margin-top:12px"><button class="btn pri" id="xp-pr">In phiếu xuất kho</button></div>`);
   $("#xp-pr").onclick=()=>window.open("/print/orders/"+o.id+"?type=ship","_blank")}
+/* Chị Hoa 05/12: đơn đã duyệt chờ kho kiểm — quản đốc (Xưởng / Điều phối sản xuất) và kế toán kho kiểm tồn ngay tại đây.
+   Báo đủ hết: đơn sang Chờ xuất. Có mã thiếu: đơn sang Thiếu hàng, sale và điều phối xử lý. */
+const xpKiemOk=()=>xpKho()||can(ME,"sx.xuong")||can(ME,"sx.dieuphoi");
+function xpKiem(id){
+  const o=(XP.rows||[]).find(x=>x.id===id);if(!o)return;const P=xpProd(o);
+  openDrawerHTML(`<h2>Kiểm kho · ${esc(o.order_no)}</h2><p class="hint">${esc(o.customer_name)} · Sale ${esc(o.owner_name||"—")}</p>
+   <div class="note">Mỗi mã chọn <b>Đủ</b> hoặc <b>Thiếu</b>. Thiếu thì ghi số đang có và ngày dự kiến có hàng. Đủ hết thì đơn sang <b>Chờ xuất</b>; có mã thiếu thì đơn về sale và điều phối xử lý.</div>
+   <div class="card flush" style="max-height:none;overflow:visible"><table class="tbl"><thead><tr><th>Mã</th><th>Tên</th><th class="n">Đặt</th><th>Kết quả</th><th class="n">Đang có</th><th>Ngày có hàng</th></tr></thead><tbody>
+   ${P.map(l=>`<tr class="xk-r" data-k="${l.product_id}"><td>${esc(l.sku)}</td><td>${esc(l.name)}</td><td class="n">${l.qty}</td>
+     <td><select class="xk-s"><option value="DU">Đủ</option><option value="THIEU">Thiếu</option></select></td>
+     <td><input class="xk-q n" type="number" min="0" max="${Math.max(0,l.qty-1)}" step="1" style="width:80px" disabled></td>
+     <td><input class="xk-d" type="date" disabled></td></tr>`).join("")}
+   </tbody></table></div>
+   <label class="field" style="margin-top:6px">Ghi chú<input id="xk-note" placeholder="Nếu cần"></label>
+   <div class="acts" style="margin-top:12px"><button class="btn" id="xk-pr">In phiếu xuất kho</button><button class="btn pri" id="xk-ok">Gửi kết quả kiểm kho</button><span id="xk-msg" class="hint"></span></div>`);
+  document.querySelectorAll(".xk-s").forEach(s=>s.onchange=()=>{const tr=s.closest("tr"),t=s.value==="THIEU";tr.querySelector(".xk-q").disabled=!t;tr.querySelector(".xk-d").disabled=!t});
+  $("#xk-pr").onclick=()=>window.open("/print/orders/"+o.id+"?type=ship","_blank");
+  $("#xk-ok").onclick=async()=>{
+    const lines=[...document.querySelectorAll(".xk-r")].map(tr=>{
+      const st=tr.querySelector(".xk-s").value;
+      return st==="THIEU"?{product_id:tr.dataset.k,status:"THIEU",ok_qty:Math.max(0,Math.floor(+tr.querySelector(".xk-q").value||0)),eta_date:tr.querySelector(".xk-d").value||null}:{product_id:tr.dataset.k,status:"DU"}});
+    const n=lines.filter(l=>l.status==="THIEU").length;
+    if(!confirm(n?`Báo thiếu ${n} mã? Đơn sẽ về sale và điều phối xử lý.`:"Báo đủ hàng tất cả các mã? Đơn sẽ sang Chờ xuất."))return;
+    const b=$("#xk-ok");b.disabled=true;$("#xk-msg").textContent="Đang gửi…";
+    try{await svApi("/api/orders/"+o.id+"/flow/kho-report",{method:"POST",body:JSON.stringify({lines,note:$("#xk-note").value||null})});
+      closeDrawer();toast(n?"Đã báo thiếu "+n+" mã cho "+o.order_no:"Đã báo đủ hàng, "+o.order_no+" sang Chờ xuất");await xpLoad()}
+    catch(e){$("#xk-msg").textContent=e.message;b.disabled=false}}}
 function xpOpen(id){
   const o=(XP.rows||[]).find(x=>x.id===id);if(!o)return;
   const due=o.ship_date||o.need_date||"",flow=true;

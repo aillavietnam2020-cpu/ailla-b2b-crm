@@ -59,6 +59,7 @@ import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { beginIdempotent, completeIdempotent } from '../lib/idempotency';
 import { createProductionRequests } from '../services/productionRequests';
 import { recordCarrierPaid } from '../services/carrierPaid';
+import { withQuanDoc } from '../lib/khoKiem';
 
 export const orderRoutes = new Hono<AppEnv>();
 
@@ -164,7 +165,7 @@ orderRoutes.post('/:id/flow/to-kho', async (c) => {
 
 orderRoutes.post('/:id/flow/kho-report', async (c) => {
   const input = parseInput(flowKhoReportSchema, await c.req.json().catch(() => ({})));
-  return ok(c, await flowKhoReport(c.env.DB, c.get('auth'), c.req.param('id'), input, flowCtx(c)));
+  return ok(c, await flowKhoReport(c.env.DB, await withQuanDoc(c.env.DB, c.get('auth')), c.req.param('id'), input, flowCtx(c)));
 });
 
 orderRoutes.post('/:id/flow/hold', async (c) => {
@@ -307,7 +308,7 @@ orderRoutes.post('/:id/flow/lock-money', async (c) => {
 });
 
 orderRoutes.get('/:id', async (c) => {
-  const auth = c.get('auth');
+  const auth = await withQuanDoc(c.env.DB, c.get('auth'));
   return ok(c, await getOrderDetail(c.env.DB, auth, c.req.param('id')));
 });
 

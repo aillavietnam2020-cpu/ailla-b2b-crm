@@ -39,6 +39,7 @@ import { accountantIds, approverIds, taskStatements } from '../lib/notifyTasks';
 import { bellTo } from '../lib/hubBell';
 import { loadAccRules } from './accRules';
 import { unpack } from '../lib/pack';
+import { withQuanDoc } from '../lib/khoKiem';
 import { loadLichSx } from '../services/lichSx';
 
 /**
@@ -3622,7 +3623,7 @@ khoRoutes.get('/lich-sx', async (c) => {
 
 /** Đơn NPP đã duyệt, đang chờ kế toán kho xuất hàng: hiện ở Sản xuất & kho để in phiếu xuất kho và ghi số thực xuất. */
 khoRoutes.get('/b2b-pending', async (c) => {
-  const auth = c.get('auth');
+  const auth = await withQuanDoc(c.env.DB, c.get('auth'));
   // Chị Hoa 20/11: Quản lý mua hàng (duyệt đơn) xem + in phiếu xuất được; ghi thực xuất vẫn chỉ kế toán kho (flowShip).
   if (!isCeo(auth) && !(['order.kho.process', 'sx.kiemke', 'order.approve.normal', 'order.accounting.confirm'] as const).some((p) => auth.permissions.includes(p))) {
     throw forbidden('Chỉ kế toán kho, quản lý mua hàng xem được đơn chờ xuất');
@@ -3645,7 +3646,7 @@ khoRoutes.get('/b2b-pending', async (c) => {
 
 /** Đơn NPP đã xuất kho trong một khoảng ngày (theo giờ Việt Nam): để xem lại và in lại phiếu xuất kho. */
 khoRoutes.get('/b2b-shipped', async (c) => {
-  const auth = c.get('auth');
+  const auth = await withQuanDoc(c.env.DB, c.get('auth'));
   // Chị Hoa 20/11: Quản lý mua hàng (duyệt đơn) xem + in phiếu xuất được; ghi thực xuất vẫn chỉ kế toán kho (flowShip).
   if (!isCeo(auth) && !(['order.kho.process', 'sx.kiemke', 'order.approve.normal', 'order.accounting.confirm'] as const).some((p) => auth.permissions.includes(p))) {
     throw forbidden('Chỉ kế toán kho, quản lý mua hàng xem được đơn đã xuất');
