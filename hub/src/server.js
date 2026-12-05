@@ -182,7 +182,7 @@ async function svLogout(){try{await fetch("/api/auth/logout",{method:"POST",cred
 /* CRM Kênh phân phối nằm ngay trong khung này (không mở tab mới): mỗi mục menu là một trang CRM hiện trong khung, CRM tự ẩn menu và nút đăng xuất của nó. */
 const crmRole=()=>(SV.me&&SV.me.role)||"";
 const CRM_EMB=[
- ["cr_rp","Dashboard kinh doanh","/admin/reports",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_rp","Báo cáo","/admin/kpp-report",()=>crmRole()!=="EMPLOYEE"], /* chị Hoa duyệt 05/12: báo cáo vòng tròn + chỉ số thay Dashboard cũ (vẫn mở được từ nút trong trang) */
  ["cr_kh","Khách hàng","/admin/customers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_tn","Khách tiềm năng","/admin/leads",()=>crmRole()!=="EMPLOYEE"], /* CRM Kênh phân phối, chị Hoa duyệt 05/12 */
  ["cr_dn","Đơn hàng & duyệt","/admin/orders",()=>crmRole()!=="EMPLOYEE"],
@@ -192,7 +192,7 @@ const CRM_EMB=[
  ["cr_thuong","Thưởng & xếp hạng NPP","/admin/bonus",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")], /* kế toán sửa giá, gửi chị duyệt (03/12) */
  ["cr_vc","Phiếu chi vận chuyển","/admin/shipping-vouchers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_gia","Sản phẩm & bảng giá","/admin/prices",()=>crmRole()!=="EMPLOYEE"],
- ["cr_luong","Luồng chăm sóc","/admin/care-flows",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_luong","Chỉ tiêu & luồng chăm","/admin/care-flows",()=>crmRole()!=="EMPLOYEE"],
  ["cr_dc","Giá điều chỉnh / khuyến mại","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
  ["cr_im","Import dữ liệu","/admin/imports",()=>crmRole()!=="EMPLOYEE"&&SV.perms.includes("import.read")],
  ["cr_s_hn","Việc hôm nay","/sales",()=>crmRole()==="EMPLOYEE"],
@@ -204,7 +204,7 @@ const CRM_EMB=[
  ["cr_s_bill","Kho bill giao dịch","/sales/bills",()=>crmRole()==="EMPLOYEE"&&(SV.perms.includes("order.accounting.confirm")||SV.perms.includes("order.payment.record"))],
  ["cr_s_ret","Hàng trả lại","/sales/returns",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_vc","Phiếu chi vận chuyển","/sales/shipping-vouchers",()=>crmRole()==="EMPLOYEE"&&SV.perms.includes("order.accounting.confirm")],
- ["cr_s_kq","Kết quả cá nhân","/sales/performance",()=>crmRole()==="EMPLOYEE"]];
+ ["cr_s_kq","Kết quả của tôi","/sales/kpp-report",()=>crmRole()==="EMPLOYEE"]];
 /* Kế toán (loại tài khoản "nhân viên" + gói quyền kế toán, xem được toàn công ty): menu gọi đúng tên, không "của tôi". */
 const ACC_NAMES=()=>crmRole()==="EMPLOYEE"&&SV.perms.includes("debt.read.all")?{cr_s_kh:"Khách hàng",cr_s_cn:"Công nợ",cr_s_dn:"Đơn hàng"}:{};
 const CRM_GROUPS=()=>{const L=CRM_EMB.filter(x=>x[3]()&&(x[0]!=="cr_gia"||(HOST_MODE==="ops"&&ADMIN_URL))&&x[0]!=="cr_dc").map(([k,t])=>MI(k,ACC_NAMES()[k]||t,()=>SV.perms.includes("price.read")));return crmRole()==="EMPLOYEE"?[["",L]]:[["Điều hành",L.filter(i=>i[0]!=="cr_im")],["Thiết lập",L.filter(i=>i[0]==="cr_im")]].filter(g=>g[1].length)};

@@ -181,3 +181,51 @@ describe('Khách cũ tự vào luồng quá hạn / ngủ đông', () => {
     expect(list.body.data.map((f: { name: string }) => f.name)).toContain('Luồng thử');
   });
 });
+
+describe('Báo cáo Kênh phân phối: doanh số theo ngày kho xuất (chị Hoa 05/12)', () => {
+  const addOrder = async (id: string, customer: string, day: string, amount: number, delivery = 'DA_GIAO') =>
+    ctx.db
+      .prepare(
+        `INSERT INTO orders (id, order_no, customer_id, owner_id, order_date, subtotal, total_amount,
+           approval_status, delivery_status, payment_status, accounting_status, created_at, updated_at)
+         VALUES (?, ?, ?, 'user-thao', ?, ?, ?, 'APPROVED', ?, 'CHUA_THU', 'DA_XAC_NHAN', ?, ?)`,
+      )
+      .bind(id, 'DH-' + id, customer, day, amount, amount, delivery, day + 'T00:00:00.000Z', day + 'T00:00:00.000Z')
+      .run();
+
+  it('đơn chưa xuất không tính; so kỳ trước; khách cũ quay lại; chỉ tiêu chia theo số ngày', async () => {
+    const to = vnDate();
+    const from = vnDateOffset(-9);
+    await addOrder('o1', 'cus-thao-1', vnDateOffset(-15), 1_000_000); // kỳ trước
+    await addOrder('o2', 'cus-thao-2', vnDateOffset(-14), 2_000_000); // kỳ trước
+    await addOrder('o3', 'cus-thao-1', vnDateOffset(-2), 3_000_000); // kỳ này, khách cũ quay lại
+    await addOrder('o4', 'cus-thao-2', vnDateOffset(-1), 9_000_000, 'CHUA_XUAT'); // chưa xuất: không tính
+    const put = await ctx.request('/api/kpp/targets', {
+      as: USERS.ceo,
+      method: 'PUT',
+      body: { targets: { 'user-thao': 30_000_000 }, thresholds: { returning_pct: 70, appt_ontime_pct: 90, new_first_per_sale: 3, sku_per_order: 4, late_max_per_sale: 2, speed_days: 1, care_per_day: 5, quote_to_order_pct: 30, debt30_pct: 10 } },
+    });
+    expect(put.status).toBe(200);
+    expect((await ctx.request('/api/kpp/targets', { as: USERS.thao, method: 'PUT', body: {} })).status).toBe(403);
+
+    const r = await ctx.request(`/api/kpp/report?from=${from}&to=${to}&owner=user-thao`, { as: USERS.ceo });
+    expect(r.status).toBe(200);
+    const d = r.body.data;
+    expect(d.revenue).toBe(3_000_000);
+    expect(d.tiles.buyers).toBe(1);
+    expect(d.tiles.prev_buyers).toBe(2);
+    expect(d.rings.returning_pct).toBe(50);
+    const days = new Date(Date.UTC(+to.slice(0, 4), +to.slice(5, 7), 0)).getUTCDate();
+    expect(d.target).toBe(Math.round((30_000_000 * 10) / days));
+    expect(d.metrics.find((m: { key: string }) => m.key === 'returning').ok).toBe(false);
+    expect(d.drills.notReturned.map((x: { id: string }) => x.id)).toEqual(['cus-thao-2']);
+    expect(d.weeks).toHaveLength(8);
+
+    // Sale chỉ xem được số của mình, không có bảng so sánh nhân sự.
+    const mine = await ctx.request(`/api/kpp/report?from=${from}&to=${to}&owner=user-huyen`, { as: USERS.thao });
+    expect(mine.body.data.revenue).toBe(3_000_000);
+    expect(mine.body.data.staff).toEqual([]);
+    const all = await ctx.request(`/api/kpp/report?from=${from}&to=${to}`, { as: USERS.ceo });
+    expect(all.body.data.staff.find((s: { id: string }) => s.id === 'user-thao').revenue).toBe(3_000_000);
+  });
+});

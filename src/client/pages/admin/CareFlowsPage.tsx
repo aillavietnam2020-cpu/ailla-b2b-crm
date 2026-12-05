@@ -16,6 +16,77 @@ import {
 import { ApiError, api } from '../../lib/api';
 import { useApi } from '../../lib/hooks';
 import { Card, Field, PageHead, StateBlock, useToast } from '../../components/ui';
+import type { UserSummary } from '@shared/types';
+
+const THRESHOLD_LABELS: Array<[string, string]> = [
+  ['returning_pct', 'Khách cũ quay lại mua (≥ %)'],
+  ['appt_ontime_pct', 'Lịch hẹn làm đúng hạn (≥ %)'],
+  ['new_first_per_sale', 'Khách mới chốt đơn đầu mỗi sale mỗi tháng (≥)'],
+  ['sku_per_order', 'Số mã hàng mỗi đơn (≥)'],
+  ['late_max_per_sale', 'Khách quá hạn đặt lại mỗi sale (≤)'],
+  ['speed_days', 'Tốc độ gọi data mới (≤ ngày)'],
+  ['care_per_day', 'Lần chăm mỗi ngày mỗi sale (≥)'],
+  ['quote_to_order_pct', 'Báo giá thành đơn (≥ %)'],
+  ['debt30_pct', 'Nợ quá 30 ngày so với doanh số (≤ %)'],
+];
+
+/** Chỉ tiêu doanh số tháng từng sale (triệu đồng) + mức cần đạt các chỉ số của trang Báo cáo. */
+function TargetsCard() {
+  const toast = useToast();
+  const data = useApi<{ targets: Record<string, number>; thresholds: Record<string, number> }>('/api/kpp/targets');
+  const users = useApi<UserSummary[]>('/api/users');
+  const [tg, setTg] = useState<Record<string, string>>({});
+  const [th, setTh] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!data.data) return;
+    setTg(Object.fromEntries(Object.entries(data.data.targets).map(([k, v]) => [k, String(v / 1e6)])));
+    setTh(Object.fromEntries(Object.entries(data.data.thresholds).map(([k, v]) => [k, String(v)])));
+  }, [data.data]);
+  const sales = (users.data ?? []).filter((u) => u.role === 'EMPLOYEE' || u.role === 'MANAGER');
+  const save = async () => {
+    try {
+      await api.put('/api/kpp/targets', {
+        targets: Object.fromEntries(Object.entries(tg).map(([k, v]) => [k, Math.round(Number(v || 0) * 1e6)])),
+        thresholds: Object.fromEntries(Object.entries(th).map(([k, v]) => [k, Number(v)])),
+      });
+      toast.success('Đã lưu chỉ tiêu và mức cần đạt');
+      data.reload();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được');
+    }
+  };
+  return (
+    <Card title="Chỉ tiêu và mức cần đạt">
+      <StateBlock loading={data.loading && !data.data} error={data.error}>
+        <div className="grid-2">
+          <div>
+            <h4 style={{ margin: '0 0 8px' }}>Chỉ tiêu doanh số tháng (triệu đồng)</h4>
+            {sales.map((u) => (
+              <div className="toolbar" key={u.id} style={{ marginBottom: 6 }}>
+                <span style={{ flex: 1 }}>{u.display_name}</span>
+                <input type="number" min={0} style={{ width: 110 }} value={tg[u.id] ?? ''} placeholder="0" aria-label={'Chỉ tiêu ' + u.display_name} onChange={(e) => setTg({ ...tg, [u.id]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+          <div>
+            <h4 style={{ margin: '0 0 8px' }}>Mức cần đạt</h4>
+            {THRESHOLD_LABELS.map(([k, label]) => (
+              <div className="toolbar" key={k} style={{ marginBottom: 6 }}>
+                <span style={{ flex: 1 }}>{label}</span>
+                <input type="number" min={0} style={{ width: 90 }} value={th[k] ?? ''} aria-label={label} onChange={(e) => setTh({ ...th, [k]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="actions" style={{ marginTop: 10 }}>
+          <button className="btn primary" onClick={save}>
+            Lưu chỉ tiêu
+          </button>
+        </div>
+      </StateBlock>
+    </Card>
+  );
+}
 
 type Draft = Omit<KppFlow, 'sort' | 'active' | 'every_days'> & { every_days: number | '' };
 
@@ -43,14 +114,15 @@ export function CareFlowsPage() {
   return (
     <div className="stack">
       <PageHead
-        title="Luồng chăm sóc"
-        subtitle="Khách tự vào luồng, web tự sinh việc ở Việc hôm nay của sale. Sửa xong bấm Lưu luồng."
+        title="Chỉ tiêu & luồng chăm"
+        subtitle="Chỉ tiêu dùng cho trang Báo cáo. Khách tự vào luồng chăm, web tự sinh việc ở Việc hôm nay của sale."
         actions={
           <button className="btn primary" onClick={() => setAdding(true)} disabled={adding}>
             + Thêm luồng
           </button>
         }
       />
+      <TargetsCard />
       <Card title="Khách cũ tự vào luồng">
         <div className="toolbar">
           <span>Quá chu kỳ đặt lại (mặc định {settings.data?.reorder_default_days ?? 30} ngày, hoặc chu kỳ riêng của khách) → luồng "Khách quá hạn đặt lại".</span>
