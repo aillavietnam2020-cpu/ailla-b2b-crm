@@ -229,6 +229,7 @@ luongRoutes.post('/de-xuat', async (c) => {
   await canHrOr403(c.env.DB, auth);
   const thang = z.array(z.object({ k: chu(160), v: so })).max(120).optional();
   const b = await than(c.req, z.object({ tu: thangS, ly: chu(500).min(1, 'Phải ghi lý do'), R: z.array(chu(2000)).max(300), cfg: cfgS, thang }));
+  await chanKyDaChot(c.env.DB, b.tu);
   const d = await sua(c.env.DB, auth.user.id, (x) => {
     if (x.px) throw conflict('DANG_CHO', 'Đang có một phiếu chờ CEO duyệt. Rút phiếu đó rồi gửi lại.');
     const n = Math.max(0, ...x.ban.map((p) => p.so), ...x.nk.map((p) => p.so)) + 1;

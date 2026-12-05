@@ -98,6 +98,9 @@ describe('Cài đặt lương trên máy chủ', () => {
     expect((await ctx.request('/api/hub/state', { as: USERS.ceo, method: 'PUT', body: { version: st.body.data.version, data, hr: true } })).status).toBe(200);
     const r = await post('/thuong', USERS.huyen, { loai: 'le', ten: 'Tết', thang: '2027-01', ly: 'Tết', dong: [{ ma: 'NV02', tien: 1 }] });
     expect(r.status).toBe(409);
+    expect((await post('/de-xuat', USERS.huyen, { tu: '2027-01', ly: 'x', R: [], cfg })).status).toBe(409);
+    /* kỳ trước chưa chốt thì vẫn chọn được: đầu tháng mới còn tính lương tháng cũ */
+    expect((await post('/de-xuat', USERS.huyen, { tu: '2026-01', ly: 'áp dụng lùi', R: [], cfg })).status).toBe(200);
   });
 
   it('số KPI tháng: trưởng phòng gửi người phòng mình, chỉ HCNS xác nhận và chốt, chốt mới vào số tính lương', async () => {
