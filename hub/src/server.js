@@ -395,15 +395,18 @@ function pNhanSuSV(m){
   const khoCell=u=>{const a=acc(u.crm);if(!a)return "—";if(a.role==="CEO")return "Có";return crm?`<label class="sw-t"><input type="checkbox" data-kho="${a.id}" ${a.is_warehouse?"checked":""}> ${a.is_warehouse?"Có":"Không"}</label>`:(a.is_warehouse?"Có":"Không")};
   const gate=SV_ACCESS&&SV_ACCESS.configured;
   /* CEO 03/12: thử việc là giai đoạn, không phải chức vụ. Tick riêng cạnh chức vụ, ghi vào trạng thái hồ sơ. */
-  const tvCell=u=>{const r=u.maNS&&D().staff.find(x=>x.ma===u.maNS);if(!r||!u.active||u.tt||u.role==="admin")return "";const on=r.tt==="Thử việc";
+  /* CEO 05/12: Thử việc chọn ngay ở ô Trạng thái (lấy từ trạng thái hồ sơ), không còn ô tích riêng cạnh chức vụ. */
+  const svThuViec=u=>{const r=u.maNS&&D().staff.find(x=>x.ma===u.maNS);return !!(r&&r.tt==="Thử việc")};
+  const tvCell=u=>"";
+  const tvCellCu=u=>{const r=u.maNS&&D().staff.find(x=>x.ma===u.maNS);if(!r||!u.active||u.tt||u.role==="admin")return "";const on=r.tt==="Thử việc";
     if(!ed||u.id===ME.id)return on?" "+pill("Thử việc","amb"):"";
     return `<label class="sw-t" style="display:flex;margin-top:4px"><input type="checkbox" data-utv="${u.id}" ${on?"checked":""}> Đang thử việc</label>`};
   /* Chị Hoa 02/11: trang gọn — nút Thêm trên đầu, lọc phòng ban + trạng thái, tìm tên; quyền Kế toán / Kho / CRM để trong nút Phân quyền. */
-  const F=SV_NSF,TT=[["lam","Đang làm"],["phep","Nghỉ phép"],["thaisan","Nghỉ thai sản"],["nghi","Đã nghỉ việc"]],ttOf=u=>!u.active?"nghi":(u.tt||"lam");
+  const F=SV_NSF,TT=[["lam","Đang làm"],["thuviec","Thử việc"],["phep","Nghỉ phép"],["thaisan","Nghỉ thai sản"],["nghi","Đã nghỉ việc"]],ttOf=u=>!u.active?"nghi":(u.tt||(svThuViec(u)?"thuviec":"lam"));
   const pbN=k=>(D().departments.find(p=>p.k===k)||{n:"—"}).n;
   const L=U.filter(u=>(!F.pb||u.phongBan===F.pb)&&(!F.tt||ttOf(u)===F.tt)&&(!F.q||foldName(u.name+" "+(u.title||"")).includes(foldName(F.q)))).sort((a,b)=>(ttOf(a)==="nghi")-(ttOf(b)==="nghi"));
   const cnt=k=>U.filter(u=>(!F.pb||u.phongBan===F.pb)&&(!k||ttOf(u)===k)).length;
-  const ttPill=k=>({lam:pill("Đang làm","grn"),phep:pill("Nghỉ phép","amb"),thaisan:pill("Nghỉ thai sản","blu"),nghi:pill("Đã nghỉ việc","gry")})[k];
+  const ttPill=k=>({lam:pill("Đang làm","grn"),thuviec:pill("Thử việc","amb"),phep:pill("Nghỉ phép","amb"),thaisan:pill("Nghỉ thai sản","blu"),nghi:pill("Đã nghỉ việc","gry")})[k];
   m.innerHTML=H("Tài khoản & phân quyền","Nhân sự, tài khoản đăng nhập và quyền")+`
   <div class="filters nsf">${ed?`<button class="btn pri" id="ns-add">+ Thêm nhân sự</button>`:""}
    <input id="ns-q" placeholder="Tìm theo tên…" value="${esc(F.q)}" autocomplete="off" style="min-width:200px">
@@ -472,7 +475,9 @@ function pNhanSuSV(m){
   /* Trạng thái: "Đã nghỉ việc" = khoá tài khoản đăng nhập (như bỏ tick Đang làm trước đây); nghỉ phép / thai sản vẫn giữ tài khoản. */
   m.querySelectorAll("[data-utt]").forEach(s=>s.onchange=()=>busy(s,async()=>{const u=userBy(s.dataset.utt),a=acc(u.crm),on=s.value!=="nghi";let note="";
     if(on!==!!u.active&&a&&crm&&a.role!=="CEO"){const r=await svApi(`/api/admin/users/${a.id}`,{method:"PATCH",body:JSON.stringify({status:on?"ACTIVE":"DISABLED"})});note=svAccessMsg(r&&r.access)}
-    DB.mutate(ME.name,"đổi trạng thái "+u.name+" → "+(TT.find(x=>x[0]===s.value)||[0,""])[1],d=>{const x=d.users.find(x=>x.id===u.id);x.active=on;x.tt=on&&s.value!=="lam"?s.value:"";nsdbFromUser(d,u.id,["tt"],hrNow().iso)});
+    DB.mutate(ME.name,"đổi trạng thái "+u.name+" → "+(TT.find(x=>x[0]===s.value)||[0,""])[1],d=>{const x=d.users.find(x=>x.id===u.id);x.active=on;x.tt=on&&s.value!=="lam"&&s.value!=="thuviec"?s.value:"";nsdbFromUser(d,u.id,["tt"],hrNow().iso);
+      const r=x.maNS&&d.staff.find(y=>y.ma===x.maNS);
+      if(r&&(s.value==="thuviec"||(s.value==="lam"&&r.tt==="Thử việc"))){const cu=r.tt;r.tt=s.value==="thuviec"?"Thử việc":"Chính thức";if(cu!==r.tt&&d.hr&&d.hr.ns&&typeof nvLog==="function")nvLog(d,r.ma,`Trạng thái: ${cu||"—"} → ${r.tt}`)}});
     toast(s.value==="nghi"?"Đã chuyển "+u.name+" sang Đã nghỉ việc, khoá tài khoản"+note:"Đã lưu trạng thái "+u.name+note);if(a)await svLoadUsers();renderMain()}));
   m.querySelectorAll("[data-pw]").forEach(b=>b.onclick=()=>{const a=acc(b.dataset.pw);const p=prompt(`Mật khẩu mới cho ${a.display_name} (ít nhất 8 ký tự, có chữ và số). Lần đăng nhập tới họ phải đổi lại.`);if(!p)return;busy(b,async()=>{await svApi(`/api/admin/users/${a.id}/set-password`,{method:"POST",body:JSON.stringify({password:p})});toast("Đã cấp lại mật khẩu cho "+a.display_name)})});
   /* Tài khoản tạm web tự tạo từ danh sách HCNS (email chua-email…, chưa có mật khẩu): một nút đặt email + mật khẩu ban đầu (chị Hoa 05/12). */
