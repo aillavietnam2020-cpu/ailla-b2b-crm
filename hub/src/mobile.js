@@ -56,7 +56,7 @@
   const svg=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const pagesOf=()=>{const out=[];try{visibleMods().forEach(mo=>modGroups(mo).forEach(g=>g[1].forEach(it=>out.push({id:it[0],t:it[1],mod:mo.k}))))}catch(e){}return out};
   const goPage=id=>{PAGE=id;try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}MOD="";render();scrollTo(0,0);document.body.classList.remove("menu-open")};
-  const CRMPAGES=["cr_rp","cr_kh","cr_dn","cr_cn","cr_ret","cr_gia","cr_im","cr_s_hn","cr_s_kh","cr_s_dn","cr_s_gia","cr_s_cn","cr_s_ret","cr_s_kq","cr_giagc","cr_bill","cr_rcv"];
+  const CRMPAGES=["cr_rp","cr_kh","cr_tn","cr_luong","cr_s_tn","cr_dn","cr_cn","cr_ret","cr_gia","cr_im","cr_s_hn","cr_s_kh","cr_s_dn","cr_s_gia","cr_s_cn","cr_s_ret","cr_s_kq","cr_giagc","cr_bill","cr_rcv"];
   const newOrder=don=>{goPage(don);setTimeout(()=>{const f=document.getElementById("crmfr");if(f)f.src="/sales/orders/new"},60)};
   const build=()=>{
     const P=pagesOf(),has=id=>P.some(x=>x.id===id),first=ids=>ids.find(has);

@@ -10,6 +10,7 @@ import { backupRoutes } from './routes/backup';
 import { ingestRoutes } from './routes/ingest';
 import { coreRoutes } from './routes/core';
 import { customerRoutes, taskRoutes } from './routes/customers';
+import { kppRoutes } from './routes/kpp';
 import { catalogRoutes } from './routes/catalog';
 import { customerPriceRoutes } from './routes/customerPrices';
 import { billRoutes } from './routes/bills';
@@ -144,6 +145,7 @@ export function createApp() {
   app.route('/api/admin/agents', agentAdminRoutes);
   app.route('/api/customers', customerRoutes);
   app.route('/api/tasks', taskRoutes);
+  app.route('/api/kpp', kppRoutes);
   app.route('/api', catalogRoutes);
   app.route('/api/customer-prices', customerPriceRoutes);
   app.route('/api/bills', billRoutes);

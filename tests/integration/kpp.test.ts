@@ -1,0 +1,183 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { vnDate, vnDateOffset } from '@shared/datetime';
+import { createTestContext, seedBusinessData, seedUsers, USERS, type TestContext } from '../helpers/app';
+
+let ctx: TestContext;
+
+beforeEach(async () => {
+  ctx = createTestContext();
+  await seedUsers(ctx.db);
+  await seedBusinessData(ctx.db);
+});
+
+const addLead = async (as: string, body: Record<string, unknown>) => {
+  const r = await ctx.request('/api/kpp/leads', { as, body });
+  expect(r.status).toBe(201);
+  return r.body.data as { id: string; code: string };
+};
+
+describe('Khách tiềm năng là danh sách riêng (chị Hoa 05/12)', () => {
+  it('mã TN tự tăng, không vào danh sách khách hàng; sale chỉ thấy khách của mình', async () => {
+    const a = await addLead(USERS.thao, { name: 'Đại lý Hoa Mai', phone_text: '0901000001', province: 'Nghệ An' });
+    const b = await addLead(USERS.huyen, { name: 'Tạp hóa Bình An', phone_text: '0901000002' });
+    expect(a.code).toBe('TN0001');
+    expect(b.code).toBe('TN0002');
+
+    const custs = await ctx.request('/api/customers?page_size=200', { as: USERS.ceo });
+    expect(custs.body.data.some((c: { name: string }) => c.name === 'Đại lý Hoa Mai')).toBe(false);
+
+    const mine = await ctx.request('/api/kpp/leads', { as: USERS.thao });
+    expect(mine.body.data.map((l: { id: string }) => l.id)).toEqual([a.id]);
+    const other = await ctx.request('/api/kpp/leads/' + b.id, { as: USERS.thao });
+    expect(other.status).toBe(403);
+  });
+
+  it('trùng số điện thoại với khách tiềm năng hoặc khách hàng thì báo', async () => {
+    await addLead(USERS.thao, { name: 'Khách A', phone_text: '0901000003' });
+    const dup = await ctx.request('/api/kpp/leads', { as: USERS.huyen, body: { name: 'Khách B', phone_text: '0901 000 003' } });
+    expect(dup.status).toBe(400);
+    expect(dup.body.error.message).toMatch(/TN0001/);
+  });
+
+  it('dán data vào Data chưa chia, chia cho sale thì khách vào luồng "khách tiềm năng mới" và hiện ở việc hôm nay', async () => {
+    const bulk = await ctx.request('/api/kpp/leads/bulk', {
+      as: USERS.manager,
+      body: { rows: [{ name: 'Data 1', phone_text: '0902000001' }, { name: 'Data 2', phone_text: '0902000001' }, { name: 'x' }] },
+    });
+    expect(bulk.body.data.added).toBe(1);
+    expect(bulk.body.data.skipped).toHaveLength(2);
+    const un = await ctx.request('/api/kpp/leads?view=unassigned', { as: USERS.manager });
+    expect(un.body.data).toHaveLength(1);
+    const id = un.body.data[0].id;
+
+    const denied = await ctx.request('/api/kpp/leads/assign', { as: USERS.thao, body: { ids: [id], owner_id: 'user-thao' } });
+    expect(denied.status).toBe(403);
+    const asg = await ctx.request('/api/kpp/leads/assign', { as: USERS.manager, body: { ids: [id], owner_id: 'user-thao' } });
+    expect(asg.status).toBe(200);
+
+    const today = await ctx.request('/api/kpp/today', { as: USERS.thao });
+    expect(today.body.data).toHaveLength(1);
+    expect(today.body.data[0]).toMatchObject({ kind: 'lead', source: 'flow', job: 'Gọi giới thiệu, hỏi nhu cầu', channel: 'Gọi điện' });
+  });
+
+  it('ghi chăm: Mới vào → Đã liên hệ, việc luồng hôm nay xong, lịch hẹn hiện lại đúng ngày', async () => {
+    const l = await addLead(USERS.thao, { name: 'Khách chăm', phone_text: '0903000001' });
+    const bad = await ctx.request(`/api/kpp/leads/${l.id}/care`, { as: USERS.thao, body: { channel: 'Gọi điện', result: 'Quan tâm', content: '' } });
+    expect(bad.status).toBe(400);
+    const r = await ctx.request(`/api/kpp/leads/${l.id}/care`, {
+      as: USERS.thao,
+      body: { channel: 'Gọi điện', result: 'Quan tâm', content: 'Khách hỏi giá nước giặt', next_date: vnDate() },
+    });
+    expect(r.status).toBe(201);
+    const d = await ctx.request('/api/kpp/leads/' + l.id, { as: USERS.thao });
+    expect(d.body.data.stage).toBe('CONTACTED');
+    expect(d.body.data.logs).toHaveLength(1);
+    expect(d.body.data.run.done_day).toBe(1);
+    const today = await ctx.request('/api/kpp/today', { as: USERS.thao });
+    // Việc luồng ngày 1 đã xong, chỉ còn lịch hẹn hôm nay.
+    expect(today.body.data.map((i: { source: string }) => i.source)).toEqual(['appointment']);
+  });
+
+  it('luồng quá hạn: báo quản lý hiện ở việc hôm nay; luồng "Không thành" tự chuyển khách', async () => {
+    const l = await addLead(USERS.thao, { name: 'Khách lâu', phone_text: '0904000001' });
+    await ctx.db.prepare('UPDATE kpp_flow_runs SET start_date = ? WHERE lead_id = ?').bind(vnDateOffset(-20), l.id).run();
+    let today = await ctx.request('/api/kpp/today', { as: USERS.thao });
+    expect(today.body.data[0]).toMatchObject({ source: 'flow_end' });
+
+    await ctx.db.prepare("UPDATE kpp_flows SET end_action = 'LOST' WHERE id = 'moi'").run();
+    today = await ctx.request('/api/kpp/today', { as: USERS.thao });
+    expect(today.body.data).toHaveLength(0);
+    const d = await ctx.request('/api/kpp/leads/' + l.id, { as: USERS.thao });
+    expect(d.body.data.stage).toBe('LOST');
+    expect(d.body.data.run).toBeNull();
+  });
+});
+
+describe('Báo giá chỉ ghi lại, lên đơn mở trang Tạo đơn có sẵn', () => {
+  it('báo lẻ 1 mã không cần số lượng, kèm ảnh; khách sang Đã báo giá và luồng báo giá', async () => {
+    const l = await addLead(USERS.thao, { name: 'Khách báo giá', phone_text: '0905000001' });
+    const q = await ctx.request('/api/kpp/quotes', {
+      as: USERS.thao,
+      body: { lead_id: l.id, sent_via: 'Zalo', items: [{ product_id: 'prod-full', qty: '', price: 120000 }] },
+    });
+    expect(q.status).toBe(201);
+    expect(q.body.data.total).toBe(0);
+    const img = await ctx.request(`/api/kpp/quotes/${q.body.data.id}/files`, {
+      as: USERS.thao,
+      body: { name: 'bg.png', mime: 'image/png', data: 'data:image/png;base64,iVBORw0KGgo=' },
+    });
+    expect(img.status).toBe(200);
+    const d = await ctx.request('/api/kpp/leads/' + l.id, { as: USERS.thao });
+    expect(d.body.data.stage).toBe('QUOTED');
+    expect(d.body.data.run.flow_id).toBe('bg');
+    expect(d.body.data.run.done_day).toBe(1);
+    expect(d.body.data.quotes[0]).toMatchObject({ file_count: 1, items: [{ sku: 'TEST-FULL', qty: null, price: 120000 }] });
+  });
+
+  it('lên đơn: thành khách hàng mã KPP, báo giá đi theo khách để điền sẵn trang Tạo đơn', async () => {
+    const l = await addLead(USERS.thao, { name: 'Khách chốt', phone_text: '0906000001', province: 'Hà Nội' });
+    const q = await ctx.request('/api/kpp/quotes', {
+      as: USERS.thao,
+      body: { lead_id: l.id, items: [{ product_id: 'prod-full', qty: 5, price: 100000 }] },
+    });
+    const noTier = await ctx.request(`/api/kpp/leads/${l.id}/convert`, { as: USERS.thao, body: {} });
+    expect(noTier.status).toBe(400);
+    const cv = await ctx.request(`/api/kpp/leads/${l.id}/convert`, { as: USERS.thao, body: { tier_id: 'tier-npp' } });
+    expect(cv.status).toBe(200);
+    const cid = cv.body.data.customer_id;
+    const cust = await ctx.request('/api/customers/' + cid, { as: USERS.thao });
+    expect(cust.body.data.code).toMatch(/^KPP\d{4}$/);
+    expect(cust.body.data.owner_id).toBe('user-thao');
+
+    const pre = await ctx.request('/api/kpp/quotes/' + q.body.data.id, { as: USERS.thao });
+    expect(pre.body.data.customer_id).toBe(cid);
+    expect(pre.body.data.items[0]).toMatchObject({ product: { id: 'prod-full', sku: 'TEST-FULL' }, qty: 5 });
+
+    // Khách tiềm năng đã lên đơn rời danh sách, việc chăm lần đầu tự tạo kèm khách mới bị hủy.
+    const mine = await ctx.request('/api/kpp/leads', { as: USERS.thao });
+    expect(mine.body.data).toHaveLength(0);
+    const tasks = await ctx.request('/api/tasks?filter=open', { as: USERS.thao });
+    expect(tasks.body.data.some((t: { customer_id: string }) => t.customer_id === cid)).toBe(false);
+  });
+});
+
+describe('Khách cũ tự vào luồng quá hạn / ngủ đông', () => {
+  it('quá chu kỳ đặt lại thì vào luồng quá hạn; đặt hàng lại thì luồng tự kết thúc', async () => {
+    const c = await ctx.request('/api/customers', { as: USERS.thao, body: { name: 'Đại lý cũ', phone_text: '0907000001', tier_id: 'tier-npp' } });
+    const cid = c.body.data.id;
+    await ctx.db.prepare("UPDATE tasks SET status = 'DONE' WHERE customer_id = ?").bind(cid).run();
+    await ctx.db.prepare('UPDATE customers SET last_order_date = ?, reorder_cycle_days = 20 WHERE id = ?').bind(vnDateOffset(-25), cid).run();
+    let today = await ctx.request('/api/kpp/today', { as: USERS.thao });
+    expect(today.body.data).toHaveLength(1);
+    expect(today.body.data[0]).toMatchObject({ kind: 'customer', target_id: cid, flow_name: 'Khách quá hạn đặt lại' });
+
+    const done = await ctx.request(`/api/kpp/runs/${today.body.data[0].run_id}/done`, { as: USERS.thao, body: {} });
+    expect(done.body.data.done_day).toBe(1);
+    today = await ctx.request('/api/kpp/today', { as: USERS.thao });
+    expect(today.body.data).toHaveLength(0);
+
+    await ctx.db.prepare('UPDATE customers SET last_order_date = ? WHERE id = ?').bind(vnDate(), cid).run();
+    await ctx.request('/api/kpp/today', { as: USERS.thao });
+    const run = await ctx.request(`/api/kpp/customers/${cid}/run`, { as: USERS.thao });
+    expect(run.body.data).toBeNull();
+  });
+
+  it('CEO sửa luồng ở Cài đặt; sale không sửa được', async () => {
+    const body = {
+      name: 'Luồng thử',
+      apply_on: 'MANUAL',
+      steps: [{ day: 1, job: 'Gọi', channel: 'Gọi điện' }],
+      every_days: 1,
+      every_job: 'Nhắn Zalo',
+      until_days: 10,
+      end_action: 'STOP',
+    };
+    expect((await ctx.request('/api/kpp/flows/new', { as: USERS.thao, method: 'PUT', body })).status).toBe(403);
+    const r = await ctx.request('/api/kpp/flows/new', { as: USERS.ceo, method: 'PUT', body });
+    expect(r.status).toBe(200);
+    const bad = await ctx.request('/api/kpp/flows/new', { as: USERS.ceo, method: 'PUT', body: { ...body, steps: [] } });
+    expect(bad.status).toBe(400);
+    const list = await ctx.request('/api/kpp/flows', { as: USERS.thao });
+    expect(list.body.data.map((f: { name: string }) => f.name)).toContain('Luồng thử');
+  });
+});

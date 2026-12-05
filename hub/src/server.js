@@ -184,6 +184,7 @@ const crmRole=()=>(SV.me&&SV.me.role)||"";
 const CRM_EMB=[
  ["cr_rp","Dashboard kinh doanh","/admin/reports",()=>crmRole()!=="EMPLOYEE"],
  ["cr_kh","Khách hàng","/admin/customers",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_tn","Khách tiềm năng","/admin/leads",()=>crmRole()!=="EMPLOYEE"], /* CRM Kênh phân phối, chị Hoa duyệt 05/12 */
  ["cr_dn","Đơn hàng & duyệt","/admin/orders",()=>crmRole()!=="EMPLOYEE"],
  ["cr_cn","Công nợ","/admin/debts",()=>crmRole()!=="EMPLOYEE"],
  ["cr_bill","Kho bill giao dịch","/admin/bills",()=>crmRole()!=="EMPLOYEE"],
@@ -191,10 +192,12 @@ const CRM_EMB=[
  ["cr_thuong","Thưởng & xếp hạng NPP","/admin/bonus",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")], /* kế toán sửa giá, gửi chị duyệt (03/12) */
  ["cr_vc","Phiếu chi vận chuyển","/admin/shipping-vouchers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_gia","Sản phẩm & bảng giá","/admin/prices",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_luong","Luồng chăm sóc","/admin/care-flows",()=>crmRole()!=="EMPLOYEE"],
  ["cr_dc","Giá điều chỉnh / khuyến mại","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
  ["cr_im","Import dữ liệu","/admin/imports",()=>crmRole()!=="EMPLOYEE"&&SV.perms.includes("import.read")],
  ["cr_s_hn","Việc hôm nay","/sales",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_kh","Khách hàng của tôi","/sales/customers",()=>crmRole()==="EMPLOYEE"],
+ ["cr_s_tn","Khách tiềm năng","/sales/leads",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_dn","Đơn hàng","/sales/orders",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_gia","Bảng giá 8 cấp","/sales/prices",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_cn","Công nợ khách của tôi","/sales/debts",()=>crmRole()==="EMPLOYEE"],

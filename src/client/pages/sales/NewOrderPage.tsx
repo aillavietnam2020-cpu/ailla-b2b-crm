@@ -456,6 +456,16 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
 
   /** Dòng máy đọc từ đơn Zalo: giá lấy theo cấp / bảng giá riêng của khách, giống lúc chọn tay. */
   const addFromIntake = async (picks: IntakePick[], meta: { intakeId: string; note: string | null }) => {
+    const r = await addPicks(picks);
+    setIntakeId(meta.intakeId);
+    if (meta.note && !note.trim()) setNote(meta.note);
+    toast.success(
+      `Đã đưa ${r.added} dòng vào đơn${r.skipped ? `, bỏ ${r.skipped} dòng trùng mã đã có` : ''}. Kiểm tra số lượng, thùng/lẻ và giá trước khi lưu.`,
+    );
+  };
+
+  /** Thêm các mã đã chọn sẵn (đơn Zalo đã đọc, hoặc báo giá của khách) vào đơn, giá theo cấp / bảng giá riêng của khách. */
+  const addPicks = async (picks: IntakePick[]): Promise<{ added: number; skipped: number }> => {
     let priceOf: (productId: string) => number | null = () => null;
     try {
       if (customPricing) {
@@ -500,12 +510,27 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
       });
     }
     setLines((cur) => [...cur, ...add]);
-    setIntakeId(meta.intakeId);
-    if (meta.note && !note.trim()) setNote(meta.note);
-    toast.success(
-      `Đã đưa ${add.length} dòng vào đơn${skipped ? `, bỏ ${skipped} dòng trùng mã đã có` : ''}. Kiểm tra số lượng, thùng/lẻ và giá trước khi lưu.`,
-    );
+    return { added: add.length, skipped };
   };
+
+  // Lên đơn từ báo giá (CRM Kênh phân phối, chị Hoa 05/12): khách vừa chuyển từ khách tiềm năng, điền sẵn các mã đã báo giá.
+  // Chỉ điền dòng hàng một lần khi mở trang; sale vẫn sửa, lưu, gửi duyệt như đơn thường.
+  const quoteId = editing ? null : params.get('quote_id');
+  const quoteDoneRef = useRef(false);
+  useEffect(() => {
+    if (!quoteId || quoteDoneRef.current || !customer || !tiers.data) return;
+    quoteDoneRef.current = true;
+    (async () => {
+      try {
+        const q = await api.get<{ items: Array<{ product: IntakePick['product']; qty: number | null }> }>(`/api/kpp/quotes/${quoteId}`);
+        const r = await addPicks(q.data.items.map((i) => ({ product: i.product, qty: i.qty && i.qty > 0 ? i.qty : 1, as_carton: false })));
+        toast.success(`Đã điền ${r.added} mã từ báo giá. Kiểm tra số lượng và giá trước khi lưu.`);
+      } catch {
+        toast.error('Chưa tải được báo giá, chọn mã hàng như thường.');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteId, customer, tiers.data]);
 
   const updateLine = (uid: string, patch: Partial<Omit<Line, 'uid'>>) => {
     setLines((cur) => patchLine(cur, uid, patch));

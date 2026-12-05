@@ -15,6 +15,8 @@ import { OrderDetailPage, OrdersPage } from './pages/OrdersPage';
 import { TodayPage } from './pages/sales/TodayPage';
 import { NewOrderPage } from './pages/sales/NewOrderPage';
 import { PerformancePage } from './pages/sales/PerformancePage';
+import { LeadsPage } from './pages/LeadsPage';
+import { CareFlowsPage } from './pages/admin/CareFlowsPage';
 import { ImportPage } from './pages/admin/ImportPage';
 import { AuditPage } from './pages/admin/AuditPage';
 import { UsersPage } from './pages/admin/UsersPage';
@@ -106,11 +108,14 @@ export function App() {
         <Route path="/sales/returns" element={<ReturnsPage />} />
         <Route path="/sales/shipping-vouchers" element={<ShippingVouchersPage />} />
         <Route path="/sales/performance" element={<PerformancePage />} />
+        <Route path="/sales/leads" element={<LeadsPage mode="sales" />} />
 
         <Route path="/admin" element={<DashboardPage initial="doingu" />} />
         <Route path="/admin/ceo" element={<DashboardPage initial="ceo" />} />
         <Route path="/admin/customers" element={<CustomersPage mode="admin" />} />
         <Route path="/admin/customers/:id" element={<CustomerDetailPage mode="admin" />} />
+        <Route path="/admin/leads" element={<LeadsPage mode="admin" />} />
+        <Route path="/admin/care-flows" element={<CareFlowsPage />} />
         <Route path="/admin/orders" element={<OrdersPage mode="admin" />} />
         <Route path="/admin/orders/:id" element={<OrderDetailPage mode="admin" />} />
         <Route path="/admin/orders/:id/edit" element={<NewOrderPage mode="admin" />} />

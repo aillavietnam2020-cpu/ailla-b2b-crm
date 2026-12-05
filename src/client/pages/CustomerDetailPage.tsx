@@ -13,6 +13,7 @@ import { CustomerEditModal } from '../components/CustomerEditModal';
 import { PaymentForm } from '../components/PaymentForm';
 import { Card, OrderStatusBadges, StageBadge, StateBlock } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
+import { KppCustomerBox } from '../components/KppCustomerBox';
 import { ZaloCustomerBox, zaloAgo, type ZaloBoxHandle, type ZaloThread } from '../components/ZaloBox';
 
 export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
@@ -347,6 +348,8 @@ export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
               <strong>{formatVnd(debt.credit_balance)}</strong>
             </div>
           </Card>
+
+          <KppCustomerBox customerId={c.id} customerName={c.name} />
 
           <Card title="Việc đang mở">
             <StateBlock
