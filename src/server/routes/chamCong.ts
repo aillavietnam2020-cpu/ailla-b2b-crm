@@ -815,7 +815,8 @@ chamCongRoutes.get('/may/map', async (c) => {
 });
 
 /**
- * Lưu một file: thay các dòng của máy đó trong khoảng ngày của file, và lưu cách ghép mã.
+ * Lưu một file: thay các dòng của những mã CÓ TRONG FILE (máy đó, khoảng ngày của file), và lưu cách ghép mã.
+ * Người không có trong file giữ nguyên: HCNS hay xuất file theo từng nhóm người, trước đây nạp file sau là mất người ở file trước (05/12).
  * body: { may, tu, den, rows: [{ ma, ten, ngay, gio: ['08:01','17:30'], kh }], map: { ma: user_id | '' } }
  */
 chamCongRoutes.post('/may', async (c) => {
@@ -840,7 +841,12 @@ chamCongRoutes.post('/may', async (c) => {
   const now = nowIso();
   const users = new Set(Object.keys(cx.m.users));
   const names = new Map(rows.map((r) => [r.ma, r.ten]));
-  const stmts: D1PreparedStatement[] = [db.prepare('DELETE FROM cc_may WHERE may = ? AND ngay BETWEEN ? AND ?').bind(may, tu, den)];
+  const stmts: D1PreparedStatement[] = [];
+  const maFile = [...names.keys()];
+  for (let i = 0; i < maFile.length; i += 90) {
+    const part = maFile.slice(i, i + 90);
+    stmts.push(db.prepare(`DELETE FROM cc_may WHERE may = ? AND ngay BETWEEN ? AND ? AND ma IN (${part.map(() => '?').join(', ')})`).bind(may, tu, den, ...part));
+  }
   // D1 giới hạn 100 tham số mỗi câu: ghi 15 dòng một lần (6 tham số mỗi dòng).
   for (let i = 0; i < rows.length; i += 15) {
     const part = rows.slice(i, i + 15);

@@ -535,13 +535,13 @@ function pCcMay(m){
   const pick=ma=>ma in CCM.map?CCM.map[ma]:(ma in old?old[ma]:"");
   CCM.sg=CCM.sg||{};
   const mapRows=F?F.ma.map(([ma,ten])=>{if(!(ma in CCM.map)&&!(ma in old)){const sg=ccmSuggest(ten,ppl);CCM.map[ma]=sg;if(sg)CCM.sg[ma]=sg}const val=pick(ma);
-    const st=!(ma in CCM.map)&&ma in old?pill("Đã ghép lần trước","gry"):val&&CCM.sg[ma]===val?pill("Web gợi ý theo tên","grn"):val?pill("Đã chọn","blu"):pill("Bỏ qua","amb");
+    const st=!(ma in CCM.map)&&ma in old?(old[ma]?pill("Đã ghép lần trước","gry"):pill("Lần trước bỏ qua","amb")):val&&CCM.sg[ma]===val?pill("Web gợi ý theo tên","grn"):val?pill("Đã chọn","blu"):pill("Bỏ qua","amb");
     return `<tr><td class="mono">${esc(ma)}</td><td>${esc(ten)}</td><td><select data-ccm="${esc(ma)}"><option value="">Bỏ qua mã này</option>${ppl.map(p=>`<option value="${esc(p.id)}"${p.id===val?" selected":""}>${esc(p.name)}${p.pb?" · "+esc(ccPbName2(I.deps||[],p.pb)):""}</option>`).join("")}</select></td><td>${st}</td></tr>`}).join(""):"";
   m.innerHTML=H("Tải file chấm công")+`
   <section class="card"><div class="card-h"><h2>1. Chọn máy và file</h2></div>
     <div class="filters"><label class="inl">Máy chấm công <select id="ccm-may">${Object.entries(CCM_MAY).map(([k,t])=>`<option value="${k}"${k===CCM.may?" selected":""}>${t}</option>`).join("")}</select></label>
     <input type="file" id="ccm-f" accept=".xlsx,.xls,.csv"><span class="hint">${I.nap&&I.nap.n?`Đã nạp ${I.nap.n} dòng, từ ${vndate(I.nap.tu)} đến ${vndate(I.nap.den)}`:"Chưa nạp file nào cho máy này"}</span></div>
-    <p class="hint">File là bảng "Chi tiết chấm công" xuất từ máy (dạng danh sách có Vào 1, Ra 1… hoặc dạng mỗi người một bảng). Mỗi máy đánh mã riêng nên chọn đúng máy trước khi nạp. Nạp lại cùng kỳ thì web thay bằng file mới.</p>
+    <p class="hint">File là bảng "Chi tiết chấm công" xuất từ máy (dạng danh sách có Vào 1, Ra 1… hoặc dạng mỗi người một bảng). Mỗi máy đánh mã riêng nên chọn đúng máy trước khi nạp. Nạp được nhiều file cho cùng kỳ: web chỉ thay chấm công của những người có trong file vừa nạp, người khác giữ nguyên.</p>
     ${F?`<p>${pill("Đã đọc","grn")} <b>${F.rows.length}</b> dòng · <b>${F.ma.length}</b> mã · từ ${vndate(F.tu)} đến ${vndate(F.den)}</p>`:""}</section>
   ${F?`<section class="card"><div class="card-h"><h2>2. Ghép mã trên máy với nhân viên trên web</h2><span class="hint">làm một lần cho mỗi máy, lần sau web tự nhớ</span></div>
     ${tbl(["Mã trên máy","Tên trên máy","Nhân viên trên web",""],[mapRows])}
