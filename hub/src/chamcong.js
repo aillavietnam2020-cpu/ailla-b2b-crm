@@ -579,7 +579,7 @@ function ccLuong(ma,thang){const L=CCL[thang]||{},q=L.q||{tienTrua:25000,tienCC:
   return {bua:t.bua,giaBua:q.tienTrua,cc:t.cc,tienCC:q.tienCC,ot:e?.ot||0,otCN:e?.otCN||0}}
 {const o=PAGES.hr_bl;if(o)PAGES.hr_bl=m=>{o(m);if(typeof HRM!=="undefined"&&HRM)ccLuongLoad(HRM).then(ch=>{if(ch&&PAGE==="hr_bl")renderMain()});const h=m.querySelector(".card.flush");if(h)h.insertAdjacentHTML("afterend",`<p class="hint">Ăn trưa = số bữa × đơn giá. Số bữa và chuyên cần tính theo chấm công; đã chốt công thì tự đổi theo số đã chốt (thêm công thêm bữa, bớt công bớt bữa). Giờ tăng ca đã duyệt lấy từ chấm công. Đơn giá, tiền chuyên cần sửa ở Nhân sự › Cài đặt chấm công.</p>`)}}
 /* Trang Chốt công cũng cần số chấm công để hiện bữa ăn, chuyên cần đúng như Bảng lương. */
-{const o=PAGES.hr_cc;if(o)PAGES.hr_cc=m=>{o(m);if(typeof HRM!=="undefined"&&HRM)ccLuongLoad(HRM).then(ch=>{if(ch&&PAGE==="hr_cc"&&!svTyping())renderMain()})}}
+{const o=PAGES.hr_cc;if(o)PAGES.hr_cc=m=>{ccSyncTop();o(m);if(typeof HRM!=="undefined"&&HRM)ccLuongLoad(HRM).then(ch=>{if(ch&&PAGE==="hr_cc"&&!svTyping())renderMain()})}}
 
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cc_may"); // 03/12: không còn là mục menu, mở bằng nút "Tải file chấm công" ở Bảng chấm công tháng
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cc_xn"); // 03/12: chấm ngoài cũng là chấm công, mở từ Bảng chấm công tháng / Hôm nay / chuông

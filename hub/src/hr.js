@@ -125,7 +125,7 @@ function pHrCC(m){
   ${ed?`<section class="card"><div class="card-h"><h2>Nạp file chấm công</h2></div><p class="hint">File Excel có cột: <b>Mã NS · Công thực tế · Phép hưởng lương · Nghỉ không lương · Đi muộn · Về sớm · Giờ OT thường · Giờ OT khác</b> (đúng như tab 03_ChamCong). Bản thật: kéo thẳng file máy chấm công văn phòng và ảnh xưởng như tab CC_Raw_VP.</p>${dropZone("cc")}</section>`:""}`;
   m.querySelectorAll("[data-cc]").forEach(x=>x.onchange=()=>{DB.mutate(ME.name,"nhập công "+x.dataset.cc,dt=>{const t=dt.hr.cc[HRM]=dt.hr.cc[HRM]||{};const o=t[x.dataset.cc]=t[x.dataset.cc]||{cong:null,phep:0,kl:0,muon:0,ot:0,otCN:0};o[x.dataset.f]=x.value===""?(x.dataset.f==="cong"?null:0):nv(x.value);if(o.cong==null)delete t[x.dataset.cc]});renderMain()});
   $("#cc-ve").onclick=()=>{PAGE="cc_thang";render();scrollTo(0,0)};
-  $("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.mon=null;CC.me=null;renderMain()};
+  if($("#cc-m"))$("#cc-m").onchange=e=>{CC.thang=e.target.value;CC.mon=null;CC.me=null;renderMain()};
   if($("#cc-tu"))$("#cc-tu").onclick=async()=>{if(typeof ccLuongLoad!=="function"){toast("Chưa tải xong phần chấm công");return}
     delete CCL[HRM];await ccLuongLoad(HRM);const by=(CCL[HRM]||{}).by||{};let n=0;
     DB.mutate(ME.name,"lấy công từ chấm công "+HRM,dt=>{const t=dt.hr.cc[HRM]=dt.hr.cc[HRM]||{};L.forEach(x=>{const e=by[x.ma];if(t[x.ma]||!e||!e.coDl||e.congHL==null)return;t[x.ma]={cong:e.congHL,le:e.leHL,phep:e.phepHL,kl:e.klNgay,muon:e.viPham,ot:e.ot,otCN:e.otCN};n++})});
