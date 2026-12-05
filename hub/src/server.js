@@ -329,9 +329,13 @@ const DEPT_MODS={SX:["sx"],KV:["sx"],HCNS:["hr"]};
 /* Nhân viên Kho (chức vụ, khác Kế toán kho; CEO 10/11): quét, nhập hàng hoàn; chỉ thấy Của tôi và hai trang kho (tồn kho thành phẩm, hàng hoàn). */
 const KHO_HOAN_PAGES=["kho_hoan","kho_ton_tp"];
 function svKhoHoanOnly(){return !!(ME&&ME.role!=="admin"&&typeof SV!=="undefined"&&SV.perms&&(SV.perms.includes("kho.hoan")||ME.title==="Nhân viên Kho")&&!SV.perms.includes("order.kho.process")&&!SV.perms.includes("sx.kiemke")&&!SV.acct&&!["sx.dieuphoi","sx.xuong","sx.kythuat","sx.congthuc"].some(k=>can(ME,k)))}
+/* Công nhân (chị Hoa 05/12): chấm công, lương, nghỉ phép ở Của tôi; chỉ xem lệnh sản xuất + tiến độ xưởng và công việc của mình, không thấy kho. */
+const CN_PAGES=["sx_nc","sx_td"];
+function svCongNhan(){return !!(ME&&ME.role!=="admin"&&ME.title==="Công nhân")}
 function svAllowedMods(){
   if(!ME||ME.role==="admin")return null;
   if(svKhoHoanOnly())return new Set(["me","sx"]);
+  if(svCongNhan())return new Set(["cv","me","sx"]);
   // Kế toán kho (có quyền kho nhưng không phải kế toán tiền): chỉ vào Sản xuất & kho, không thấy Kênh phân phối/B2C, Tài chính.
   if(SV.perms.includes("order.kho.process")&&!SV.acct)return new Set(["cv","me","sx"]);
   const p=(D().departments||[]).find(x=>x.k===ME.phongBan),m=(p&&p.phanHe&&p.phanHe.length?p.phanHe:DEPT_MODS[ME.phongBan])||[];
@@ -350,7 +354,7 @@ const DEPT_OPEN=["exec","b2c","sx","fin","hr"];
 // Số tài chính (doanh thu tổng, giá vốn, P&L, chi phí): chỉ CEO và kế toán. Người khác ở phòng Sale chỉ thấy
 // trang chỉ số bán hàng; Tổng quan điều hành và Tài chính ẩn hẳn.
 const SECRET_MODS=["exec","fin"],SALE_PAGES=["fb_sale","fb_cskh"];
-MODULES.forEach(mo=>{const g=mo.groups;mo.groups=()=>{const a=svAllowedMods();if(a&&!a.has(mo.k))return [];if(!SV.acct&&SECRET_MODS.includes(mo.k))return [];let G=g();if(a&&DEPT_OPEN.includes(mo.k))G=G.map(([n,its])=>[n,its.map(i=>[i[0],i[1],()=>true,i[3]])]);if(mo.k==="sx"&&svKhoHoanOnly())G=G.map(([n,its])=>[n,its.filter(i=>KHO_HOAN_PAGES.includes(i[0]))]).filter(x=>x[1].length);if(!SV.acct&&mo.k==="b2c")G=G.map(([n,its])=>[n,its.filter(i=>SALE_PAGES.includes(i[0]))]).filter(x=>x[1].length);return G}});
+MODULES.forEach(mo=>{const g=mo.groups;mo.groups=()=>{const a=svAllowedMods();if(a&&!a.has(mo.k))return [];if(!SV.acct&&SECRET_MODS.includes(mo.k))return [];let G=g();if(a&&DEPT_OPEN.includes(mo.k))G=G.map(([n,its])=>[n,its.map(i=>[i[0],i[1],()=>true,i[3]])]);if(mo.k==="sx"&&svKhoHoanOnly())G=G.map(([n,its])=>[n,its.filter(i=>KHO_HOAN_PAGES.includes(i[0]))]).filter(x=>x[1].length);if(mo.k==="sx"&&svCongNhan())G=G.map(([n,its])=>[n,its.filter(i=>CN_PAGES.includes(i[0]))]).filter(x=>x[1].length);if(!SV.acct&&mo.k==="b2c")G=G.map(([n,its])=>[n,its.filter(i=>SALE_PAGES.includes(i[0]))]).filter(x=>x[1].length);return G}});
 {const st=MODULES.find(m=>m.k==="setup");if(st){const g=st.groups;st.groups=()=>g().map(([n,its])=>[n,its.filter(i=>SV.acct||!["sku","kenhban","chiphidm"].includes(i[0]))]).filter(x=>x[1].length)}}
 /* Sản phẩm & bảng giá 8 cấp của CRM Kênh phân phối là chỗ thiết lập, ít đụng tới: đặt ở Cài đặt › Danh mục, cạnh mục Sản phẩm. */
 {const st=MODULES.find(m=>m.k==="setup");if(st){const g=st.groups;st.groups=()=>{const G=g();const ok=crmRole()!=="EMPLOYEE"&&SV.perms.includes("price.read");if(!ok)return G;const it=MI("cr_gia","Bảng giá Kênh phân phối (CRM)",()=>true),it2=MI("cr_dc","Giá điều chỉnh / khuyến mại",()=>true);const i=G.findIndex(x=>x[0]==="Danh mục");if(i>=0){const L=G[i][1].slice(),j=L.findIndex(x=>x[0]==="sanpham");L.splice(j>=0?j+1:L.length,0,it,it2);return G.map((x,k)=>k===i?[x[0],L]:x)}return [["Danh mục",[it]]].concat(G)}}}
