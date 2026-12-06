@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { DebtSummary } from '@shared/types';
 import { formatVnd, formatVndNumber } from '@shared/money';
 import { useApi } from '../lib/hooks';
+import { hubPeriodLabel, useHubPeriod } from '../lib/hubPeriod';
 import { Card, Kpi, StateBlock } from '../components/ui';
 import { CollectPaymentButton } from '../components/CollectPayment';
 import { ChannelTag, ChannelTicks, hubGo, useChannel } from '../components/ChannelTicks';
@@ -18,6 +19,12 @@ interface Totals {
   receivable?: number;
   overpaid?: number;
 }
+interface PeriodTotals {
+  open: number;
+  charges: number;
+  paid: number;
+  close: number;
+}
 
 export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [filter, setFilter] = useState('');
@@ -30,8 +37,13 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const qs = new URLSearchParams();
   if (filter) qs.set('filter', filter);
   if (ch.channel) qs.set('channel', ch.channel);
+  // Theo ô thời gian trên thanh trên cùng (chị Hoa chọn cách 1, 07/12): nợ đầu kỳ, nợ thêm, đã trả, còn nợ cuối kỳ.
+  const per = useHubPeriod();
+  qs.set('from', per.from);
+  qs.set('to', per.to);
   const debts = useApi<DebtSummary[]>(`/api/debts${qs.size ? `?${qs.toString()}` : ''}`);
   const totals = debts.meta?.totals as Totals | undefined;
+  const pt = debts.meta?.period as PeriodTotals | undefined;
   const rows = (debts.data ?? []).filter((d) => !q.trim() || fold(d.customer_name ?? '').includes(fold(q.trim())));
 
   return (
@@ -64,9 +76,10 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
       </div>
 
       <div className="kpis kpi-slim">
-        <Kpi label="Dư nợ cũ đầu kỳ" value={formatVnd(totals?.opening_debt ?? 0)} />
-        <Kpi label="Phải thu (công nợ chính thức)" value={formatVnd(totals?.receivable ?? totals?.official_debt ?? 0)} />
-        <Kpi label="Công nợ dự kiến" value={formatVnd(totals?.projected_debt ?? 0)} />
+        <Kpi label="Nợ đầu kỳ" value={formatVnd(pt?.open ?? 0)} hint={hubPeriodLabel()} />
+        <Kpi label="Nợ thêm trong kỳ" value={formatVnd(pt?.charges ?? 0)} hint="Đơn đã giao, kế toán xác nhận" />
+        <Kpi label="Đã trả trong kỳ" value={formatVnd(pt?.paid ?? 0)} hint="Tiền kế toán đã xác nhận" />
+        <Kpi label="Còn nợ cuối kỳ" value={formatVnd(pt?.close ?? 0)} />
         <Kpi
           label="Khách vượt hạn mức"
           value={totals?.customers_exceeded ?? 0}
@@ -97,10 +110,10 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                   <th>Khách hàng</th>
                   <th>Loại khách</th>
                   {mode === 'admin' && <th>Sale</th>}
-                  <th className="right">Dư nợ cũ (đ)</th>
-                  <th className="right">Đã ghi nợ (đ)</th>
-                  <th className="right">Đã thanh toán (đ)</th>
-                  <th className="right">Chính thức (đ)</th>
+                  <th className="right">Nợ đầu kỳ (đ)</th>
+                  <th className="right">Nợ thêm trong kỳ (đ)</th>
+                  <th className="right">Đã trả trong kỳ (đ)</th>
+                  <th className="right">Còn nợ cuối kỳ (đ)</th>
                   <th className="right">Chờ ghi nợ (đ)</th>
                   <th className="right">Chờ tiền về (đ)</th>
                   <th className="right">Dự kiến (đ)</th>
@@ -124,11 +137,11 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                     </td>
                     <td><ChannelTag oem={debt.is_oem} /></td>
                     {mode === 'admin' && <td>{debt.owner_name ?? '—'}</td>}
-                    <td className="right nowrap">{formatVndNumber(debt.opening_debt)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.posted_charges)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.confirmed_payments)}</td>
+                    <td className="right nowrap">{formatVndNumber(debt.period?.open ?? 0)}</td>
+                    <td className="right nowrap">{formatVndNumber(debt.period?.charges ?? 0)}</td>
+                    <td className="right nowrap">{formatVndNumber(debt.period?.paid ?? 0)}</td>
                     <td className="right nowrap">
-                      <strong>{formatVndNumber(debt.official_debt)}</strong>
+                      <strong>{formatVndNumber(debt.period?.close ?? 0)}</strong>
                     </td>
                     <td className="right nowrap">{formatVndNumber(debt.pending_charges)}</td>
                     <td className="right nowrap">{formatVndNumber(debt.pending_cash)}</td>

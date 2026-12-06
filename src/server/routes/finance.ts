@@ -10,7 +10,7 @@ import { badRequest, forbidden, notFound } from '../lib/http';
 import { parseInput } from '../lib/validate';
 import { paymentAllocateSchema, paymentCreateSchema } from '@shared/schemas';
 import { customerScopeClause, requirePermission } from '../middleware/rbac';
-import { debtAging, listDebts, totalDebts } from '../services/debts';
+import { debtAging, debtPeriods, listDebts, totalDebts } from '../services/debts';
 import {
   allocatePayment,
   confirmAndAttachPayment,
@@ -43,6 +43,15 @@ financeRoutes.get('/debts', requirePermission('debt.read.own'), async (c) => {
     onlyExceeded: c.req.query('filter') === 'exceeded',
     onlyWithDebt: c.req.query('filter') === 'has_debt',
   });
+  // Theo ô thời gian trên thanh trên cùng (chị Hoa chọn cách 1, 07/12): thêm nợ đầu kỳ, nợ thêm, đã trả, cuối kỳ từng khách.
+  const from = c.req.query('from') ?? '';
+  const to = c.req.query('to') ?? '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    const per = await debtPeriods(c.env.DB, list, from, to);
+    for (const d of list) d.period = per[d.customer_id];
+    const sum = (k: 'open' | 'charges' | 'paid' | 'close') => list.reduce((a, d) => a + (d.period?.[k] ?? 0), 0);
+    return ok(c, list, { totals: totalDebts(list), period: { from, to, open: sum('open'), charges: sum('charges'), paid: sum('paid'), close: sum('close') } });
+  }
   return ok(c, list, { totals: totalDebts(list) });
 });
 
