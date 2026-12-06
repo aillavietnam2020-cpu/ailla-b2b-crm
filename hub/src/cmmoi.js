@@ -207,7 +207,7 @@ const cmH=(t,s,right)=>`<div class="ph cm-ph"><div><h1>${t}</h1>${s?`<div class=
    1. TỔNG QUAN
    ===================================================================== */
 PAGES.cm_tq=cmPage(()=>{const [t,h]=cmTabs("tq",[["sx","Tiến độ sản xuất"],["hq","Hiệu quả kênh"],["hv","Hiệu quả video"],["da","Dự án & chiến dịch"]]);
- return cmH("Tổng quan Content","Số theo thời gian chọn ở nút đầu trang · "+esc(pLabel()),cmAdmin()?`<button type="button" class="btn sm" id="cmcu" title="Dữ liệu giữ nguyên, bật lại được">Quay về giao diện cũ</button>`:"")+h+`<div class="cm-tqp">${t==="sx"?cmTqSx():t==="hq"?cmTqHq():t==="hv"?cmTqHv():cmTqDa()}</div>`});
+ return cmH("Tổng quan Content","Số theo thời gian chọn ở nút đầu trang · "+esc(pLabel()))+h+`<div class="cm-tqp">${t==="sx"?cmTqSx():t==="hq"?cmTqHq():t==="hv"?cmTqHv():cmTqDa()}</div>`});
 function cmTqSx(){const mon=cmMon(),V=cmVids(),N=cmCnt(V),K=cmTT(),T=K.reduce((s,k)=>s+cmKT(mon,k),0),P=cmPlanR(mon);
  const nd=cmNDays(mon),td=new Date(),dayN=mon===td.toISOString().slice(0,7)?td.getDate():nd,need=Math.round(T*dayN/nd);
  const k=(cl,lb,v,sub,go,ic,tag)=>`<div class="cm-sxc${go?" clk":""}" title="${esc(sub)}"${go?` data-kgo="${go}"`:""}><small>${cmIc(ic,cl)}${lb}</small><b>${v}${tag?` <em style="color:${cl};background:${cl}1a">${tag}</em>`:""}</b></div>`;
