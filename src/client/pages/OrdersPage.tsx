@@ -1181,6 +1181,14 @@ function todoOf(
   return null;
 }
 
+const TODO_HINT: Record<TodoKey, string> = {
+  approve: 'Duyệt đơn này để kho xuất hàng.',
+  send_approve: 'Gửi đơn này đi duyệt.',
+  confirm_pay: 'Xác nhận tiền khách trả đã về tài khoản công ty.',
+  confirm_debt: 'Đơn sẽ vào công nợ chính thức của khách và khóa, không sửa được nữa.',
+  ship: 'Ghi xuất kho cho đơn này.',
+};
+
 /** Nhãn ngắn cho nút trạng thái trong bảng (chữ đầy đủ hiện khi rê chuột). */
 const SHORT_STAGE: Record<string, string> = {
   'Nháp, chưa gửi duyệt': 'Nháp',
@@ -1204,6 +1212,7 @@ function TodoCell({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false);
   if (!todo) return <span className="muted">—</span>;
   if (todo.key === 'ship') {
     return (
@@ -1213,6 +1222,7 @@ function TodoCell({
     );
   }
   const go = async () => {
+    setAsk(false);
     setBusy(true);
     try {
       if (todo.key === 'confirm_pay') {
@@ -1240,9 +1250,37 @@ function TodoCell({
     }
   };
   return (
-    <button className="btn sm primary todo" disabled={busy} onClick={() => void go()}>
-      {busy ? 'Đang làm…' : todo.label}
-    </button>
+    <>
+      <button className="btn sm primary todo" disabled={busy} onClick={() => setAsk(true)}>
+        {busy ? 'Đang làm…' : todo.label}
+      </button>
+      {/* Hỏi lại trước khi làm, tránh bấm nhầm (chị Hoa 07/12) */}
+      {ask &&
+        createPortal(
+          <Modal
+            title={`${todo.label}?`}
+            onClose={() => setAsk(false)}
+            footer={
+              <>
+                <button className="btn" onClick={() => setAsk(false)}>
+                  Hủy
+                </button>
+                <button className="btn primary" onClick={() => void go()}>
+                  Xác nhận
+                </button>
+              </>
+            }
+          >
+            <p style={{ margin: 0 }}>
+              Đơn <b>{order.order_no}</b> · {order.customer_name} · {formatVnd(order.total_amount)}
+            </p>
+            <p className="muted" style={{ margin: '6px 0 0' }}>
+              {todo.label === 'Duyệt' ? TODO_HINT.approve : TODO_HINT[todo.key]}
+            </p>
+          </Modal>,
+          document.body,
+        )}
+    </>
   );
 }
 

@@ -153,7 +153,7 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
             </div>
             {tab === 'list' && (
               <select className="select" value={stage} onChange={(e) => setStage(e.target.value)}>
-                <option value="">Mọi bước</option>
+                <option value="">Tất cả giai đoạn</option>
                 {(['NEW', 'CONTACTED', 'QUOTED', 'SAMPLED', 'NEGOTIATING', 'LOST', 'WON'] as LeadStage[]).map((s) => (
                   <option key={s} value={s}>
                     {LEAD_STAGE_LABELS[s]}
@@ -175,7 +175,7 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
                       <th>Loại khách</th>
                       <th>Số điện thoại</th>
                       <th>Khu vực</th>
-                      <th>Bước</th>
+                      <th>Giai đoạn</th>
                       <th>Luồng chăm</th>
                       <th>Hẹn chăm</th>
                       {mode === 'admin' && <th>Sale</th>}
