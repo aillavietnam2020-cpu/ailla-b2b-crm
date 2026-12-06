@@ -165,7 +165,9 @@ const csKdTr=(cells,b)=>`<tr>${cells.map((c,i)=>`<td${i?' class="n"':""}>${b?"<b
 const csKdPct=(a,b)=>b?(a/b*100).toLocaleString("vi-VN",{maximumFractionDigits:1})+"%":"—";
 function csKdRank(rows,n,f){const mx=Math.max(1,...rows.map(f.v));
   return rows.length?rows.slice(0,n).map((r,i)=>`<div class="cskd-rk"><span class="no${i<3?" g"+(i+1):""}">${i+1}</span><span class="nm">${esc(f.n(r))}<small>${f.s(r)}</small></span><span class="v">${nf(f.v(r))}<small>${f.vs(r)}</small></span><div class="b"><i style="width:${(f.v(r)/mx*100).toFixed(1)}%"></i></div></div>`).join(""):`<p class="empty" style="padding:10px 14px">Kỳ này chưa có số.</p>`}
-const csKdTopSp=(P,n)=>csKdCard("Top sản phẩm bán chạy","theo doanh thu thực",csKdRank(P,n,{n:r=>r.n,s:r=>nf(r.q)+" sản phẩm",v:r=>r.v,vs:r=>nf(r.don)+" đơn"}));
+const csKdTopSp=(P,n)=>csKdCard("Top sản phẩm bán chạy","theo doanh thu thực",`<div class="cskd-2c">${csKdRank(P,n,{n:r=>r.n,s:r=>nf(r.q)+" sản phẩm",v:r=>r.v,vs:r=>nf(r.don)+" đơn"})}</div>`);
+function csKdCombos(K){const m=new Map();K.delivered.forEach(d=>{const ns=[...new Set(d.items.map(i=>i.n).filter(Boolean))].sort();if(ns.length<2)return;const k=ns.join(" + "),a=m.get(k)||{n:k,sp:ns.length,v:0,don:0};a.v+=d.items.reduce((x,i)=>x+(+i.p||0),0);a.don++;m.set(k,a)});return [...m.values()].sort((a,b)=>b.v-a.v||b.don-a.don)}
+const csKdTopCb=(C,n)=>csKdCard("Top combo bán chạy","đơn có từ 2 sản phẩm trở lên, theo doanh thu thực",`<div class="cskd-2c">${csKdRank(C,n,{n:r=>r.n,s:r=>r.sp+" sản phẩm trong bộ",v:r=>r.v,vs:r=>nf(r.don)+" đơn"})}</div>`);
 const csKdTopNv=per=>csKdCard("Xếp hạng nhân viên CSKH","theo doanh thu thực",csKdRank(per,20,{n:r=>r.name,s:r=>"tỷ lệ chốt "+csKdPct(r.chot,r.goi),v:r=>r.dt,vs:r=>nf(r.don)+" đơn"}));
 function csKdCss(){if($("#cskdcss"))return;const s=document.createElement("style");s.id="cskdcss";s.textContent=`
 .cskd-rk{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 14px;border-bottom:1px solid #eef0f5;font-variant-numeric:tabular-nums}.cskd-rk:last-child{border-bottom:0}
@@ -173,7 +175,7 @@ function csKdCss(){if($("#cskdcss"))return;const s=document.createElement("style
 .cskd-rk .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cskd-rk small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}.cskd-rk .v{text-align:right;font-weight:700}
 .cskd-rk .b{grid-column:2/-1;height:6px;background:#eef0f5;border-radius:99px;overflow:hidden}.cskd-rk .b i{display:block;height:100%;border-radius:99px;background:#2457c5}
 .cskd-sbar{display:flex;height:22px;border-radius:6px;overflow:hidden;margin:10px 14px 4px;font-size:11.5px;color:#fff;font-weight:600}.cskd-sbar div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
-.cskd-g{display:grid;gap:10px;margin-top:10px}.cskd-s .pc-m{flex:1 1 0;min-width:92px}.cskd-s .pc-m .l{max-width:100%;overflow:hidden;text-overflow:ellipsis}.cskd-note{color:var(--muted);font-size:12px;margin:0;padding:8px 14px 10px}`;document.head.appendChild(s)}
+.cskd-g{display:grid;gap:10px;margin-top:10px}.cskd-s .pc-row:not(.one){grid-template-columns:repeat(2,minmax(0,1fr))}.cskd-s .pc-row>.pc-card:last-child:not(:first-child){max-height:430px;overflow:auto}.cskd-2c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}.cskd-2c .cskd-rk:last-child{border-bottom:1px solid #eef0f5}@media(max-width:900px){.cskd-s .pc-row:not(.one),.cskd-2c{grid-template-columns:1fr}}.cskd-s .pc-m{flex:1 1 0;min-width:92px}.cskd-s .pc-m .l{max-width:100%;overflow:hidden;text-overflow:ellipsis}.cskd-note{color:var(--muted);font-size:12px;margin:0;padding:8px 14px 10px}`;document.head.appendChild(s)}
 /* Trả HTML của báo cáo (đã gồm tab, dải chỉ số, thẻ chi tiết). pg: trang đang mở, để tải xong vẽ lại đúng trang. */
 function csKdHtml(pg){csKdCss();
   const today=csToday(),from=PERIOD.from,to=PERIOD.to>today?today:PERIOD.to;
@@ -211,7 +213,7 @@ function csKdHtml(pg){csKdCss();
     const plCard=csKdCard("Doanh thu, giá vốn, lãi lỗ","so với "+fbdVN2(pf)+" – "+fbdVN2(pt),csKdTbl(["","Kỳ này","Kỳ trước","Chênh"],[csKdTr(["Doanh thu thực",nf(T.dt),nf(TP.dt),dl(T.dt,TP.dt)])].concat(hasC?[csKdTr(["− Giá vốn",nf(T.gv),nf(TP.gv),dl(T.gv,TP.gv,1)]),csKdTr(["− Vận chuyển",nf(T.ship),nf(TP.ship),dl(T.ship,TP.ship,1)])]:[])
       .concat(hasL?[csKdTr(["− Lương CSKH",nf(T.luong),nf(TP.luong),dl(T.luong,TP.luong,1)])]:[]).concat([csKdTr(["− Quảng cáo","0","0",""])]).concat(hasC?[csKdTr(["= Lãi đóng góp"+(hasL?"":" (chưa trừ lương)"),nf(lai(T)),nf(lai(TP)),dl(lai(T),lai(TP))],1)]:[]))+
       `<p class="cskd-note">Doanh thu thực là đơn giao thành công, không GMV, không ước. Đơn CSKH là đơn Facebook nguồn "CSKH" trên Poscake hoặc tạo từ web CSKH, không tính vào báo cáo Facebook Ads.</p>`);
-    det=`<div class="pc-2">${costCard}${plCard}</div><div class="pc-2">${csKdTopSp(csKdProds(K),5)}${csKdTopNv(per)}</div>`}
+    det=`<div class="pc-2">${costCard}${plCard}</div>${csKdTopSp(csKdProds(K),10)}${csKdTopCb(csKdCombos(K),10)}`}
   else if(tab==="don"){
     defs=[{l:"Đơn gửi đi",t:"n",n:f(r=>r.gui)},{l:"Đơn giao thành công",t:"n",n:f(r=>r.giao)},{l:"Đơn đang giao",t:"n",n:f(r=>r.dang)},{l:"Đơn hoàn",t:"n",rev:true,n:f(r=>r.hoan)},{l:"Tỷ lệ giao thành công",t:"p",n:f(r=>r.sGiao),d:f(r=>r.gui)},{l:"Tỷ lệ hoàn",t:"p",rev:true,n:f(r=>r.hoan),d:f(r=>r.gui)},{l:"Giá trị TB / đơn",t:"d",n:f(r=>r.dt),d:f(r=>r.giao)}];
     det=csKdCard("Đơn gửi đi trong kỳ theo tình trạng","tính trên đơn gửi hàng trong kỳ",csKdTbl(["Tình trạng","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>csKdTr([n,nf(v),csKdPct(v,T.gui)])).concat([csKdTr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)]))+`<p class="cskd-note">Tỷ lệ hoàn tính riêng với hủy. Đơn đang giao chưa tính vào doanh thu thực.</p>`)}
@@ -227,7 +229,7 @@ function csKdHtml(pg){csKdCss();
   else{
     defs=[{l:"Doanh thu thực",t:"m",n:f(r=>r.dt)},{l:"Cuộc gọi",t:"n",n:f(r=>r.goi)},{l:"Tỷ lệ chốt sau gọi",t:"p",n:f(r=>r.chot),d:f(r=>r.goi)}];
     det=`<div class="pc-2">${csKdTopNv(per)}${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),csKdPct(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`}
-  return nav+`<div class="cskd-s">${fbdMetPanel("cskd_"+tab,defs,days,pdays)}</div>`+`<div class="cskd-g">${det}</div>`}
+  return nav+`<div class="cskd-s">${fbdMetPanel("cskd_"+tab,defs,days,pdays,"",tab==="kq"?csKdTopNv(per):null)}</div>`+`<div class="cskd-g">${det}</div>`}
 function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
 
 function pCsTq(m){
