@@ -14,9 +14,9 @@ function ccTab(pg){
   if(!pg)return;
   if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
   let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
-  if(!mo){PAGE=pg;MOD="";render();scrollTo(0,0);return}
-  try{localStorage.setItem(SKEY+"_p",pg);localStorage.setItem(SKEY+"_m",mo.k)}catch(e){}
-  window.open(mo.tabLink||location.pathname,"_blank","noopener");
+  if(!mo&&!PAGES[pg])return;/* trang không nằm trong menu (vd. việc toàn công ty) vẫn mở ở tab mới */
+  try{localStorage.setItem(SKEY+"_p",pg);localStorage.setItem(SKEY+"_m",mo?mo.k:"")}catch(e){}
+  window.open(mo&&mo.tabLink||location.pathname,"_blank","noopener");
   try{localStorage.setItem(SKEY+"_p",PAGE);localStorage.setItem(SKEY+"_m",MOD)}catch(e){}}
 /* Người làm mặc định: Lead (Trưởng nhóm) có chức danh / phòng khớp */
 function ccWho(re){
