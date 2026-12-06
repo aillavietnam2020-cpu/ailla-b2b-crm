@@ -17,7 +17,7 @@ import {
 } from '@shared/kpp';
 import { ApiError, api } from '../../lib/api';
 import { useApi } from '../../lib/hooks';
-import { Card, Field, PageHead, StateBlock, useToast } from '../../components/ui';
+import { Card, Field, StateBlock, useToast } from '../../components/ui';
 import type { UserSummary } from '@shared/types';
 
 const THRESHOLD_LABELS: Array<[string, string]> = [
@@ -47,7 +47,11 @@ function TargetsCard({ ch }: { ch: Ch }) {
     setTg(Object.fromEntries(Object.entries(data.data.targets).map(([k, v]) => [k, String(v / 1e6)])));
     setTh(Object.fromEntries(Object.entries(data.data.thresholds).map(([k, v]) => [k, String(v)])));
   }, [data.data]);
-  const sales = (users.data ?? []).filter((u) => u.role === 'EMPLOYEE' || u.role === 'MANAGER');
+  // Chỉ sale của kênh (có khách/đơn kênh này) hoặc người đã có mục tiêu; nhân viên phòng khác không hiện (chị Hoa 07/12).
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const rep = useApi<{ staff: Array<{ id: string }> }>(`/api/kpp/report?from=${today}&to=${today}&channel=${ch}`);
+  const inCh = new Set((rep.data?.staff ?? []).map((x) => x.id));
+  const sales = (users.data ?? []).filter((u) => (u.role === 'EMPLOYEE' || u.role === 'MANAGER') && (inCh.has(u.id) || Number(data.data?.targets[u.id] ?? 0) > 0));
   const save = async () => {
     try {
       await api.put('/api/kpp/targets', {
@@ -66,20 +70,20 @@ function TargetsCard({ ch }: { ch: Ch }) {
       <StateBlock loading={data.loading && !data.data} error={data.error}>
         <div className="grid-2">
           <div>
-            <h4 style={{ margin: '0 0 8px' }}>Mục tiêu doanh số tháng (triệu đồng)</h4>
+            <h4 className="tg-h">Doanh số tháng từng sale (triệu đồng)</h4>
             {sales.map((u) => (
-              <div className="toolbar" key={u.id} style={{ marginBottom: 6 }}>
-                <span style={{ flex: 1 }}>{u.display_name}</span>
-                <input type="number" min={0} style={{ width: 110 }} value={tg[u.id] ?? ''} placeholder="0" aria-label={'Mục tiêu ' + u.display_name} onChange={(e) => setTg({ ...tg, [u.id]: e.target.value })} />
+              <div className="tg-row" key={u.id}>
+                <span>{u.display_name}</span>
+                <input className="tg-in" type="number" min={0} value={tg[u.id] ?? ''} placeholder="0" aria-label={'Mục tiêu ' + u.display_name} onChange={(e) => setTg({ ...tg, [u.id]: e.target.value })} />
               </div>
             ))}
           </div>
           <div>
-            <h4 style={{ margin: '0 0 8px' }}>Mục tiêu KPI chung của kênh</h4>
+            <h4 className="tg-h">KPI chung của kênh</h4>
             {THRESHOLD_LABELS.map(([k, label]) => (
-              <div className="toolbar" key={k} style={{ marginBottom: 6 }}>
-                <span style={{ flex: 1 }}>{label}</span>
-                <input type="number" min={0} style={{ width: 90 }} value={th[k] ?? ''} aria-label={label} onChange={(e) => setTh({ ...th, [k]: e.target.value })} />
+              <div className="tg-row" key={k}>
+                <span>{label}</span>
+                <input className="tg-in" type="number" min={0} value={th[k] ?? ''} aria-label={label} onChange={(e) => setTh({ ...th, [k]: e.target.value })} />
               </div>
             ))}
           </div>
@@ -122,29 +126,26 @@ export function CareFlowsPage() {
 
   return (
     <div className="stack">
-      <PageHead
-        title="Mục tiêu & luồng chăm"
-        subtitle="Chung một trang, mỗi kênh đặt mục tiêu và luồng chăm riêng. Dashboard quản trị lấy mục tiêu từ đây; khách tự vào luồng chăm, web tự sinh việc cho sale."
-        actions={
-          <button className="btn primary" onClick={() => setAdding(true)} disabled={adding}>
-            + Thêm luồng
-          </button>
-        }
-      />
-      <div className="dq-chips">
-        <span className="muted">Xem kênh:</span>
-        {(['pp', 'oem'] as const).map((k) => (
-          <button
-            key={k}
-            className={ch === k ? 'on' : ''}
-            onClick={() => {
-              setAdding(false);
-              setSp(k === 'pp' ? {} : { kenh: k }, { replace: true });
-            }}
-          >
-            {CH_NAME[k]}
-          </button>
-        ))}
+      {/* Một hàng: kênh + nút; bỏ tiêu đề và dòng giải thích (chị Hoa 07/12) */}
+      <div className="pc-bar">
+        <div className="dq-chips" style={{ margin: 0 }}>
+          {(['pp', 'oem'] as const).map((k) => (
+            <button
+              key={k}
+              className={ch === k ? 'on' : ''}
+              onClick={() => {
+                setAdding(false);
+                setSp(k === 'pp' ? {} : { kenh: k }, { replace: true });
+              }}
+            >
+              {CH_NAME[k]}
+            </button>
+          ))}
+        </div>
+        <span className="grow" />
+        <button className="btn primary" onClick={() => setAdding(true)} disabled={adding}>
+          + Thêm luồng
+        </button>
       </div>
       <TargetsCard key={ch} ch={ch} />
       <Card title={`Khách cũ ${CH_NAME[ch]} tự vào luồng`}>

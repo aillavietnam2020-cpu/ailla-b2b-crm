@@ -2362,3 +2362,25 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 .ld-tool .search { flex: 0 1 420px; }
 .ph-more { border: 1px solid #d0d5dd; background: #fff; color: #475467; border-radius: 8px; padding: 0 6px; font-size: 11.5px; line-height: 17px; cursor: pointer; }
 .ph-more:hover { border-color: #1d4fd7; color: #1d4fd7; }
+/* Dải ô số kiểu Pancake dùng chung (PcKpis, 07/12) */
+.pc-k { display: grid; gap: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+@media (max-width: 1000px) { .pc-k { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+.pc-c { background: #f8f9fb; border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.pc-c.clk { cursor: pointer; }
+.pc-c.clk:hover { background: #f1f3f7; }
+.pc-c small { display: flex; align-items: center; font-size: 12px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-ic { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; margin-right: 6px; flex: none; }
+.pc-c b { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 650; margin-top: 2px; white-space: nowrap; color: #101828; }
+.pc-c em { font-style: normal; font-size: 11px; font-weight: 600; border-radius: 99px; padding: 1px 7px; }
+.pc-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.pc-bar .dq-ticks { margin: 0; }
+.pc-bar .grow { flex: 1; }
+.bn-table td { padding: 4px 10px; font-size: 13px; }
+.bn-table th { padding: 7px 10px; }
+.bn-table .bn-level { padding: 1px 8px; font-size: 12px; font-weight: 500; }
+/* Mục tiêu kênh: ô số gọn, viền mảnh (chị Hoa 07/12) */
+.tg-h { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #475467; }
+.tg-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid #f0f2f6; font-size: 13px; }
+.tg-row > span { flex: 1; min-width: 0; }
+.tg-in { width: 90px; height: 28px; padding: 0 8px; border: 1px solid #e3e7ee; border-radius: 6px; background: #f8f9fb; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tg-in:focus { outline: none; border-color: #1d4fd7; background: #fff; box-shadow: 0 0 0 2px #1d4fd71a; }
