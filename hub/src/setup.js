@@ -173,7 +173,7 @@ function modTabs(m){if(APP_MODE!=="admin")return;const mo=curMod();if(!mo)return
   const st=setOf(PAGE);if(st&&!st.noBar){const ok=st.ids.filter(id=>all.some(i=>i[0]===id));if(ok.length>1){const nav=document.createElement("nav");nav.className="settabs";nav.innerHTML=ok.map(id=>`<button class="${id===PAGE?"on":""}" data-mt="${id}">${st.labels[st.ids.indexOf(id)]}</button>`).join("");put(nav)}}
   if(HOST_MODE!=="admin"&&(PAGE==="bc_fb"||PAGE==="fb_sale")){
     const mk=MODULES.find(x=>x.k==="mkt"),dgOkU=mk&&modGroups(mk).some(g=>g[1].some(i=>i[0]==="dg_tq")),bar=document.createElement("div");
-    bar.style.cssText="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0";
+    bar.style.cssText="display:flex;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:8px 0";
     bar.innerHTML=`<button type="button" class="btn sm${PAGE==="bc_fb"?" pri":""}" data-mt="bc_fb">Doanh thu Facebook</button><button type="button" class="btn sm${PAGE==="fb_sale"?" pri":""}" data-mt="fb_sale">Hoạt động team Sale</button>${dgOkU?`<button type="button" class="btn sm" data-fbdg="1">Hoạt động team Digital</button>`:""}`;
     put(bar);const g=bar.querySelector("[data-fbdg]");
     if(g)g.onclick=()=>{MOD="mkt";PAGE="dg_tq";try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}render();scrollTo(0,0)}
