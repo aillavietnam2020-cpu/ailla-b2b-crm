@@ -142,7 +142,7 @@ function koOps(m,K){
   const spm=new Map();LN.forEach(l=>{const k=l.sku+"|"+l.customer_id,x=spm.get(k)||{n:l.name,kh:K.name(l.customer_id),q:0,v:0};x.q+=+l.qty||0;x.v+=+l.revenue||0;spm.set(k,x)});
   const SP=spm.size?[...spm.values()].sort((a,b)=>b.v-a.v):L.map(x=>({n:x.name,kh:"",q:+x.qty||0,v:+x.revenue||0}));
   const sp=`<section class="card" style="margin-top:12px"><div class="card-h"><h2>Sản phẩm OEM bán ra</h2><span class="hint">theo đơn đã xuất kho</span></div><div class="ko-w">${SP.length?tbl(["#","Sản phẩm","Khách","Số lượng","Doanh thu"],SP.slice(0,5).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.n)}</td><td>${esc(x.kh)}</td><td class="n">${nf(x.q)}</td><td class="n">${tr(x.v)}</td></tr>`)):`<p class="hint">Kỳ này chưa có đơn OEM.</p>`}</div></section>`;
-  m.innerHTML=H("Kênh OEM · Việc của phụ trách OEM và sản xuất",pLabel())+kp+(todo.length?`<section class="card" style="padding:10px 14px"><div class="tb-todo"><b>Việc cần làm (${todo.length}):</b>${todo.map(t=>pill(t[1],t[0])).join("")}</div></section>`:"")+`<div class="tb-teams">${c1}${c2}${c3}${c4}</div>${sp}`;
+  m.innerHTML=H("Kênh OEM",pLabel())+kp+(todo.length?`<section class="card" style="padding:10px 14px"><div class="tb-todo"><b>Việc cần làm (${todo.length}):</b>${todo.map(t=>pill(t[1],t[0])).join("")}</div></section>`:"")+`<div class="tb-teams">${c1}${c2}${c3}${c4}</div>${sp}`;
 }
 function koBind(m){
   m.querySelectorAll("[data-koal]").forEach(b=>b.onclick=()=>{KO.al=b.dataset.koal;renderMain()});
