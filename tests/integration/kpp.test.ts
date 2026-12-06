@@ -421,3 +421,50 @@ describe('Danh sách chung hai kênh, tích chọn Kênh phân phối / Kênh OE
     expect((await ctx.request(`/api/kpp/leads/${pp.id}/convert`, { as: USERS.thao, body: {} })).status).toBe(400);
   });
 });
+
+describe('Đợt 3: khuyến mại, mục tiêu, luồng chăm mỗi kênh riêng (chị Hoa duyệt bản mẫu 06/12)', () => {
+  it('chương trình thuộc đúng một kênh: khách OEM chỉ thấy chương trình Kênh OEM, khách phân phối chỉ thấy Kênh phân phối', async () => {
+    await ctx.db.prepare("UPDATE customers SET price_mode = 'CUSTOM', tier_id = NULL WHERE id = 'cus-thao-2'").run();
+    const base = { kind: 'ORDER_VALUE', config: { min_amount: 1_000_000, off_amount: 50_000 }, valid_from: vnDateOffset(-1), valid_to: vnDateOffset(5) };
+    const pp = (await ctx.request('/api/kpp/promotions', { as: USERS.ceo, method: 'POST', body: { ...base, name: 'Phân phối', channel: 'pp' } })).body.data.id;
+    const oemAll = (await ctx.request('/api/kpp/promotions', { as: USERS.ceo, method: 'POST', body: { ...base, name: 'OEM mọi khách', channel: 'oem' } })).body.data.id;
+    const oemOther = (
+      await ctx.request('/api/kpp/promotions', { as: USERS.ceo, method: 'POST', body: { ...base, name: 'OEM khách khác', channel: 'oem', customer_ids: ['cus-khac'] } })
+    ).body.data.id;
+    const ids = async (cus: string) =>
+      (await ctx.request(`/api/kpp/promotions/for-order?customer_id=${cus}&date=${vnDate()}`, { as: USERS.thao })).body.data.items.map((x: { id: string }) => x.id).sort();
+    expect(await ids('cus-thao-1')).toEqual([pp]);
+    expect(await ids('cus-thao-2')).toEqual([oemAll]);
+    const list = (await ctx.request('/api/kpp/promotions', { as: USERS.ceo })).body.data.items;
+    expect(list.find((x: { id: string }) => x.id === oemOther)).toMatchObject({ channel: 'oem', customer_ids: ['cus-khac'], tier_ids: [] });
+    expect(list.find((x: { id: string }) => x.id === pp).channel).toBe('pp');
+  });
+
+  it('mục tiêu mỗi kênh riêng; xem Tất cả thì cộng hai kênh', async () => {
+    const th = { returning_pct: 70, appt_ontime_pct: 90, new_first_per_sale: 3, sku_per_order: 4, late_max_per_sale: 2, speed_days: 1, care_per_day: 5, quote_to_order_pct: 30, debt30_pct: 10 };
+    await ctx.request('/api/kpp/targets', { as: USERS.ceo, method: 'PUT', body: { targets: { 'user-thao': 30_000_000 }, thresholds: th } });
+    const o = await ctx.request('/api/kpp/targets', { as: USERS.ceo, method: 'PUT', body: { channel: 'oem', targets: { 'user-thao': 50_000_000 }, thresholds: { ...th, care_per_day: 3 } } });
+    expect(o.body.data.targets['user-thao']).toBe(50_000_000);
+    expect((await ctx.request('/api/kpp/targets', { as: USERS.ceo })).body.data.targets['user-thao']).toBe(30_000_000);
+    expect((await ctx.request('/api/kpp/targets?channel=oem', { as: USERS.ceo })).body.data.thresholds.care_per_day).toBe(3);
+    const rep = async (ch: string) => (await ctx.request(`/api/kpp/report?from=${vnDateOffset(-5)}&to=${vnDate()}&channel=${ch}&owner=user-thao`, { as: USERS.ceo })).body.data;
+    expect((await rep('pp')).month_target).toBe(30_000_000);
+    expect((await rep('oem')).month_target).toBe(50_000_000);
+    expect((await rep('all')).month_target).toBe(80_000_000);
+  });
+
+  it('khách tiềm năng Kênh OEM vào luồng chăm của Kênh OEM; danh sách luồng lọc theo kênh', async () => {
+    const oemFlows = (await ctx.request('/api/kpp/flows?channel=oem', { as: USERS.ceo })).body.data;
+    expect(oemFlows.map((f: { id: string }) => f.id)).toContain('oem_moi');
+    expect(oemFlows.every((f: { sales_channel: string }) => f.sales_channel === 'oem')).toBe(true);
+    const r = await ctx.request('/api/kpp/leads', { as: USERS.thao, body: { name: 'Xưởng gia công A', phone_text: '0903000001', channel: 'oem' } });
+    expect(r.status).toBe(201);
+    const today = (await ctx.request('/api/kpp/today', { as: USERS.thao })).body.data;
+    expect(today[0]).toMatchObject({ kind: 'lead', source: 'flow', apply_on: 'LEAD_ASSIGNED', flow_name: 'Khách tiềm năng OEM mới' });
+    // Ngưỡng ngủ đông Kênh OEM lưu riêng.
+    await ctx.request('/api/kpp/settings', { as: USERS.ceo, method: 'PUT', body: { channel: 'oem', dormant_days: 150 } });
+    const s = (await ctx.request('/api/kpp/settings', { as: USERS.ceo })).body.data;
+    expect(s.dormant_days_oem).toBe(150);
+    expect(s.dormant_days).toBe(90);
+  });
+});

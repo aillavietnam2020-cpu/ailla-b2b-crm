@@ -25,9 +25,13 @@ export const DEFAULT_THRESHOLDS = {
 };
 export type Thresholds = typeof DEFAULT_THRESHOLDS;
 
-export async function loadKppTargets(db: D1Database): Promise<{ targets: Record<string, number>; thresholds: Thresholds }> {
+/** Khóa cài đặt mục tiêu của từng kênh (mỗi kênh mục tiêu riêng, chị Hoa 06/12; Kênh phân phối giữ khóa cũ). */
+export const targetKeys = (ch: 'pp' | 'oem') => (ch === 'oem' ? { t: 'kppTargetsOem', th: 'kppThresholdsOem' } : { t: 'kppTargets', th: 'kppThresholds' });
+
+/** Mục tiêu một kênh; 'all' = mục tiêu doanh số hai kênh cộng lại, mức cần đạt lấy của Kênh phân phối. */
+export async function loadKppTargets(db: D1Database, channel: Channel = 'pp'): Promise<{ targets: Record<string, number>; thresholds: Thresholds }> {
   const rows = await db
-    .prepare("SELECT key, value_json FROM app_settings WHERE key IN ('kppTargets', 'kppThresholds')")
+    .prepare("SELECT key, value_json FROM app_settings WHERE key IN ('kppTargets', 'kppThresholds', 'kppTargetsOem', 'kppThresholdsOem')")
     .all<{ key: string; value_json: string }>();
   const m = new Map((rows.results ?? []).map((r) => [r.key, r.value_json]));
   const parse = <T>(k: string, d: T): T => {
@@ -37,7 +41,16 @@ export async function loadKppTargets(db: D1Database): Promise<{ targets: Record<
       return d;
     }
   };
-  return { targets: parse('kppTargets', {}), thresholds: { ...DEFAULT_THRESHOLDS, ...parse('kppThresholds', {}) } };
+  const one = (ch: 'pp' | 'oem') => ({
+    targets: parse<Record<string, number>>(targetKeys(ch).t, {}),
+    thresholds: { ...DEFAULT_THRESHOLDS, ...parse(targetKeys(ch).th, {}) },
+  });
+  if (channel !== 'all') return one(channel);
+  const pp = one('pp');
+  const oem = one('oem');
+  const targets: Record<string, number> = { ...pp.targets };
+  for (const [k, v] of Object.entries(oem.targets)) targets[k] = (Number(targets[k]) || 0) + (Number(v) || 0);
+  return { targets, thresholds: pp.thresholds };
 }
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -68,6 +81,7 @@ interface CustRow {
   last_order_date: string | null;
   cycle: number;
   stage: string;
+  is_oem: number;
 }
 export interface DrillItem {
   id: string;
@@ -80,7 +94,7 @@ export interface DrillItem {
 
 export async function kppReport(
   db: D1Database,
-  opts: { from: string; to: string; owner: string | null; reorderDefault: number; dormantDays: number; channel?: Channel },
+  opts: { from: string; to: string; owner: string | null; reorderDefault: number; dormantDays: number; dormantDaysOem?: number; channel?: Channel },
 ) {
   const { from, to, owner } = opts;
   const today = vnDate();
@@ -96,7 +110,7 @@ export async function kppReport(
   const loadFrom = start < monthStart ? start : monthStart;
   const ownerSql = owner ? 'AND c.owner_id = ?' : '';
   const op = owner ? [owner] : [];
-  const { targets, thresholds } = await loadKppTargets(db);
+  const { targets, thresholds } = await loadKppTargets(db, channel);
 
   const [ordersR, custsR, firstR, pendingR, usersR] = await Promise.all([
     db
@@ -112,7 +126,7 @@ export async function kppReport(
     db
       .prepare(
         `SELECT c.id, c.code, c.name, c.owner_id, u.display_name AS owner_name, c.last_order_date,
-                COALESCE(c.reorder_cycle_days, ?) AS cycle, c.stage
+                COALESCE(c.reorder_cycle_days, ?) AS cycle, c.stage, ${OEM_CUSTOMER} AS is_oem
          FROM customers c LEFT JOIN users u ON u.id = c.owner_id
          WHERE c.deleted_at IS NULL AND ${CH} ${ownerSql}`,
       )
@@ -281,7 +295,7 @@ export async function kppReport(
     for (const c of myCusts) {
       if (!c.last_order_date || c.stage === 'LOST') continue;
       const d = daysBetween(c.last_order_date.slice(0, 10), today);
-      if (d > opts.dormantDays) dormant.push(c);
+      if (d > (c.is_oem ? (opts.dormantDaysOem ?? opts.dormantDays) : opts.dormantDays)) dormant.push(c);
       else if (d > c.cycle) late.push(c);
       else {
         const due = addDays(c.last_order_date.slice(0, 10), c.cycle);

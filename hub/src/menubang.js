@@ -82,7 +82,7 @@
         /* Chị Hoa duyệt bản mẫu 06/12: một nhóm chung hai kênh, mỗi trang có ô tích Kênh phân phối / Kênh OEM.
            Bỏ các trang Kênh OEM riêng (Tổng quan, Khách hàng, Đơn, Sản xuất, Công nợ, Bảng giá): đã gộp vào trang chung. */
         ["Kênh phân phối & Kênh OEM",[["cr_rp","Dashboard quản trị"],"cr_kh","cr_tn","cr_dn","cr_cn","cr_ret",["cr_gia","Bảng giá"],["cr_km","Khuyến mại"],"cr_luong",
-          "cr_s_hn","cr_s_kh","cr_s_tn","cr_s_dn",["cr_s_gia","Bảng giá"],"cr_s_cn","cr_s_ret","cr_s_kq"]],
+          "cr_s_kq","cr_s_hn","cr_s_kh","cr_s_tn","cr_s_dn",["cr_s_gia","Bảng giá"],"cr_s_cn","cr_s_ret"]],
         ["Riêng Kênh phân phối",[["cr_thuong","Thưởng & xếp hạng NPP"]]]], /* chị Hoa 03/12: giá OEM, giá điều chỉnh, thưởng NPP chuyển từ quản trị sang */
       /* Chị Hoa duyệt 04/11 (phương án C): chia theo đường đi của hàng, mỗi việc một chỗ, không còn hàng tab trong trang.
          Mua hàng → Kho nguyên vật liệu → Sản xuất → Kho thành phẩm; Kiểm kê & đối chiếu soát cả hai kho. Lô, thùng, vị trí (sx_kho) mở từ Tồn kho thành phẩm. */

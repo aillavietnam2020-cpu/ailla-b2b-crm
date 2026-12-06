@@ -1,8 +1,9 @@
 /**
- * Dashboard quản trị Kênh phân phối & Kênh OEM (quản lý) / Kết quả của tôi (sale).
+ * Dashboard quản trị Kênh phân phối & Kênh OEM (quản lý) / Việc của tôi (sale).
  * Chị Hoa duyệt bản mẫu 06/12/2026 (thay báo cáo vòng tròn 05/12): bỏ hết vòng tròn; nút chọn kênh Tất cả / Kênh phân phối / Kênh OEM;
  * 3 nút Báo cáo kinh doanh, Báo cáo sale (đủ 15 chỉ số KPI, thẻ theo 3 nhóm), Báo cáo khuyến mại; dùng chữ "Mục tiêu".
  * Bấm số nào cũng ra danh sách khách đứng sau số đó (với các số có danh sách).
+ * 07/12 đợt 3: sale có màn hình "Việc của tôi" (mục tiêu, việc cần làm hôm nay 4 cột, KPI, khách + khách tiềm năng, khuyến mại đang chạy của kênh mình).
  * 07/12 thêm số từ bảng số cũ (chị duyệt bản mẫu): dải Cần xử lý ngay, Thu tiền & công nợ, Việc của đội ngũ, Cảnh báo; bỏ nút Bảng số cũ.
  */
 import { useMemo, useState } from 'react';
@@ -15,7 +16,8 @@ import type { AlertItem, ApprovalItem, CustomerListItem, TaskItem } from '@share
 import { Card, Modal, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import { ChannelTag } from '../components/ChannelTicks';
-import { PromoTracking } from './KppPromoPage';
+import { PromoTracking, describePromo, type Promo } from './KppPromoPage';
+import { LEAD_STAGE_LABELS, type LeadStage } from '@shared/kpp';
 import { ApprovalTable } from './OrdersPage';
 
 interface Metric {
@@ -585,6 +587,213 @@ function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales'
   );
 }
 
+interface TodayItem {
+  key: string;
+  kind: 'lead' | 'customer';
+  target_id: string;
+  name: string;
+  run_id: string | null;
+  source: 'flow' | 'appointment' | 'flow_end';
+  apply_on: string | null;
+  job: string;
+  detail: string;
+  late: number;
+}
+const TODO_COLS: Array<[string, (i: TodayItem) => boolean, boolean]> = [
+  ['Khách quá hạn đặt lại', (i) => i.source === 'flow' && i.apply_on === 'REORDER_LATE', true],
+  ['Lịch hẹn hôm nay', (i) => i.source === 'appointment', false],
+  ['Khách cần cứu', (i) => i.source === 'flow_end' || i.apply_on === 'DORMANT', true],
+  ['Data mới cần gọi', (i) => i.source === 'flow' && i.apply_on !== 'REORDER_LATE' && i.apply_on !== 'DORMANT', true],
+];
+
+/** Việc cần làm hôm nay của sale: 4 cột theo luồng chăm + lịch hẹn (cùng nguồn với Việc hôm nay). */
+function MyTodo({ mode }: { mode: 'sales' | 'admin' }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const today = useApi<TodayItem[]>('/api/kpp/today');
+  const open = (i: TodayItem) => navigate(i.kind === 'lead' ? `/${mode}/leads?open=${i.target_id}` : `/${mode}/customers/${i.target_id}`);
+  const done = async (i: TodayItem) => {
+    try {
+      await api.post(`/api/kpp/runs/${i.run_id}/done`, {});
+      toast.success('Đã đánh dấu xong việc');
+      today.reload();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không cập nhật được việc');
+    }
+  };
+  const items = today.data ?? [];
+  return (
+    <Card title="Việc cần làm hôm nay" action={<span className="muted">bấm "Ghi chăm" để mở khách và ghi lại lần chăm</span>}>
+      {today.loading && !today.data ? (
+        <p className="muted">Đang tải…</p>
+      ) : (
+        <div className="dq-todo">
+          {TODO_COLS.map(([title, pick, red]) => {
+            const L = items.filter(pick);
+            return (
+              <div key={title}>
+                <h4>
+                  {title}
+                  <span className={`dq-cnt${red && L.length ? ' r' : ''}`}>{L.length}</span>
+                </h4>
+                {L.map((i) => (
+                  <div key={i.key} className="dq-it">
+                    <div>
+                      <b className="dq-1l">{i.name}</b>
+                      <span className={`dq-1l ${i.late > 0 ? 'pk-dn' : 'muted'}`} title={`${i.job} · ${i.detail}`}>
+                        {i.job} · {i.detail}
+                      </span>
+                    </div>
+                    <div className="dq-it-b">
+                      <button className="btn sm" onClick={() => open(i)}>
+                        Ghi chăm
+                      </button>
+                      {i.source === 'flow' && i.run_id && (
+                        <button className="btn sm" onClick={() => done(i)} title="Đánh dấu đã làm việc này">
+                          Xong
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {!L.length && <p className="muted dq-it">Không có việc.</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+interface MyLead {
+  id: string;
+  code: string;
+  name: string;
+  channel: 'pp' | 'oem';
+  stage: LeadStage;
+  next_date: string | null;
+}
+/** Khách của tôi: khách hàng và khách tiềm năng của sale (máy chủ tự lọc khách của sale). */
+function MyCustomers({ mode }: { mode: 'sales' | 'admin' }) {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<'kh' | 'tn'>('kh');
+  const kh = useApi<CustomerListItem[]>('/api/customers?page_size=50');
+  const tn = useApi<MyLead[]>(tab === 'tn' ? '/api/kpp/leads' : null);
+  const today = vnDate();
+  return (
+    <Card
+      title="Khách của tôi"
+      bodyClass=""
+      action={
+        <div className="dq-chips">
+          <button className={tab === 'kh' ? 'on' : ''} onClick={() => setTab('kh')}>
+            Khách hàng
+          </button>
+          <button className={tab === 'tn' ? 'on' : ''} onClick={() => setTab('tn')}>
+            Khách tiềm năng
+          </button>
+        </div>
+      }
+    >
+      <div className="table-wrap">
+        {tab === 'kh' ? (
+          <table className="pk">
+            <thead>
+              <tr>
+                <th>Khách</th>
+                <th className="l">Loại khách</th>
+                <th>Đặt gần nhất</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(kh.data ?? []).map((c) => (
+                <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/${mode}/customers/${c.id}`)}>
+                  <td>{c.name}</td>
+                  <td className="l">
+                    <ChannelTag oem={c.price_mode === 'CUSTOM' && !c.tier_id} />
+                  </td>
+                  <td>{ddmm(c.last_order_date)}</td>
+                </tr>
+              ))}
+              {kh.data && !kh.data.length && (
+                <tr>
+                  <td colSpan={3} className="muted">
+                    Chưa có khách.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <table className="pk">
+            <thead>
+              <tr>
+                <th>Khách tiềm năng</th>
+                <th className="l">Loại khách</th>
+                <th className="l">Bước</th>
+                <th>Hẹn gọi lại</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(tn.data ?? []).map((l) => (
+                <tr key={l.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/${mode}/leads?open=${l.id}`)}>
+                  <td>{l.name}</td>
+                  <td className="l">
+                    <ChannelTag oem={l.channel === 'oem'} />
+                  </td>
+                  <td className="l">{LEAD_STAGE_LABELS[l.stage] ?? l.stage}</td>
+                  <td className={l.next_date && l.next_date <= today ? 'pk-dn' : undefined}>{l.next_date === today ? 'Hôm nay' : ddmm(l.next_date)}</td>
+                </tr>
+              ))}
+              {tn.data && !tn.data.length && (
+                <tr>
+                  <td colSpan={4} className="muted">
+                    Chưa có khách tiềm năng.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** Khuyến mại đang chạy của kênh sale đang có khách (không có khách thì hiện cả hai kênh). */
+function MyPromos() {
+  const list = useApi<{ items: Promo[] }>('/api/kpp/promotions');
+  const kh = useApi<CustomerListItem[]>('/api/customers?page_size=200');
+  const mine = new Set((kh.data ?? []).map((c) => (c.price_mode === 'CUSTOM' && !c.tier_id ? 'oem' : 'pp')));
+  const run = (list.data?.items ?? []).filter((p) => p.state === 'RUN' && (!mine.size || mine.has(p.channel)));
+  return (
+    <Card title="Khuyến mại đang chạy">
+      {list.loading && !list.data ? (
+        <p className="muted">Đang tải…</p>
+      ) : !run.length ? (
+        <p className="muted" style={{ margin: 0 }}>
+          Không có chương trình nào đang chạy.
+        </p>
+      ) : (
+        <div className="dq-al">
+          {run.map((p) => (
+            <div key={p.id} className="dq-km">
+              <b>{p.name}</b>
+              <small>
+                {p.channel === 'oem' ? 'Kênh OEM' : 'Kênh phân phối'} · {describePromo(p)} · đến {ddmm(p.valid_to)} · đã áp {p.orders ?? 0} đơn
+              </small>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="muted" style={{ margin: '10px 0 0', fontSize: 13 }}>
+        Khi lên đơn, chọn chương trình ở ô "Chương trình khuyến mại".
+      </p>
+    </Card>
+  );
+}
+
 const KPI_GROUPS: Array<[string, string[]]> = [
   ['Doanh số', ['revenue', 'forecast', 'buyers', 'aov', 'skuPer']],
   ['Giữ khách và công nợ', ['returning', 'newFirst', 'late', 'dormant', 'debt30']],
@@ -938,7 +1147,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
             ))}
           </div>
           {view === 'km' ? (
-            <PromoTracking />
+            <PromoTracking channel={channel} />
           ) : (
             <StateBlock loading={rep.loading && !d} error={rep.error}>
               {d &&
@@ -954,7 +1163,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
         <>
           <div className="page-head">
             <div>
-              <h2>Kết quả của tôi</h2>
+              <h2>Việc của tôi</h2>
               <p className="muted">Doanh số tính theo ngày kho xuất hàng · đơn chưa xuất chưa tính</p>
             </div>
             <div className="actions">{periodSel}</div>
@@ -963,9 +1172,14 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
             {d && (
               <>
                 <GoalCard d={d} mine />
+                <MyTodo mode={mode} />
                 <Card title="KPI của tôi" action={<span className="muted">so với mục tiêu, tính tới hôm nay</span>}>
                   <KpiCards metrics={d.metrics} onDrill={(m) => m.drill && open(m.label, m.drill)} />
                 </Card>
+                <div className="dq-g2">
+                  <MyCustomers mode={mode} />
+                  <MyPromos />
+                </div>
                 <div className="grid-2">
                   <Card title="Doanh số theo tuần, 8 tuần gần nhất" action={<span className="muted">vạch đỏ = mục tiêu mỗi tuần</span>}>
                     <WeekChart weeks={d.weeks} need={d.week_need} />

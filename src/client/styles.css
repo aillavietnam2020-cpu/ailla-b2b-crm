@@ -2319,3 +2319,15 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 @media (max-width: 1100px) { .dq-st6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dq-st6 > div { border-left: 0; padding: 6px 0; } .dq-g2 { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .dq-do, .dq-st6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dq-panel table.pk th, .dq-panel table.pk td { text-align: left; }
+/* Việc của tôi (sale, đợt 3 chị duyệt bản mẫu 06/12) */
+.dq-todo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.dq-todo > div { border: 1px solid #edf0f3; border-radius: 10px; padding: 10px 12px; min-width: 0; background: #fff; }
+.dq-todo h4 { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.dq-cnt { font-size: 12px; background: #f1edff; color: #5b3fd6; border-radius: 99px; padding: 0 8px; font-weight: 600; }
+.dq-cnt.r { background: #fdecec; color: #e5383b; }
+.dq-it { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid #f2f3f7; font-size: 13px; min-width: 0; }
+.dq-it > div:first-child { display: flex; flex-direction: column; min-width: 0; }
+.dq-it-b { display: flex; gap: 6px; }
+.dq-km { border-left-color: #7253e0 !important; }
+@media (max-width: 1100px) { .dq-todo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dq-todo { grid-template-columns: 1fr; } }

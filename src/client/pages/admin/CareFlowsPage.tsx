@@ -1,8 +1,10 @@
 /**
  * Cài đặt › Luồng chăm sóc (chị Hoa 05/12/2026): luồng không viết cứng trong code.
  * Mỗi luồng: các bước theo ngày (việc, kênh), sau bước cuối cứ N ngày làm một việc, quá M ngày chưa chốt thì xử lý.
+ * 07/12 (đợt 3, chị duyệt bản mẫu 06/12): chung một trang, nút chọn Kênh phân phối / Kênh OEM; mỗi kênh mục tiêu, ngưỡng ngủ đông, luồng chăm riêng.
  */
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CARE_CHANNELS,
   FLOW_APPLY,
@@ -31,9 +33,12 @@ const THRESHOLD_LABELS: Array<[string, string]> = [
 ];
 
 /** Chỉ tiêu doanh số tháng từng sale (triệu đồng) + mức cần đạt các chỉ số của trang Báo cáo. */
-function TargetsCard() {
+type Ch = 'pp' | 'oem';
+const CH_NAME: Record<Ch, string> = { pp: 'Kênh phân phối', oem: 'Kênh OEM' };
+
+function TargetsCard({ ch }: { ch: Ch }) {
   const toast = useToast();
-  const data = useApi<{ targets: Record<string, number>; thresholds: Record<string, number> }>('/api/kpp/targets');
+  const data = useApi<{ targets: Record<string, number>; thresholds: Record<string, number> }>(`/api/kpp/targets?channel=${ch}`);
   const users = useApi<UserSummary[]>('/api/users');
   const [tg, setTg] = useState<Record<string, string>>({});
   const [th, setTh] = useState<Record<string, string>>({});
@@ -46,17 +51,18 @@ function TargetsCard() {
   const save = async () => {
     try {
       await api.put('/api/kpp/targets', {
+        channel: ch,
         targets: Object.fromEntries(Object.entries(tg).map(([k, v]) => [k, Math.round(Number(v || 0) * 1e6)])),
         thresholds: Object.fromEntries(Object.entries(th).map(([k, v]) => [k, Number(v)])),
       });
-      toast.success('Đã lưu mục tiêu');
+      toast.success(`Đã lưu mục tiêu ${CH_NAME[ch]}`);
       data.reload();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được');
     }
   };
   return (
-    <Card title="Mục tiêu">
+    <Card title={`Mục tiêu ${CH_NAME[ch]}`}>
       <StateBlock loading={data.loading && !data.data} error={data.error}>
         <div className="grid-2">
           <div>
@@ -69,7 +75,7 @@ function TargetsCard() {
             ))}
           </div>
           <div>
-            <h4 style={{ margin: '0 0 8px' }}>Mục tiêu các chỉ số KPI</h4>
+            <h4 style={{ margin: '0 0 8px' }}>Mục tiêu KPI chung của kênh</h4>
             {THRESHOLD_LABELS.map(([k, label]) => (
               <div className="toolbar" key={k} style={{ marginBottom: 6 }}>
                 <span style={{ flex: 1 }}>{label}</span>
@@ -90,8 +96,9 @@ function TargetsCard() {
 
 type Draft = Omit<KppFlow, 'sort' | 'active' | 'every_days'> & { every_days: number | '' };
 
-const blank = (): Draft => ({
+const blank = (ch: Ch): Draft => ({
   id: 'new',
+  sales_channel: ch,
   name: '',
   apply_on: 'MANUAL',
   steps: [{ day: 1, job: '', channel: 'Gọi điện' }],
@@ -103,27 +110,44 @@ const blank = (): Draft => ({
 
 export function CareFlowsPage() {
   const toast = useToast();
-  const flows = useApi<KppFlow[]>('/api/kpp/flows?all=1');
-  const settings = useApi<{ dormant_days: number; reorder_default_days: number }>('/api/kpp/settings');
+  const [sp, setSp] = useSearchParams();
+  const ch: Ch = sp.get('kenh') === 'oem' ? 'oem' : 'pp';
+  const flows = useApi<KppFlow[]>(`/api/kpp/flows?all=1&channel=${ch}`);
+  const settings = useApi<{ dormant_days: number; dormant_days_oem: number; reorder_default_days: number }>('/api/kpp/settings');
   const [dormant, setDormant] = useState('');
   useEffect(() => {
-    if (settings.data) setDormant(String(settings.data.dormant_days));
-  }, [settings.data]);
+    if (settings.data) setDormant(String(ch === 'oem' ? settings.data.dormant_days_oem : settings.data.dormant_days));
+  }, [settings.data, ch]);
   const [adding, setAdding] = useState(false);
 
   return (
     <div className="stack">
       <PageHead
         title="Mục tiêu & luồng chăm"
-        subtitle="Mục tiêu dùng cho Dashboard quản trị. Khách tự vào luồng chăm, web tự sinh việc ở Việc hôm nay của sale."
+        subtitle="Chung một trang, mỗi kênh đặt mục tiêu và luồng chăm riêng. Dashboard quản trị lấy mục tiêu từ đây; khách tự vào luồng chăm, web tự sinh việc cho sale."
         actions={
           <button className="btn primary" onClick={() => setAdding(true)} disabled={adding}>
             + Thêm luồng
           </button>
         }
       />
-      <TargetsCard />
-      <Card title="Khách cũ tự vào luồng">
+      <div className="dq-chips">
+        <span className="muted">Xem kênh:</span>
+        {(['pp', 'oem'] as const).map((k) => (
+          <button
+            key={k}
+            className={ch === k ? 'on' : ''}
+            onClick={() => {
+              setAdding(false);
+              setSp(k === 'pp' ? {} : { kenh: k }, { replace: true });
+            }}
+          >
+            {CH_NAME[k]}
+          </button>
+        ))}
+      </div>
+      <TargetsCard key={ch} ch={ch} />
+      <Card title={`Khách cũ ${CH_NAME[ch]} tự vào luồng`}>
         <div className="toolbar">
           <span>Quá chu kỳ đặt lại (mặc định {settings.data?.reorder_default_days ?? 30} ngày, hoặc chu kỳ riêng của khách) → luồng "Khách quá hạn đặt lại".</span>
         </div>
@@ -135,7 +159,7 @@ export function CareFlowsPage() {
             className="btn sm"
             onClick={async () => {
               try {
-                await api.put('/api/kpp/settings', { dormant_days: Number(dormant) });
+                await api.put('/api/kpp/settings', { dormant_days: Number(dormant), channel: ch });
                 toast.success('Đã lưu');
                 settings.reload();
               } catch (e) {
@@ -150,13 +174,16 @@ export function CareFlowsPage() {
       <StateBlock loading={flows.loading} error={flows.error}>
         {adding && (
           <FlowEditor
-            flow={blank()}
+            flow={blank(ch)}
             onSaved={() => {
               setAdding(false);
               flows.reload();
             }}
             onCancel={() => setAdding(false)}
           />
+        )}
+        {!adding && flows.data && !flows.data.length && (
+          <p className="muted">Kênh này chưa có luồng chăm nào. Bấm "+ Thêm luồng".</p>
         )}
         {(flows.data ?? []).map((f) => (
           <FlowEditor key={f.id + f.active} flow={{ ...f, every_days: f.every_days ?? '' }} off={!f.active} onSaved={flows.reload} />

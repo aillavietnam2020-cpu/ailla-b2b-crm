@@ -196,6 +196,7 @@ const CRM_EMB=[
  ["cr_km","Khuyến mại","/admin/kpp-promotions",()=>crmRole()!=="EMPLOYEE"], /* chị Hoa duyệt 06/12: chương trình khuyến mại kiểu Pancake */
  ["cr_dc","Phiếu điều chỉnh giá","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
  ["cr_im","Import dữ liệu","/admin/imports",()=>crmRole()!=="EMPLOYEE"&&SV.perms.includes("import.read")],
+ ["cr_s_kq","Việc của tôi","/sales/kpp-report",()=>crmRole()==="EMPLOYEE"], /* đợt 3, chị Hoa duyệt bản mẫu 06/12: màn hình sale mở mỗi sáng (thay "Kết quả của tôi") */
  ["cr_s_hn","Việc hôm nay","/sales",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_kh","Khách hàng của tôi","/sales/customers",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_tn","Khách tiềm năng","/sales/leads",()=>crmRole()==="EMPLOYEE"],
@@ -204,8 +205,7 @@ const CRM_EMB=[
  ["cr_s_cn","Công nợ khách của tôi","/sales/debts",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_bill","Kho bill giao dịch","/sales/bills",()=>crmRole()==="EMPLOYEE"&&(SV.perms.includes("order.accounting.confirm")||SV.perms.includes("order.payment.record"))],
  ["cr_s_ret","Hàng trả lại","/sales/returns",()=>crmRole()==="EMPLOYEE"],
- ["cr_s_vc","Phiếu chi vận chuyển","/sales/shipping-vouchers",()=>crmRole()==="EMPLOYEE"&&SV.perms.includes("order.accounting.confirm")],
- ["cr_s_kq","Kết quả của tôi","/sales/kpp-report",()=>crmRole()==="EMPLOYEE"]];
+ ["cr_s_vc","Phiếu chi vận chuyển","/sales/shipping-vouchers",()=>crmRole()==="EMPLOYEE"&&SV.perms.includes("order.accounting.confirm")]];
 /* Kế toán (loại tài khoản "nhân viên" + gói quyền kế toán, xem được toàn công ty): menu gọi đúng tên, không "của tôi". */
 const ACC_NAMES=()=>crmRole()==="EMPLOYEE"&&SV.perms.includes("debt.read.all")?{cr_s_kh:"Khách hàng",cr_s_cn:"Công nợ",cr_s_dn:"Đơn hàng"}:{};
 const CRM_GROUPS=()=>{const L=CRM_EMB.filter(x=>x[3]()&&(x[0]!=="cr_gia"||(HOST_MODE==="ops"&&ADMIN_URL))&&x[0]!=="cr_dc").map(([k,t])=>MI(k,ACC_NAMES()[k]||t,()=>SV.perms.includes("price.read")));return crmRole()==="EMPLOYEE"?[["",L]]:[["Điều hành",L.filter(i=>i[0]!=="cr_im")],["Thiết lập",L.filter(i=>i[0]==="cr_im")]].filter(g=>g[1].length)};

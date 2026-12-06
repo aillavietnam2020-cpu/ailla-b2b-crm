@@ -3,12 +3,14 @@
  * Số đơn / quà: đơn đã xuất kho có orders.promotion_code = id chương trình.
  * Doanh thu, tái mua, khách mới, giá trị đơn trung bình: của khách thuộc cấp được hưởng, trong lúc chạy,
  * so với cùng số ngày ngay trước khi chạy. Doanh thu theo ngày kho xuất (B2B_SHIP_DAY). Chỉ đọc.
+ * 07/12 (đợt 3): mỗi chương trình thuộc đúng một kênh (channel 'pp' | 'oem'). Kênh phân phối áp theo cấp khách (tier_ids),
+ * Kênh OEM áp cho mọi khách OEM hoặc từng khách chọn (customer_ids).
  */
 import { vnDate } from '@shared/datetime';
 import { daysBetween } from '@shared/kpp';
 import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
 
-const KPP_CUSTOMER = "NOT (c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)";
+const OEM_CUSTOMER = "(c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)";
 const REV = '(o.subtotal - COALESCE(o.discount_amount, 0))';
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
@@ -27,6 +29,8 @@ export interface PromoRow {
   gift_budget: number | null;
   status: 'ACTIVE' | 'OFF';
   created_at: string;
+  channel: 'pp' | 'oem';
+  customer_ids: string;
 }
 
 const parse = <T>(s: string, d: T): T => {
@@ -44,6 +48,8 @@ export function promoOut(p: PromoRow, today = vnDate()) {
     kind: p.kind,
     config: parse<Record<string, unknown>>(p.config_json, {}),
     tier_ids: parse<string[]>(p.tier_ids, []),
+    channel: p.channel === 'oem' ? ('oem' as const) : ('pp' as const),
+    customer_ids: parse<string[]>(p.customer_ids ?? '[]', []),
     valid_from: p.valid_from,
     valid_to: p.valid_to,
     per_customer_limit: p.per_customer_limit,
@@ -57,6 +63,7 @@ interface O {
   id: string;
   customer_id: string;
   tier_id: string | null;
+  is_oem: number;
   day: string;
   rev: number;
   code: string | null;
@@ -84,9 +91,9 @@ export async function promoList(db: D1Database, owner: string | null) {
   const [ordR, firstR, giftR, pendR] = await Promise.all([
     db
       .prepare(
-        `SELECT o.id, o.customer_id, c.tier_id, ${B2B_SHIP_DAY} AS day, ${REV} AS rev, o.promotion_code AS code
+        `SELECT o.id, o.customer_id, c.tier_id, ${OEM_CUSTOMER} AS is_oem, ${B2B_SHIP_DAY} AS day, ${REV} AS rev, o.promotion_code AS code
          FROM orders o JOIN customers c ON c.id = o.customer_id
-         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${KPP_CUSTOMER}
+         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED}
            AND (${B2B_SHIP_DAY} >= ? OR o.promotion_code IN (${qs})) ${ownerSql}`,
       )
       .bind(loadFrom, ...ids, ...op)
@@ -94,7 +101,7 @@ export async function promoList(db: D1Database, owner: string | null) {
     db
       .prepare(
         `SELECT o.customer_id, MIN(${B2B_SHIP_DAY}) AS first_day FROM orders o JOIN customers c ON c.id = o.customer_id
-         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${KPP_CUSTOMER} ${ownerSql}
+         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} ${ownerSql}
          GROUP BY o.customer_id`,
       )
       .bind(...op)
@@ -128,7 +135,12 @@ export async function promoList(db: D1Database, owner: string | null) {
   const items = ps.map((p, i) => {
     const w = win[i];
     const tiers = parse<string[]>(p.tier_ids, []);
-    const ok = (o: O) => !tiers.length || (o.tier_id != null && tiers.includes(o.tier_id));
+    const custs = parse<string[]>(p.customer_ids ?? '[]', []);
+    const oem = p.channel === 'oem';
+    // Khách được hưởng: đúng kênh của chương trình; Kênh phân phối theo cấp, Kênh OEM theo khách chọn (rỗng = mọi khách OEM).
+    const ok = (o: O) =>
+      Boolean(o.is_oem) === oem &&
+      (oem ? !custs.length || custs.includes(o.customer_id) : !tiers.length || (o.tier_id != null && tiers.includes(o.tier_id)));
     const inW = (a: string, b: string) => orders.filter((o) => ok(o) && o.day >= a && o.day <= b);
     const stat = (a: string, b: string) => {
       const L = inW(a, b);

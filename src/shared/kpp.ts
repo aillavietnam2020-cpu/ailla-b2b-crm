@@ -55,6 +55,8 @@ export interface KppFlow {
   end_action: FlowEnd;
   sort: number;
   active: number;
+  /** Luồng của kênh nào: 'pp' Kênh phân phối, 'oem' Kênh OEM (07/12). */
+  sales_channel: 'pp' | 'oem';
 }
 
 /** Số ngày từ a tới b (chuỗi YYYY-MM-DD), b sau a thì dương. */

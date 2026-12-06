@@ -2,8 +2,12 @@
  * Khuyến mại Kênh phân phối (chị Hoa duyệt bản mẫu 06/12/2026):
  * trang danh sách + tạo / sửa / tắt chương trình, và khối "Theo dõi khuyến mại" dùng ở tab Khuyến mại của trang Báo cáo.
  * Bảng so sánh kiểu Pancake: số to, % so kỳ trước có mũi tên xanh / đỏ, không kẻ ô dọc.
+ * 07/12 (đợt 3): chung một mục menu, chương trình hai kênh riêng nhau; nút chọn Kênh phân phối / Kênh OEM.
+ * Tạo chương trình: bước 1 chọn kênh, bước 2 áp cho cấp khách (Kênh phân phối) hoặc khách OEM (Kênh OEM).
  */
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import type { CustomerListItem } from '@shared/types';
 import type { ProductItem } from '@shared/types';
 import { formatVnDate, vnDate } from '@shared/datetime';
 import { formatVndNumber } from '@shared/money';
@@ -20,6 +24,8 @@ export interface Promo {
   kind: PromoKind;
   config: Cfg;
   tier_ids: string[];
+  channel: 'pp' | 'oem';
+  customer_ids: string[];
   valid_from: string;
   valid_to: string;
   per_customer_limit: number | null;
@@ -93,6 +99,19 @@ export function describePromo(p: Pick<Promo, 'kind' | 'config'>, products: Produ
 }
 
 const tierText = (ids: string[], tiers: Catalog['tiers']) => (ids.length ? ids.map((id) => tiers.find((t) => t.id === id)?.name ?? '?').join(', ') : 'Mọi cấp');
+type PromoCh = 'pp' | 'oem';
+const CH_NAME: Record<PromoCh, string> = { pp: 'Kênh phân phối', oem: 'Kênh OEM' };
+/** Chương trình áp cho ai: cấp khách (Kênh phân phối) hoặc khách OEM. */
+const applyText = (p: Pick<Promo, 'channel' | 'tier_ids' | 'customer_ids'>, tiers: Catalog['tiers'], oemCusts: Array<{ id: string; name: string }> = []) =>
+  p.channel === 'oem'
+    ? p.customer_ids.length
+      ? p.customer_ids.map((id) => oemCusts.find((c) => c.id === id)?.name ?? 'khách đã chọn').join(', ')
+      : 'Mọi khách OEM'
+    : tierText(p.tier_ids, tiers);
+/** Khách Kênh OEM (giá riêng, không cấp) để chọn khi tạo chương trình Kênh OEM. */
+function useOemCustomers(on = true) {
+  return useApi<CustomerListItem[]>(on ? '/api/customers?channel=oem&page_size=200' : null);
+}
 const dd = (d?: string | null) => (d ? formatVnDate(d).slice(0, 5) : '');
 
 function Chg({ now, prev, points }: { now: number | null | undefined; prev: number | null | undefined; points?: boolean }) {
@@ -107,10 +126,12 @@ function Chg({ now, prev, points }: { now: number | null | undefined; prev: numb
 }
 
 /** Tab Khuyến mại trong trang Báo cáo. */
-export function PromoTracking() {
+export function PromoTracking({ channel = 'all' }: { channel?: 'all' | PromoCh }) {
   const list = useApi<{ items: Promo[] }>('/api/kpp/promotions');
   const cat = useApi<Catalog>('/api/prices');
-  const items = list.data?.items ?? [];
+  const oem = useOemCustomers(channel !== 'pp');
+  // Dashboard đang chọn kênh nào thì chỉ theo dõi chương trình của kênh đó.
+  const items = (list.data?.items ?? []).filter((x) => channel === 'all' || x.channel === channel);
   const [sel, setSel] = useState('');
   const p = items.find((x) => x.id === sel) ?? items.find((x) => x.stats) ?? items[0];
   const s = p?.stats;
@@ -119,7 +140,7 @@ export function PromoTracking() {
     <StateBlock loading={list.loading && !list.data} error={list.error}>
       {!items.length ? (
         <Card title="Theo dõi khuyến mại">
-          <p className="muted" style={{ margin: 0 }}>Chưa có chương trình khuyến mại nào. Tạo ở Kênh phân phối › Khuyến mại.</p>
+          <p className="muted" style={{ margin: 0 }}>Chưa có chương trình khuyến mại nào{channel === 'all' ? '' : ` của ${CH_NAME[channel]}`}. Tạo ở mục Khuyến mại.</p>
         </Card>
       ) : (
         <>
@@ -138,7 +159,7 @@ export function PromoTracking() {
             {p && (
               <>
                 <p className="muted" style={{ margin: '0 0 10px' }}>
-                  {describePromo(p, prods)} · {tierText(p.tier_ids, cat.data?.tiers ?? [])} · chạy {dd(p.valid_from)}–{dd(p.valid_to)} · {STATE[p.state][0]}
+                  {CH_NAME[p.channel]} · {describePromo(p, prods)} · {applyText(p, cat.data?.tiers ?? [], oem.data ?? [])} · chạy {dd(p.valid_from)}–{dd(p.valid_to)} · {STATE[p.state][0]}
                   {s && p.prev_from ? ` · so với ${dd(p.prev_from)}–${dd(p.prev_to)}` : ''}
                 </p>
                 {!s ? (
@@ -180,7 +201,7 @@ export function PromoTracking() {
                   </div>
                 )}
                 <p className="muted" style={{ margin: '10px 0 0', fontSize: 13 }}>
-                  Số đơn và quà: đơn đã xuất kho có chọn chương trình này. Doanh thu, tái mua, khách mới, giá trị đơn: khách thuộc cấp được hưởng, trong lúc chạy, so
+                  Số đơn và quà: đơn đã xuất kho có chọn chương trình này. Doanh thu, tái mua, khách mới, giá trị đơn: khách được hưởng chương trình, trong lúc chạy, so
                   với cùng số ngày ngay trước khi chạy.
                 </p>
               </>
@@ -251,6 +272,10 @@ export function KppPromotionsPage() {
   const toast = useToast();
   const list = useApi<{ items: Promo[] }>('/api/kpp/promotions');
   const cat = useApi<Catalog>('/api/prices');
+  const oem = useOemCustomers();
+  const [sp, setSp] = useSearchParams();
+  const ch: PromoCh = sp.get('kenh') === 'oem' ? 'oem' : 'pp';
+  const rows = (list.data?.items ?? []).filter((p) => p.channel === ch);
   const [edit, setEdit] = useState<Promo | 'new' | null>(null);
   const tiers = cat.data?.tiers ?? [];
   const prods = cat.data?.products ?? [];
@@ -267,7 +292,10 @@ export function KppPromotionsPage() {
       <div className="page-head">
         <div>
           <h2>Khuyến mại</h2>
-          <p className="muted">Sale lên đơn thì web tự gợi ý chương trình khách được hưởng. Kết quả từng chương trình xem ở Báo cáo › Khuyến mại.</p>
+          <p className="muted">
+            Chung một mục, chương trình hai kênh riêng nhau: mỗi chương trình thuộc đúng một kênh. Sale lên đơn thì web chỉ gợi ý chương trình đúng kênh của khách.
+            Kết quả xem ở Dashboard quản trị › Báo cáo khuyến mại.
+          </p>
         </div>
         <div className="actions">
           {manager && (
@@ -276,6 +304,14 @@ export function KppPromotionsPage() {
             </button>
           )}
         </div>
+      </div>
+      <div className="dq-chips">
+        <span className="muted">Xem kênh:</span>
+        {(['pp', 'oem'] as const).map((k) => (
+          <button key={k} className={ch === k ? 'on' : ''} onClick={() => setSp(k === 'pp' ? {} : { kenh: k }, { replace: true })}>
+            {CH_NAME[k]}
+          </button>
+        ))}
       </div>
       <StateBlock loading={list.loading && !list.data} error={list.error}>
         <Card bodyClass="">
@@ -286,14 +322,14 @@ export function KppPromotionsPage() {
                   <th>Chương trình</th>
                   <th className="l">Kiểu</th>
                   <th className="l">Thời gian</th>
-                  <th className="l">Cấp khách</th>
+                  <th className="l">Áp cho</th>
                   <th>Số đơn</th>
                   <th className="l">Trạng thái</th>
                   {manager && <th />}
                 </tr>
               </thead>
               <tbody>
-                {(list.data?.items ?? []).map((p) => (
+                {rows.map((p) => (
                   <tr key={p.id}>
                     <td>
                       {p.name}
@@ -303,7 +339,7 @@ export function KppPromotionsPage() {
                     <td className="l">
                       {formatVnDate(p.valid_from)} – {formatVnDate(p.valid_to)}
                     </td>
-                    <td className="l">{tierText(p.tier_ids, tiers)}</td>
+                    <td className="l">{applyText(p, tiers, oem.data ?? [])}</td>
                     <td>{p.orders ?? 0}</td>
                     <td className="l">
                       <span className={`pk-pl ${STATE[p.state][1]}`}>{STATE[p.state][0]}</span>
@@ -320,10 +356,10 @@ export function KppPromotionsPage() {
                     )}
                   </tr>
                 ))}
-                {!list.data?.items.length && (
+                {!rows.length && (
                   <tr>
                     <td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 24 }}>
-                      Chưa có chương trình nào.
+                      {CH_NAME[ch]} chưa có chương trình nào.
                     </td>
                   </tr>
                 )}
@@ -335,6 +371,8 @@ export function KppPromotionsPage() {
       {edit && (
         <PromoModal
           promo={edit === 'new' ? null : edit}
+          startCh={ch}
+          oemCusts={oem.data ?? []}
           cat={cat.data}
           onClose={() => setEdit(null)}
           onDone={() => {
@@ -347,8 +385,24 @@ export function KppPromotionsPage() {
   );
 }
 
-function PromoModal({ promo, cat, onClose, onDone }: { promo: Promo | null; cat: Catalog | null; onClose: () => void; onDone: () => void }) {
+function PromoModal({
+  promo,
+  startCh,
+  oemCusts,
+  cat,
+  onClose,
+  onDone,
+}: {
+  promo: Promo | null;
+  startCh: PromoCh;
+  oemCusts: CustomerListItem[];
+  cat: Catalog | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const toast = useToast();
+  const [ch, setCh] = useState<PromoCh>(promo?.channel ?? startCh);
+  const [custIds, setCustIds] = useState<string[]>(promo?.customer_ids ?? []);
   const today = vnDate();
   const [kind, setKind] = useState<PromoKind>(promo?.kind ?? 'GIFT');
   const [name, setName] = useState(promo?.name ?? '');
@@ -360,7 +414,8 @@ function PromoModal({ promo, cat, onClose, onDone }: { promo: Promo | null; cat:
   const [budget, setBudget] = useState(promo?.gift_budget ? String(promo.gift_budget) : '');
   const [busy, setBusy] = useState(false);
   const tiers = (cat?.tiers ?? []).filter((t) => t.code !== 'BAN_LE' && t.code !== 'NHAN_VIEN');
-  const prods = useMemo(() => (cat?.products ?? []).filter((p) => p.active && p.price_scope !== 'CUSTOM'), [cat]);
+  // Kênh OEM dùng cả mã hàng làm riêng cho khách OEM.
+  const prods = useMemo(() => (cat?.products ?? []).filter((p) => p.active && (ch === 'oem' || p.price_scope !== 'CUSTOM')), [cat, ch]);
   const groups = useMemo(() => [...new Map(prods.filter((p) => p.group_id).map((p) => [p.group_id!, p.group_name ?? ''])).entries()], [prods]);
   const set = (k: string, v: unknown) => setCfg((c) => ({ ...c, [k]: v }));
   const n = (k: string, w = 110) => (
@@ -381,7 +436,7 @@ function PromoModal({ promo, cat, onClose, onDone }: { promo: Promo | null; cat:
   async function save() {
     setBusy(true);
     try {
-      const body = { name, kind, config: cfg, tier_ids: tierIds, valid_from: from, valid_to: to, per_customer_limit: limit || null, gift_budget: budget || null };
+      const body = { name, kind, config: cfg, channel: ch, tier_ids: ch === 'pp' ? tierIds : [], customer_ids: ch === 'oem' ? custIds : [], valid_from: from, valid_to: to, per_customer_limit: limit || null, gift_budget: budget || null };
       if (promo) await api.put(`/api/kpp/promotions/${promo.id}`, body);
       else await api.post('/api/kpp/promotions', body);
       toast.success(promo ? 'Đã lưu chương trình' : 'Đã tạo chương trình');
@@ -405,6 +460,19 @@ function PromoModal({ promo, cat, onClose, onDone }: { promo: Promo | null; cat:
       }
     >
       <div className="modal-body">
+      <div className="pk-lb" style={{ marginBottom: 6 }}>
+        Bước 1 · Chương trình này cho kênh nào?
+      </div>
+      <div className="dq-chips" style={{ marginBottom: 12 }}>
+        {(['pp', 'oem'] as const).map((k) => (
+          <button key={k} className={ch === k ? 'on' : ''} onClick={() => setCh(k)}>
+            {CH_NAME[k]}
+          </button>
+        ))}
+      </div>
+      <div className="pk-lb" style={{ marginBottom: 6 }}>
+        Bước 2 · Kiểu khuyến mại và điều kiện
+      </div>
       <div className="pk-types">
         {(Object.keys(KIND_LABEL) as PromoKind[]).map((k) => (
           <button
@@ -502,6 +570,24 @@ function PromoModal({ promo, cat, onClose, onDone }: { promo: Promo | null; cat:
         <Field label="Đến ngày">
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
+        {ch === 'oem' ? (
+          <Field label="Khách OEM được hưởng" full hint="Không tích ô nào = mọi khách OEM">
+            <div style={row}>
+              {oemCusts.map((cu) => (
+                <label key={cu.id} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 'auto' }}
+                    checked={custIds.includes(cu.id)}
+                    onChange={(e) => setCustIds((cur) => (e.target.checked ? [...cur, cu.id] : cur.filter((x) => x !== cu.id)))}
+                  />
+                  {cu.name}
+                </label>
+              ))}
+              {!oemCusts.length && <span className="muted">Chưa có khách Kênh OEM nào.</span>}
+            </div>
+          </Field>
+        ) : (
         <Field label="Cấp khách được hưởng" full hint="Không tích ô nào = mọi cấp">
           <div style={row}>
             {tiers.map((t) => (
@@ -517,6 +603,7 @@ function PromoModal({ promo, cat, onClose, onDone }: { promo: Promo | null; cat:
             ))}
           </div>
         </Field>
+        )}
         <Field label="Mỗi khách tối đa (lần)" hint="Để trống = không giới hạn">
           <input type="number" min={0} value={limit} onChange={(e) => setLimit(e.target.value)} />
         </Field>

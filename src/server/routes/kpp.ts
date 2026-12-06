@@ -30,7 +30,8 @@ import { newId } from '../lib/ids';
 import { loadConfig } from '../lib/settings';
 import { requirePermission } from '../middleware/rbac';
 import { createCustomer } from '../services/customers';
-import { type Channel, channelSql, DEFAULT_THRESHOLDS, kppReport, loadKppTargets } from '../services/kppReport';
+import { OEM_CUSTOMER } from '../services/channel';
+import { type Channel, channelSql, DEFAULT_THRESHOLDS, kppReport, loadKppTargets, targetKeys } from '../services/kppReport';
 import { PROMO_KINDS, promoList, promoOut, type PromoKind, type PromoRow } from '../services/kppPromo';
 
 export const kppRoutes = new Hono<AppEnv>();
@@ -79,6 +80,7 @@ interface FlowRow {
   end_action: FlowEnd;
   sort: number;
   active: number;
+  sales_channel: 'pp' | 'oem';
 }
 
 const toFlow = (r: FlowRow): KppFlow => ({
@@ -92,6 +94,7 @@ const toFlow = (r: FlowRow): KppFlow => ({
   end_action: r.end_action,
   sort: r.sort,
   active: r.active,
+  sales_channel: r.sales_channel === 'oem' ? 'oem' : 'pp',
 });
 
 async function loadFlows(db: D1Database, onlyActive = false): Promise<KppFlow[]> {
@@ -101,11 +104,11 @@ async function loadFlows(db: D1Database, onlyActive = false): Promise<KppFlow[]>
   return (rows.results ?? []).map(toFlow);
 }
 
-/** Luồng đầu tiên đang bật cho một tình huống (chia data, báo giá, quá hạn, ngủ đông). */
-async function flowFor(db: D1Database, apply: FlowApply): Promise<KppFlow | null> {
+/** Luồng đầu tiên đang bật cho một tình huống (chia data, báo giá, quá hạn, ngủ đông) của một kênh (mỗi kênh luồng riêng, 07/12). */
+async function flowFor(db: D1Database, apply: FlowApply, channel: 'pp' | 'oem' = 'pp'): Promise<KppFlow | null> {
   const r = await db
-    .prepare('SELECT * FROM kpp_flows WHERE active = 1 AND apply_on = ? ORDER BY sort LIMIT 1')
-    .bind(apply)
+    .prepare('SELECT * FROM kpp_flows WHERE active = 1 AND apply_on = ? AND sales_channel = ? ORDER BY sort LIMIT 1')
+    .bind(apply, channel)
     .first<FlowRow>();
   return r ? toFlow(r) : null;
 }
@@ -176,7 +179,9 @@ async function activeUser(db: D1Database, id: string) {
 /* ------------------------------------------------------------------ Luồng chăm sóc */
 
 kppRoutes.get('/flows', requirePermission('price.read'), async (c) => {
-  return ok(c, await loadFlows(c.env.DB, c.req.query('all') !== '1'));
+  const ch = c.req.query('channel');
+  const flows = await loadFlows(c.env.DB, c.req.query('all') !== '1');
+  return ok(c, ch === 'pp' || ch === 'oem' ? flows.filter((f) => f.sales_channel === ch) : flows);
 });
 
 /** Thêm / sửa một luồng (Cài đặt › Luồng chăm sóc). */
@@ -202,15 +207,17 @@ kppRoutes.put('/flows/:id', requirePermission('dashboard.manager'), async (c) =>
   const err = checkFlow(flow);
   if (err) throw badRequest('BAD_FLOW', err);
   const before = await c.env.DB.prepare('SELECT * FROM kpp_flows WHERE id = ?').bind(id).first<FlowRow>();
+  // Kênh của luồng: luồng cũ giữ kênh đang có; luồng mới theo kênh đang chọn ở trang.
+  const salesChannel = before?.sales_channel ?? (b.sales_channel === 'oem' ? 'oem' : 'pp');
   const sort = before?.sort ?? ((await c.env.DB.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM kpp_flows').first<{ n: number }>())?.n ?? 1);
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT INTO kpp_flows (id, name, apply_on, steps_json, every_days, every_job, until_days, end_action, sort, active, updated_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `INSERT INTO kpp_flows (id, name, apply_on, steps_json, every_days, every_job, until_days, end_action, sort, active, updated_by, updated_at, sales_channel)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, apply_on = excluded.apply_on, steps_json = excluded.steps_json,
          every_days = excluded.every_days, every_job = excluded.every_job, until_days = excluded.until_days,
          end_action = excluded.end_action, active = 1, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-    ).bind(id, flow.name, flow.apply_on, JSON.stringify(flow.steps), flow.every_days, flow.every_job, flow.until_days, flow.end_action, sort, auth.user.id, nowIso()),
+    ).bind(id, flow.name, flow.apply_on, JSON.stringify(flow.steps), flow.every_days, flow.every_job, flow.until_days, flow.end_action, sort, auth.user.id, nowIso(), salesChannel),
     auditStatement(c.env.DB, {
       actorId: auth.user.id,
       action: before ? 'KPP_FLOW_UPDATED' : 'KPP_FLOW_CREATED',
@@ -245,19 +252,27 @@ kppRoutes.put('/settings', requirePermission('dashboard.manager'), async (c) => 
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Body;
   const dormant = Number(b.dormant_days);
   if (!Number.isInteger(dormant) || dormant < 15 || dormant > 365) throw badRequest('BAD_DAYS', 'Số ngày ngủ đông phải từ 15 đến 365');
+  // Mỗi kênh một ngưỡng ngủ đông (07/12): Kênh OEM lưu khóa riêng.
+  const key = b.channel === 'oem' ? 'kppDormantDaysOem' : 'kppDormantDays';
   await c.env.DB.prepare(
-    `INSERT INTO app_settings (key, value_json, version, updated_by, updated_at) VALUES ('kppDormantDays', ?, 1, ?, ?)
+    `INSERT INTO app_settings (key, value_json, version, updated_by, updated_at) VALUES (?, ?, 1, ?, ?)
      ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, version = version + 1, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
   )
-    .bind(JSON.stringify(dormant), auth.user.id, nowIso())
+    .bind(key, JSON.stringify(dormant), auth.user.id, nowIso())
     .run();
   return ok(c, await kppSettings(c.env.DB));
 });
 
 async function kppSettings(db: D1Database) {
-  const r = await db.prepare("SELECT value_json FROM app_settings WHERE key = 'kppDormantDays'").first<{ value_json: string }>();
+  const rows = await db
+    .prepare("SELECT key, value_json FROM app_settings WHERE key IN ('kppDormantDays', 'kppDormantDaysOem')")
+    .all<{ key: string; value_json: string }>();
+  const get = (k: string, d: number) => {
+    const r = (rows.results ?? []).find((x) => x.key === k);
+    return r ? Number(JSON.parse(r.value_json)) || d : d;
+  };
   const config = await loadConfig(db);
-  return { dormant_days: r ? Number(JSON.parse(r.value_json)) || 90 : 90, reorder_default_days: config.reorderDefaultCycleDays };
+  return { dormant_days: get('kppDormantDays', 90), dormant_days_oem: get('kppDormantDaysOem', 120), reorder_default_days: config.reorderDefaultCycleDays };
 }
 
 /* ------------------------------------------------------------------ Khách tiềm năng */
@@ -335,7 +350,7 @@ kppRoutes.post('/leads', requirePermission('customer.create'), async (c) => {
     ).bind(id, name, phone.text, phone.normalized, str(b.province, 100) || null, str(b.address, 300) || null, str(b.source, 100) || null,
       str(b.need, 500) || null, ownerId, ownerId ? now : null, leadChannel(b.channel), auth.user.id, now, now),
   ];
-  const flow = ownerId ? await flowFor(c.env.DB, 'LEAD_ASSIGNED') : null;
+  const flow = ownerId ? await flowFor(c.env.DB, 'LEAD_ASSIGNED', leadChannel(b.channel)) : null;
   if (flow) stmts.push(startRunStmt(c.env.DB, { lead_id: id }, flow.id, ownerId));
   await c.env.DB.batch(stmts);
   return created(c, await c.env.DB.prepare('SELECT id, code FROM kpp_leads WHERE id = ?').bind(id).first());
@@ -392,10 +407,16 @@ kppRoutes.post('/leads/assign', requirePermission('customer.reassign'), async (c
   if (!ids.length) throw badRequest('EMPTY', 'Chưa chọn khách nào');
   const owner = await activeUser(c.env.DB, str(b.owner_id, 60));
   if (!owner) throw badRequest('BAD_OWNER', 'Chưa chọn sale nhận data');
-  const flow = await flowFor(c.env.DB, 'LEAD_ASSIGNED');
+  const flowBy = { pp: await flowFor(c.env.DB, 'LEAD_ASSIGNED', 'pp'), oem: await flowFor(c.env.DB, 'LEAD_ASSIGNED', 'oem') };
+  const chOf = new Map(
+    ((await c.env.DB.prepare(`SELECT id, channel FROM kpp_leads WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; channel: string }>()).results ?? []).map(
+      (r) => [r.id, r.channel === 'oem' ? ('oem' as const) : ('pp' as const)],
+    ),
+  );
   const now = nowIso();
   const stmts: D1PreparedStatement[] = [];
   for (const id of ids) {
+    const flow = flowBy[chOf.get(id) ?? 'pp'];
     stmts.push(
       c.env.DB.prepare(
         "UPDATE kpp_leads SET owner_id = ?, assigned_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL AND stage <> 'WON'",
@@ -668,7 +689,7 @@ kppRoutes.post('/quotes', requirePermission('price.read'), async (c) => {
     if (lead.stage === 'NEW' || lead.stage === 'CONTACTED') {
       stmts.push(c.env.DB.prepare("UPDATE kpp_leads SET stage = 'QUOTED', last_care_at = ?, updated_at = ? WHERE id = ?").bind(now, now, lead.id));
     }
-    const flow = await flowFor(c.env.DB, 'QUOTED');
+    const flow = await flowFor(c.env.DB, 'QUOTED', lead.channel === 'oem' ? 'oem' : 'pp');
     const run = await runOf(c.env.DB, { lead_id: lead.id });
     if (flow && run?.flow_id !== flow.id) {
       stmts.push(endRunsStmt(c.env.DB, { lead_id: lead.id }, 'Đã báo giá, sang luồng báo giá'));
@@ -777,8 +798,11 @@ kppRoutes.post('/runs/:id/done', requirePermission('activity.create'), async (c)
 async function syncCustomerRuns(db: D1Database, ownerId: string | null) {
   const today = vnDate();
   const s = await kppSettings(db);
-  const late = await flowFor(db, 'REORDER_LATE');
-  const dormant = await flowFor(db, 'DORMANT');
+  // Mỗi kênh luồng riêng + ngưỡng ngủ đông riêng (07/12).
+  const FL = {
+    pp: { late: await flowFor(db, 'REORDER_LATE', 'pp'), dormant: await flowFor(db, 'DORMANT', 'pp'), days: s.dormant_days },
+    oem: { late: await flowFor(db, 'REORDER_LATE', 'oem'), dormant: await flowFor(db, 'DORMANT', 'oem'), days: s.dormant_days_oem },
+  };
   const ownerSql = ownerId ? 'AND c.owner_id = ?' : '';
   const ownerParams = ownerId ? [ownerId] : [];
   // Khách đã đặt lại sau ngày bắt đầu luồng: kết thúc luồng.
@@ -791,10 +815,10 @@ async function syncCustomerRuns(db: D1Database, ownerId: string | null) {
     )
     .bind(nowIso(), ...ownerParams)
     .run();
-  if (!late && !dormant) return;
+  if (!FL.pp.late && !FL.pp.dormant && !FL.oem.late && !FL.oem.dormant) return;
   const rows = await db
     .prepare(
-      `SELECT c.id, c.owner_id, c.last_order_date, COALESCE(c.reorder_cycle_days, ?) AS cycle,
+      `SELECT c.id, c.owner_id, c.last_order_date, COALESCE(c.reorder_cycle_days, ?) AS cycle, ${OEM_CUSTOMER} AS is_oem,
               (SELECT GROUP_CONCAT(f.apply_on) FROM kpp_flow_runs r JOIN kpp_flows f ON f.id = r.flow_id
                 WHERE r.customer_id = c.id AND r.start_date > c.last_order_date) AS had,
               (SELECT COUNT(*) FROM kpp_flow_runs r WHERE r.customer_id = c.id AND r.status = 'ACTIVE') AS active_runs
@@ -802,13 +826,14 @@ async function syncCustomerRuns(db: D1Database, ownerId: string | null) {
        WHERE c.deleted_at IS NULL AND c.last_order_date IS NOT NULL AND c.stage <> 'LOST' ${ownerSql}`,
     )
     .bind(s.reorder_default_days, ...ownerParams)
-    .all<{ id: string; owner_id: string | null; last_order_date: string; cycle: number; had: string | null; active_runs: number }>();
+    .all<{ id: string; owner_id: string | null; last_order_date: string; cycle: number; is_oem: number; had: string | null; active_runs: number }>();
   const stmts: D1PreparedStatement[] = [];
   for (const c of rows.results ?? []) {
+    const { late, dormant, days: dormantDays } = FL[c.is_oem ? 'oem' : 'pp'];
     const days = daysBetween(c.last_order_date.slice(0, 10), today);
     const had = (c.had ?? '').split(',');
     let flow: KppFlow | null = null;
-    if (days > s.dormant_days) flow = dormant && !had.includes('DORMANT') ? dormant : null;
+    if (days > dormantDays) flow = dormant && !had.includes('DORMANT') ? dormant : null;
     else if (days > c.cycle) flow = late && !had.includes('REORDER_LATE') ? late : null;
     if (!flow) continue;
     if (c.active_runs) {
@@ -846,6 +871,8 @@ export interface KppTodayItem {
   run_id: string | null;
   source: 'flow' | 'appointment' | 'flow_end';
   flow_name: string | null;
+  /** Luồng dùng cho tình huống nào (để Việc của tôi chia 4 cột); lịch hẹn = null. */
+  apply_on: FlowApply | null;
   job: string;
   channel: string | null;
   detail: string;
@@ -890,6 +917,7 @@ kppRoutes.get('/today', requirePermission('price.read'), async (c) => {
       owner_name: r.owner_name,
       run_id: r.id,
       flow_name: f.name,
+      apply_on: f.apply_on,
       stage: r.lead_stage,
     };
     if (t.kind === 'step') {
@@ -948,6 +976,7 @@ kppRoutes.get('/today', requirePermission('price.read'), async (c) => {
       run_id: null,
       source: 'appointment',
       flow_name: null,
+      apply_on: null,
       job: 'Chăm lại theo lịch hẹn',
       channel: null,
       detail: late > 0 ? `Hẹn ngày ${a.next_date.split('-').reverse().join('/')} · trễ ${late} ngày` : 'Hẹn hôm nay',
@@ -980,12 +1009,12 @@ kppRoutes.get('/board', requirePermission('price.read'), async (c) => {
     .all<{ id: string; code: string; name: string; stage: string; owner_name: string | null }>();
   const custs = await db
     .prepare(
-      `SELECT c.id, c.code, c.name, c.stage, c.last_order_date, COALESCE(c.reorder_cycle_days, ?) AS cycle, u.display_name AS owner_name
+      `SELECT c.id, c.code, c.name, c.stage, c.last_order_date, COALESCE(c.reorder_cycle_days, ?) AS cycle, u.display_name AS owner_name, ${OEM_CUSTOMER} AS is_oem
        FROM customers c LEFT JOIN users u ON u.id = c.owner_id
        WHERE c.deleted_at IS NULL AND c.last_order_date IS NOT NULL AND ${channelSql(channel)} ${own ? 'AND c.owner_id = ?' : ''} LIMIT 1000`,
     )
     .bind(s.reorder_default_days, ...(own ? [ownerId] : []))
-    .all<{ id: string; code: string; name: string; stage: string; last_order_date: string; cycle: number; owner_name: string | null }>();
+    .all<{ id: string; code: string; name: string; stage: string; last_order_date: string; cycle: number; owner_name: string | null; is_oem: number }>();
   const cols: Record<string, Array<{ id: string; kind: 'lead' | 'customer'; code: string; name: string; owner_name: string | null; info?: string }>> = {
     NEW: [], CONTACTED: [], QUOTED: [], SAMPLED: [], NEGOTIATING: [], FIRST: [], REGULAR: [], LATE: [], DORMANT: [], LOST_LEAD: [], LOST_CUSTOMER: [],
   };
@@ -994,7 +1023,7 @@ kppRoutes.get('/board', requirePermission('price.read'), async (c) => {
   }
   for (const cu of custs.results ?? []) {
     const days = daysBetween(cu.last_order_date.slice(0, 10), today);
-    const col = cu.stage === 'LOST' ? 'LOST_CUSTOMER' : days > s.dormant_days ? 'DORMANT' : days > cu.cycle ? 'LATE' : cu.stage === 'REGULAR' ? 'REGULAR' : 'FIRST';
+    const col = cu.stage === 'LOST' ? 'LOST_CUSTOMER' : days > (cu.is_oem ? s.dormant_days_oem : s.dormant_days) ? 'DORMANT' : days > cu.cycle ? 'LATE' : cu.stage === 'REGULAR' ? 'REGULAR' : 'FIRST';
     cols[col].push({ id: cu.id, kind: 'customer', code: cu.code, name: cu.name, owner_name: cu.owner_name, info: `${days} ngày chưa đặt` });
   }
   return ok(c, cols);
@@ -1012,11 +1041,11 @@ kppRoutes.get('/report', requirePermission('price.read'), async (c) => {
   const s = await kppSettings(c.env.DB);
   const ch = str(c.req.query('channel'), 5);
   const channel = ch === 'all' || ch === 'oem' ? ch : 'pp';
-  return ok(c, await kppReport(c.env.DB, { from, to, owner, reorderDefault: s.reorder_default_days, dormantDays: s.dormant_days, channel }));
+  return ok(c, await kppReport(c.env.DB, { from, to, owner, reorderDefault: s.reorder_default_days, dormantDays: s.dormant_days, dormantDaysOem: s.dormant_days_oem, channel }));
 });
 
 kppRoutes.get('/targets', requirePermission('dashboard.manager'), async (c) => {
-  return ok(c, await loadKppTargets(c.env.DB));
+  return ok(c, await loadKppTargets(c.env.DB, c.req.query('channel') === 'oem' ? 'oem' : 'pp'));
 });
 
 /** Cài đặt: chỉ tiêu doanh số tháng từng sale (đồng) + mức cần đạt các chỉ số. */
@@ -1035,6 +1064,9 @@ kppRoutes.put('/targets', requirePermission('dashboard.manager'), async (c) => {
     if (!Number.isFinite(v) || v < 0 || v > 1000) throw badRequest('BAD_THRESHOLD', 'Mức cần đạt không hợp lệ');
     thresholds[k] = v;
   }
+  // Mỗi kênh mục tiêu riêng (07/12): ?channel / body.channel = 'oem' lưu khóa Kênh OEM, còn lại Kênh phân phối.
+  const ch = b.channel === 'oem' ? 'oem' : 'pp';
+  const keys = targetKeys(ch);
   const now = nowIso();
   const put = (key: string, value: unknown) =>
     c.env.DB.prepare(
@@ -1042,19 +1074,19 @@ kppRoutes.put('/targets', requirePermission('dashboard.manager'), async (c) => {
        ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, version = version + 1, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
     ).bind(key, JSON.stringify(value), auth.user.id, now);
   await c.env.DB.batch([
-    put('kppTargets', targets),
-    put('kppThresholds', thresholds),
+    put(keys.t, targets),
+    put(keys.th, thresholds),
     auditStatement(c.env.DB, {
       actorId: auth.user.id,
       action: 'KPP_TARGETS_UPDATED',
       entityType: 'APP_SETTING',
-      entityId: 'kppTargets',
-      after: { targets, thresholds },
+      entityId: keys.t,
+      after: { channel: ch, targets, thresholds },
       requestId: c.get('requestId'),
       ip: clientIp(c.req.raw.headers),
     }),
   ]);
-  return ok(c, await loadKppTargets(c.env.DB));
+  return ok(c, await loadKppTargets(c.env.DB, ch));
 });
 
 /* ---------- Khuyến mại (chị Hoa duyệt bản mẫu 06/12/2026) ---------- */
@@ -1072,22 +1104,27 @@ kppRoutes.get('/promotions/for-order', requirePermission('price.read'), async (c
   const orderId = str(c.req.query('order_id'), 60);
   if (!customerId || !isDate(day)) return ok(c, { items: [] });
   const cust = await c.env.DB.prepare('SELECT tier_id, price_mode FROM customers WHERE id = ?').bind(customerId).first<{ tier_id: string | null; price_mode: string | null }>();
-  // Khách Kênh OEM (giá riêng, không cấp) không thuộc khuyến mại Kênh phân phối.
-  if (!cust || (cust.price_mode === 'CUSTOM' && !cust.tier_id)) return ok(c, { items: [] });
+  if (!cust) return ok(c, { items: [] });
+  // Khách chỉ thấy chương trình đúng kênh mình (07/12): khách Kênh OEM = giá riêng, không cấp.
+  const custCh = cust.price_mode === 'CUSTOM' && !cust.tier_id ? 'oem' : 'pp';
   const rows =
     (
       await c.env.DB.prepare(
         `SELECT p.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = ? AND o.promotion_code = p.id AND o.deleted_at IS NULL
                   AND o.approval_status <> 'REJECTED' AND o.id <> ?) AS used
-         FROM kpp_promotions p WHERE p.deleted_at IS NULL AND p.status = 'ACTIVE' AND p.valid_from <= ? AND p.valid_to >= ?
+         FROM kpp_promotions p WHERE p.deleted_at IS NULL AND p.status = 'ACTIVE' AND p.channel = ? AND p.valid_from <= ? AND p.valid_to >= ?
          ORDER BY p.valid_to`,
       )
-        .bind(customerId, orderId, day, day)
+        .bind(customerId, orderId, custCh, day, day)
         .all<PromoRow & { used: number }>()
     ).results ?? [];
   const items = rows
     .map((r) => ({ ...promoOut(r), used: r.used }))
-    .filter((p) => !p.tier_ids.length || (cust?.tier_id != null && p.tier_ids.includes(cust.tier_id)))
+    .filter((p) =>
+      custCh === 'oem'
+        ? !p.customer_ids.length || p.customer_ids.includes(customerId)
+        : !p.tier_ids.length || (cust.tier_id != null && p.tier_ids.includes(cust.tier_id)),
+    )
     .filter((p) => !p.per_customer_limit || p.used < p.per_customer_limit);
   // Hết ngân sách quà thì không gợi ý nữa (giá trị quà tính như ở báo cáo: số tặng × giá chuẩn lúc lên đơn).
   const budgeted = items.filter((p) => p.gift_budget);
@@ -1120,14 +1157,18 @@ function readPromo(b: Body) {
   const config = b.config && typeof b.config === 'object' && !Array.isArray(b.config) ? b.config : {};
   const cfg = JSON.stringify(config);
   if (cfg.length > 4000) throw badRequest('BAD_CONFIG', 'Điều kiện chương trình quá dài');
-  const tiers = Array.isArray(b.tier_ids) ? b.tier_ids.map((x) => str(x, 60)).filter(Boolean) : [];
+  const channel = b.channel === 'oem' ? 'oem' : 'pp';
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => str(x, 60)).filter(Boolean).slice(0, 300) : []);
+  // Kênh phân phối áp theo cấp khách; Kênh OEM áp theo khách chọn. Phần không thuộc kênh để rỗng.
+  const tiers = channel === 'pp' ? list(b.tier_ids) : [];
+  const customers = channel === 'oem' ? list(b.customer_ids) : [];
   const num = (v: unknown) => {
     if (v == null || v === '') return null;
     const n = Math.round(Number(v));
     if (!Number.isFinite(n) || n < 0 || n > 1e12) throw badRequest('BAD_NUMBER', 'Số nhập không hợp lệ');
     return n || null;
   };
-  return { name, kind, cfg, tiers: JSON.stringify(tiers), from, to, limit: num(b.per_customer_limit), budget: num(b.gift_budget) };
+  return { name, kind, cfg, tiers: JSON.stringify(tiers), customers: JSON.stringify(customers), channel, from, to, limit: num(b.per_customer_limit), budget: num(b.gift_budget) };
 }
 
 const promoAudit = (c: Context<AppEnv>, action: string, id: string, after: unknown) =>
@@ -1148,9 +1189,9 @@ kppRoutes.post('/promotions', requirePermission('dashboard.manager'), async (c) 
   const now = nowIso();
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT INTO kpp_promotions (id, name, kind, config_json, tier_ids, valid_from, valid_to, per_customer_limit, gift_budget, status, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)`,
-    ).bind(id, v.name, v.kind, v.cfg, v.tiers, v.from, v.to, v.limit, v.budget, c.get('auth').user.id, now, now),
+      `INSERT INTO kpp_promotions (id, name, kind, config_json, tier_ids, valid_from, valid_to, per_customer_limit, gift_budget, status, created_by, created_at, updated_at, channel, customer_ids)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)`,
+    ).bind(id, v.name, v.kind, v.cfg, v.tiers, v.from, v.to, v.limit, v.budget, c.get('auth').user.id, now, now, v.channel, v.customers),
     promoAudit(c, 'KPP_PROMOTION_CREATED', id, v),
   ]);
   return created(c, { id });
@@ -1161,10 +1202,10 @@ kppRoutes.put('/promotions/:id', requirePermission('dashboard.manager'), async (
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Body;
   const v = readPromo(b);
   const r = await c.env.DB.prepare(
-    `UPDATE kpp_promotions SET name = ?, kind = ?, config_json = ?, tier_ids = ?, valid_from = ?, valid_to = ?, per_customer_limit = ?, gift_budget = ?, updated_at = ?
+    `UPDATE kpp_promotions SET name = ?, kind = ?, config_json = ?, tier_ids = ?, customer_ids = ?, channel = ?, valid_from = ?, valid_to = ?, per_customer_limit = ?, gift_budget = ?, updated_at = ?
      WHERE id = ? AND deleted_at IS NULL`,
   )
-    .bind(v.name, v.kind, v.cfg, v.tiers, v.from, v.to, v.limit, v.budget, nowIso(), id)
+    .bind(v.name, v.kind, v.cfg, v.tiers, v.customers, v.channel, v.from, v.to, v.limit, v.budget, nowIso(), id)
     .run();
   if (!r.meta.changes) throw notFound('Không tìm thấy chương trình');
   await promoAudit(c, 'KPP_PROMOTION_UPDATED', id, v).run();
