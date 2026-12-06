@@ -666,8 +666,18 @@ cskhRoutes.get('/chia', async (c) => {
   )
     .bind(addDays(today, -14), addDays(today, -14))
     .first<{ moi: number | null; cu: number | null }>();
+  // Ô số đầu trang: khách chia hôm nay (giờ Việt Nam) và khách đã chia mà chưa có lần gọi nào (cùng điều kiện nút Thu hồi).
+  const da = await c.env.DB.prepare(
+    `SELECT SUM(CASE WHEN substr(datetime(assigned_at, '+7 hours'), 1, 10) = ? THEN 1 ELSE 0 END) AS hom_nay,
+       SUM(CASE WHEN manual = 0 AND last_call IS NULL
+         AND NOT EXISTS (SELECT 1 FROM cskh_logs l WHERE l.phone = cskh_customers.phone)
+         AND NOT EXISTS (SELECT 1 FROM cskh_web_orders w WHERE w.phone = cskh_customers.phone) THEN 1 ELSE 0 END) AS chua_goi
+     FROM cskh_customers WHERE owner_id IS NOT NULL AND stop_reason = ''`,
+  )
+    .bind(today)
+    .first<{ hom_nay: number | null; chua_goi: number | null }>();
   const set = await loadSettings(c.env.DB);
-  return ok(c, { rows: (rows.results ?? []).map((r) => view(r, set, today)), moi: cnt?.moi ?? 0, cu: cnt?.cu ?? 0 });
+  return ok(c, { rows: (rows.results ?? []).map((r) => view(r, set, today)), moi: cnt?.moi ?? 0, cu: cnt?.cu ?? 0, homNay: da?.hom_nay ?? 0, chuaGoi: da?.chua_goi ?? 0 });
 });
 
 /** Lưu phân chia: {assign: {phone: ownerId}} hoặc chia đều {auto: true, kind: 'moi'|'cu'}. */
