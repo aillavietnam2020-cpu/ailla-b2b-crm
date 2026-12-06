@@ -80,7 +80,7 @@ function mtqSet(L,ym){
 function mtqCss(){if(document.getElementById("mtq-css"))return;const s=document.createElement("style");s.id="mtq-css";s.textContent=`
 body .mtq{margin-top:16px}body .mtq .card-h{display:flex;align-items:center;gap:8px}body .mtq .card-h .sp{flex:1}
 body .mtq tbody tr[data-mtq]{cursor:pointer}body .mtq tbody tr[data-mtq]:hover td{background:#f7f9ff}body .mtq tr.co td{background:#fafbfc;font-weight:500}
-body .mtq td b{font-weight:600}.mtqbar{height:6px;background:#eef0f3;border-radius:9px;overflow:hidden;min-width:80px}.mtqbar i{display:block;height:100%;border-radius:9px}
+body .mtq td b{font-weight:400}.mtqbar{height:6px;background:#eef0f3;border-radius:9px;overflow:hidden;min-width:80px}.mtqbar i{display:block;height:100%;border-radius:9px}
 .mtqsec{border:1px solid #eef0f3;border-radius:8px;margin-top:12px}.mtqsec h3{font-size:14px;font-weight:600;margin:0;padding:9px 12px;background:#f6f7f9;border-radius:8px 8px 0 0}.mtqsec h3 small{font-weight:400;color:#7a8190;font-size:12.5px}
 .mtqsec table{width:100%;border-collapse:collapse}.mtqsec td{padding:6px 12px;border-top:1px solid #f1f3f6}.mtqin{width:100px;text-align:right}`;document.head.appendChild(s)}
 {const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){
