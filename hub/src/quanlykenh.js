@@ -68,7 +68,8 @@ function qlkCells(kh,P,Pn,x){const m=qlkMet(kh||null,P,Pn,x.day,x.nd);
   return {kh:{v:m.kh},len:{v:m.len,s:qlkChg(m.len,m.pl)},pct:{v:m.pct,f:qlkFp,s:m.kh?(m.len>=m.can?'<span class="ql-up">✓ đúng tiến độ</span>':`<span class="ql-dn">chậm ${m.can-m.len} bài</span>`):""},
     can:{v:m.can},bq:{v:m.bq,f:qlkF1,s:qlkChg(m.bq,m.pbq)},nol:{v:m.nol,s:m.nol?'<span class="ql-dn">cần nhắc</span>':""}}}
 function qlkTab(id,first,cols,rows,lb){lb=lb||{};const so=QLK.sort[id]||{},val=r=>{const x=r.m[so.k];return x&&x.v!=null?x.v:-1e9},R=so.k?[...rows].sort((a,b)=>(val(b)-val(a))*so.d):rows;
-  const cell=x=>!x||x.v==null?'<div class="v">-</div><div class="c"><span class="ql-na">-</span></div>':`<div class="v">${x.f?x.f(x.v):nf(x.v)}</div><div class="c">${x.s||'<span class="ql-na">-</span>'}</div>`;
+  /* CEO 07/12: số và % so sánh chung một dòng cho bảng thấp gọn */
+  const cell=x=>!x||x.v==null?'<span class="v ql-na">–</span>':`<span class="v">${x.f?x.f(x.v):nf(x.v)}</span>${x.s&&!/^<span class="ql-na">-<\/span>$/.test(x.s)?`<span class="c">${x.s}</span>`:""}`;
   const tr=(r,kid)=>{const key=id+"|"+r.key,op=QLK.open.has(key),has=r.kids&&r.kids.length;
     return `<tr class="${kid?"kid":""}"><td><div class="ql-nm">${kid?"":`<button type="button" class="ql-pm${has?"":" no"}" data-qop="${esc(key)}" aria-label="Mở chi tiết">${op?"−":"+"}</button>`}${r.icon||""}<span>${r.name}</span></div></td>${cols.map(k=>`<td>${cell(r.m[k])}</td>`).join("")}</tr>`+(op&&has?r.kids.map(k=>tr(k,true)).join(""):"")};
   return `<div class="ql-scroll" data-qsk="${esc(id)}"><table class="ql-pt"><thead><tr><th>${first}</th>${cols.map(k=>`<th class="${so.k===k?"on":""}" data-qso="${esc(id)}|${k}">${lb[k]||QLK_COLS[k]}<span class="so">${so.k===k?(so.d>0?"▼":"▲"):"▲▼"}</span></th>`).join("")}</tr></thead><tbody>
@@ -350,7 +351,7 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 .ql-num{font-size:19px;line-height:1.25}.ql-strip{margin-top:8px}.ql-strip>div{padding:3px 10px 6px}.ql-lg{margin-top:4px}
 .ql-box2{gap:8px;margin-bottom:8px}.ql-box2>div{padding:8px 10px}.ql-bh{padding:8px 14px}.ql-bh .ql-h3{font-size:15px}
 .ql-pt th{padding:8px 10px}.ql-pt td{padding:6px 10px}.ql-pl th{padding:7px 10px}.ql-pl td{padding:7px 10px}.ql-tabs.ch{margin-bottom:10px}
-.ql-top{margin-bottom:6px}.ql-alert{padding:7px 12px!important;margin-bottom:10px!important;font-size:13.5px}`;document.head.appendChild(s)}
+.ql-top{margin-bottom:6px}.ql-pt .c{margin-left:6px;font-size:11.5px}.ql-pt td{padding:6px 8px;font-size:14px;line-height:1.35}.ql-pt th{padding:8px 8px;font-size:13px}.ql-pt .ql-av,.ql-pt .ql-ic.s{width:22px;height:22px;font-size:10px}.ql-pt .v{font-size:14px}.ql-alert{padding:7px 12px!important;margin-bottom:10px!important;font-size:13.5px}`;document.head.appendChild(s)}
 function qlkBody(){const V=QLK.V,full=qlkFull();if(!V.length)return `<div class="ql-card"><p class="ql-empty">Chưa có kênh nào giao cho tài khoản này. Lead Content giao kênh ở Kế hoạch tháng TikTok (cột Giữ kênh).</p></div>`;
   if(QLK.ch!=="all"&&QLK.ch!=="bc"&&!V.includes(QLK.ch))QLK.ch=V.length>1?"all":V[0];if(QLK.ch==="all"&&V.length<2)QLK.ch=V[0];if(QLK.ch==="bc"&&!full)QLK.ch=V[0];
   const L=(V.length>1?[["all","Tất cả kênh"]]:[]).concat(V.map(k=>{const c=qlkCh(k);return [k,(c.fb?"Facebook · ":"TikTok · ")+c.nm]}),full?[["bc","Báo cáo"]]:[]);
