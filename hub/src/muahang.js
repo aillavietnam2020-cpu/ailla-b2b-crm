@@ -476,11 +476,24 @@ function mhSupEdit(id){
 }
 /* --- Công nợ nhà cung cấp --- */
 async function mhLoadDebt(){if(MH.debts)return;try{MH.debts=await kApi("/mh/debts")}catch(e){MH.debts=[];toast(e.message)}if(/^mh_(no|po)$/.test(PAGE))renderMain()}
+const MHNP={};
+function mhNoKy(){const t=iso(new Date()),to=PERIOD.to>t?t:PERIOD.to,from=PERIOD.from>to?to:PERIOD.from;return{from,to,k:from+"|"+to}}
+async function mhLoadNoKy(pk){MHNP[pk.k]={busy:1};
+  try{MHNP[pk.k]=await svApi("/api/hub/dieuhanh/tien/doi-chieu?from="+pk.from+"&to="+pk.to)}catch(e){MHNP[pk.k]={err:e.message||"lỗi"}}
+  if(PAGE==="mh_no")renderMain()}
 function pMhNo(m){
   mhLoad();mhLoadDebt();const T="Công nợ nhà cung cấp",S="Đầu kỳ + hóa đơn + phiếu mua chưa có chứng từ − đã chi";
   if(mhNeedAdmin(m,T,S))return;
   if(!MH.debts){m.innerHTML=H(T,S)+`<p class="hint pad">Đang tải…</p>`;return}
   const D0=MH.debts,tot=k=>sum(D0,x=>x[k]);
+  /* Theo ô thời gian trên cùng (chị Hoa duyệt 07/12): nợ đầu kỳ / hóa đơn trong kỳ / đã chi trong kỳ / còn nợ cuối kỳ; lỗi hoặc không có quyền tiền thì giữ bảng cũ. */
+  const pk=mhNoKy(),PR=MHNP[pk.k];if(!PR)mhLoadNoKy(pk);
+  if(PR&&!PR.busy&&!PR.err){const by={};(PR.ncc||[]).forEach(r=>by[r.id]=r);const g=(d,k)=>(by[d.id]||{})[k]||0,ts=k=>sum(D0,d=>g(d,k));
+    m.innerHTML=H(T,"Đầu kỳ + hóa đơn và phiếu mua trong kỳ − đã chi trong kỳ · "+pLabel())+mhGuide("mh_no")+`<div class="grid kpis">${kpi("Nợ đầu kỳ",tr(ts("dau")),"ngày "+vnd(pk.from))}${kpi("Hóa đơn trong kỳ",tr(ts("phat_sinh")),"gồm phiếu mua chưa có chứng từ")}${kpi("Đã chi trong kỳ",tr(ts("da_tra")),"")}${kpi("Còn nợ cuối kỳ",tr(ts("cuoi")),D0.filter(d=>g(d,"cuoi")>0).length+" nhà cung cấp còn nợ · ngày "+vnd(pk.to))}</div>
+  <div class="filters"><span class="sp"></span><button class="btn" id="mhn-ct">+ Ghi chứng từ</button><button class="btn" id="mhn-pc">+ Ghi phiếu chi</button><button class="btn pri" id="mhn-ns">+ Thêm nhà cung cấp (kèm công nợ đầu kỳ)</button></div>
+  <section class="card flush">${gdTbl(["Nhà cung cấp","Nợ đầu kỳ","Hóa đơn trong kỳ","Đã chi trong kỳ","Còn nợ cuối kỳ",""],D0.map(d=>`<tr><td class="gdd" title="${esc(mhTermTxt((MH.sup||[]).find(s=>s.id===d.id)||{}))}"><b>${esc(d.name)}</b></td><td class="n">${nf(g(d,"dau"))}</td><td class="n">${nf(g(d,"phat_sinh"))}</td><td class="n">${nf(g(d,"da_tra"))}</td><td class="n"><b style="${g(d,"cuoi")>0?"color:#b42318":""}">${nf(g(d,"cuoi"))}</b></td><td class="nowrap"><button class="btn sm" data-pl="${d.id}">Phiếu chi & chứng từ</button> <button class="btn sm" data-ld="${d.id}">Sổ chi tiết</button> <button class="btn sm" data-od="${d.id}">Đặt đầu kỳ</button> <button class="btn sm" data-se="${d.id}">Sửa</button> <button class="btn sm" data-pd="${d.id}">Ghi chi</button></td></tr>`).concat(D0.length?[`<tr class="tot"><td><b>Tổng</b></td><td class="n">${nf(ts("dau"))}</td><td class="n">${nf(ts("phat_sinh"))}</td><td class="n">${nf(ts("da_tra"))}</td><td class="n"><b>${nf(ts("cuoi"))}</b></td><td></td></tr>`]:[]))}
+  <p class="hint pad">Nợ đầu kỳ = số đang nợ ngày đầu kỳ. Bấm <b>Đặt đầu kỳ</b> để sửa số nợ lúc bắt đầu dùng web; chứng từ và phiếu chi từ sau ngày chốt mới được cộng trừ vào.</p></section>`;
+  }else
   m.innerHTML=H(T,S)+mhGuide("mh_no")+`<div class="grid kpis">${kpi("Tổng còn nợ nhà cung cấp",tr(tot("balance")),D0.filter(x=>x.balance>0).length+" nhà cung cấp còn nợ")}${kpi("Công nợ đầu kỳ",tr(tot("opening_debt")),"")}${kpi("Hóa đơn phát sinh",tr(tot("invoiced")),"")}${kpi("Phiếu mua chưa có chứng từ",tr(tot("po_pending")),"tính theo giá đặt")}${kpi("Đã chi",tr(tot("paid")),"")}</div>
   <div class="filters"><span class="sp"></span><button class="btn" id="mhn-ct">+ Ghi chứng từ</button><button class="btn" id="mhn-pc">+ Ghi phiếu chi</button><button class="btn pri" id="mhn-ns">+ Thêm nhà cung cấp (kèm công nợ đầu kỳ)</button></div>
   <section class="card flush">${gdTbl(["Nhà cung cấp","Công nợ đầu kỳ","Ngày chốt","Hóa đơn phát sinh","Phiếu mua chưa có chứng từ","Đã chi","Còn nợ",""],D0.map(d=>`<tr><td class="gdd" title="${esc(mhTermTxt((MH.sup||[]).find(s=>s.id===d.id)||{}))}"><b>${esc(d.name)}</b></td><td class="n">${nf(d.opening_debt)}</td><td>${esc(mhD(d.opening_date)||"chưa đặt")}</td><td class="n">${nf(d.invoiced)}</td><td class="n">${nf(d.po_pending||0)}</td><td class="n">${nf(d.paid)}</td><td class="n"><b style="${d.balance>0?"color:#b42318":""}">${nf(d.balance)}</b></td><td class="nowrap"><button class="btn sm" data-pl="${d.id}">Phiếu chi & chứng từ</button> <button class="btn sm" data-ld="${d.id}">Sổ chi tiết</button> <button class="btn sm" data-od="${d.id}">Đặt đầu kỳ</button> <button class="btn sm" data-se="${d.id}">Sửa</button> <button class="btn sm" data-pd="${d.id}">Ghi chi</button></td></tr>`).concat(D0.length?[`<tr class="tot"><td><b>Tổng</b></td><td class="n">${nf(tot("opening_debt"))}</td><td></td><td class="n">${nf(tot("invoiced"))}</td><td class="n">${nf(tot("paid"))}</td><td class="n"><b>${nf(tot("balance"))}</b></td><td></td></tr>`]:[]))}
@@ -669,7 +682,7 @@ async function kgLoad(){
   KG.busy=false;if(PAGE==="kho_gtri")renderMain();
 }
 function pKhoGiaTri(m){
-  kgLoad();const T="Tồn kho & giá trị",S="Số lượng tồn nhân giá bình quân nguyên vật liệu";
+  kgLoad();const T="Tồn kho & giá trị",S="Số lượng tồn nhân giá bình quân nguyên vật liệu · tồn đến hôm nay "+vnd(iso(new Date()))+" · xem nhập, xuất theo kỳ ở Nhập – xuất – tồn";
   if(mhNeedAdmin(m,T,S))return;
   if(KG.err){m.innerHTML=H(T,S)+`<div class="note red">${esc(KG.err)}</div>`;return}
   if(!KG.prices||typeof KHO==="undefined"||!KHO.items||!KHO.stock){m.innerHTML=H(T,S)+`<p class="hint pad">Đang tải…</p>`;return}

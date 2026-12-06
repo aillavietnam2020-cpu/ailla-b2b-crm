@@ -15,6 +15,7 @@ import type { Permission } from '@shared/permissions';
 import { formatVnd, formatVndNumber } from '@shared/money';
 import { ApiError, api } from '../lib/api';
 import { useApi } from '../lib/hooks';
+import { useHubPeriod } from '../lib/hubPeriod';
 import {
   Card,
   Field,
@@ -50,7 +51,11 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
   }, [search]);
   // Đơn hai kênh chung một danh sách, tích chọn Kênh phân phối / Kênh OEM (chị Hoa duyệt 06/12).
   const ch = useChannel();
+  // Đơn trong kỳ đang chọn ở ô thời gian trên thanh trên cùng, đổi ô là đổi theo (chị Hoa 07/12).
+  const per = useHubPeriod();
   const orderQs = new URLSearchParams();
+  orderQs.set('from', per.from);
+  orderQs.set('to', per.to);
   if (q) orderQs.set('q', q);
   if (ch.channel) orderQs.set('channel', ch.channel);
   orderQs.set('limit', '500');

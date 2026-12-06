@@ -29,8 +29,7 @@ if(typeof execStock==="function"){execStock=function(){
   return KTON.rows.filter(r=>r.active||r.trang_thai==="AM").map(r=>{const d=T.get(r.code)||{},st=r.trang_thai!=="DU"?KHO_TT[r.trang_thai]:r.dang_sx>0?["Đang sản xuất","blu"]:KHO_TT.DU;
     return {code:r.code,ten:r.name,ton:r.ton,nhap:+d.qty_in||0,xuat:+d.qty_out||0,st}}).filter(r=>r.ton||r.nhap||r.xuat)
    .sort((a,b)=>(b.st[1]==="red")-(a.st[1]==="red")||(b.nhap+b.xuat)-(a.nhap+a.xuat)||b.ton-a.ton)}}
-{const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){const r=_ex.apply(this,arguments);try{if(KTON.rows){const n=KTON.rows.filter(x=>x.trang_thai==="AM").length,s=KTON.rows.filter(x=>x.trang_thai==="SAP_HET"&&x.active).length;
-  m.querySelectorAll(".xblk").forEach(b=>{const h=b.querySelector("h2");if(h&&/Sản xuất & kho/.test(h.textContent)&&!b.querySelector(".ksrc"))b.insertAdjacentHTML("beforeend",`<div class="ksrc hint" style="font-size:11px;padding:0 14px 10px">Sắp hết / âm kho = ${nf(s)} sắp hết + ${nf(n)} âm, đếm từ sổ kho (cùng số trang Tồn kho nguyên vật liệu / thành phẩm bên vận hành).</div>`)})}}catch(e){}return r}}
+/* Dòng giải thích "Sắp hết / âm kho = … đếm từ sổ kho" dưới khung Sản xuất & kho: chị Hoa 07/12 bỏ */
 
 /* ---------- Sản xuất › Kho thành phẩm, Trung tâm điều hành: "sẵn sàng bán" = tồn thực tế theo sổ kho ---------- */
 if(typeof sxStock==="function"){const _ss=sxStock;sxStock=function(){

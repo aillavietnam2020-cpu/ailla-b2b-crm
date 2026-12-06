@@ -143,6 +143,56 @@ export async function listDebts(
   return list;
 }
 
+/** Công nợ chính thức theo kỳ của một khách (chị Hoa chọn cách 1 ngày 07/12): nợ đầu kỳ, nợ thêm trong kỳ, đã trả trong kỳ, còn nợ cuối kỳ. */
+export interface DebtPeriod {
+  open: number;
+  /** Đơn đã giao + kế toán xác nhận, thu nhập khác, trừ hàng trả đã giảm nợ (theo ngày chứng từ trong kỳ). */
+  charges: number;
+  /** Tiền kế toán đã xác nhận trong kỳ (bút toán đảo trừ lại). */
+  paid: number;
+  close: number;
+}
+
+/** Một khoản làm đổi công nợ chính thức: C tăng nợ (có thể âm khi trả hàng), P là tiền trả (giảm nợ). */
+export interface DebtMove { customer_id: string; d: string; k: 'C' | 'P'; a: number }
+
+/** Cộng các khoản vào đầu kỳ / trong kỳ; khoản sau ngày cuối kỳ bỏ qua. Dư nợ cũ (opening_debt) tính vào đầu kỳ. */
+export function foldDebtPeriod(opening: Record<string, number>, moves: DebtMove[], from: string, to: string): Record<string, DebtPeriod> {
+  const out: Record<string, DebtPeriod> = {};
+  const get = (id: string) => (out[id] ??= { open: opening[id] ?? 0, charges: 0, paid: 0, close: 0 });
+  for (const id of Object.keys(opening)) get(id);
+  for (const m of moves) {
+    const r = get(m.customer_id);
+    const a = Number(m.a) || 0;
+    if (m.d < from) r.open += m.k === 'C' ? a : -a;
+    else if (m.d <= to) {
+      if (m.k === 'C') r.charges += a;
+      else r.paid += a;
+    }
+  }
+  for (const r of Object.values(out)) r.close = r.open + r.charges - r.paid;
+  return out;
+}
+
+/** Các khoản làm đổi công nợ chính thức, cùng điều kiện với BASE_SQL để cuối kỳ hôm nay khớp công nợ chính thức. */
+const MOVES_SQL = `
+SELECT customer_id, substr(order_date, 1, 10) AS d, 'C' AS k, total_amount AS a FROM orders
+ WHERE deleted_at IS NULL AND approval_status = 'APPROVED' AND accounting_status = 'DA_XAC_NHAN' AND delivery_status IN ('DA_XUAT_KHO','DA_GIAO')
+UNION ALL
+SELECT customer_id, substr(return_date, 1, 10), 'C', -credit_amount FROM order_returns WHERE status = 'DA_GIAM_NO'
+UNION ALL
+SELECT customer_id, substr(charge_date, 1, 10), 'C', amount FROM customer_other_charges WHERE deleted_at IS NULL
+UNION ALL
+SELECT customer_id, substr(paid_at, 1, 10), 'P', amount * CASE WHEN is_adjustment = 1 THEN -1 ELSE 1 END FROM payments
+ WHERE accounting_status = 'DA_XAC_NHAN'`;
+
+export async function debtPeriods(db: D1Database, customers: Array<{ customer_id: string; opening_debt: number }>, from: string, to: string): Promise<Record<string, DebtPeriod>> {
+  const ids = new Set(customers.map((c) => c.customer_id));
+  const rows = await db.prepare(MOVES_SQL).all<DebtMove>();
+  const moves = (rows.results ?? []).filter((m) => ids.has(m.customer_id));
+  return foldDebtPeriod(Object.fromEntries(customers.map((c) => [c.customer_id, c.opening_debt ?? 0])), moves, from, to);
+}
+
 export interface DebtTotals {
   opening_debt: number;
   official_debt: number;
@@ -473,8 +523,14 @@ const dsoOf = (debt: number, rev90: number) => (rev90 > 0 ? Math.round((debt / r
  * cách vào trước trả trước: phần nợ còn lại được xếp vào các đơn MỚI nhất, đơn cũ coi như đã trả trước. Tuổi tính từ ngày đơn.
  * DSO (số ngày thu tiền bình quân) = tổng nợ chính thức ÷ doanh thu đơn đã xác nhận 90 ngày gần nhất × 90.
  */
-export async function debtAging(db: D1Database, scopeSql: string, scopeParams: unknown[], asOf: string): Promise<DebtAging> {
-  const list = (await listDebts(db, scopeSql, scopeParams, { onlyWithDebt: true })).filter((d) => d.official_debt > 0);
+export async function debtAging(db: D1Database, scopeSql: string, scopeParams: unknown[], asOf: string, today = asOf): Promise<DebtAging> {
+  let all = await listDebts(db, scopeSql, scopeParams);
+  // Xem kỳ đã qua (ô thời gian trên cùng, 07/12): nợ từng khách tính đến cuối kỳ thay vì hôm nay.
+  if (asOf < today) {
+    const per = await debtPeriods(db, all, '0000-01-01', asOf);
+    all = all.map((d) => ({ ...d, official_debt: per[d.customer_id]?.close ?? 0 }));
+  }
+  const list = all.filter((d) => d.official_debt > 0);
   const ids = new Set(list.map((d) => d.customer_id));
   const kenhOf = new Map(
     ((await db.prepare(`SELECT c.id, ${KENH_SQL} AS kenh FROM customers c`).all<{ id: string; kenh: Kenh }>()).results ?? []).map((r) => [r.id, r.kenh]),
@@ -495,7 +551,7 @@ export async function debtAging(db: D1Database, scopeSql: string, scopeParams: u
   const rev: Record<Kenh, number> = { B2B: 0, GIA_CONG: 0 };
   for (const o of orders.results ?? []) {
     if (o.order_date >= since && o.order_date <= asOf) rev[o.kenh] += o.total_amount || 0;
-    if (!ids.has(o.customer_id)) continue;
+    if (!ids.has(o.customer_id) || String(o.order_date).slice(0, 10) > asOf) continue;
     const a = by.get(o.customer_id) ?? [];
     a.push({ kind: 'DON', id: o.id, ref: o.ref, date: o.order_date, amount: o.total_amount });
     by.set(o.customer_id, a);
@@ -505,7 +561,7 @@ export async function debtAging(db: D1Database, scopeSql: string, scopeParams: u
     .prepare('SELECT id, customer_id, COALESCE(voucher_no, doc_no, \'Phiếu phải thu\') AS ref, charge_date, amount FROM customer_other_charges WHERE deleted_at IS NULL')
     .all<{ id: string; customer_id: string; ref: string; charge_date: string; amount: number }>();
   for (const x of ppt.results ?? []) {
-    if (!ids.has(x.customer_id)) continue;
+    if (!ids.has(x.customer_id) || String(x.charge_date).slice(0, 10) > asOf) continue;
     const a = by.get(x.customer_id) ?? [];
     a.push({ kind: 'PPT', id: x.id, ref: x.ref, date: x.charge_date, amount: x.amount });
     by.set(x.customer_id, a);

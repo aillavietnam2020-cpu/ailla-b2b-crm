@@ -647,3 +647,25 @@ body.pop-open{overflow:hidden}
 .tbl:not(.edit):not(.sheet) tbody tr:hover>td{background:#f5f8ff}
 /* Điện thoại: dải ô số vẫn một khung, ngăn vạch mảnh (thắng luật gap/bo góc của mobile.css) */
 @media (max-width:760px){.grid.kpis.kpis{gap:0!important}.grid.kpis>.kpi.kpi{border-radius:0!important;border-top-width:1px}}
+/* ===== Đợt 2 kiểu Pancake: ô số riêng từng trang về cùng một kiểu (một khung trắng, ngăn vạch dọc mảnh,
+   nhãn xám nhỏ, số to, dòng phụ nhỏ). Có tiền tố body để thắng phần trình bày riêng của từng trang. ===== */
+th{text-transform:none;letter-spacing:0}
+body .dq .dqk,body .cwkp.k4,body .tqkpis,body .plc-kpis,body .tq2-sk{gap:0;background:#fff;border:1px solid #edf0f3;border-radius:8px;overflow:hidden;box-shadow:none}
+body .dq .dqk>div,body .cwkp.k4>div,body .tqkpis>.tqc,body .plc-kpis>.plc-kpi,body .tq2-sk>.tq2-skt{background:none;border:0;border-left:1px solid #edf0f3;border-top:1px solid #edf0f3;border-radius:0;margin:-1px 0 0 -1px;padding:12px 16px;box-shadow:none}
+body .dq .dqk small,body .cwkp.k4 small,body .tqkpis .l,body .plc-kpi .plc-kl,body .tq2-skt>span{font-size:13px;font-weight:400;color:#7a8190}
+body .dq .dqk b,body .cwkp.k4 b,body .tqkpis .v,body .plc-kpi .plc-kv,body .tq2-skt b{font-size:20px;font-weight:600;line-height:1.35;margin:2px 0}
+body .dq .dqk i,body .cwkp.k4 i,body .tqkpis .f,body .plc-kpi .plc-km,body .tq2-skt small{font-size:12.5px;color:#7a8190}
+body .cwkp.k4 small svg,body .tqkpis .tqdot,body .plc-kpi .plc-ic{display:none}
+body .plc-kpis>.plc-kpi:hover,body .tq2-sk>.tq2-skt:hover,body .tqkpis>.tqc:hover{background:#fafbfc}
+/* Tổng quan công ty: giữ màu tình trạng bằng chấm nhỏ trước nhãn */
+body .tq2-skt>span:first-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9cfdb;margin-right:6px;vertical-align:middle}
+body .tq2-skt.s-grn>span:first-child::before{background:#16a34a}body .tq2-skt.s-amb>span:first-child::before{background:#f08c00}body .tq2-skt.s-red>span:first-child::before{background:#e5383b}
+/* Sản xuất hôm nay: bỏ biểu tượng màu, chữ như ô số chung */
+body .sxk i{display:none}body .sxk small{font-size:13px;color:#7a8190}body .sxk b{font-size:20px;font-weight:600}body .sxk em{font-size:12.5px;color:#7a8190}
+body .tq2-skt>span:first-child,body .plc-kpi .plc-kl,body .tqkpis .l,body .dq .dqk small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body .dq .dqk>div[class]{border-color:#edf0f3}body .sxk{align-items:flex-start}
+/* Tổng quan vận hành mỏng nhẹ hơn (chị Hoa 07/12): tiêu đề khung 15px nét vừa, chữ trong khung bớt đậm, ghi chú một dòng bấm xem đủ */
+body .xkenh h2,body .xatt h2,body .xblk h2,body #xal h2{font-size:15px;font-weight:600}
+body .xai .xat b{font-weight:500}body .xdl dd{font-weight:500}body .xdl dt{color:#7a8190}
+body .xblk,body .xatt{box-shadow:none}
+body .xkenh .card-h{margin-bottom:0}body .dt-don.dt-don{padding:0 18px 8px;margin:0;font-size:12.5px;color:#7a8190;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}body .dt-don.open{white-space:normal}
