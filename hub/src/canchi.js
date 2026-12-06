@@ -105,12 +105,12 @@ body .xrow2.cqtrow{align-items:stretch}body .cqtbox .card-h{justify-content:spac
     if(!execFull())return r;
     const old=m.querySelector(".xrow2 .xatt");if(!old)return r;
     const AT=execAttention();CCQ.W=ccItems(m);
-    /* 08/12 chị Hoa: bấm Xem xong thì dòng ẩn; số trong dòng đổi (vd. 133 → 140 mã) thì hiện lại */
-    {const X=D().ccXem||{};CCQ.H=CCQ.W.filter(w=>!w.x&&X[w.k]===w.t);CCQ.W=CCQ.W.filter(w=>!CCQ.H.includes(w))}
+    /* 08/12 chị Hoa: bấm Xem xong thì dòng ẩn; số trong dòng đổi (vd. 133 → 140 mã) hoặc 3 ngày sau vẫn thế thì hiện lại */
+    {const X=D().ccXem||{},td=D().settings.today;CCQ.H=CCQ.W.filter(w=>{const v=X[w.k];return !w.x&&v&&v.t===w.t&&td-v.ngay<3});CCQ.W=CCQ.W.filter(w=>!CCQ.H.includes(w))}
     old.outerHTML=ccCard(AT);m.querySelector(".xrow2").classList.add("cqtrow");
     m.querySelectorAll(".cqtit").forEach(it=>it.onclick=e=>{if(e.target.closest("button"))return;it.classList.toggle("open")});
     m.querySelectorAll("[data-cca]").forEach(b=>b.onclick=()=>{const a=CCQ.A[+b.dataset.cca];if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);else if(a.go){PAGE=a.go;MOD="";render()}});
-    m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x){ccGive(w);return}ccTab(w.go);DB.mutate(ME.name,"đã xem cảnh báo: "+w.t,dt=>{dt.ccXem=dt.ccXem||{};dt.ccXem[w.k]=w.t});renderMain()});
+    m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x){ccGive(w);return}ccTab(w.go);DB.mutate(ME.name,"đã xem cảnh báo: "+w.t,dt=>{dt.ccXem=dt.ccXem||{};dt.ccXem[w.k]={t:w.t,ngay:dt.settings.today}});renderMain()});
     const sh=m.querySelector("[data-cc-show]");if(sh)sh.onclick=()=>{const ks=(CCQ.H||[]).map(w=>w.k);DB.mutate(ME.name,"hiện lại cảnh báo đã xem",dt=>{ks.forEach(k=>{if(dt.ccXem)delete dt.ccXem[k]})});renderMain()};
     const al=m.querySelector("[data-cc-all]");if(al)al.onclick=()=>{const a=m.querySelector("[data-anc]");if(a)a.click()};
   }catch(e){console.error(e)}
