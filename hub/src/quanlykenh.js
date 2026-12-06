@@ -31,7 +31,7 @@ const qlkDur=ms=>{const h=Math.round(ms/3600000),d=Math.floor(h/24);return d?`${
 /* ---------- kênh ---------- */
 function qlkCh(k){const i=Math.max(0,CHANNELS.findIndex(c=>c.k===k)),c=CHANNELS[i]||{k},x=(D().qlkKenh||{})[k]||{},fb=!c.needId,link=x.link||QLK_LINK0[k]||"",h=(link.match(/tiktok\.com\/@([\w.]+)/i)||[])[1];
   const v=(k.match(/Via (\d+)/)||[])[1];
-  return {k,nm:k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid:fb?(x.pid||QLK_PID0[k]||""):"",col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
+  return {k,nm:k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid:fb?(x.pid||QLK_PID0[k]||qlkPidLink(link)):"",col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
 function qlkVis(){if(typeof kenhSync==="function")kenhSync();const all=CHANNELS.map(c=>c.k);if(qlkFull())return all;const P=D().kenhPT||{};return all.filter(k=>P[k]&&(P[k].chinh===ME.id||P[k].phu===ME.id))}
 const qlkIc=(c,s)=>`<span class="ql-ic${s?" s":""}" style="background:${c.col}">${esc(c.ic)}</span>`;
 const qlkIcNg=n=>{n=String(n||"?");const w=n.split(" ").filter(Boolean),i=[...n].reduce((a,ch)=>a+ch.charCodeAt(0),0)%QLK_AV.length;return `<span class="ql-av" style="background:${QLK_AV[i]}">${esc((w.length>1?w[w.length-2][0]+w[w.length-1][0]:n.slice(0,2)).toUpperCase())}</span>`};
@@ -182,12 +182,15 @@ function qlkPerfTt(c){const o=(D().kenhTT||{})[c.k];if(!o)return `<div class="ql
 function qlkSo(c){return c.fb?qlkPerfFb(c):qlkPerfTt(c)}
 
 /* ---------- thêm kênh bằng link ---------- */
-const qlkFbPages=()=>Object.entries((QLK.fb||{}).pages||{}).map(([id,p])=>({id,n:p.name||id}));
+const qlkFbPages=()=>Object.entries((QLK.fb||{}).pages||{}).map(([id,p])=>({id,n:p.name||id,u:String(p.user||"").toLowerCase()}));
+/* tên trong link Facebook (facebook.com/Aill.vn) -> mã page đã nối; máy chủ gửi kèm tên này (user) mỗi sáng */
+const qlkUser=u=>(String(u||"").split(/facebook\.com\//i)[1]||"").split(/[/?#]/)[0].toLowerCase();
+const qlkPidLink=link=>{const n=qlkUser(link);return n?((qlkFbPages().find(x=>x.u&&x.u===n)||{}).id||""):""};
 function qlkCheck(u){u=String(u||"").trim();if(!u)return {err:"Dán link trang Facebook hoặc kênh TikTok vào ô trên."};
   if(/tiktok\.com/i.test(u)){const h=(u.match(/@([\w.]+)/)||[])[1];if(!h)return {err:"Link TikTok cần có dạng tiktok.com/@tenkenh."};
     return {pf:"tt",nm:"TikTok @"+h,link:"https://www.tiktok.com/@"+h,msg:`Đã nhận kênh TikTok <b>@${esc(h)}</b>. TikTok không cho lấy số tự động, nên kênh sẽ có nút nạp file TikTok Studio và TikTok Shop như các kênh TikTok khác.`}}
   if(/facebook\.com|fb\.com/i.test(u)){const id=(u.match(/(?:id=|facebook\.com\/)(\d{8,})/)||[])[1],slug=qlkNz((u.split(/facebook\.com\//i)[1]||"").split(/[/?#]/)[0]).replace(/[^a-z0-9]/g,""),nz=s=>qlkNz(s).replace(/[^a-z0-9]/g,"");
-    const p=qlkFbPages().find(x=>id&&x.id===id)||qlkFbPages().filter(x=>slug&&slug.length>4&&(nz(x.n).includes(slug)||slug.includes(nz(x.n)))).sort((a,b)=>Math.abs(nz(a.n).length-slug.length)-Math.abs(nz(b.n).length-slug.length))[0];
+    const un=qlkUser(u),p=qlkFbPages().find(x=>id&&x.id===id)||qlkFbPages().find(x=>un&&x.u===un)||qlkFbPages().filter(x=>slug&&slug.length>4&&(nz(x.n).includes(slug)||slug.includes(nz(x.n)))).sort((a,b)=>Math.abs(nz(a.n).length-slug.length)-Math.abs(nz(b.n).length-slug.length))[0];
     if(p)return {pf:"fb",nm:p.n,pid:p.id,link:u,ok:1,msg:`Tìm thấy page <b>${esc(p.n)}</b> trong tài khoản Facebook đã nối. Số liệu tự lấy mỗi sáng, không cần nhờ ai.`};
     return {pf:"fb",nm:"Page "+(id||slug||"mới"),pid:id||"",link:u,ok:0,msg:`Page này <b>chưa nằm trong tài khoản Facebook đã nối</b> nên chưa lấy số được. Cách làm: tài khoản quản trị page vào <b>Meta Business Suite › Cài đặt › Trang</b>, thêm page vào doanh nghiệp đã nối với web, rồi bấm <b>Kiểm tra</b> lại vào sáng hôm sau. Vẫn có thể thêm kênh ngay để theo dõi kế hoạch.`}}
   return {err:"Mới nhận link Facebook và TikTok. Link này chưa nhận ra kênh nào."}}

@@ -125,6 +125,10 @@ def main():
                 row["days"], row["err"] = page_days(fb, page, tok, since, until)
             except Exception as e:  # noqa: BLE001
                 row["err"].append("số ngày: " + str(getattr(e, "message", e))[:120])
+            try:  # tên trong link page (facebook.com/<user>) để web nhận ra page khi thêm kênh bằng link
+                row["user"] = fb.call("GET", str(page["id"]), {"fields": "username", "access_token": tok}, secrets=(tok,)).get("username", "")
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 row["posts"] = page_posts(fb, page, tok, psince)
             except Exception as e:  # noqa: BLE001
