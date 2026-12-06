@@ -72,6 +72,8 @@ function csCss(){if($("#cskhcss"))return;const s=document.createElement("style")
 .cs-gn{background:#f5f7fa;border-radius:6px}.cs-tl>div{border-left-color:#edf0f3}.cs-tl>div.buy{border-color:#1d6fe8}.cs-tl>div.ok{border-color:#16a34a}.cs-tl>div.no{border-color:#f08c00}
 .cs-prog{background:#edf0f3}.cs-prog i,.cs-bars i{background:#1d6fe8}.cs-fun i{background:#eef4fe}.cs-fun i b{color:#1d6fe8}.cs-fun em{font-weight:400;color:#7a8190}
 .cs-ok{background:#e7f6ec;color:#16a34a;font-weight:500}
+.fbd-tabs:has([data-cskdtab]){display:inline-flex;background:#fff;border:1px solid #edf0f3;border-radius:8px;padding:3px;gap:2px}.fbd-tabs:has([data-cskdtab]) button{border:1px solid transparent;background:none;color:#7a8190;font-weight:500;border-radius:6px;padding:7px 12px}.fbd-tabs:has([data-cskdtab]) button.on{background:#eef4fe;color:#1d6fe8;font-weight:600}
+.cskd-g .fbd-dl,.cskd-s .fbd-dl{background:none;padding:0;font-weight:500}.cskd-g .fbd-dl.g,.cskd-s .fbd-dl.g{color:#16a34a}.cskd-g .fbd-dl.r,.cskd-s .fbd-dl.r{color:#e5383b}.cskd-rk .b i{background:#1d6fe8}
 @media(max-width:760px){.cs-tile:nth-child(odd){border-left:0}.cs-tile{border-top:1px solid #edf0f3;margin-top:-1px}}`;document.head.appendChild(s)}
 
 function csFrame(m,title,sub,body,bar){
