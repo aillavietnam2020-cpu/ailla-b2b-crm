@@ -14,10 +14,13 @@ function ccTab(pg){
   if(!pg)return;
   if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
   let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
-  if(!mo&&!PAGES[pg])return;/* trang không nằm trong menu (vd. việc toàn công ty) vẫn mở ở tab mới */
-  try{localStorage.setItem(SKEY+"_p",pg);localStorage.setItem(SKEY+"_m",mo?mo.k:"")}catch(e){}
-  window.open(mo&&mo.tabLink||location.pathname,"_blank","noopener");
-  try{localStorage.setItem(SKEY+"_p",PAGE);localStorage.setItem(SKEY+"_m",MOD)}catch(e){}}
+  if(!mo&&!PAGES[pg])return;
+  /* 08/12: tab mới lúc mở luôn xóa trang nhớ trong localStorage và về Tổng quan, nên nút Xem không ra gì.
+     Mở bằng "#go=<trang>" (server.js đọc khi khởi động); trang của tab riêng (Kho – Sản xuất…) mở trong đúng tab đó.
+     Trang không nằm trong menu (việc toàn công ty) thì cho vào NAV_AN_MO để không bị đẩy về trang đầu. */
+  if(!mo&&typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add(pg);
+  window.open((mo&&mo.tabLink||location.pathname)+"#go="+encodeURIComponent(pg),"_blank","noopener")}
+if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cv_nv");
 /* Người làm mặc định: Lead (Trưởng nhóm) có chức danh / phòng khớp */
 function ccWho(re){
   const d=D(),U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),dn=u=>((d.departments||[]).find(p=>p.k===u.phongBan)||{}).n||"";
@@ -35,7 +38,8 @@ function ccItems(m){
   let AL=[];try{AL=execAlerts()}catch(e){}
   AL.forEach(a=>{const [c,t,s,go]=a;
     if(go==="doisoat")W.push({k:"doisoat",c:"amb",t,s,de:"kế toán đòi đơn vị vận chuyển",x:1,who:/kế toán/i,go});
-    else if(/TikTok lỗ/.test(t)){const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
+    else if(/TikTok lỗ/.test(t)){/* số lỗ từng sản phẩm là bảng tháng cũ (KDX.tts.ky): khác tháng đang xem thì không hiện, tránh báo sai */
+      const ky=((typeof KDX!=="undefined"&&KDX.tts&&KDX.tts.ky)||"").match(/(\d{2})\/(\d{4})/);if(!ky||ky[2]+"-"+ky[1]!==PERIOD.to.slice(0,7))return;const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
     else if(/nguyên vật liệu/.test(t))W.push({k:"nvl",c:"amb",t:t.replace("dưới mức","dưới"),s,de:"duyệt đơn mua đợt này",x:0,go})
     else if(go==="b2b_cn"||c==="red"&&go!=="fb_sale"&&go!=="ai")W.push({k:"al-"+go,c:c==="red"?"red":"amb",t,s,de:"",x:0,go})});
   Object.keys(dn).filter(n=>n!=="Facebook").forEach(n=>W.push({k:"giam-"+n,c:"amb",t:`${n} đang giảm ${dn[n]} so với kỳ trước`,s:"Doanh số kỳ này thấp hơn kỳ trước quá 10%",de:"xem lại sản phẩm, quảng cáo của kênh",x:0,go:/TikTok/.test(n)?"bc_tiktok":/Shopee/.test(n)?"bc_shopee":"bc_tong"}));
