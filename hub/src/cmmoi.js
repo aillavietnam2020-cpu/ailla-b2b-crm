@@ -73,7 +73,7 @@ function cmVids(){const d=D();if(CM_VC&&CM_VC.u===d.updatedAt&&CM_VC.n===(d.card
   const st=c.step==="xong"?"dang":c.step==="dang"?(+c.day?"lich":"cd"):["dvd","dceo"].includes(c.step)?"cho":(c.gopy||[]).length?"sua":"lam";
   const duyet=k?cmIsoVN((k.leadOk&&k.leadOk.at)||k.duyetAt)||k.ngaySX||"":at(["dceo","dang","xong"]);
   const ord=!!c.order;
-  out.push({src:"card",id:c.id,ma:c.maVideo||c.id,arch,rp:!!c.repostOf,ten:c.hookText||c.yTuong||c.tuyen||c.id,noTen:!(c.hookText||c.yTuong||c.tuyen),sp:c.sku||"",tuyen:c.tuyen||"",nguoi:userName(c.nguoiEdit||c.nguoiKB||c.nguoi)||c.nguoiEditTen||"",
+  out.push({src:"card",id:c.id,ma:c.maVideo||c.id,arch,rp:!!c.repostOf||(typeof mixOf==="function"&&mixOf(c)==="ton"),ten:c.hookText||c.yTuong||c.tuyen||c.id,noTen:!(c.hookText||c.yTuong||c.tuyen),sp:c.sku||"",tuyen:c.tuyen||"",nguoi:c.agency?"Agency":typeof mkOf==="function"?(userName(mkOf(c))||c.nguoiEditTen||""):(userName(c.nguoiEdit||c.nguoiKB||c.nguoi)||c.nguoiEditTen||""),
    kenh:c.kenh||"",st,nop:(k&&k.ngaySX)||at(["dvd"]),duyet:st==="lam"||st==="cho"||st==="sua"?"":duyet,lich:st==="lich"&&!arch?cmDayIso(th,c.day):"",dang:st==="dang"?(cmDayIso(th,c.ngayDang)||at(["xong"])):"",
    drive:c.linkFinal||c.linkVideo||(k&&k.link)||"",link:c.linkDang||"",tid:c.tiktokId||"",view:+c.view||0,don:+c.don||0,gmv:+c.gmv||0,
    nguon:ord?"Order từ Ads":(k&&k.agency)||c.nguoiDung==="Agency"?"Agency":"Inhouse",dung:ord?"Ads Facebook":chOf(c.kenh).needId?"TikTok":"Page",order:c.order||"",kb:c.noiDung||"",cap:c.caption||"",ceo:c.step==="dceo"})};
@@ -84,6 +84,7 @@ function cmVids(){const d=D();if(CM_VC&&CM_VC.u===d.updatedAt&&CM_VC.n===(d.card
   out.push({src:"kho",id:k.ma,ma:k.ma,arch:false,ten:k.ten||k.tuyen||k.skuText||k.ma,sp:k.sku||"",tuyen:k.tuyen||"",nguoi:cmWho(k.nguoiId?userName(k.nguoiId)||k.nguoi:k.nguoi),kenh:"",goiY:k.kenhDeXuat||"",st,
    nop:k.ngaySX||"",duyet:st==="pb"?cmIsoVN((k.leadOk&&k.leadOk.at)||k.duyetAt)||k.ngaySX||"":"",lich:"",dang:"",drive:k.link||"",link:"",tid:"",view:0,don:0,gmv:0,nguon:k.agency?"Agency":"Inhouse",dung:"TikTok",order:"",kb:"",cap:k.caption||""})});
  CM_VC={u:d.updatedAt,n:(d.cards||[]).length,L:out};return out}
+/* video kho tồn đăng nguyên (mixOf ton) và đăng lại không tính sản xuất; người = mkOf như Năng suất cũ (rà T11 06/12) */
 /* đếm theo kỳ ở nút đầu trang: sản xuất = Lead duyệt trong kỳ, lên kênh = đăng trong kỳ; còn lại là tình trạng hiện tại */
 function cmCnt(L){const o={sx:0,air:0,lam:0,cho:0,sua:0,pb:0,cd:0,lich:0};L.forEach(v=>{if(!v.rp&&cmIn(v.duyet))o.sx++;if(cmIn(v.dang))o.air++;if(!v.arch&&v.st!=="dang")o[v.st]++});return o}
 const cmX=id=>((D().cmx||{})[id]||{});
