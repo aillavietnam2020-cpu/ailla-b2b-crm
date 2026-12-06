@@ -778,7 +778,7 @@ export async function listOrders(
   db: D1Database,
   scopeSql: string,
   scopeParams: unknown[],
-  filters: { status?: string; customerId?: string; q?: string; limit?: number; khoStatus?: string; channel?: Channel },
+  filters: { status?: string; customerId?: string; q?: string; limit?: number; khoStatus?: string; channel?: Channel; from?: string; to?: string },
 ): Promise<OrderListItem[]> {
   const where: string[] = ['o.deleted_at IS NULL', scopeSql];
   const params: unknown[] = [...scopeParams];
@@ -791,6 +791,11 @@ export async function listOrders(
     params.push(filters.customerId);
   }
   if (filters.channel && filters.channel !== 'all') where.push(channelSql(filters.channel));
+  // Kỳ theo ô thời gian trên thanh trên cùng (chị Hoa 07/12): lọc theo ngày đơn.
+  if (filters.from && filters.to) {
+    where.push('substr(o.order_date, 1, 10) BETWEEN ? AND ?');
+    params.push(filters.from, filters.to);
+  }
   if (filters.khoStatus) {
     where.push('o.flow_on = 1 AND o.kho_status = ?');
     params.push(filters.khoStatus);
