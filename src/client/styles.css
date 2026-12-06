@@ -2326,7 +2326,8 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 .dq-alb { flex: 1; position: relative; min-height: 180px; }
 .dq-alb-in { position: absolute; inset: 10px 14px; overflow-y: auto; padding-right: 4px; }
 .dq-al-l li { padding: 2px 0; }
-.dq-5r { max-height: 330px; overflow-y: auto; }
+.dq-5r { max-height: 200px; overflow-y: auto; }
+.dq-5r table.pk th, .dq-5r table.pk td { padding: 6px 10px; font-size: 13px; line-height: 1.35; }
 .dq-5r thead th { position: sticky; top: 0; z-index: 1; }
 @media (max-width: 1100px) { .dq-st6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dq-st6 > div { border-left: 0; padding: 6px 0; } .dq-g2 { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .dq-do, .dq-st6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
