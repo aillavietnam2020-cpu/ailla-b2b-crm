@@ -2424,3 +2424,6 @@ table.data.wide.debt-table thead th { background: #f8fafc; color: #667085; font-
 table.data.wide.debt-table tbody tr:hover td { background: #f5f8ff; }
 .debt-zero { color: #c0c6d0; }
 .debt-neg { color: #dc2626; }
+/* Bỏ đường kẻ dọc sau cột tên (chị Hoa 07/12) */
+.table-wrap table.data.wide.debt-table th:first-child, .table-wrap table.data.wide.debt-table td:first-child,
+.table-wrap table.data.wide.cust-table th:first-child, .table-wrap table.data.wide.cust-table td:first-child { box-shadow: none; }
