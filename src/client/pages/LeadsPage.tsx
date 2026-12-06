@@ -3,6 +3,7 @@
  * Danh sách RIÊNG (mã TN…), chỉ thành khách hàng (mã KPP…) khi sale bấm "Lên đơn":
  * lúc đó mở trang Tạo đơn có sẵn, điền sẵn khách và hàng của báo giá. Không có đường tạo đơn thứ hai.
  */
+import { PhoneCell } from '../components/PhoneCell';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { PriceTier, ProductItem, UserSummary } from '@shared/types';
@@ -115,11 +116,22 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
 
   return (
     <div className="stack">
-      <div className="page-head">
-        <div>
-          <h2>Khách tiềm năng</h2>
-          <p className="muted">Data chưa mua hàng · mã TN · bấm "Lên đơn" mới thành khách hàng</p>
+      {/* Một hàng: tab · loại khách · nút (chị Hoa 07/12: bỏ tiêu đề và dòng giải thích) */}
+      <div className="ld-top">
+        <div className="dash-tabs">
+          {(
+            [
+              ['list', 'Khách tiềm năng'],
+              ...(manager ? [['data', 'Data chưa chia']] : []),
+              ['board', 'Vòng đời'],
+            ] as Array<[Tab, string]>
+          ).map(([k, label]) => (
+            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+              {label}
+            </button>
+          ))}
         </div>
+        <ChannelTicks ch={ch} />
         <div className="actions">
           {manager && (
             <button className="btn" onClick={() => setShowPaste(true)}>
@@ -131,27 +143,11 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
           </button>
         </div>
       </div>
-
-      <div className="dash-tabs">
-        {(
-          [
-            ['list', 'Khách tiềm năng'],
-            ...(manager ? [['data', 'Data chưa chia']] : []),
-            ['board', 'Vòng đời'],
-          ] as Array<[Tab, string]>
-        ).map(([k, label]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <ChannelTicks ch={ch} />
       {tab === 'board' ? (
         <LifecycleBoard mode={mode} channel={ch.channel} onOpenLead={open} />
       ) : (
         <Card bodyClass="">
-          <div className="toolbar" style={{ padding: 12 }}>
+          <div className="toolbar ld-tool" style={{ padding: '8px 12px' }}>
             <div className="search">
               <input placeholder="Tìm tên, mã TN, số điện thoại, tỉnh" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
@@ -198,7 +194,7 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
                         <td>
                           <ChannelTag oem={l.channel === 'oem'} />
                         </td>
-                        <td className="nowrap">{l.phone_text ? formatPhone(l.phone_text) : '—'}</td>
+                        <td className="nowrap"><PhoneCell text={l.phone_text} /></td>
                         <td>{l.province ?? '—'}</td>
                         <td>
                           <LeadStageBadge stage={l.stage} />
@@ -318,7 +314,7 @@ function UnassignedTable({ leads, loading, error, onDone }: { leads: LeadItem[];
                   </td>
                   <td className="nowrap muted">{l.code}</td>
                   <td>{l.name}</td>
-                  <td className="nowrap">{l.phone_text ? formatPhone(l.phone_text) : '—'}</td>
+                  <td className="nowrap"><PhoneCell text={l.phone_text} /></td>
                   <td>{l.province ?? '—'}</td>
                   <td>{l.source ?? '—'}</td>
                   <td>{l.need ?? '—'}</td>

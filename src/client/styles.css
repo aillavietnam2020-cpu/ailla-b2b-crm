@@ -2189,6 +2189,16 @@ table.data.appr-table td:nth-child(3) { white-space: normal; min-width: 260px; }
 .bn-policy .tier-table .t-actions { padding-top: 3px; }
 .bn-policy .tier-add { margin: 6px 4px 2px; }
 .cust-toolbar .search { flex: 0 1 420px; }
+/* Trang Khách hàng gọn (chị Hoa 07/12): tìm + lọc + loại khách + nút thêm một hàng; dòng thấp, bớt màu */
+.cust-toolbar { flex-wrap: wrap; }
+.cust-toolbar .dq-ticks { margin: 0 0 0 6px; }
+.cust-toolbar .cust-add { margin-left: auto; }
+table.data.cust-table td { padding: 3px 10px; font-size: 13px; line-height: 1.3; }
+table.data.cust-table th { padding: 6px 10px; }
+table.data.wide.cust-table td a.rowlink { color: var(--ink); font-weight: 500; }
+table.data.wide.cust-table td a.rowlink:hover { color: #1d4fd7; }
+table.data.cust-table .dq-kt, table.data.cust-table .dq-kt.oem { background: none; padding: 0; color: var(--muted); border-radius: 0; font-size: 13px; }
+table.data.cust-table .cust-miss { color: #b45309; font-weight: 500; }
 
 /* ---- QUY TẮC BẢNG (CEO chốt 03/12/2026): một ý một dòng, cột vừa nội dung, chữ dài mới xuống dòng ---- */
 @media (min-width: 861px) {
@@ -2344,3 +2354,11 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 .dq-km { border-left-color: #7253e0 !important; }
 @media (max-width: 1100px) { .dq-todo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .dq-todo { grid-template-columns: 1fr; } }
+/* Khách tiềm năng một hàng + nút +N số điện thoại (chị Hoa 07/12) */
+.ld-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ld-top .dash-tabs button { padding: 5px 14px; font-size: 13px; }
+.ld-top .dq-ticks { margin: 0; }
+.ld-top .actions { margin-left: auto; display: flex; gap: 8px; }
+.ld-tool .search { flex: 0 1 420px; }
+.ph-more { border: 1px solid #d0d5dd; background: #fff; color: #475467; border-radius: 8px; padding: 0 6px; font-size: 11.5px; line-height: 17px; cursor: pointer; }
+.ph-more:hover { border-color: #1d4fd7; color: #1d4fd7; }

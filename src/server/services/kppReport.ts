@@ -272,8 +272,9 @@ export async function kppReport(
   const debts = debtAll.filter((d) => d.day < cut30);
 
   // Sale thuộc kênh đang xem: có khách của kênh đó, hoặc có doanh số kênh đó.
+  // Cả khi xem "Tất cả" cũng lọc vậy: nhân viên không phải sale (kỹ thuật, kế toán…) không hiện (chị Hoa 07/12).
   const chanOwners = new Set<string>([...custs.map((c) => c.owner_id ?? ''), ...orders.map((o) => o.owner_id ?? '')].filter(Boolean));
-  const users = (usersR.results ?? []).filter((u) => (!owner || u.id === owner) && (channel === 'all' || owner || chanOwners.has(u.id)));
+  const users = (usersR.results ?? []).filter((u) => (!owner || u.id === owner) && (owner || chanOwners.has(u.id)));
 
   /** Tính bộ số cho một nhóm sale (cả công ty = null). */
   const compute = (ids: Set<string> | null) => {
