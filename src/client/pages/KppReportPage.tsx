@@ -364,7 +364,9 @@ function AlertsCard() {
   }
   const list = [...groups.entries()].sort((x, y) => Number(y[1].crit) - Number(x[1].crit) || y[1].items.length - x[1].items.length);
   return (
-    <Card title="Cảnh báo cần xử lý" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
+    <Card title="Cảnh báo cần xử lý" bodyClass="card-body dq-alb" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
+      {/* Chị Hoa 07/12: khung cảnh báo cao bằng bảng sale bên cạnh, dài hơn thì có thanh trượt dọc. */}
+      <div className="dq-alb-in">
       {alerts.loading && !alerts.data ? (
         <p className="muted">Đang tải…</p>
       ) : !list.length ? (
@@ -391,6 +393,7 @@ function AlertsCard() {
           ))}
         </div>
       )}
+      </div>
     </Card>
   );
 }
