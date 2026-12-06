@@ -290,6 +290,11 @@ function tkSetSt(id,k,extra,note){const t0=D().tasks.find(x=>x.id===id);if(!t0)r
     else if(k==="done"&&ME.id!==x.nguoi)notifyU(dt,ng,`${ME.name} đã duyệt xong việc "${x.ten}"`,ref);
     else if(old==="review"&&ME.id!==x.nguoi)notifyU(dt,ng,`${ME.name} trả lại việc "${x.ten}"${note?": "+note:""}`,ref);
     else if(k==="done")notifyU(dt,[x.tao],`${ME.name} đã xong việc "${x.ten}"`,ref)})}
+/* Việc tự thêm (tự giao cho mình) vẫn gửi duyệt được khi làm xong: chọn CEO, Lead hay đồng nghiệp (chị Hoa 06/12, trước chỉ chọn được lúc tạo việc). */
+const tkSelfGuiOk=t=>!!t&&!!ME&&tkSelf(t)&&t.nguoi===ME.id&&t.st!=="done"&&ME.role!=="admin";
+function tkGuiDuyetOpts(){const U=(D().users||[]).filter(u=>u.active!==false&&u.name&&u.id!==ME.id&&!CV_TEST.includes(u.id)),tm=teamOf(ME),
+  ceo=U.filter(u=>u.role==="admin"),ld=U.filter(u=>u.role!=="admin"&&tkLead(u)&&tkSameTeam(u,ME)),rest=U.filter(u=>!ceo.includes(u)&&!ld.includes(u)).sort((a,b)=>(teamOf(a)===tm?0:1)-(teamOf(b)===tm?0:1)||a.name.localeCompare(b.name));
+  return [["","— Gửi duyệt cho"]].concat(ceo.map(u=>[u.id,"CEO · "+u.name]),ld.map(u=>[u.id,"Lead · "+u.name]),rest.map(u=>[u.id,u.name]))}
 function tkDoneErr(t){if(!t||tkMgr(t))return "";if(t.loai==="Pha chế")return "" /* Kỹ thuật báo xong việc pha là xong, không chờ người giao duyệt (chị Hoa 13/11; sau có kế toán kho thì kế toán kho xác nhận) */;if(ME&&ME.role==="admin"&&ME.id===t.nguoi)return "" /* CEO tự làm việc của mình: tự bấm Hoàn thành, không cần ai duyệt (chị Hoa 11/11) */;if(t.tuThem&&t.duyet&&t.duyet!==t.nguoi)return `Việc này đã đề xuất ${userName(t.duyet)||"người duyệt"} duyệt. Bấm "Chờ duyệt" để gửi duyệt rồi mới hoàn thành.`;if(t.tao&&t.tao!==t.nguoi)return `Việc này do ${userName(t.tao)||"người giao"} giao. Bấm "Chờ duyệt" để người giao xem rồi mới hoàn thành.`;return ""}
 /* đến lượt tôi duyệt: đúng người của vòng hiện tại (vòng 1 lead, vòng 2 chị) */
 const tkMyTurn=t=>!!ME&&(t.cd&&t.cd.length?tkCdWait(t).length>0:t.st==="review"&&!tkSelf(t)&&ME.id!==t.nguoi&&tkAppr(t).includes(ME.id));
@@ -323,7 +328,7 @@ function openTask(id){
    ${t?`<details class="field tklog"><summary>Nhật ký <small class="hint">(${(t.log||[]).length} dòng)</small></summary>${(t.log||[]).length?(t.log||[]).slice().reverse().slice(0,40).map(l=>`<div class="tkl"><span>${esc(l.at)}</span> <b>${esc(l.by)}</b> ${esc(l.txt)}</div>`).join(""):`<p class="hint">Chưa có dòng nào. Từ nay mọi thay đổi của việc này được ghi lại.</p>`}</details>`:""}
    <label class="field">Link / tài liệu đính kèm <small class="hint">(không bắt buộc)</small><textarea id="t-dk" rows="${Math.min(6,Math.max(1,String(t&&t.dk||"").split("\n").length))}" placeholder="Link Drive, brief… (nhiều link: mỗi link một dòng)" ${gv?"":"disabled"}>${esc(t?t.dk||"":"")}</textarea></label>
    <div class="field">Ảnh / file gửi kèm việc <small class="hint">(brief, mẫu, ảnh chụp · mỗi file ≤ 1,5 MB)</small><div id="t-bfl"></div>${gv?`<label class="btn sm tkup">📎 Thêm ảnh / file<input type="file" id="t-bf" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" hidden></label>`:""}</div>
-   ${ed?`<div class="acts"><button class="btn pri">${t?"Lưu":"Giao việc"}</button>${t&&t.st!=="done"&&(t.nguoi===ME.id||tkMgr(t))?`<button type="button" class="btn ok" id="t-finish">${t.nguoi===ME.id&&tkDoneErr(t)?"Gửi duyệt":"✓ Xong"}</button>`:""}${t&&gv?`<button type="button" class="btn danger" id="t-del">Xóa việc</button>`:""}</div>`:""}</form>`);
+   ${ed?`<div class="acts"><button class="btn pri">${t?"Lưu":"Giao việc"}</button>${t&&t.st!=="done"&&(t.nguoi===ME.id||tkMgr(t))?`<button type="button" class="btn ok" id="t-finish">${t.nguoi===ME.id&&tkDoneErr(t)?"Gửi duyệt":"✓ Xong"}</button>`:""}${tkSelfGuiOk(t)?`<select id="t-gdng" aria-label="Gửi duyệt cho" style="max-width:15em">${opt(tkGuiDuyetOpts(),"")}</select><button type="button" class="btn" id="t-gd">Gửi duyệt</button>`:""}${t&&gv?`<button type="button" class="btn danger" id="t-del">Xóa việc</button>`:""}</div>`:""}</form>`);
   const ck=t?JSON.parse(JSON.stringify(t.checklist||[])):[];
   /* Đầu việc: số thứ tự, tích hoàn thành hoặc gắn link bàn giao, tư liệu hiện ở dòng dưới (chị Hoa 12/11) */
   const hrefOf=u=>/^https?:/i.test(u)?u:"https://"+u,lkc=u=>`<a class="tkchip" href="${esc(hrefOf(u))}" target="_blank" rel="noopener">🔗 ${esc(String(u).length>46?String(u).slice(0,46)+"…":u)}</a>`;let draftAtt=[];
@@ -450,6 +455,8 @@ function openTask(id){
         const nTd=(v.theoDoi||[]).filter(p=>!oldTd.includes(p)&&p!==v.nguoi&&!v.phoi.includes(p));if(nTd.length)notifyU(dt,nTd,`${ME.name} thêm bạn theo dõi việc "${v.ten}"${ds}`,"task:"+x.id)}});if(!t&&$("#t-lap")&&($("#t-lap").value||$("#t-tplsave").checked))tkTplSave(v,$("#t-lap").value,+$("#t-lapd").value||0);
     if(!t&&TK_AFTER_NEW){const f=TK_AFTER_NEW;TK_AFTER_NEW=null;try{f(nid)}catch(e){}}
     toast(t?"Đã lưu":"Đã giao"+(!t&&$("#t-lap")&&$("#t-lap").value?", web sẽ tự giao lại "+({ngay:"hằng ngày",tuan:"mỗi tuần",thang:"mỗi tháng"}[$("#t-lap").value]||""):""));closeDrawer();renderMain()};
+  if($("#t-gd"))$("#t-gd").onclick=()=>{const ng=$("#t-gdng").value;if(!ng){toast("Chọn người duyệt");return}const left=ck.filter(c=>!c.x).length;if(left){toast("Còn "+left+" đầu việc chưa xong");return}
+    tkSetSt(t.id,"review",{checklist:ck,tuThem:true,duyet:ng,nopAt:new Date().toLocaleString("vi-VN"),nopBy:ME.name,tlNote:""});toast("Đã gửi duyệt cho "+(userName(ng)||"người duyệt"));closeDrawer();renderMain()};
   if($("#t-finish"))$("#t-finish").onclick=()=>{const left=ck.filter(c=>!c.x).length;if(left){toast("Còn "+left+" đầu việc chưa xong");return}
     const k=(t.nguoi===ME.id&&tkDoneErr(t))?"review":"done",ex={checklist:ck};if(k==="review"){ex.nopAt=new Date().toLocaleString("vi-VN");ex.nopBy=ME.name;ex.tlNote=""}
     tkSetSt(t.id,k,ex);toast(k==="review"?"Đã gửi duyệt cho "+tkMgrNames(t):"Đã xong việc");closeDrawer();renderMain()};
