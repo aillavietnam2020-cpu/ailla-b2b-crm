@@ -10,13 +10,14 @@
    ===================================================================== */
 const cmMoi=()=>{try{return ((D()||{}).settings||{}).cmUi!=="cu"}catch(e){return true}};
 const CM_SET0=(()=>{const s=PAGE_SETS.find(x=>x.n==="Content");return s?{ids:s.ids.slice(),labels:s.labels.slice(),hide:(s.hide||[]).slice()}:null})();
-const CM_SET1={ids:["cm_tq","#tt","cm_kh","cm_kho","cm_cal","#fp","cm_fpkh","cm_fppa","cm_fplich","cm_fpluong","cm_fpkenh","#x","win","xuongvideo","cm_ord"],
- labels:["Tổng quan","TikTok","Kế hoạch tháng","Kho video","Calendar","Fanpage","Kế hoạch tháng","Pillar & angle","Lịch nội dung","Luồng bài","Quản lý kênh","","Kho video win","Xưởng sản xuất video","Order từ Ads"],hide:[]};
+const CM_SET1={ids:["cm_tq","cm_qlk","#tt","cm_kh","cm_kho","cm_cal","#fp","cm_fpkh","cm_fppa","cm_fplich","cm_fpluong","cm_fpkenh","#x","win","xuongvideo","cm_ord"],
+ labels:["Tổng quan","Quản lý kênh","TikTok","Kế hoạch tháng","Kho video","Calendar","Fanpage","Kế hoạch tháng","Pillar & angle","Lịch nội dung","Luồng bài","Danh sách page","","Kho video win","Xưởng sản xuất video","Order từ Ads"],hide:[]};
 function cmSetApply(){const s=PAGE_SETS.find(x=>x.n==="Content");if(!s||!CM_SET0)return;const n=cmMoi()?CM_SET1:CM_SET0;s.ids=n.ids;s.labels=n.labels;s.hide=n.hide}
 const cmSeeC=u=>u.role==="admin"||u.role==="lead"||u.role==="content";
 function cmMenu(){return [MI("cm_tq","Tổng quan",tm("content",u=>u.role!=="digital"),()=>{try{return cmVids().filter(v=>v.st==="cho").length||""}catch(e){return ""}}),
+ MI("cm_qlk","Quản lý kênh",tm("content",u=>cmSeeC(u)||u.role==="truongphong")),
  MI("cm_kh","Kế hoạch tháng TikTok",tm("content",u=>can(u,"kehoach.xem"))),MI("cm_kho","Kho video",tm("content",u=>cmSeeC(u)||u.role==="digital")),MI("cm_cal","Calendar",tm("content",u=>can(u,"lich.xem")||cmSeeC(u))),
- MI("cm_fpkh","Kế hoạch tháng Fanpage",tm("content",cmSeeC)),MI("cm_fppa","Pillar & angle",tm("content",cmSeeC)),MI("cm_fplich","Lịch nội dung",tm("content",cmSeeC)),MI("cm_fpluong","Luồng bài",tm("content",cmSeeC)),MI("cm_fpkenh","Quản lý kênh",tm("content",cmSeeC)),
+ MI("cm_fpkh","Kế hoạch tháng Fanpage",tm("content",cmSeeC)),MI("cm_fppa","Pillar & angle",tm("content",cmSeeC)),MI("cm_fplich","Lịch nội dung",tm("content",cmSeeC)),MI("cm_fpluong","Luồng bài",tm("content",cmSeeC)),MI("cm_fpkenh","Danh sách page",tm("content",cmSeeC)),
  ADM_ITEM("win","Kho video win"),MI("xuongvideo","Xưởng sản xuất video",tm("content")),
  MI("cm_ord","Order từ Ads",tm("content",u=>can(u,"order.xem")||cmSeeC(u)),ordCnt)]}
 const cmAdmin=()=>!!ME&&ME.role==="admin";
@@ -295,6 +296,10 @@ function cmOpenKenh(k){const mon=cmMon(),pm=cmPrev(mon),nd=cmNDays(mon),ed=cmEd(
     rules:[{k:"thieu",t:"Chưa giao đủ cho người",mau:"#fff2d4",test:r=>giao(r.sp)!==(+r.sl||0)}],
     set:(i,c,v)=>cmMut("sửa mục tiêu kênh "+k,d=>{const p=cmPlanW(d,mon);p.muc[k]=p.muc[k]||[];if(p.muc[k][i])p.muc[k][i][c]=c==="sl"||c==="gmv"?+v||0:v}),
     add:()=>cmMut("thêm sản phẩm cho kênh "+k,d=>{const p=cmPlanW(d,mon);(p.muc[k]=p.muc[k]||[]).push({sp:"",sl:0})}),del:i=>cmMut("xóa sản phẩm của kênh "+k,d=>{const p=cmPlanW(d,mon);(p.muc[k]||[]).splice(i,1)})})
+  +cmGrid("cmtuyen",[{k:"ten",t:"Tuyến",type:"cb",src:"tuyen",w:240},{k:"t11",t:"Tháng trước",auto:r=>r.ten?cmVids().filter(v=>v.kenh===k&&v.st==="dang"&&String(v.dang).startsWith(pm)&&v.tuyen===r.ten).length:0},{k:"sl",t:"Số video tháng này",type:"step"},{k:"gc",t:"Ghi chú",off:1}],(cmPlanR(mon).tuyen||{})[k]||[],
+   {title:`Tuyến và số video ${cmLech(cmSum((cmPlanR(mon).tuyen||{})[k]||[]),cmKT(mon,k))}`,hint:"mỗi tuyến một dòng · tổng nên bằng mục tiêu kênh · trang Quản lý kênh đo tiến độ theo tuyến",sum:["sl"],ro:!ed,
+    set:(i,c,v)=>cmMut("sửa tuyến kênh "+k,d=>{const p=cmPlanW(d,mon);p.tuyen=p.tuyen||{};const L=p.tuyen[k]=p.tuyen[k]||[];if(L[i])L[i][c]=c==="sl"?+v||0:v}),
+    add:()=>cmMut("thêm tuyến cho kênh "+k,d=>{const p=cmPlanW(d,mon);p.tuyen=p.tuyen||{};(p.tuyen[k]=p.tuyen[k]||[]).push({ten:"",sl:0})}),del:i=>cmMut("xóa tuyến của kênh "+k,d=>{const p=cmPlanW(d,mon);((p.tuyen||{})[k]||[]).splice(i,1)})})
   +`<p class="hint">Giao cho người ở bảng Chỉ tiêu từng người (bấm tên người ngoài trang).</p>`},
  md=>{const t=md.querySelector("[data-kten]");if(t)t.onchange=()=>cmMut("đổi tên hiện kênh "+k,d=>{d.cmKenhTen=d.cmKenhTen||{};d.cmKenhTen[k]=t.value.trim()});md.querySelectorAll("[data-giu]").forEach(s=>s.onchange=()=>cmSetGiu(k,s.value))})}
 function cmOpenNguoi(p){const mon=cmMon(),ed=cmEd(),K=cmTT(),ix=()=>cmPlanR(mon).nsp.map((r,i)=>[r,i]).filter(([r])=>r.nguoi===p);

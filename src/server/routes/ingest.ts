@@ -59,6 +59,27 @@ ingestRoutes.post('/ads-fb', async (c) => {
 });
 
 /**
+ * Số liệu Fanpage cho trang Quản lý kênh: lượt xem, tương tác, theo dõi theo ngày + bài gần đây kèm số từng bài,
+ * của mọi page đã nối với tài khoản Facebook trên VPS. VPS (kenh-fb.py) đẩy mỗi sáng.
+ * Body: { metrics: string[], pages: { [pageId]: { name, days: { "YYYY-MM-DD": number[] }, posts: unknown[] } } }
+ */
+ingestRoutes.post('/kenh-fb', async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > 6_000_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  const body = JSON.parse(raw) as { pages?: Record<string, unknown>; metrics?: unknown };
+  if (!body.pages || typeof body.pages !== 'object' || Array.isArray(body.pages)) throw badRequest('BAD_DATA', 'Thiếu danh sách page');
+  if (Object.keys(body.pages).length > 100) throw badRequest('BAD_DATA', 'Quá nhiều page');
+  const data = { at: nowIso(), metrics: Array.isArray(body.metrics) ? body.metrics.slice(0, 20) : [], pages: body.pages };
+  await c.env.DB.prepare(
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('kenh_fb', ?, 0, ?, NULL)
+     ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
+  )
+    .bind(await pack(JSON.stringify(data)), data.at)
+    .run();
+  return ok(c, { ok: true, at: data.at });
+});
+
+/**
  * Số hàng lẻ bán qua sàn mỗi ngày (tab "Hàng lẻ theo ngày" của Sheet kế toán kho TikTok / Shopee).
  * Body: { channel: 'TIKTOK' | 'SHOPEE', days: [{ day: 'YYYY-MM-DD', orders?, lines: [{ label, qty }] }] }
  */
