@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 /**
  * Khoảng thời gian chọn ở thanh trên cùng của Trang quản trị (Tháng này, Tháng trước, tuần, ngày...) được lưu ở
  * sessionStorage "ailla_period". Các trang CRM nhúng trong khung dùng cùng nguồn gốc nên đọc được, để chọn gì ở trên
@@ -47,4 +49,29 @@ export function hubPeriodRange(): { from: string; to: string } {
   }
   const now = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
   return { from: `${now.slice(0, 8)}01`, to: now };
+}
+
+/**
+ * Khoảng ngày theo ô thời gian trên thanh trên cùng, tự đổi khi người dùng chọn kỳ khác ở trên
+ * (khung nhúng cùng nguồn gốc nhận sự kiện "storage" khi trang ngoài ghi "ailla_period").
+ * Ngày kết thúc không vượt quá hôm nay. Chị Hoa 07/12: trang nhúng không có ô chọn thời gian riêng.
+ */
+export function useHubPeriod(): { from: string; to: string } {
+  const read = () => {
+    const r = hubPeriodRange();
+    const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+    return { from: r.from, to: r.to > today ? today : r.to };
+  };
+  const [r, setR] = useState(read);
+  useEffect(() => {
+    const on = (e: StorageEvent) => {
+      if (e.key === 'ailla_period') {
+        const n = read();
+        setR((o) => (o.from === n.from && o.to === n.to ? o : n));
+      }
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, []);
+  return r;
 }

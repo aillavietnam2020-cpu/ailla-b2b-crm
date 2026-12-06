@@ -6,7 +6,8 @@
  * 07/12 đợt 3: sale có màn hình "Việc của tôi" (mục tiêu, việc cần làm hôm nay 4 cột, KPI, khách + khách tiềm năng, khuyến mại đang chạy của kênh mình).
  * 07/12 thêm số từ bảng số cũ (chị duyệt bản mẫu): dải Cần xử lý ngay, Thu tiền & công nợ, Việc của đội ngũ, Cảnh báo; bỏ nút Bảng số cũ.
  */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useHubPeriod } from '../lib/hubPeriod';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { vnDate } from '@shared/datetime';
 import { formatVndNumber } from '@shared/money';
@@ -107,27 +108,12 @@ interface Report {
 }
 type BoardCol = Array<{ id: string; kind: 'lead' | 'customer'; code: string; name: string; owner_name: string | null; info?: string }>;
 type Channel = 'all' | 'pp' | 'oem';
-type Period = '30' | 'month' | 'prev' | 'week';
 
 const CHANNELS: Array<[Channel, string]> = [
   ['all', 'Tất cả'],
   ['pp', 'Kênh phân phối'],
   ['oem', 'Kênh OEM'],
 ];
-const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-function rangeOf(p: Period): [string, string] {
-  const t = vnDate();
-  if (p === 'month') return [t.slice(0, 8) + '01', t];
-  if (p === 'prev') {
-    const end = addDays(t.slice(0, 8) + '01', -1);
-    return [end.slice(0, 8) + '01', end];
-  }
-  if (p === 'week') {
-    const dow = (new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7;
-    return [addDays(t, -dow), t];
-  }
-  return [addDays(t, -29), t];
-}
 
 const money = (v: number | null | undefined) => (v == null ? '—' : formatVndNumber(Math.round(v)));
 const short = (v: number | null | undefined) =>
@@ -1091,8 +1077,8 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
     n.set(k, v);
     setSp(n, { replace: true });
   };
-  const [period, setPeriod] = useState<Period>('month');
-  const [from, to] = useMemo(() => rangeOf(period), [period]);
+  // Kỳ theo ô thời gian trên thanh trên cùng của web, trang không có ô chọn riêng.
+  const { from, to } = useHubPeriod();
   // Sale: báo cáo của chính mình (máy chủ tự lọc), cả hai kênh.
   const ch = manager ? channel : 'all';
   // Quản lý: luôn tải để dải Cần xử lý ngay có danh sách sale, kể cả khi xem Báo cáo khuyến mại.
@@ -1102,28 +1088,10 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
   const d = rep.data;
   const open = (title: string, key: string) => d?.drills[key] && setDrill({ title, items: d.drills[key] });
 
-  const periodSel = (
-    <select className="select" value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="Khoảng thời gian">
-      <option value="month">Tháng này</option>
-      <option value="prev">Tháng trước</option>
-      <option value="30">30 ngày qua</option>
-      <option value="week">Tuần này</option>
-    </select>
-  );
-
   return (
     <div className="stack">
       {manager ? (
         <>
-          <div className="page-head">
-            <div>
-              <h2>Dashboard quản trị</h2>
-              <p className="muted">Doanh số tính theo ngày kho xuất hàng, đã trừ chiết khấu, không tính phí vận chuyển. Đơn chưa xuất chưa tính.</p>
-            </div>
-            <div className="actions">
-              {view !== 'km' && periodSel}
-            </div>
-          </div>
           <div className="dq-chips">
             <span className="muted">Xem kênh:</span>
             {CHANNELS.map(([k, n]) => (
@@ -1161,13 +1129,6 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
         </>
       ) : (
         <>
-          <div className="page-head">
-            <div>
-              <h2>Việc của tôi</h2>
-              <p className="muted">Doanh số tính theo ngày kho xuất hàng · đơn chưa xuất chưa tính</p>
-            </div>
-            <div className="actions">{periodSel}</div>
-          </div>
           <StateBlock loading={rep.loading && !d} error={rep.error}>
             {d && (
               <>
