@@ -13,8 +13,13 @@
    Bộ lọc là nút bấm xổ danh sách. Không vẽ lại khi đang gõ (tìm kiếm chạy khi Enter). Tên toàn cục bắt đầu bằng "qlk". */
 const QLK={m:"",ch:"all",sub:{},t:"",l:"",dd:"",sort:{},open:new Set(),pm:{fb:0,tt:"vv"},act:true,q:"",n:12,win:28,kmo:false,kl:"",kr:null,nx:{},fb:null,fbAt:0,fbBusy:false,pc:{}};
 const QLK_MAU=["#111827","#0d9488","#7c3aed","#1877f2","#ea580c","#db2777","#2563eb","#334155"];
-const QLK_LINK0={"TikTok chính":"https://www.tiktok.com/@aillavietnamstore","TikTok Via 1":"https://www.tiktok.com/@aibiovietnam","TikTok Via 2":"https://www.tiktok.com/@aillavnstore2","Fanpage chính":"https://www.facebook.com/105017945992971"};
-const QLK_PID0={"Fanpage chính":"105017945992971"};
+const QLK_LINK0={"TikTok chính":"https://www.tiktok.com/@aillavietnamstore","TikTok Via 1":"https://www.tiktok.com/@aibiovietnam","TikTok Via 2":"https://www.tiktok.com/@aillavnstore2","Fanpage chính":"https://www.facebook.com/Aill.vn"};
+const QLK_PID0={"Fanpage chính":"108979467627039"};
+/* CEO 06/12: Fanpage chính là page Aill.vn; page cũ Ailla Việt Nam Store thành kênh "Page Ailla store".
+   Kênh "Page aillvn" thêm thử lúc chiều (trùng Fanpage chính) đổi một lần thành kênh "Page Ailla store". */
+function qlkDoiKenh(){const d=D(),o="Page aillvn",n="Page Ailla store";if(!qlkFull()||!(d.kenhThem||[]).some(x=>x&&x.k===o)||(d.kenhThem||[]).some(x=>x&&x.k===n))return;
+  DB.mutate(ME.name,"đổi kênh "+o+" thành "+n,dt=>{(dt.kenhThem||[]).forEach(x=>{if(x&&x.k===o){x.k=n;x.short=n;x.acc=n}});dt.qlkKenh=dt.qlkKenh||{};delete dt.qlkKenh[o];dt.qlkKenh[n]={link:"https://www.facebook.com/105017945992971",pid:"105017945992971"}});
+  CHANNELS.forEach(c=>{if(c.k===o){c.k=n;c.short=n;c.acc=n}});if(QLK.ch===o)QLK.ch=n}
 const QLK_FBM=[["Lượt xem",0],["Lượt xem video ≥ 3 giây",1],["Thời gian xem",2],["Lượt tương tác",3],["Người theo dõi mới",4],["Bỏ theo dõi",5]];
 const QLK_TTK=["vv","pf","lk","cm","sh","fd"],QLK_TTM=[["vv","Lượt xem video"],["pf","Lượt xem hồ sơ"],["lk","Lượt thích"],["cm","Bình luận"],["sh","Lượt chia sẻ"],["fd","Follower mới"],["gmv","GMV từ video"]];
 const QLK_AV=["#2563eb","#0d9488","#db2777","#7c3aed","#ea580c"];
@@ -31,7 +36,8 @@ const qlkDur=ms=>{const h=Math.round(ms/3600000),d=Math.floor(h/24);return d?`${
 /* ---------- kênh ---------- */
 function qlkCh(k){const i=Math.max(0,CHANNELS.findIndex(c=>c.k===k)),c=CHANNELS[i]||{k},x=(D().qlkKenh||{})[k]||{},fb=!c.needId,link=x.link||QLK_LINK0[k]||"",h=(link.match(/tiktok\.com\/@([\w.]+)/i)||[])[1];
   const v=(k.match(/Via (\d+)/)||[])[1];
-  return {k,nm:k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid:fb?(x.pid||QLK_PID0[k]||qlkPidLink(link)):"",col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
+  const pid=fb?(x.pid||QLK_PID0[k]||qlkPidLink(link)):"",pn=pid&&(((QLK.fb||{}).pages||{})[pid]||{}).name; /* CEO 06/12: tên kênh ghi đúng tên page đang hiện (Facebook lấy tên thật của page) */
+  return {k,nm:pn||k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid,col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
 function qlkVis(){if(typeof kenhSync==="function")kenhSync();const all=CHANNELS.map(c=>c.k);if(qlkFull())return all;const P=D().kenhPT||{};return all.filter(k=>P[k]&&(P[k].chinh===ME.id||P[k].phu===ME.id))}
 const qlkIc=(c,s)=>`<span class="ql-ic${s?" s":""}" style="background:${c.col}">${esc(c.ic)}</span>`;
 const qlkIcNg=n=>{n=String(n||"?");const w=n.split(" ").filter(Boolean),i=[...n].reduce((a,ch)=>a+ch.charCodeAt(0),0)%QLK_AV.length;return `<span class="ql-av" style="background:${QLK_AV[i]}">${esc((w.length>1?w[w.length-2][0]+w[w.length-1][0]:n.slice(0,2)).toUpperCase())}</span>`};
@@ -311,7 +317,7 @@ function qlkMonths(){const c=cmMon(),L=[c];let p=c;for(let i=0;i<3;i++){p=cmPrev
 function qlkBody(){const V=QLK.V,full=qlkFull();if(!V.length)return `<div class="ql-card"><p class="ql-empty">Chưa có kênh nào giao cho tài khoản này. Lead Content giao kênh ở Kế hoạch tháng TikTok (cột Giữ kênh).</p></div>`;
   if(QLK.ch!=="all"&&QLK.ch!=="bc"&&!V.includes(QLK.ch))QLK.ch=V.length>1?"all":V[0];if(QLK.ch==="all"&&V.length<2)QLK.ch=V[0];if(QLK.ch==="bc"&&!full)QLK.ch=V[0];
   const B=(k,c,nm)=>`<button type="button" data-qch="${esc(k)}" class="${QLK.ch===k?"on":""}">${qlkIc(c,true)}${esc(nm)}</button>`;
-  const tabs=`<div class="ql-tabs ch">${V.length>1?B("all",{col:"#1d6fe8",ic:"∑"},"Tất cả kênh"):""}${V.map(k=>B(k,qlkCh(k),k)).join("")}${full?B("bc",{col:"#f08c00",ic:"BC"},"Báo cáo tuần"):""}<button type="button" id="ql-kopen" class="addk">${cmEd()||ME.role==="admin"?"＋ Thêm kênh":"Danh sách kênh"}</button></div>`;
+  const tabs=`<div class="ql-tabs ch">${V.length>1?B("all",{col:"#1d6fe8",ic:"∑"},"Tất cả kênh"):""}${V.map(k=>{const c=qlkCh(k);return B(k,c,c.nm)}).join("")}${full?B("bc",{col:"#f08c00",ic:"BC"},"Báo cáo tuần"):""}<button type="button" id="ql-kopen" class="addk">${cmEd()||ME.role==="admin"?"＋ Thêm kênh":"Danh sách kênh"}</button></div>`;
   if(QLK.ch==="bc")return tabs+qlkBc();if(QLK.ch==="all")return tabs+qlkKh("all");
   const c=qlkCh(QLK.ch),sub=QLK.sub[QLK.ch]||"so";
   return tabs+`<div class="ql-tabs" style="margin-bottom:14px">${[["so","Số liệu kênh"],["kh","Tiến độ kế hoạch"]].map(([k,t])=>`<button type="button" data-qsub="${k}" class="${sub===k?"on":""}">${t}</button>`).join("")}</div>`+(sub==="so"?qlkSo(c):qlkKh(QLK.ch))}
@@ -319,7 +325,7 @@ function qlkDraw(){const root=document.getElementById("ql-root");if(!root)return
   const keep={};root.querySelectorAll("[data-qsk]").forEach(e=>keep[e.dataset.qsk]=[e.scrollTop,e.scrollLeft]);
   QLK.pc={};QLK.V=qlkVis();root.innerHTML=qlkBody()+qlkModal();
   root.querySelectorAll("[data-qsk]").forEach(e=>{const k=keep[e.dataset.qsk];if(k){e.scrollTop=k[0];e.scrollLeft=k[1]}});qlkBind(root);
-  const ch=CHANNELS.find(c=>c.k===QLK.ch);if((QLK.kmo||(ch&&!ch.needId)||QLK.ch==="bc")&&!QLK.fb)qlkFbLoad()}
+  if(!QLK.fb)qlkFbLoad()} /* luôn tải: tên page Facebook thật dùng cho nhãn kênh */
 function qlkBind(r){const on=(sel,ev,fn)=>r.querySelectorAll(sel).forEach(e=>e[ev]=x=>fn(e,x));
   on("[data-qch]","onclick",b=>{QLK.ch=b.dataset.qch;QLK.t=QLK.l=QLK.dd="";QLK.q="";QLK.n=12;qlkDraw()});
   on("[data-qsub]","onclick",b=>{QLK.sub[QLK.ch]=b.dataset.qsub;QLK.q="";QLK.n=12;qlkDraw()});
@@ -343,7 +349,7 @@ function qlkBind(r){const on=(sel,ev,fn)=>r.querySelectorAll(sel).forEach(e=>e[e
     DB.mutate(ME.name,"gửi báo cáo tuần kênh cho CEO",d=>{d.qlkNhanXet=d.qlkNhanXet||{};d.qlkNhanXet[QLK.m]={text:t,by:ME.name,at};d.qlkBaoCao=(d.qlkBaoCao||[]).concat([{mon:QLK.m,at,by:ME.name,text:txt,nx:t}]).slice(-30);
       notifyU(d,ad,"Báo cáo tuần các kênh đã gửi. Mở Content & Media › Quản lý kênh › Báo cáo tuần để xem số từng kênh và nhận xét của Lead Content.","cm_qlk")});toast("Đã gửi báo cáo cho CEO");qlkDraw()})}
 document.addEventListener("click",()=>{if(QLK.dd&&PAGE==="cm_qlk"){QLK.dd="";qlkDraw()}});
-PAGES.cm_qlk=m=>{qlkCss();const Ms=qlkMonths();if(!QLK.m||!Ms.includes(QLK.m))QLK.m=Ms[0];
+PAGES.cm_qlk=m=>{qlkCss();qlkDoiKenh();const Ms=qlkMonths();if(!QLK.m||!Ms.includes(QLK.m))QLK.m=Ms[0];
   m.innerHTML=`<div class="qlk"><div class="ph"><div><h1>Quản lý kênh</h1><div class="ph-sub">Số liệu từng kênh và tiến độ kế hoạch tháng. Chỉ bài đã dán link mới tính là đã lên.</div></div></div>
   <div class="ql-top"><select id="ql-m" class="ql-sel" aria-label="Tháng">${Ms.map(k=>`<option value="${k}" ${k===QLK.m?"selected":""}>Tháng ${+k.slice(5)}/${k.slice(0,4)}</option>`).join("")}</select><span class="ql-hint">Tiến độ tính tới hết ngày ${qlkDay(QLK.m)}/${+QLK.m.slice(5)}/${QLK.m.slice(0,4)}</span></div>
   <div id="ql-root"></div></div>`;
