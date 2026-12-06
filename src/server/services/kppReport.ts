@@ -1,14 +1,17 @@
 /**
- * Báo cáo Kênh phân phối (chị Hoa duyệt bản demo 05/12/2026, mục 5.1 + 6 file mô tả tính năng):
- * vòng tròn mức đạt, ô số so kỳ trước, doanh số 8 tuần, bảng chỉ số cần đảm bảo, so sánh nhân sự.
- * Doanh số tính theo NGÀY KHO XUẤT (B2B_SHIPPED / B2B_SHIP_DAY), đơn chưa xuất chưa tính. Chỉ khách Kênh phân phối (không gồm OEM).
- * Chỉ đọc, không ghi gì.
+ * Dashboard quản trị Kênh phân phối & Kênh OEM (chị Hoa duyệt bản mẫu 06/12/2026, thay báo cáo vòng tròn 05/12):
+ * ô số so kỳ trước, mục tiêu tháng, công nợ, doanh số 8 tuần, nhóm sản phẩm, 15 chỉ số KPI cho cả công ty và từng sale.
+ * Doanh số tính theo NGÀY KHO XUẤT (B2B_SHIPPED / B2B_SHIP_DAY), đơn chưa xuất chưa tính.
+ * channel: 'pp' khách Kênh phân phối, 'oem' khách Kênh OEM (chỉ dùng giá riêng, không có cấp), 'all' cả hai. Chỉ đọc, không ghi gì.
  */
 import { vnDate } from '@shared/datetime';
 import { daysBetween } from '@shared/kpp';
 import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
 
 const KPP_CUSTOMER = "NOT (c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)";
+const OEM_CUSTOMER = "(c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)";
+export type Channel = 'all' | 'pp' | 'oem';
+export const channelSql = (ch: Channel) => (ch === 'oem' ? OEM_CUSTOMER : ch === 'all' ? '1 = 1' : KPP_CUSTOMER);
 const REV = '(o.subtotal - COALESCE(o.discount_amount, 0))';
 
 export const DEFAULT_THRESHOLDS = {
@@ -52,6 +55,8 @@ interface OrderRow {
   id: string;
   customer_id: string;
   owner_id: string | null;
+  tier_id: string | null;
+  is_oem: number;
   day: string;
   rev: number;
   n_sku: number;
@@ -77,15 +82,18 @@ export interface DrillItem {
 
 export async function kppReport(
   db: D1Database,
-  opts: { from: string; to: string; owner: string | null; reorderDefault: number; dormantDays: number },
+  opts: { from: string; to: string; owner: string | null; reorderDefault: number; dormantDays: number; channel?: Channel },
 ) {
   const { from, to, owner } = opts;
   const today = vnDate();
   const len = daysBetween(from, to) + 1;
   const prevTo = addDays(from, -1);
   const prevFrom = addDays(from, -len);
+  const prev2From = addDays(prevFrom, -len);
   const weekStart = addDays(to, -55);
-  const start = prevFrom < weekStart ? prevFrom : weekStart;
+  const start = prev2From < weekStart ? prev2From : weekStart;
+  const channel: Channel = opts.channel ?? 'pp';
+  const CH = channelSql(channel);
   const monthStart = to.slice(0, 8) + '01';
   const loadFrom = start < monthStart ? start : monthStart;
   const ownerSql = owner ? 'AND c.owner_id = ?' : '';
@@ -95,10 +103,10 @@ export async function kppReport(
   const [ordersR, custsR, firstR, pendingR, usersR] = await Promise.all([
     db
       .prepare(
-        `SELECT o.id, o.customer_id, c.owner_id, ${B2B_SHIP_DAY} AS day, ${REV} AS rev,
+        `SELECT o.id, o.customer_id, c.owner_id, c.tier_id, ${OEM_CUSTOMER} AS is_oem, ${B2B_SHIP_DAY} AS day, ${REV} AS rev,
                 (SELECT COUNT(DISTINCT i.product_id) FROM order_items i WHERE i.order_id = o.id) AS n_sku
          FROM orders o JOIN customers c ON c.id = o.customer_id
-         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${KPP_CUSTOMER}
+         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${CH}
            AND ${B2B_SHIP_DAY} BETWEEN ? AND ? ${ownerSql}`,
       )
       .bind(loadFrom, to, ...op)
@@ -108,7 +116,7 @@ export async function kppReport(
         `SELECT c.id, c.code, c.name, c.owner_id, u.display_name AS owner_name, c.last_order_date,
                 COALESCE(c.reorder_cycle_days, ?) AS cycle, c.stage
          FROM customers c LEFT JOIN users u ON u.id = c.owner_id
-         WHERE c.deleted_at IS NULL AND ${KPP_CUSTOMER} ${ownerSql}`,
+         WHERE c.deleted_at IS NULL AND ${CH} ${ownerSql}`,
       )
       .bind(opts.reorderDefault, ...op)
       .all<CustRow>(),
@@ -116,19 +124,19 @@ export async function kppReport(
       .prepare(
         `SELECT o.customer_id, MIN(${B2B_SHIP_DAY}) AS first_day
          FROM orders o JOIN customers c ON c.id = o.customer_id
-         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${KPP_CUSTOMER} ${ownerSql}
+         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${CH} ${ownerSql}
          GROUP BY o.customer_id`,
       )
       .bind(...op)
       .all<{ customer_id: string; first_day: string }>(),
     db
       .prepare(
-        `SELECT c.owner_id, SUM(${REV}) AS rev FROM orders o JOIN customers c ON c.id = o.customer_id
+        `SELECT c.owner_id, SUM(${REV}) AS rev, COUNT(*) AS n FROM orders o JOIN customers c ON c.id = o.customer_id
          WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND NOT (${B2B_SHIPPED}) AND o.delivery_status <> 'HOAN'
-           AND ${KPP_CUSTOMER} ${ownerSql} GROUP BY c.owner_id`,
+           AND ${CH} ${ownerSql} GROUP BY c.owner_id`,
       )
       .bind(...op)
-      .all<{ owner_id: string | null; rev: number }>(),
+      .all<{ owner_id: string | null; rev: number; n: number }>(),
     db
       .prepare(
         `SELECT id, display_name, role FROM users WHERE status = 'ACTIVE' AND deleted_at IS NULL AND kind = 'HUMAN'
@@ -196,20 +204,24 @@ export async function kppReport(
         `SELECT o.customer_id, c.owner_id, ${B2B_SHIP_DAY} AS day,
                 o.total_amount - COALESCE((SELECT SUM(a.amount) FROM payment_allocations a WHERE a.order_id = o.id AND a.reversed_at IS NULL), 0) AS due
          FROM orders o JOIN customers c ON c.id = o.customer_id
-         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${KPP_CUSTOMER}
-           AND ${B2B_SHIP_DAY} < ? ${ownerSql}`,
+         WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${CH} ${ownerSql}`,
       )
-      .bind(addDays(today, -30), ...op)
+      .bind(...op)
       .all<{ customer_id: string; owner_id: string | null; day: string; due: number }>(),
   ]);
 
-  const leads = leadsR.results ?? [];
+  // Khách tiềm năng chưa ghi kênh (làm ở đợt sau): Kênh OEM chưa tính khách tiềm năng.
+  const leads = channel === 'oem' ? [] : leadsR.results ?? [];
   const care = careR.results ?? [];
   const appts = apptR.results ?? [];
   const quotes = quotesR.results ?? [];
-  const debts = (debtR.results ?? []).filter((d) => d.due > 0);
+  const debtAll = (debtR.results ?? []).filter((d) => d.due > 0);
+  const cut30 = addDays(today, -30);
+  const debts = debtAll.filter((d) => d.day < cut30);
 
-  const users = (usersR.results ?? []).filter((u) => !owner || u.id === owner);
+  // Sale thuộc kênh đang xem: có khách của kênh đó, hoặc có doanh số kênh đó.
+  const chanOwners = new Set<string>([...custs.map((c) => c.owner_id ?? ''), ...orders.map((o) => o.owner_id ?? '')].filter(Boolean));
+  const users = (usersR.results ?? []).filter((u) => (!owner || u.id === owner) && (channel === 'all' || owner || chanOwners.has(u.id)));
 
   /** Tính bộ số cho một nhóm sale (cả công ty = null). */
   const compute = (ids: Set<string> | null) => {
@@ -217,11 +229,14 @@ export async function kppReport(
       !ids || ids.has((r.owner_id ?? r.user_id) as string);
     const inP = orders.filter((o) => mine(o) && o.day >= from && o.day <= to);
     const inPrev = orders.filter((o) => mine(o) && o.day >= prevFrom && o.day <= prevTo);
+    const inPrev2 = orders.filter((o) => mine(o) && o.day >= prev2From && o.day < prevFrom);
     const revenue = inP.reduce((s, o) => s + o.rev, 0);
     const prevRevenue = inPrev.reduce((s, o) => s + o.rev, 0);
     const buyers = new Set(inP.map((o) => o.customer_id));
     const prevBuyers = new Set(inPrev.map((o) => o.customer_id));
     const returned = [...prevBuyers].filter((id) => buyers.has(id));
+    const prev2Buyers = new Set(inPrev2.map((o) => o.customer_id));
+    const prevReturned = [...prev2Buyers].filter((id) => prevBuyers.has(id));
     const aov = inP.length ? revenue / inP.length : 0;
     const prevAov = inPrev.length ? prevRevenue / inPrev.length : 0;
     const skuPer = inP.length ? inP.reduce((s, o) => s + o.n_sku, 0) / inP.length : 0;
@@ -248,7 +263,9 @@ export async function kppReport(
     const monthTarget = sales.reduce((s, id) => s + (Number(targets[id]) || 0), 0);
     const target = Math.round((monthTarget * len) / daysInMonth(to));
     const mtd = orders.filter((o) => mine(o) && o.day >= monthStart && o.day <= to).reduce((s, o) => s + o.rev, 0);
-    const pending = (pendingR.results ?? []).filter((r) => mine(r)).reduce((s, r) => s + (r.rev || 0), 0);
+    const pendRows = (pendingR.results ?? []).filter((r) => mine(r));
+    const pending = pendRows.reduce((s, r) => s + (r.rev || 0), 0);
+    const pendingN = pendRows.reduce((s, r) => s + (r.n || 0), 0);
     const quoteW = (quoteWeightR.results ?? [])
       .filter((r) => mine(r))
       .reduce((s, r) => s + (r.total || 0) * (r.stage === 'NEGOTIATING' ? 0.6 : 0.3), 0);
@@ -265,16 +282,22 @@ export async function kppReport(
     const apptOk = myAppts.filter((a) => a.on_time).length;
     const myQuotes = quotes.filter((r) => mine(r));
     const debt30 = debts.filter((d) => mine(d)).reduce((s, d) => s + d.due, 0);
+    const debtTotal = debtAll.filter((d) => mine(d)).reduce((s, d) => s + d.due, 0);
     return {
       revenue,
       prevRevenue,
       target,
       monthTarget,
       forecast,
+      mtd,
+      pending,
+      pendingN,
       orders: inP.length,
+      prevOrders: inPrev.length,
       buyers: buyers.size,
       prevBuyers: prevBuyers.size,
       returning: prevBuyers.size ? (returned.length / prevBuyers.size) * 100 : null,
+      prevReturning: prev2Buyers.size ? (prevReturned.length / prev2Buyers.size) * 100 : null,
       aov,
       prevAov,
       skuPer,
@@ -291,6 +314,8 @@ export async function kppReport(
       quotes: myQuotes.length,
       quoteWon: myQuotes.length ? (myQuotes.filter((q) => q.won).length / myQuotes.length) * 100 : null,
       debt30,
+      debtTotal,
+      debt30Customers: new Set(debts.filter((d) => mine(d)).map((d) => d.customer_id)).size,
       nSales,
       lists: {
         buyers: [...buyers].map((id) => custById.get(id)).filter(Boolean) as CustRow[],
@@ -305,7 +330,7 @@ export async function kppReport(
 
   const all = compute(owner ? new Set([owner]) : null);
   const t = thresholds;
-  const metrics = [
+  const metricsOf = (all: ReturnType<typeof compute>) => [
     { key: 'revenue', label: 'Doanh số đã xuất kho', unit: 'đ', actual: all.revenue, need: all.target, cmp: '>=' as const, drill: 'buyers' },
     { key: 'forecast', label: 'Dự báo doanh số tháng', unit: 'đ', actual: all.forecast, need: all.monthTarget, cmp: '>=' as const },
     { key: 'buyers', label: 'Số khách mua', unit: 'khách', actual: all.buyers, need: all.prevBuyers, cmp: '>=' as const, drill: 'buyers', needNote: 'kỳ trước' },
@@ -323,9 +348,10 @@ export async function kppReport(
     { key: 'debt30', label: 'Nợ quá 30 ngày', unit: 'đ', actual: all.debt30, need: Math.round((all.revenue * t.debt30_pct) / 100), cmp: '<=' as const, drill: 'debt30', needNote: `${t.debt30_pct}% doanh số` },
   ].map((m) => ({
     ...m,
-    // Chưa có số thực tế, chưa đặt mức cần (chỉ tiêu 0, kỳ trước chưa có) thì không chấm Đạt / Chưa đạt.
+    // Chưa có số thực tế, chưa đặt mục tiêu (mục tiêu 0, kỳ trước chưa có) thì không chấm Đạt / Chưa đạt.
     ok: m.actual == null || m.need == null || (m.need === 0 && m.cmp === '>=') ? null : m.cmp === '>=' ? m.actual >= m.need : m.actual <= m.need,
   }));
+  const metrics = metricsOf(all);
 
   // Doanh số 8 tuần (7 ngày một cột, cột cuối kết thúc ở ngày cuối kỳ), đường mức cần mỗi tuần.
   const weeks = Array.from({ length: 8 }, (_, i) => {
@@ -357,9 +383,22 @@ export async function kppReport(
     : users
         .map((u) => {
           const s = compute(new Set([u.id]));
+          const ms = metricsOf(s);
           return {
             id: u.id,
             name: u.display_name,
+            metrics: ms,
+            ok_n: ms.filter((m) => m.ok === true).length,
+            rated_n: ms.filter((m) => m.ok != null).length,
+            prev_revenue: s.prevRevenue,
+            orders: s.orders,
+            sku_per: s.skuPer,
+            returning: s.returning,
+            dormant: s.dormant,
+            data_won: s.dataIn ? (s.dataWon / s.dataIn) * 100 : null,
+            speed: s.speed,
+            quote_won: s.quoteWon,
+            debt30: s.debt30,
             revenue: s.revenue,
             target: s.target,
             target_pct: s.target ? (s.revenue / s.target) * 100 : null,
@@ -373,7 +412,41 @@ export async function kppReport(
         })
         .filter((r) => r.revenue || r.target || r.buyers || r.late || r.care_per_day);
 
+  const groupsR = await db
+    .prepare(
+      `SELECT COALESCE(g.name, 'Chưa phân nhóm') AS name, SUM(i.line_total) AS revenue, SUM(i.qty) AS qty
+       FROM order_items i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id
+       JOIN products p ON p.id = i.product_id LEFT JOIN product_groups g ON g.id = p.group_id
+       WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${CH}
+         AND ${B2B_SHIP_DAY} BETWEEN ? AND ? ${ownerSql}
+       GROUP BY 1 ORDER BY revenue DESC`,
+    )
+    .bind(from, to, ...op)
+    .all<{ name: string; revenue: number; qty: number }>();
+  const tiersR = await db.prepare('SELECT id, name FROM price_tiers ORDER BY rank').all<{ id: string; name: string }>();
+  const tierName = new Map((tiersR.results ?? []).map((x) => [x.id, x.name]));
+  const inPeriod = orders.filter((o) => (!owner || o.owner_id === owner) && o.day >= from && o.day <= to);
+  const segBy = (key: (o: OrderRow) => string) => {
+    const m = new Map<string, { name: string; revenue: number; orders: number; buyers: Set<string> }>();
+    for (const o of inPeriod) {
+      const k = key(o);
+      const e = m.get(k) ?? { name: k, revenue: 0, orders: 0, buyers: new Set<string>() };
+      e.revenue += o.rev;
+      e.orders += 1;
+      e.buyers.add(o.customer_id);
+      m.set(k, e);
+    }
+    return [...m.values()].sort((a, b) => b.revenue - a.revenue).map((e) => ({ name: e.name, revenue: e.revenue, orders: e.orders, buyers: e.buyers.size }));
+  };
+  const seg =
+    channel === 'all'
+      ? { kind: 'channel' as const, rows: segBy((o) => (o.is_oem ? 'Kênh OEM' : 'Kênh phân phối')) }
+      : channel === 'oem'
+        ? { kind: 'customer' as const, rows: segBy((o) => custById.get(o.customer_id)?.name ?? 'Khách khác').slice(0, 10) }
+        : { kind: 'tier' as const, rows: segBy((o) => (o.tier_id && tierName.get(o.tier_id)) || 'Chưa có cấp') };
+
   return {
+    channel,
     from,
     to,
     prev_from: prevFrom,
@@ -393,8 +466,18 @@ export async function kppReport(
       new_first: all.newFirst,
       prev_new_first: all.prevNewFirst,
       debt30: all.debt30,
+      orders: all.orders,
+      prev_orders: all.prevOrders,
+      returning: all.returning,
+      prev_returning: all.prevReturning,
     },
+    pending: { n: all.pendingN, revenue: all.pending },
+    debt: { total: all.debtTotal, d30: all.debt30, customers30: all.debt30Customers, limit30: Math.round((all.revenue * t.debt30_pct) / 100) },
+    groups: groupsR.results ?? [],
+    seg,
     revenue: all.revenue,
+    prev_revenue: all.prevRevenue,
+    month_revenue: all.mtd,
     target: all.target,
     month_target: all.monthTarget,
     forecast: all.forecast,

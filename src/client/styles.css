@@ -2252,3 +2252,40 @@ table.pk tbody tr:nth-child(even) td { background: #fafbfc; }
 .pk-types button.on { border: 2px solid #7253e0; padding: 10px 11px; }
 @media (max-width: 1100px) { .pk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .pk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Dashboard quản trị Kênh phân phối & Kênh OEM (chị Hoa duyệt bản mẫu 06/12): nút chọn kênh, 3 nút báo cáo, ô số thẳng hàng, thẻ KPI. */
+.dq-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.dq-chips button { font: inherit; font-size: 13.5px; border: 1px solid #e6e8ef; background: #fff; color: inherit; padding: 6px 14px; border-radius: 99px; cursor: pointer; min-height: 36px; }
+.dq-chips button.on { background: #f1edff; border-color: #7253e0; color: #5b3fd6; font-weight: 600; }
+.dq-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.dq-tabs button { font: inherit; font-weight: 500; border: 1px solid #e6e8ef; background: #fff; color: inherit; padding: 9px 18px; border-radius: 10px; cursor: pointer; min-height: 42px; }
+.dq-tabs button.on { background: linear-gradient(90deg, #4b54d1, #7253e0); color: #fff; border-color: transparent; }
+.dq-tile { display: flex; flex-direction: column; align-items: flex-start; text-align: left; font: inherit; color: inherit; }
+.dq-1l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dq-ghead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.dq-big { font-size: 30px; font-weight: 700; line-height: 1; }
+.dq-gbar { position: relative; height: 12px; border-radius: 9px; background: #f2f3f7; margin: 10px 0 16px; }
+.dq-gbar i { display: block; height: 100%; border-radius: 9px; }
+.dq-gbar span { position: absolute; top: -5px; bottom: -5px; border-left: 2px dashed #e5383b; }
+.dq-st4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dq-st4 > div { padding: 2px 16px; border-left: 1px solid #edf0f3; display: flex; flex-direction: column; min-width: 0; }
+.dq-st4 > div:first-child { border-left: 0; padding-left: 0; }
+.dq-st4 b { font-size: 20px; font-weight: 600; white-space: nowrap; }
+.dq-link { border: 0; background: none; font: inherit; color: #5b3fd6; cursor: pointer; padding: 0; text-align: left; display: flex; flex-direction: column; }
+.dq-life { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dq-life button { border: 1px solid #edf0f3; border-radius: 10px; padding: 10px 12px; background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
+.dq-life b { font-size: 22px; }
+.dq-kgrp { margin-bottom: 16px; }
+.dq-kgrp h4 { margin: 4px 0 8px; font-size: 14px; }
+.dq-kgrp h4 .muted { font-weight: 400; }
+.dq-kcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.dq-kc { border: 1px solid #edf0f3; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; background: #fff; }
+.dq-kc.bad { border-color: #f3b4b5; background: #fff8f8; }
+.dq-kc b { font-size: 20px; font-weight: 600; margin: 2px 0; }
+.dq-bar { height: 8px; border-radius: 9px; background: #f2f3f7; overflow: hidden; margin-top: 6px; }
+.dq-bar i { display: block; height: 100%; }
+.dq-kft { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: 12.5px; }
+.dq-kft .dq-link { display: inline; }
+table.pk tr.dq-pick td { background: #f4f0ff !important; }
+table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
+@media (max-width: 1100px) { .dq-kcards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .dq-kcards, .dq-st4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dq-st4 > div { border-left: 0; padding: 6px 0; } }

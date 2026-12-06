@@ -228,6 +228,31 @@ describe('Báo cáo Kênh phân phối: doanh số theo ngày kho xuất (chị 
     const all = await ctx.request(`/api/kpp/report?from=${from}&to=${to}`, { as: USERS.ceo });
     expect(all.body.data.staff.find((s: { id: string }) => s.id === 'user-thao').revenue).toBe(3_000_000);
   });
+
+  it('Dashboard quản trị chọn kênh: Kênh OEM tách khỏi Kênh phân phối, sale có đủ 15 chỉ số KPI (chị Hoa 06/12)', async () => {
+    const to = vnDate();
+    const from = vnDateOffset(-9);
+    // cus-thao-2 thành khách Kênh OEM: chỉ dùng giá riêng, không có cấp.
+    await ctx.db.prepare("UPDATE customers SET price_mode = 'CUSTOM', tier_id = NULL WHERE id = 'cus-thao-2'").run();
+    await addOrder('k1', 'cus-thao-1', vnDateOffset(-2), 3_000_000);
+    await addOrder('k2', 'cus-thao-2', vnDateOffset(-1), 5_000_000);
+    const get = async (ch: string) => (await ctx.request(`/api/kpp/report?from=${from}&to=${to}&channel=${ch}`, { as: USERS.ceo })).body.data;
+    const pp = await get('pp');
+    const oem = await get('oem');
+    const all = await get('all');
+    expect(pp.revenue).toBe(3_000_000);
+    expect(oem.revenue).toBe(5_000_000);
+    expect(all.revenue).toBe(8_000_000);
+    expect(all.seg.kind).toBe('channel');
+    expect(all.seg.rows.map((r: { name: string }) => r.name).sort()).toEqual(['Kênh OEM', 'Kênh phân phối']);
+    expect(oem.seg.kind).toBe('customer');
+    expect(oem.debt.total).toBe(5_000_000);
+    const thao = all.staff.find((s: { id: string }) => s.id === 'user-thao');
+    expect(thao.metrics).toHaveLength(15);
+    expect(thao.rated_n).toBeGreaterThan(0);
+    // Mặc định (không ghi kênh) vẫn là Kênh phân phối như trước.
+    expect((await ctx.request(`/api/kpp/report?from=${from}&to=${to}`, { as: USERS.ceo })).body.data.revenue).toBe(3_000_000);
+  });
 });
 
 describe('Khuyến mại Kênh phân phối (chị Hoa 06/12)', () => {

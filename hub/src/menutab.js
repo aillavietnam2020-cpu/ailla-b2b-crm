@@ -15,14 +15,14 @@
     const TAB=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
     const NARROW=typeof matchMedia==="function"&&matchMedia("(max-width:760px)").matches;
     const KQ_ONLY=["bc_tiktok","bc_shopee","bc_fb","fb_sale"];/* fb_sale nằm chung dòng Facebook (PAGE_SETS) ở Kết quả kinh doanh */
-    const KQ=[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["fb_sale","Hoạt động team Sale"],["cr_rp","Kênh phân phối"],["gc_tq","Kênh OEM"]];
+    const KQ=[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["fb_sale","Hoạt động team Sale"],["cr_rpp","Kênh phân phối","cr_rp"],["cr_rpo","Kênh OEM","cr_rp"]];/* 06/12: hai dòng mở Dashboard quản trị, kênh bật sẵn */
     const get=k=>MODULES.find(m=>m.k===k&&!m.adm);
     /* CRM: Kinh doanh cũ, bỏ 3 trang báo cáo kênh bán lẻ (đã nằm ở Kết quả kinh doanh) */
     const crmG=()=>{let G=[];try{G=kd.groups()}catch(e){}
       return G.map(([g,its])=>[g==="Kênh bán lẻ"?"Sale kênh bán lẻ":g,its.filter(i=>i&&!KQ_ONLY.includes(i[0]))]).filter(g=>g[1].length)};
     const kqG=()=>{let G=[];try{G=kd.groups()}catch(e){}
       const all={};G.forEach(([,its])=>its.forEach(i=>{if(i&&!all[i[0]])all[i[0]]=i}));
-      const L=KQ.map(([id,n])=>all[id]?[id,n].concat(all[id].slice(2)):null).filter(Boolean);
+      const L=KQ.map(([id,n,src])=>all[src||id]?[id,n].concat(all[src||id].slice(2)):null).filter(Boolean);
       return L.length?[["",L]]:[]};
     const TABN={kd:"CRM",mkt:"Marketing",sx:"Kho – Sản xuất",hr:"Nhân sự"},TABK={crm:"kd",mkt:"mkt",sx:"sx",hr:"hr"};
     const link=(k,extra)=>{const mo=get(k);if(!mo)return null;const q=Object.keys(TABK).find(t=>TABK[t]===k);

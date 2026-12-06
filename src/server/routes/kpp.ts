@@ -29,7 +29,7 @@ import { newId } from '../lib/ids';
 import { loadConfig } from '../lib/settings';
 import { requirePermission } from '../middleware/rbac';
 import { createCustomer } from '../services/customers';
-import { DEFAULT_THRESHOLDS, kppReport, loadKppTargets } from '../services/kppReport';
+import { type Channel, channelSql, DEFAULT_THRESHOLDS, kppReport, loadKppTargets } from '../services/kppReport';
 import { PROMO_KINDS, promoList, promoOut, type PromoKind, type PromoRow } from '../services/kppPromo';
 
 export const kppRoutes = new Hono<AppEnv>();
@@ -956,7 +956,9 @@ kppRoutes.get('/board', requirePermission('price.read'), async (c) => {
   const own = Boolean(ownerId);
   const today = vnDate();
   const s = await kppSettings(db);
-  const leads = await db
+  const chq = str(c.req.query('channel'), 5);
+  const channel: Channel = chq === 'oem' || chq === 'pp' ? chq : 'all';
+  const leads = channel === 'oem' ? { results: [] as Array<{ id: string; code: string; name: string; stage: string; owner_name: string | null }> } : await db
     .prepare(
       `SELECT l.id, l.code, l.name, l.stage, u.display_name AS owner_name FROM kpp_leads l LEFT JOIN users u ON u.id = l.owner_id
        WHERE l.deleted_at IS NULL AND l.owner_id IS NOT NULL AND l.stage <> 'WON' ${own ? 'AND l.owner_id = ?' : ''}
@@ -968,7 +970,7 @@ kppRoutes.get('/board', requirePermission('price.read'), async (c) => {
     .prepare(
       `SELECT c.id, c.code, c.name, c.stage, c.last_order_date, COALESCE(c.reorder_cycle_days, ?) AS cycle, u.display_name AS owner_name
        FROM customers c LEFT JOIN users u ON u.id = c.owner_id
-       WHERE c.deleted_at IS NULL AND c.last_order_date IS NOT NULL ${own ? 'AND c.owner_id = ?' : ''} LIMIT 1000`,
+       WHERE c.deleted_at IS NULL AND c.last_order_date IS NOT NULL AND ${channelSql(channel)} ${own ? 'AND c.owner_id = ?' : ''} LIMIT 1000`,
     )
     .bind(s.reorder_default_days, ...(own ? [ownerId] : []))
     .all<{ id: string; code: string; name: string; stage: string; last_order_date: string; cycle: number; owner_name: string | null }>();
@@ -996,7 +998,9 @@ kppRoutes.get('/report', requirePermission('price.read'), async (c) => {
   if (!isDate(from) || !isDate(to) || from > to || daysBetween(from, to) > 366) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
   const owner = !isManager(auth) ? auth.user.id : str(c.req.query('owner'), 60) || null;
   const s = await kppSettings(c.env.DB);
-  return ok(c, await kppReport(c.env.DB, { from, to, owner, reorderDefault: s.reorder_default_days, dormantDays: s.dormant_days }));
+  const ch = str(c.req.query('channel'), 5);
+  const channel = ch === 'all' || ch === 'oem' ? ch : 'pp';
+  return ok(c, await kppReport(c.env.DB, { from, to, owner, reorderDefault: s.reorder_default_days, dormantDays: s.dormant_days, channel }));
 });
 
 kppRoutes.get('/targets', requirePermission('dashboard.manager'), async (c) => {

@@ -49,27 +49,27 @@ function TargetsCard() {
         targets: Object.fromEntries(Object.entries(tg).map(([k, v]) => [k, Math.round(Number(v || 0) * 1e6)])),
         thresholds: Object.fromEntries(Object.entries(th).map(([k, v]) => [k, Number(v)])),
       });
-      toast.success('Đã lưu chỉ tiêu và mức cần đạt');
+      toast.success('Đã lưu mục tiêu');
       data.reload();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Chưa lưu được');
     }
   };
   return (
-    <Card title="Chỉ tiêu và mức cần đạt">
+    <Card title="Mục tiêu">
       <StateBlock loading={data.loading && !data.data} error={data.error}>
         <div className="grid-2">
           <div>
-            <h4 style={{ margin: '0 0 8px' }}>Chỉ tiêu doanh số tháng (triệu đồng)</h4>
+            <h4 style={{ margin: '0 0 8px' }}>Mục tiêu doanh số tháng (triệu đồng)</h4>
             {sales.map((u) => (
               <div className="toolbar" key={u.id} style={{ marginBottom: 6 }}>
                 <span style={{ flex: 1 }}>{u.display_name}</span>
-                <input type="number" min={0} style={{ width: 110 }} value={tg[u.id] ?? ''} placeholder="0" aria-label={'Chỉ tiêu ' + u.display_name} onChange={(e) => setTg({ ...tg, [u.id]: e.target.value })} />
+                <input type="number" min={0} style={{ width: 110 }} value={tg[u.id] ?? ''} placeholder="0" aria-label={'Mục tiêu ' + u.display_name} onChange={(e) => setTg({ ...tg, [u.id]: e.target.value })} />
               </div>
             ))}
           </div>
           <div>
-            <h4 style={{ margin: '0 0 8px' }}>Mức cần đạt</h4>
+            <h4 style={{ margin: '0 0 8px' }}>Mục tiêu các chỉ số KPI</h4>
             {THRESHOLD_LABELS.map(([k, label]) => (
               <div className="toolbar" key={k} style={{ marginBottom: 6 }}>
                 <span style={{ flex: 1 }}>{label}</span>
@@ -80,7 +80,7 @@ function TargetsCard() {
         </div>
         <div className="actions" style={{ marginTop: 10 }}>
           <button className="btn primary" onClick={save}>
-            Lưu chỉ tiêu
+            Lưu mục tiêu
           </button>
         </div>
       </StateBlock>
@@ -114,8 +114,8 @@ export function CareFlowsPage() {
   return (
     <div className="stack">
       <PageHead
-        title="Chỉ tiêu & luồng chăm"
-        subtitle="Chỉ tiêu dùng cho trang Báo cáo. Khách tự vào luồng chăm, web tự sinh việc ở Việc hôm nay của sale."
+        title="Mục tiêu & luồng chăm"
+        subtitle="Mục tiêu dùng cho Dashboard quản trị. Khách tự vào luồng chăm, web tự sinh việc ở Việc hôm nay của sale."
         actions={
           <button className="btn primary" onClick={() => setAdding(true)} disabled={adding}>
             + Thêm luồng

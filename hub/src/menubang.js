@@ -79,7 +79,7 @@
       /* Chị Hoa 16/11: Cấu hình › Sản phẩm và combo gộp một chỗ cho Ads, TikTok, CSKH, Kênh phân phối, Khuyến mại (spcfg.js) */
       vcfg:[["",["sp_cfg","sp_cb","sp_gia","sp_km"]]],
       kd:[["Kênh bán lẻ",[["bc_tiktok","TikTok Shop"],"bc_shopee","bc_fb","fb_sale","fb_cskh"]],
-        ["Kênh phân phối",[["cr_rp","Báo cáo"],"cr_kh","cr_tn","cr_dn","cr_cn","cr_ret",["cr_gia","Bảng giá"],["cr_km","Khuyến mại"],["cr_thuong","Thưởng & xếp hạng NPP"],"cr_luong",
+        ["Kênh phân phối",[["cr_rp","Dashboard quản trị"],"cr_kh","cr_tn","cr_dn","cr_cn","cr_ret",["cr_gia","Bảng giá"],["cr_km","Khuyến mại"],["cr_thuong","Thưởng & xếp hạng NPP"],"cr_luong",
           "cr_s_hn","cr_s_kh","cr_s_tn","cr_s_dn",["cr_s_gia","Bảng giá"],"cr_s_cn","cr_s_ret","cr_s_kq"]],
         ["Kênh OEM",[["gc_tq","Tổng quan Kênh OEM"],["gc_kh","Khách hàng OEM"],["gc_don","Đơn OEM"],["gc_sx","Sản xuất OEM"],["gc_cn","Công nợ OEM"],["cr_giagc","Bảng giá Kênh OEM"]]]], /* chị Hoa 03/12: giá OEM, giá điều chỉnh, thưởng NPP chuyển từ quản trị sang */
       /* Chị Hoa duyệt 04/11 (phương án C): chia theo đường đi của hàng, mỗi việc một chỗ, không còn hàng tab trong trang.

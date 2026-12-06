@@ -182,7 +182,7 @@ async function svLogout(){try{await fetch("/api/auth/logout",{method:"POST",cred
 /* CRM Kênh phân phối nằm ngay trong khung này (không mở tab mới): mỗi mục menu là một trang CRM hiện trong khung, CRM tự ẩn menu và nút đăng xuất của nó. */
 const crmRole=()=>(SV.me&&SV.me.role)||"";
 const CRM_EMB=[
- ["cr_rp","Báo cáo","/admin/kpp-report",()=>crmRole()!=="EMPLOYEE"], /* chị Hoa duyệt 05/12: báo cáo vòng tròn + chỉ số thay Dashboard cũ (vẫn mở được từ nút trong trang) */
+ ["cr_rp","Dashboard quản trị","/admin/kpp-report",()=>crmRole()!=="EMPLOYEE"], /* chị Hoa duyệt bản mẫu 06/12: Dashboard quản trị có nút chọn kênh + 3 báo cáo, bỏ vòng tròn */
  ["cr_kh","Khách hàng","/admin/customers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_tn","Khách tiềm năng","/admin/leads",()=>crmRole()!=="EMPLOYEE"], /* CRM Kênh phân phối, chị Hoa duyệt 05/12 */
  ["cr_dn","Đơn hàng & duyệt","/admin/orders",()=>crmRole()!=="EMPLOYEE"],
@@ -192,7 +192,7 @@ const CRM_EMB=[
  ["cr_thuong","Thưởng & xếp hạng NPP","/admin/bonus",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")], /* kế toán sửa giá, gửi chị duyệt (03/12) */
  ["cr_vc","Phiếu chi vận chuyển","/admin/shipping-vouchers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_gia","Sản phẩm & bảng giá","/admin/prices",()=>crmRole()!=="EMPLOYEE"],
- ["cr_luong","Chỉ tiêu & luồng chăm","/admin/care-flows",()=>crmRole()!=="EMPLOYEE"],
+ ["cr_luong","Mục tiêu & luồng chăm","/admin/care-flows",()=>crmRole()!=="EMPLOYEE"],
  ["cr_km","Khuyến mại","/admin/kpp-promotions",()=>crmRole()!=="EMPLOYEE"], /* chị Hoa duyệt 06/12: chương trình khuyến mại kiểu Pancake */
  ["cr_dc","Phiếu điều chỉnh giá","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
  ["cr_im","Import dữ liệu","/admin/imports",()=>crmRole()!=="EMPLOYEE"&&SV.perms.includes("import.read")],
@@ -212,6 +212,8 @@ const CRM_GROUPS=()=>{const L=CRM_EMB.filter(x=>x[3]()&&(x[0]!=="cr_gia"||(HOST_
 MODULES.splice(MODULES.findIndex(m=>m.k==="mkt"),0,{k:"b2blink",zone:"Bán hàng",ic:"box",n:"Kênh phân phối",sub:"Đại lý · NPP",groups:CRM_GROUPS});
 const CRM_SRC={};
 CRM_EMB.forEach(([k,t,p])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Khách sỉ, đại lý, đơn hàng, công nợ")+'<div class="crmembed"><iframe id="crmfr" src="'+esc(CRM_SRC[k]||p)+'" title="'+esc(t)+'"></iframe></div>'}});
+/* Kết quả kinh doanh: 2 dòng Kênh phân phối / Kênh OEM mở Dashboard quản trị với kênh bật sẵn (chị Hoa duyệt 06/12) */
+[["cr_rpp","Kênh phân phối","pp"],["cr_rpo","Kênh OEM","oem"]].forEach(([k,t,c])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Dashboard quản trị")+'<div class="crmembed"><iframe id="crmfr" src="/admin/kpp-report?kenh='+c+'" title="'+esc(t)+'"></iframe></div>'}});
 /* Bảng giá riêng từng khách gia công: nằm ở Cài đặt › Danh mục, nhúng trang CRM tương ứng. */
 PAGES.cr_giagc=m=>{m.innerHTML=H("Bảng giá riêng từng khách","Mỗi khách cần giá riêng (gia công, NPP) một bảng giá · nhập từng mã hoặc tải file Excel")+'<div class="crmembed"><iframe id="crmfr" src="/admin/customer-prices" title="Bảng giá riêng từng khách"></iframe></div>'};
 {const s=MODULES.find(m=>m.k==="setup");if(s){const g0=s.groups;s.groups=()=>{const G=g0();const dm=G.find(g=>g[0]==="Danh mục");if(dm)dm[1].push(MI("cr_giagc","Bảng giá riêng từng khách",u=>can(u,"sanpham.quanly")&&(crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all"))));if(dm)dm[1].push(MI("kho_boc","Định mức & giá thành sản phẩm",u=>crmRole()!=="EMPLOYEE"));if(dm)dm[1].push(MI("kho_vo","Vỏ can, chai & thùng",u=>crmRole()!=="EMPLOYEE"));return G}}}
