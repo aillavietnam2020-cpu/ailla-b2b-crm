@@ -23,7 +23,7 @@ function qlkDoiKenh(){const d=D(),o="Page aillvn",n="Page Ailla store";if(!qlkFu
   DB.mutate(ME.name,"đổi kênh "+o+" thành "+n,dt=>{(dt.kenhThem||[]).forEach(x=>{if(x&&x.k===o){x.k=n;x.short=n;x.acc=n}});dt.qlkKenh=dt.qlkKenh||{};delete dt.qlkKenh[o];dt.qlkKenh[n]={link:"https://www.facebook.com/105017945992971",pid:"105017945992971"}});
   CHANNELS.forEach(c=>{if(c.k===o){c.k=n;c.short=n;c.acc=n}});if(QLK.ch===o)QLK.ch=n}
 const QLK_FBM=[["Lượt xem",0],["Lượt xem video ≥ 3 giây",1],["Thời gian xem",2],["Lượt tương tác",3],["Người theo dõi mới",4],["Bỏ theo dõi",5]];
-const QLK_TTK=["vv","pf","lk","cm","sh","fd","tv"],QLK_TTM=[["vv","Lượt xem video"],["tv","Người xem"],["pf","Lượt xem hồ sơ"],["lk","Lượt thích"],["cm","Bình luận"],["sh","Lượt chia sẻ"],["fd","Follower mới"],["gmv","GMV từ video"]];
+const QLK_TTK=["vv","pf","lk","cm","sh","fd","tv"],QLK_TTM=[["vv","Lượt xem video"],["tv","Người xem"],["pf","Lượt xem hồ sơ"],["lk","Lượt thích"],["cm","Bình luận"],["sh","Lượt chia sẻ"],["gmv","GMV từ video"]] /* Follower mới nằm ở phần Follower riêng (CEO 06/12) */;
 const QLK_AV=["#2563eb","#0d9488","#db2777","#7c3aed","#ea580c"];
 const qlkS=a=>a.reduce((s,x)=>s+(+x||0),0),qlkU=a=>[...new Set(a)];
 const qlkFp=x=>x==null?"-":(Math.round(x*100)/100).toLocaleString("vi-VN")+"%",qlkF1=x=>(Math.round(x*10)/10).toLocaleString("vi-VN");
@@ -132,7 +132,7 @@ function qlkKh(sc){const x=qlkSt(sc),fb=sc!=="all"&&qlkCh(sc).fb;
   return h}
 
 /* ---------- số liệu kênh: biểu đồ, ô chỉ số, thư viện ---------- */
-function qlkLine(arr,dates,posts,col){const W=980,H=250,pl=52,pr=40,pt=14,pb=28,n=arr.length,max=Math.max(...arr,1)*1.1,pmax=posts?Math.max(...posts,1)*1.25:1;
+function qlkLine(arr,dates,posts,col){const W=980,H=180,pl=52,pr=40,pt=14,pb=28,n=arr.length,max=Math.max(...arr,1)*1.1,pmax=posts?Math.max(...posts,1)*1.25:1;
   const X=i=>pl+(W-pl-pr)*i/Math.max(n-1,1),Y=v=>pt+(H-pt-pb)*(1-v/max),Y2=v=>pt+(H-pt-pb)*(1-v/pmax);
   const fmt=v=>v>=1e6?(v/1e6).toLocaleString("vi-VN",{maximumFractionDigits:1})+" tr":v>=1e3?Math.round(v/1e3)+"N":Math.round(v),line=arr.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" "),st=Math.max(1,Math.round(n/6));
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Biểu đồ theo ngày">
@@ -162,7 +162,7 @@ function qlkPerfFb(c){if(!QLK.fb)return `<div class="ql-card"><p class="ql-empty
   const per=w.dates.map(d=>posts.filter(p=>qlkVNDay(p.t)===d).length),f=i=>i===2?qlkDur(w.cur[i]):nf(w.cur[i]),can=qlkFull();
   const rows=posts.map(p=>({...p,w:qlkWriter(p,FP),t:"Đã đăng · "+qlkVNTime(p.t),icon:"f"})),NS=cmNS().filter(n=>n!=="Agency");
   const wSel=r=>r.w?`<span class="ql-nm">${qlkIcNg(r.w)}<span>${esc(r.w)}</span>${can&&(D().qlkViet||{})[r.id]?`<button type="button" class="ql-x" data-qw0="${esc(r.id)}" title="Bỏ chọn" aria-label="Bỏ người viết">✕</button>`:""}</span>`:can?`<select class="ql-wsel" data-qw="${esc(r.id)}" aria-label="Chọn người viết"><option value="">Chọn người viết</option>${NS.map(n=>`<option>${esc(n)}</option>`).join("")}</select>`:'<span class="ql-na">chưa ghép</span>';
-  return `<div class="ql-card" style="margin-bottom:14px"><div class="ql-fl"><p class="ql-h3">Lượt xem và tương tác · ${esc(pg.name||c.nm)}</p><span class="ql-sp"></span><span class="ql-pill ok">Tự lấy từ Facebook mỗi sáng</span><span class="ql-rng">${qlkDM(w.start)} – ${qlkDM(w.end)}</span></div>
+  return `<div class="ql-card" style="margin-bottom:10px"><div class="ql-fl"><p class="ql-h3">Lượt xem và tương tác · ${esc(pg.name||c.nm)}</p><span class="ql-sp"></span><span class="ql-pill ok">Tự lấy từ Facebook mỗi sáng</span><span class="ql-rng">${qlkDM(w.start)} – ${qlkDM(w.end)}</span></div>
   <div class="ql-mc">${QLK_FBM.map(([l,i])=>`<button type="button" class="${k===i?"on":""}" data-qpm="fb|${i}"><b>${f(i)}</b> ${qlkPc(w.cur[i],w.prev&&w.prev[i])}<span class="ql-lb">${l}</span></button>`).join("")}</div>
   <div style="margin-top:10px">${qlkLine(w.series[k],w.dates,QLK.act?per:null,"#1877f2")}</div>
   <div class="ql-lg"><span><i style="border-color:#1877f2"></i>${QLK_FBM.find(x=>x[1]===k)[0]} mỗi ngày</span>${QLK.act?'<span><i style="border-color:#0b2e59"></i>Số bài đăng mỗi ngày (trục phải)</span>':""}<span class="ql-sp"></span><label class="ql-tg"><input type="checkbox" id="ql-act" ${QLK.act?"checked":""}> Hoạt động đăng</label></div>
@@ -182,20 +182,22 @@ function qlkPerfTt(c){const o=(D().kenhTT||{})[c.k];if(!o)return `<div class="ql
   const rows=Object.values(byId).map(v=>{const card=V.find(x=>(x.tid&&x.tid===v.id)||(x.link&&x.link.includes(v.id)));return {m:v.ten||(card&&card.ten)||"Video "+v.id,u:v.u||(c.ac?`https://www.tiktok.com/${c.ac}/video/${v.id}`:""),t:v.t?"Đăng "+(/^\d{4}-\d{2}-\d{2}/.test(v.t)?qlkDM(v.t.slice(0,10)):v.t):"",w:card?card.nguoi:"",sp:card&&card.sp?cmSpN(card.sp):"",v:+v.vv||0,lk:+v.lk||0,cm:+v.cm||0,sh:+v.sh||0,xh:+v.xh||0,don:+v.don||0,gmv:+v.gmv||0,icon:"♪"}}).sort((a,b)=>b.v-a.v);
   const tot=k=>k==="gmv"?gmv:w?w.cur[QLK_TTK.indexOf(k)]:0,pv=k=>k==="gmv"||!w||!w.prev?null:w.prev[QLK_TTK.indexOf(k)];
   const fo=Object.keys(o.days||{}).sort().reverse().map(d=>o.days[d].fo).find(v=>v!=null);
-  return `<div class="ql-card" style="margin-bottom:14px">${qlkNapBox(c,o)}</div>
-  ${w?`<div class="ql-card" style="margin-bottom:14px"><div class="ql-fl"><p class="ql-h3">Số liệu chính · ${esc(c.nm)} ${esc(c.ac)}</p><span class="ql-sp"></span><span class="ql-rng">${qlkDM(w.start)} – ${qlkDM(w.end)}</span></div>
+  const nap=qlkFull()||qlkOwn(c.k)?`<label class="ql-btn g">Nạp báo cáo TikTok<input type="file" accept=".zip,.xlsx,.xls,.csv" multiple data-qnap="${esc(c.k)}" hidden></label>`:"",napT=`<span class="ql-hint">Nạp lần cuối ${esc(o.at||"")}${o.by?" · "+esc(o.by):""}</span>`;
+  return `${w?`<div class="ql-card" style="margin-bottom:10px"><div class="ql-fl"><p class="ql-h3">Số liệu chính · ${esc(c.nm)} ${esc(c.ac)}</p><span class="ql-rng">${qlkDM(w.start)} – ${qlkDM(w.end)}</span><span class="ql-sp"></span>${napT}${nap}</div>
    <div class="ql-ttm">${QLK_TTM.map(([kk,l])=>`<button type="button" class="${k===kk?"on":""}" data-qpm="tt|${kk}"><span class="ql-lb">${l}</span><b>${kk==="gmv"?nf(gmv)+" đ":nf(tot(kk))}</b>${kk==="gmv"?`<span class="ql-na">${ag?"trợ lý nạp từ TikTok Shop":"theo file Shop"}</span>`:qlkPc(tot(kk),pv(kk))}</button>`).join("")}</div>
-   <div style="margin-top:10px">${k==="gmv"?'<p class="ql-empty">GMV lấy theo tổng từng video trong file TikTok Shop, không có theo ngày.</p>':qlkLine(w.series[QLK_TTK.indexOf(k)],w.dates,null,"#14b8a6")}</div>
-   <p class="ql-hint" style="margin:6px 0 0">% xanh/đỏ so với ${w.dates.length} ngày trước đó${w.prev?"":" (chưa có số kỳ trước: nạp thêm file cũ hơn)"}.</p></div>`:Object.keys(days).length?qlkNoP("TikTok Studio"):`<div class="ql-alert">Chưa có file Tổng quan TikTok Studio nên chưa vẽ được số theo ngày.</div>`}
+   <div style="margin-top:6px">${k==="gmv"?'<p class="ql-empty">GMV lấy theo tổng từng video trong file TikTok Shop, không có theo ngày.</p>':qlkLine(w.series[QLK_TTK.indexOf(k)],w.dates,null,"#14b8a6")}</div>
+   <p class="ql-hint" style="margin:6px 0 0">% xanh/đỏ so với ${w.dates.length} ngày trước đó${w.prev?"":" (chưa có số kỳ trước: nạp thêm file cũ hơn)"}.</p></div>`:`<div class="ql-card" style="margin-bottom:10px">${qlkNapBox(c,o)}</div>`+(Object.keys(days).length?qlkNoP("TikTok Studio"):`<div class="ql-alert">Chưa có file Tổng quan TikTok Studio nên chưa vẽ được số theo ngày.</div>`)}
+  ${fo!=null||w||o.act||o.gender?qlkFollow(o,fo,tot("fd"),pv("fd")):""}
   ${qlkBlk("Video đã đăng",`<span class="ql-hint">ghép theo link video với thẻ video trên web để biết người làm, sản phẩm</span><span class="ql-sp"></span><input class="ql-q" id="ql-q" placeholder="Tìm video, người làm (Enter)" value="${esc(QLK.q)}">`,
-   qlkLib(rows,[["w","Người làm",0,r=>r.w?`<span class="ql-nm">${qlkIcNg(r.w)}<span>${esc(r.w)}</span></span>`:'<span class="ql-na">chưa ghép</span>'],["sp","Sản phẩm",0,r=>esc(r.sp||"—")],["v","Lượt xem",1],["lk","Lượt thích",1],["cm","Bình luận",1],["sh","Chia sẻ",1],["xh","Xem hết",1,r=>r.xh?qlkF1(r.xh)+"%":"-"],["don","Đơn",1],["gmv","GMV",1,r=>nf(r.gmv)+" đ"]],"ttlib","Video"))}
-  ${fo!=null||w?qlkBlk("Follower","",`<div class="ql-pad"><div class="ql-kv"><span class="ql-lb">Tổng follower</span><span class="ql-lb">Follower mới trong kỳ</span><span class="ql-num">${fo!=null?nf(fo):"-"}</span><span class="ql-num">${nf(tot("fd"))}</span><span class="ql-hint">theo file nạp gần nhất</span><span>${qlkPc(tot("fd"),pv("fd"))}</span></div>${qlkFoMore(o)}</div>`):""}`}
-/* giờ follower hoạt động nhiều nhất, giới tính, khu vực (file Follower của TikTok Studio) */
-function qlkFoMore(o){const P=[],pc=v=>Math.round(v*100)+"%",G={female:"Nữ",male:"Nam",other:"Khác"},T={VN:"Việt Nam",others:"Khác"};
-  if(o.act&&o.act.some(v=>v>0)){const top=o.act.map((v,h)=>[h,v]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+"h").join(", ");P.push(`<span class="ql-lb">Giờ follower hoạt động nhiều nhất</span><b>${top}</b>`)}
-  if(o.gender)P.push(`<span class="ql-lb">Giới tính</span><b>${o.gender.filter(x=>x[1]>0).map(x=>(G[qlkNz(x[0])]||x[0])+" "+pc(x[1])).join(" · ")}</b>`);
-  if(o.terr)P.push(`<span class="ql-lb">Khu vực</span><b>${o.terr.filter(x=>x[1]>=0.01).slice(0,4).map(x=>(T[x[0]]||T[qlkNz(x[0])]||x[0])+" "+pc(x[1])).join(" · ")}</b>`);
-  return P.length?`<div class="ql-fl" style="gap:28px;margin-top:12px">${P.map(x=>`<div style="display:flex;flex-direction:column;gap:2px">${x}</div>`).join("")}</div>`:""}
+   qlkLib(rows,[["w","Người làm",0,r=>r.w?`<span class="ql-nm">${qlkIcNg(r.w)}<span>${esc(r.w)}</span></span>`:'<span class="ql-na">chưa ghép</span>'],["sp","Sản phẩm",0,r=>esc(r.sp||"—")],["v","Lượt xem",1],["lk","Lượt thích",1],["cm","Bình luận",1],["sh","Chia sẻ",1],["xh","Xem hết",1,r=>r.xh?qlkF1(r.xh)+"%":"-"],["don","Đơn",1],["gmv","GMV",1,r=>nf(r.gmv)+" đ"]],"ttlib","Video"))}`}
+/* Follower TikTok (CEO 06/12: trình bày lại, đặt ngay dưới số liệu chính): tổng, mới trong kỳ, giờ hoạt động, giới tính, khu vực */
+function qlkFollow(o,fo,fd,pfd){const pc=v=>Math.round(v*100)+"%",G={female:"Nữ",male:"Nam",other:"Khác"},T={vn:"Việt Nam",others:"Khác"},nm=x=>T[qlkNz(x)]||G[qlkNz(x)]||x,box=(t,b)=>`<div class="ql-fo"><span class="ql-lb">${t}</span>${b}</div>`,B=[];
+  B.push(box("Tổng follower",`<b class="ql-num">${fo!=null?nf(fo):"-"}</b><span class="ql-hint">Mới trong kỳ <b style="color:var(--ink)">${fd>0?"+":""}${nf(fd)}</b> ${qlkPc(fd,pfd)}</span>`));
+  if(o.act&&o.act.some(v=>v>0)){const mx=Math.max(...o.act),top=o.act.map((v,h)=>[h,v]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+    B.push(box("Giờ follower hoạt động",`<div class="ql-hrs">${o.act.map((v,h)=>`<i title="${h}h: ${nf(v)} người" style="height:${Math.max(4,Math.round(v/mx*100))}%;background:${top.includes(h)?"#14b8a6":"#cfe9e5"}"></i>`).join("")}</div><div class="ql-hrl"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div><span class="ql-hint">Nhiều nhất: <b style="color:var(--ink)">${top.map(h=>h+"h").join(", ")}</b></span>`))}
+  if(o.gender){const L=o.gender.filter(x=>x[1]>0),C=["#ec4899","#3b82f6","#a3a3a3"];B.push(box("Giới tính",`<div class="ql-stk">${L.map((x,i)=>`<i style="width:${x[1]*100}%;background:${C[i%3]}"></i>`).join("")}</div><div class="ql-leg2">${L.map((x,i)=>`<span><i style="background:${C[i%3]}"></i>${esc(nm(x[0]))} <b>${pc(x[1])}</b></span>`).join("")}</div>`))}
+  if(o.terr){const L=o.terr.filter(x=>x[1]>=0.01).slice(0,4);B.push(box("Khu vực",L.map(x=>`<div class="ql-tr"><span>${esc(nm(x[0]))}</span><span class="ql-bar"><i style="width:${x[1]*100}%"></i></span><b>${pc(x[1])}</b></div>`).join("")))}
+  return `<div class="ql-card" style="margin-bottom:10px"><div class="ql-fl"><p class="ql-h3">Follower</p><span class="ql-sp"></span><span class="ql-hint">theo file Follower nạp gần nhất</span></div><div class="ql-fos">${B.join("")}</div></div>`}
 /* GMV từng video do trợ lý nạp vào trang TikTok mỗi ngày (kho tts_range "videos"), theo kỳ đang xem và đúng tài khoản kênh */
 function qlkAgShop(c){if(typeof ttsMerge!=="function"||typeof TSB==="undefined")return null;
   if(!TSB.all){if(!QLK.tsb&&typeof tsbLoadAll==="function"){QLK.tsb=1;tsbLoadAll().then(()=>{if(PAGE==="cm_qlk"&&!svTyping())qlkDraw()}).catch(()=>{})}return null}
@@ -270,14 +272,14 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 .qlk{--card:#fff;--ink:#1f2329;--mut:#7a8190;--ln:#edf0f3;--soft:#f5f7fa;--blue:#1d6fe8;--grn:#16a34a;--red:#e5383b;--org:#f08c00;color:var(--ink)}
 .qlk *{box-sizing:border-box;min-width:0}.qlk a{color:var(--blue);text-decoration:none}.qlk svg text{font:11.5px var(--f,system-ui);fill:var(--mut)}
 .qlk .ql-sp{flex:1}.ql-hint{color:var(--mut);font-size:12.5px}.ql-lb{color:var(--mut);font-size:13px;white-space:nowrap}.ql-h3{font-weight:600;font-size:15px;margin:0}
-.ql-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.ql-sel{font:inherit;padding:7px 10px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--ink);min-height:36px;width:auto}
+.ql-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.ql-sel{font:inherit;padding:7px 10px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--ink);min-height:36px;width:auto}
 .ql-tabs{display:inline-flex;background:var(--soft);border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
 .ql-tabs button{border:1px solid transparent;background:none;font:inherit;color:var(--mut);padding:7px 11px;border-radius:6px;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:36px}
 .ql-tabs button.on{background:var(--card);color:var(--blue);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06);border-color:var(--ln)}
 .ql-tabs.ch{margin-bottom:14px;background:var(--card);border:1px solid var(--ln)}.ql-tabs.ch button.on{background:#eef4fe;border-color:transparent}
 .ql-tabs .addk{border:1px dashed var(--blue);color:var(--blue);margin-left:6px}
 .ql-ic{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:13px;font-weight:600;flex:none}.ql-ic.s{width:22px;height:22px;font-size:11px}
-.ql-card{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:16px 18px}
+.ql-card{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:12px 16px}
 .ql-r3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}.ql-ct{display:flex;align-items:center;gap:10px;font-weight:600;margin-bottom:12px}
 .ql-kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.ql-num{font-size:20px;font-weight:600;white-space:nowrap;line-height:1.35}
 .ql-num.blue{color:var(--blue)}.ql-num.grn{color:var(--grn)}.ql-num.red{color:var(--red)}
@@ -289,7 +291,7 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 .ql-box2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.ql-box2>div{background:var(--soft);border-radius:8px;padding:10px 12px}
 .ql-g2 .ql-pt th,.ql-g2 .ql-pt td{padding-left:6px;padding-right:6px}.ql-g2 .ql-pt th{font-size:12.5px}.ql-g2 .ql-pt th .so{margin-left:2px;font-size:9px}.ql-g2 .ql-pt td:first-child{padding-left:8px}.ql-g2 .ql-nm{gap:6px}
 .ql-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.ql-g2 .ql-blk{margin-bottom:0}
-.ql-blk{background:var(--card);border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin-bottom:14px}.ql-bh{display:flex;align-items:center;gap:10px;padding:14px 16px;flex-wrap:wrap}.ql-bh .ql-h3{font-size:16px}
+.ql-blk{background:var(--card);border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin-bottom:14px}.ql-bh{display:flex;align-items:center;gap:10px;padding:10px 16px;flex-wrap:wrap}.ql-bh .ql-h3{font-size:16px}
 .ql-scroll{overflow:auto;max-height:560px}.ql-scroll::-webkit-scrollbar{height:12px;width:10px}.ql-scroll::-webkit-scrollbar-thumb{background:#c3c8d1;border-radius:8px}.ql-scroll::-webkit-scrollbar-track{background:var(--soft)}
 .qlk table{border-collapse:collapse;width:100%;margin:0}
 .ql-pt th{background:#f4f6f8;color:var(--ink);font-weight:500;font-size:13px;text-align:right;padding:11px 10px;border-bottom:1px solid var(--ln);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;z-index:2}
@@ -304,11 +306,16 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 .ql-av{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:11px;font-weight:600;flex:none}
 .ql-sq{width:26px;height:26px;border-radius:6px;display:inline-grid;place-items:center;background:var(--soft);color:var(--mut);font-size:12px;flex:none;border:1px solid var(--ln)}
 .ql-mc{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
-.ql-mc button{text-align:left;border:1px solid var(--ln);background:var(--card);border-radius:8px;padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer}.ql-mc button b{font-size:18px;font-weight:600;white-space:nowrap}
+.ql-mc button{text-align:left;border:1px solid var(--ln);background:var(--card);border-radius:8px;padding:8px 12px;font:inherit;color:var(--ink);cursor:pointer}.ql-mc button b{font-size:18px;font-weight:600;white-space:nowrap}
 .ql-mc button .ql-lb{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis}.ql-mc button.on{border:2px solid #1877f2;padding:11px 13px}
-.ql-ttm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--ln);border-radius:8px;margin-top:12px;overflow:hidden}
-.ql-ttm button{border:0;border-right:1px solid var(--ln);border-top:3px solid transparent;background:var(--card);font:inherit;color:var(--ink);padding:12px 8px;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center}
-.ql-ttm button:last-child{border-right:0}.ql-ttm button.on{border-top-color:#14b8a6;background:#f7fbfb}.ql-ttm b{font-size:20px;font-weight:600;white-space:nowrap}.ql-ttm .ql-lb{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ql-fos{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:10px;margin-top:8px}.ql-fo{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ql-hrs{display:flex;align-items:flex-end;gap:2px;height:40px}.ql-hrs i{flex:1;border-radius:2px 2px 0 0}.ql-hrl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.ql-stk{display:flex;height:12px;border-radius:6px;overflow:hidden}.ql-leg2{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.ql-leg2 i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.ql-tr{display:grid;grid-template-columns:70px 1fr 40px;gap:8px;align-items:center;font-size:13px;white-space:nowrap}.ql-tr b{text-align:right}.ql-bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.ql-bar i{display:block;height:100%;background:#14b8a6}
+@media(max-width:900px){.ql-fos{grid-template-columns:1fr 1fr}}
+.ql-ttm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--ln);border-radius:8px;margin-top:8px;overflow:hidden}
+.ql-ttm button{border:0;border-right:1px solid var(--ln);border-top:3px solid transparent;background:var(--card);font:inherit;color:var(--ink);padding:7px 6px;cursor:pointer;display:flex;flex-direction:column;gap:0;align-items:center}
+.ql-ttm button:last-child{border-right:0}.ql-ttm button.on{border-top-color:#14b8a6;background:#f7fbfb}.ql-ttm b{font-size:18px;font-weight:600;white-space:nowrap}.ql-ttm .ql-lb{overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ql-rng{background:var(--soft);border-radius:6px;padding:7px 12px;font-weight:500;white-space:nowrap}
 .ql-tg{display:flex;align-items:center;gap:6px;color:var(--ink);cursor:pointer}.ql-tg input{width:18px;height:18px;accent-color:#1877f2;margin:0}
 .ql-q{font:inherit;padding:7px 10px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--ink);min-height:36px;width:240px}
@@ -337,10 +344,11 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 function qlkBody(){const V=QLK.V,full=qlkFull();if(!V.length)return `<div class="ql-card"><p class="ql-empty">Chưa có kênh nào giao cho tài khoản này. Lead Content giao kênh ở Kế hoạch tháng TikTok (cột Giữ kênh).</p></div>`;
   if(QLK.ch!=="all"&&QLK.ch!=="bc"&&!V.includes(QLK.ch))QLK.ch=V.length>1?"all":V[0];if(QLK.ch==="all"&&V.length<2)QLK.ch=V[0];if(QLK.ch==="bc"&&!full)QLK.ch=V[0];
   const L=(V.length>1?[["all","Tất cả kênh"]]:[]).concat(V.map(k=>{const c=qlkCh(k);return [k,(c.fb?"Facebook · ":"TikTok · ")+c.nm]}),full?[["bc","Báo cáo"]]:[]);
-  const tabs=`<div class="ql-fl" style="margin-bottom:14px">${qlkDd("ch","Danh sách kênh",L,QLK.ch,()=>"")}<button type="button" id="ql-kopen" class="ql-btn g">${cmEd()||ME.role==="admin"?"＋ Thêm kênh":"Danh sách kênh"}</button></div>`;
+  const one=QLK.ch!=="all"&&QLK.ch!=="bc",sub=QLK.sub[QLK.ch]||"so";
+  const tabs=`<div class="ql-fl" style="margin-bottom:10px">${qlkDd("ch","Danh sách kênh",L,QLK.ch,()=>"")}${one?`<div class="ql-tabs">${[["so","Số liệu kênh"],["kh","Tiến độ kế hoạch"]].map(([k,t])=>`<button type="button" data-qsub="${k}" class="${sub===k?"on":""}">${t}</button>`).join("")}</div>`:""}<span class="ql-sp"></span><button type="button" id="ql-kopen" class="ql-btn g">${cmEd()||ME.role==="admin"?"＋ Thêm kênh":"Danh sách kênh"}</button></div>`;
   if(QLK.ch==="bc")return tabs+qlkBc();if(QLK.ch==="all")return tabs+qlkKh("all");
-  const c=qlkCh(QLK.ch),sub=QLK.sub[QLK.ch]||"so";
-  return tabs+`<div class="ql-tabs" style="margin-bottom:14px">${[["so","Số liệu kênh"],["kh","Tiến độ kế hoạch"]].map(([k,t])=>`<button type="button" data-qsub="${k}" class="${sub===k?"on":""}">${t}</button>`).join("")}</div>`+(sub==="so"?qlkSo(c):qlkKh(QLK.ch))}
+  const c=qlkCh(QLK.ch);
+  return tabs+(sub==="so"?qlkSo(c):qlkKh(QLK.ch))}
 function qlkDraw(){const root=document.getElementById("ql-root");if(!root)return;const nx=document.getElementById("ql-nx");if(nx&&document.activeElement===nx)return;
   const keep={};root.querySelectorAll("[data-qsk]").forEach(e=>keep[e.dataset.qsk]=[e.scrollTop,e.scrollLeft]);
   QLK.pc={};QLK.V=qlkVis();root.innerHTML=qlkBody()+qlkModal();
