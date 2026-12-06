@@ -206,7 +206,10 @@ const tkStChip=t=>[t.tlNote&&t.st!=="done"&&t.st!=="review"?"Bị trả lại":c
 function tkChatAdd(x,kind,text,vong){x.chat=x.chat||[];x.chat.push({at:new Date().toLocaleString("vi-VN"),by:ME.name,byId:ME.id,kind,text:String(text||"").slice(0,1000),vong:vong||0});if(x.chat.length>80)x.chat=x.chat.slice(-80)}
 const TK_KIND={tra:"↩ Trả lại",ok1:"✓ Duyệt vòng 1",ok2:"✓ Duyệt hoàn thành",nop:"📤 Nộp kết quả"};
 const tkNamesDesc=()=>D().users.filter(u=>u.active&&u.name).sort((a,b)=>b.name.length-a.name.length);
-const tkMentions=txt=>{const low=String(txt||"").toLowerCase();return tkNamesDesc().filter(u=>low.includes("@"+u.name.toLowerCase())).map(u=>u.id)};
+/* gọi CEO bằng @CEO, @chị, @sếp cũng được (chị Hoa 06/12: nhân sự không gọi được chị) */
+const TK_CEO_ALIAS=["ceo","chi","chị","sep","sếp","chi hoa","chị hoa"];
+const tkMentions=txt=>{const low=String(txt||"").toLowerCase(),ids=tkNamesDesc().filter(u=>low.includes("@"+u.name.toLowerCase())).map(u=>u.id);
+  if(/@(ceo|chị|chi|sếp|sep)(?![\p{L}\d])/u.test(low))D().users.filter(u=>u.active&&u.role==="admin").forEach(u=>{if(!ids.includes(u.id))ids.push(u.id)});return ids};
 const tkMention=txt=>{let h=esc(txt);tkNamesDesc().forEach(u=>{const k="@"+esc(u.name);if(h.includes(k))h=h.split(k).join(`<b class="tkat">${k}</b>`)});return h.replace(/\n/g,"<br>")};
 function tkChatHtml(t){const L=t.chat||[];
   return `<div class="tkchat"><div class="tkch"><b>Trao đổi</b><small class="hint">hỏi lại, góp ý, gọi người bằng @tên</small></div>${L.length?`<div class="tkcl">${L.map(c=>`<div class="tkc${c.byId===ME.id?" me":""}${c.kind==="tra"?" tra":c.kind?" ok":""}"><small><b>${esc(c.by)}</b> · ${esc(c.at)}${TK_KIND[c.kind]?" · "+TK_KIND[c.kind]:""}</small>${c.text?`<div>${tkMention(c.text)}</div>`:""}</div>`).join("")}</div>`:""}
@@ -236,7 +239,7 @@ function tkBindChat(t){const ta=$("#t-cm"),box=$("#t-cmat");if(!ta)return;
   ta.oninput=()=>{ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px";const v=ta.value.slice(0,ta.selectionStart),m=/@([^@\n]{0,20})$/.exec(v);if(!m){box.hidden=true;return}
     const fd=typeof foldName==="function"?foldName:(z=>String(z).toLowerCase()),q=fd(m[1]),/* đủ mọi người (chị Hoa 03/11: trước chỉ 6 người đầu): người của việc → cùng phòng → còn lại */
       rel=new Set([t.tao,t.nguoi,...(t.phoi||[]),...(t.chat||[]).map(c=>c.byId)].filter(Boolean)),tm=teamOf(ME),rk=u=>rel.has(u.id)?0:teamOf(u)===tm?1:2,
-      L=D().users.filter(u=>u.active&&u.name&&u.id!==ME.id&&!CV_TEST.includes(u.id)&&fd(u.name).includes(q)).sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name)).slice(0,8);
+      L=D().users.filter(u=>u.active&&u.name&&u.id!==ME.id&&!CV_TEST.includes(u.id)&&(fd(u.name).includes(q)||(u.role==="admin"&&q&&TK_CEO_ALIAS.some(a=>fd(a).startsWith(q))))).sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name)).slice(0,8);
     if(!L.length){box.hidden=true;return}box.hidden=false;box.innerHTML=L.map(u=>`<button type="button" class="btn sm" data-atn="${esc(u.name)}">${esc(u.name)}<small> · ${esc(cvTeamName(teamOf(u))||"")}</small></button>`).join("");
     box.querySelectorAll("[data-atn]").forEach(b=>b.onclick=()=>{const pos=ta.selectionStart,pre=ta.value.slice(0,pos).replace(/@([^@\n]{0,20})$/,"@"+b.dataset.atn+" ");ta.value=pre+ta.value.slice(pos);box.hidden=true;ta.focus()})};
   $("#t-cmok").onclick=()=>{const v=ta.value.trim();if(!v){toast("Viết nội dung trao đổi");return}tkComment(t.id,v);toast("Đã gửi");openTask(t.id);renderMain()}}
