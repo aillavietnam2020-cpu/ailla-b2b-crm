@@ -664,3 +664,8 @@ body .tq2-skt.s-grn>span:first-child::before{background:#16a34a}body .tq2-skt.s-
 body .sxk i{display:none}body .sxk small{font-size:13px;color:#7a8190}body .sxk b{font-size:20px;font-weight:600}body .sxk em{font-size:12.5px;color:#7a8190}
 body .tq2-skt>span:first-child,body .plc-kpi .plc-kl,body .tqkpis .l,body .dq .dqk small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 body .dq .dqk>div[class]{border-color:#edf0f3}body .sxk{align-items:flex-start}
+/* Tổng quan vận hành mỏng nhẹ hơn (chị Hoa 07/12): tiêu đề khung 15px nét vừa, chữ trong khung bớt đậm, ghi chú một dòng bấm xem đủ */
+body .xkenh h2,body .xatt h2,body .xblk h2,body #xal h2{font-size:15px;font-weight:600}
+body .xai .xat b{font-weight:500}body .xdl dd{font-weight:500}body .xdl dt{color:#7a8190}
+body .xblk,body .xatt{box-shadow:none}
+body .dt-don{font-size:12.5px;color:#7a8190;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}body .dt-don.open{white-space:normal}
