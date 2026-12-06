@@ -1,3 +1,4 @@
+import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
@@ -47,8 +48,11 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
     const t = setTimeout(() => setQ(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
+  // Đơn hai kênh chung một danh sách, tích chọn Kênh phân phối / Kênh OEM (chị Hoa duyệt 06/12).
+  const ch = useChannel();
   const orderQs = new URLSearchParams();
   if (q) orderQs.set('q', q);
+  if (ch.channel) orderQs.set('channel', ch.channel);
   orderQs.set('limit', '500');
   if (khoFilter) orderQs.set('kho_status', khoFilter);
   const orders = useApi<OrderListItem[]>(
@@ -314,6 +318,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
 
       <div style={{ height: 8 }} />
 
+      <ChannelTicks ch={ch} />
       <Card bodyClass="">
         <StateBlock
           loading={orders.loading}
@@ -335,9 +340,11 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                   </th>
                   <th>Mã đơn</th>
                   <th>Khách hàng</th>
+                  <th>Loại khách</th>
                   <th>SĐT</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th>Ngày</th>
+                  {ch.oem && <th title="Khách Kênh OEM hẹn ngày cần hàng">Cần hàng ngày</th>}
                   <th>Tính doanh số</th>
                   <th className="right">Tổng phải thu (đ)</th>
                   <th className="right">Còn phải thu (đ)</th>
@@ -370,9 +377,11 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       </Link>
                     </td>
                     <td className="nw" title={order.customer_name}>{order.customer_name}</td>
+                    <td><ChannelTag oem={order.is_oem} /></td>
                     <td className="nowrap">{order.customer_phone ?? ''}</td>
                     {mode === 'admin' && <td className="nw" title={order.owner_name ?? ''}>{order.owner_name ?? '—'}</td>}
                     <td className="nowrap">{formatVnDate(order.order_date)}</td>
+                    {ch.oem && <td className="nowrap">{order.is_oem && order.need_date ? formatVnDate(order.need_date) : ''}</td>}
                     <td className="nowrap"><SalesMonthTag order={order} /></td>
                     <td className="right nowrap">{formatVndNumber(order.total_amount)}</td>
                     <td className="right nowrap">{formatVndNumber(order.remaining_amount)}</td>

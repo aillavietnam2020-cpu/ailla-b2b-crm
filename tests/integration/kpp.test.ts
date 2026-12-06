@@ -321,3 +321,62 @@ describe('Khuyến mại Kênh phân phối (chị Hoa 06/12)', () => {
     expect(l2.body.data.items[0].state).toBe('OFF');
   });
 });
+
+describe('Danh sách chung hai kênh, tích chọn Kênh phân phối / Kênh OEM (chị Hoa 06/12)', () => {
+  it('khách hàng, đơn, công nợ, hàng trả lọc đúng kênh; bỏ trống là cả hai kênh', async () => {
+    // cus-thao-2 thành khách Kênh OEM: chỉ dùng bảng giá riêng, không có cấp.
+    await ctx.db.prepare("UPDATE customers SET price_mode = 'CUSTOM', tier_id = NULL WHERE id = 'cus-thao-2'").run();
+    const day = vnDateOffset(-1);
+    for (const [id, cus] of [['c1', 'cus-thao-1'], ['c2', 'cus-thao-2']]) {
+      await ctx.db
+        .prepare(
+          `INSERT INTO orders (id, order_no, customer_id, owner_id, order_date, subtotal, total_amount,
+             approval_status, delivery_status, payment_status, accounting_status, need_date, created_at, updated_at)
+           VALUES (?, ?, ?, 'user-thao', ?, 1000, 1000, 'APPROVED', 'CHUA_XUAT', 'CHUA_THU', 'CHUA_XAC_NHAN', ?, ?, ?)`,
+        )
+        .bind(id, 'DH-' + id, cus, day, day, day + 'T00:00:00.000Z', day + 'T00:00:00.000Z')
+        .run();
+    }
+    const ids = async (url: string, key = 'id') =>
+      ((await ctx.request(url, { as: USERS.ceo })).body.data as Array<Record<string, string>>).map((x) => x[key]);
+
+    const kh = (ch: string) => ids(`/api/customers?page_size=200${ch}`);
+    expect(await kh('&channel=oem')).toEqual(['cus-thao-2']);
+    expect(await kh('&channel=pp')).not.toContain('cus-thao-2');
+    expect(await kh('&channel=kpp')).not.toContain('cus-thao-2');
+    expect(await kh('')).toEqual(expect.arrayContaining(['cus-thao-1', 'cus-thao-2']));
+
+    expect(await ids('/api/orders?channel=oem')).toEqual(['c2']);
+    expect(await ids('/api/orders?channel=pp')).toEqual(['c1']);
+    expect((await ids('/api/orders')).sort()).toEqual(['c1', 'c2']);
+    const oemOrder = (await ctx.request('/api/orders?channel=oem', { as: USERS.ceo })).body.data[0];
+    expect(oemOrder).toMatchObject({ is_oem: 1, need_date: day });
+
+    expect(await ids('/api/debts?channel=oem', 'customer_id')).toEqual(['cus-thao-2']);
+    expect(await ids('/api/debts?channel=pp', 'customer_id')).not.toContain('cus-thao-2');
+    expect((await ctx.request('/api/returns?channel=oem', { as: USERS.ceo })).status).toBe(200);
+  });
+
+  it('khách tiềm năng có kênh và bước Đã gửi mẫu cho cả hai kênh; khách OEM lên đơn thành khách bảng giá riêng', async () => {
+    const pp = await addLead(USERS.thao, { name: 'Đại lý tiềm năng', phone_text: '0907000001' });
+    const oem = await addLead(USERS.thao, { name: 'Xưởng đặt OEM', phone_text: '0907000002', channel: 'oem' });
+    const list = async (ch: string) =>
+      ((await ctx.request(`/api/kpp/leads?channel=${ch}`, { as: USERS.thao })).body.data as Array<{ id: string; channel: string }>).map((l) => l.id);
+    expect(await list('oem')).toEqual([oem.id]);
+    expect(await list('pp')).toEqual([pp.id]);
+
+    for (const id of [pp.id, oem.id]) {
+      const s = await ctx.request('/api/kpp/leads/' + id, { as: USERS.thao, method: 'PATCH', body: { stage: 'SAMPLED' } });
+      expect(s.status).toBe(200);
+    }
+    const board = await ctx.request('/api/kpp/board?channel=oem', { as: USERS.thao });
+    expect(board.body.data.SAMPLED.map((x: { id: string }) => x.id)).toEqual([oem.id]);
+
+    const cv = await ctx.request(`/api/kpp/leads/${oem.id}/convert`, { as: USERS.thao, body: {} });
+    expect(cv.status).toBe(200);
+    const cust = await ctx.request('/api/customers/' + cv.body.data.customer_id, { as: USERS.thao });
+    expect(cust.body.data).toMatchObject({ price_mode: 'CUSTOM', tier_id: null });
+    // Khách tiềm năng Kênh phân phối vẫn phải chọn cấp giá.
+    expect((await ctx.request(`/api/kpp/leads/${pp.id}/convert`, { as: USERS.thao, body: {} })).status).toBe(400);
+  });
+});

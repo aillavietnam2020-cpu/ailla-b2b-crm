@@ -8,10 +8,8 @@ import { vnDate } from '@shared/datetime';
 import { daysBetween } from '@shared/kpp';
 import { B2B_SHIP_DAY, B2B_SHIPPED } from '../lib/b2bShip';
 
-const KPP_CUSTOMER = "NOT (c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)";
-const OEM_CUSTOMER = "(c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)";
-export type Channel = 'all' | 'pp' | 'oem';
-export const channelSql = (ch: Channel) => (ch === 'oem' ? OEM_CUSTOMER : ch === 'all' ? '1 = 1' : KPP_CUSTOMER);
+import { OEM_CUSTOMER, channelSql, type Channel } from './channel';
+export { channelSql, type Channel };
 const REV = '(o.subtotal - COALESCE(o.discount_amount, 0))';
 
 export const DEFAULT_THRESHOLDS = {
@@ -150,6 +148,8 @@ export async function kppReport(
   const custById = new Map(custs.map((c) => [c.id, c]));
   const firstDay = new Map((firstR.results ?? []).map((r) => [r.customer_id, r.first_day]));
   const leadOwnerSql = owner ? 'AND l.owner_id = ?' : '';
+  // Khách tiềm năng có cột kênh từ 06/12 (migration 0354).
+  const leadChSql = channel === 'all' ? '' : channel === 'oem' ? "AND l.channel = 'oem'" : "AND l.channel = 'pp'";
 
   // Khách tiềm năng, nhật ký chăm, lịch hẹn, báo giá (chỉ trong kỳ).
   const [leadsR, careR, apptR, quotesR, quoteWeightR, debtR] = await Promise.all([
@@ -157,7 +157,7 @@ export async function kppReport(
       .prepare(
         `SELECT l.id, l.owner_id, substr(l.created_at, 1, 10) AS created, l.assigned_at, l.stage,
                 (SELECT MIN(k.created_at) FROM kpp_care_logs k WHERE k.lead_id = l.id) AS first_care
-         FROM kpp_leads l WHERE l.deleted_at IS NULL AND l.owner_id IS NOT NULL ${leadOwnerSql}
+         FROM kpp_leads l WHERE l.deleted_at IS NULL AND l.owner_id IS NOT NULL ${leadOwnerSql} ${leadChSql}
            AND (substr(l.created_at, 1, 10) BETWEEN ? AND ? OR substr(l.assigned_at, 1, 10) BETWEEN ? AND ?)`,
       )
       .bind(...op, from, to, from, to)
@@ -195,7 +195,7 @@ export async function kppReport(
     db
       .prepare(
         `SELECT l.owner_id, l.stage, (SELECT q.total FROM kpp_quotes q WHERE q.lead_id = l.id AND q.deleted_at IS NULL ORDER BY q.created_at DESC LIMIT 1) AS total
-         FROM kpp_leads l WHERE l.deleted_at IS NULL AND l.stage IN ('QUOTED','NEGOTIATING') ${leadOwnerSql}`,
+         FROM kpp_leads l WHERE l.deleted_at IS NULL AND l.stage IN ('QUOTED','SAMPLED','NEGOTIATING') ${leadOwnerSql} ${leadChSql}`,
       )
       .bind(...op)
       .all<{ owner_id: string | null; stage: string; total: number | null }>(),
@@ -210,8 +210,7 @@ export async function kppReport(
       .all<{ customer_id: string; owner_id: string | null; day: string; due: number }>(),
   ]);
 
-  // Khách tiềm năng chưa ghi kênh (làm ở đợt sau): Kênh OEM chưa tính khách tiềm năng.
-  const leads = channel === 'oem' ? [] : leadsR.results ?? [];
+  const leads = leadsR.results ?? [];
   const care = careR.results ?? [];
   const appts = apptR.results ?? [];
   const quotes = quotesR.results ?? [];

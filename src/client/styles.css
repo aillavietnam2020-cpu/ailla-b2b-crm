@@ -2289,3 +2289,10 @@ table.pk tr.dq-pick td { background: #f4f0ff !important; }
 table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 @media (max-width: 1100px) { .dq-kcards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .dq-kcards, .dq-st4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dq-st4 > div { border-left: 0; padding: 6px 0; } }
+
+/* Ô tích kênh cho danh sách chung hai kênh (chị Hoa 06/12) */
+.dq-ticks { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; font-size: 13px; flex-wrap: wrap; }
+.dq-ticks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.dq-ticks input { accent-color: #7c3aed; width: 15px; height: 15px; }
+.dq-kt { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; background: #ede9fe; color: #5b21b6; }
+.dq-kt.oem { background: #e0f2fe; color: #075985; }

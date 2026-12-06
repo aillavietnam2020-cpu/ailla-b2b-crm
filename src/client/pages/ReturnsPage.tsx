@@ -16,6 +16,7 @@ import { formatVnd } from '@shared/money';
 import { ApiError, api } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { useAuth } from '../components/AuthProvider';
+import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
 import { Card, ErrorBox, Field, Modal, PageHead, StateBlock, useToast } from '../components/ui';
 
 const STATUS_TONE: Record<ReturnStatus, string> = {
@@ -41,7 +42,12 @@ export function ReturnsPage() {
   const [status, setStatus] = useState<ReturnStatus | ''>('');
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const list = useApi<ReturnListItem[]>(`/api/returns${status ? `?status=${status}` : ''}`);
+  // Phiếu trả hai kênh chung một danh sách, tích chọn Kênh phân phối / Kênh OEM (chị Hoa duyệt 06/12).
+  const ch = useChannel();
+  const qs = new URLSearchParams();
+  if (status) qs.set('status', status);
+  if (ch.channel) qs.set('channel', ch.channel);
+  const list = useApi<ReturnListItem[]>(`/api/returns${qs.size ? `?${qs.toString()}` : ''}`);
   const canCreate = can('order.create') || can('order.create.team') || can('order.kho.process');
 
   return (
@@ -68,6 +74,7 @@ export function ReturnsPage() {
           </button>
         ))}
       </div>
+      <ChannelTicks ch={ch} />
       <Card bodyClass="">
         <StateBlock
           loading={list.loading}
@@ -82,6 +89,7 @@ export function ReturnsPage() {
                   <th>Mã phiếu</th>
                   <th>Ngày</th>
                   <th>Khách hàng</th>
+                  <th>Loại khách</th>
                   <th>Đơn gốc</th>
                   <th className="right">Giá trị</th>
                   <th>Trạng thái</th>
@@ -96,6 +104,7 @@ export function ReturnsPage() {
                     </td>
                     <td className="nowrap">{formatVnDate(r.return_date)}</td>
                     <td>{r.customer_name}</td>
+                    <td><ChannelTag oem={r.is_oem} /></td>
                     <td>{r.order_no ?? <span className="muted">—</span>}</td>
                     <td className="right nowrap">
                       {formatVnd(r.status === 'CHO_KHO' || r.status === 'HUY' ? r.claimed_amount : r.credit_amount)}

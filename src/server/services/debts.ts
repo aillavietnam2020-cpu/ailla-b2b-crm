@@ -1,8 +1,10 @@
+import { OEM_CUSTOMER } from './channel';
 import { computeDebt } from '@shared/debt';
 import type { DebtSummary } from '@shared/types';
 
 interface DebtRow {
   id: string;
+  is_oem?: number;
   name: string;
   owner_id: string | null;
   owner_name: string | null;
@@ -28,7 +30,7 @@ interface DebtRow {
  *  - pending_cash: tiền sale đã báo về nhưng kế toán CHƯA xác nhận
  */
 const BASE_SQL = `
-SELECT c.id, c.name, c.owner_id, u.display_name AS owner_name,
+SELECT c.id, c.name, c.owner_id, u.display_name AS owner_name, ${OEM_CUSTOMER} AS is_oem,
        c.opening_debt, c.credit_limit, t.debt_limit AS tier_debt_limit,
        -- Thu nhập khác (VAT khách lấy hóa đơn...) cộng vào nợ đã ghi, không phải doanh thu bán hàng.
        COALESCE(o.posted_charges, 0) - COALESCE(rt.credited, 0) + (SELECT COALESCE(SUM(oc.amount), 0) FROM customer_other_charges oc WHERE oc.customer_id = c.id AND oc.deleted_at IS NULL) AS posted_charges,
@@ -86,6 +88,7 @@ function toSummary(row: DebtRow): DebtSummary {
     customer_id: row.id,
     customer_name: row.name,
     owner_name: row.owner_name,
+    is_oem: row.is_oem ? 1 : 0,
     ...debt,
     opening_debt: debt.openingDebt,
     posted_charges: debt.postedCharges,

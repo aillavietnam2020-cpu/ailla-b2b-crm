@@ -100,6 +100,8 @@ export interface ReturnListItem {
   return_no: string;
   customer_id: string;
   customer_name: string;
+  /** 1 = khách Kênh OEM. */
+  is_oem?: number;
   order_id: string | null;
   order_no: string | null;
   status: ReturnStatus;

@@ -1,3 +1,4 @@
+import { parseChannel } from '../services/channel';
 import { Hono } from 'hono';
 import { applyDepositsToOrder } from '../services/payments';
 import { decideShipEdit, isShipApprover, listShipEdits, requestShipEdit } from '../services/shipEdits';
@@ -84,6 +85,7 @@ orderRoutes.get('/', async (c) => {
     customerId: c.req.query('customer_id') ?? undefined,
     q: c.req.query('q') ?? undefined,
     limit: Number(c.req.query('limit') ?? 100),
+    channel: parseChannel(c.req.query('channel')),
   });
   return ok(c, items);
 });

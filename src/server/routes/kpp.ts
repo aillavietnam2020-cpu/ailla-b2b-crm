@@ -18,6 +18,7 @@ import {
   flowDay,
   flowDoneUpTo,
   flowTask,
+  leadChannel,
   type FlowApply,
   type FlowEnd,
   type KppFlow,
@@ -51,6 +52,7 @@ interface LeadRow {
   need: string | null;
   owner_id: string | null;
   stage: LeadStage;
+  channel: 'pp' | 'oem';
   next_date: string | null;
   customer_id: string | null;
 }
@@ -280,6 +282,11 @@ kppRoutes.get('/leads', requirePermission('price.read'), async (c) => {
   } else if (view !== 'unassigned') {
     where.push("l.stage <> 'WON'");
   }
+  const lch = c.req.query('channel');
+  if (lch === 'pp' || lch === 'oem') {
+    where.push('l.channel = ?');
+    params.push(lch);
+  }
   const q = str(c.req.query('q'), 80);
   if (q) {
     where.push('(l.name LIKE ? OR l.code LIKE ? OR l.phone_text LIKE ? OR l.province LIKE ?)');
@@ -287,7 +294,7 @@ kppRoutes.get('/leads', requirePermission('price.read'), async (c) => {
   }
   const rows = await c.env.DB.prepare(
     `SELECT l.id, l.code, l.name, l.phone_text, l.province, l.source, l.need, l.owner_id, u.display_name AS owner_name,
-            l.stage, l.next_date, l.last_care_at, l.created_at, l.customer_id,
+            l.stage, l.channel, l.next_date, l.last_care_at, l.created_at, l.customer_id,
             r.flow_id, f.name AS flow_name, r.start_date AS flow_start, r.done_day AS flow_done, f.until_days AS flow_until
      FROM kpp_leads l
      LEFT JOIN users u ON u.id = l.owner_id
@@ -323,10 +330,10 @@ kppRoutes.post('/leads', requirePermission('customer.create'), async (c) => {
   const now = nowIso();
   const stmts = [
     c.env.DB.prepare(
-      `INSERT INTO kpp_leads (id, name, phone_text, phone_normalized, province, address, source, need, owner_id, assigned_at, stage, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?)`,
+      `INSERT INTO kpp_leads (id, name, phone_text, phone_normalized, province, address, source, need, owner_id, assigned_at, stage, channel, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?)`,
     ).bind(id, name, phone.text, phone.normalized, str(b.province, 100) || null, str(b.address, 300) || null, str(b.source, 100) || null,
-      str(b.need, 500) || null, ownerId, ownerId ? now : null, auth.user.id, now, now),
+      str(b.need, 500) || null, ownerId, ownerId ? now : null, leadChannel(b.channel), auth.user.id, now, now),
   ];
   const flow = ownerId ? await flowFor(c.env.DB, 'LEAD_ASSIGNED') : null;
   if (flow) stmts.push(startRunStmt(c.env.DB, { lead_id: id }, flow.id, ownerId));
@@ -367,9 +374,10 @@ kppRoutes.post('/leads/bulk', requirePermission('customer.reassign'), async (c) 
     added.push(id);
     stmts.push(
       c.env.DB.prepare(
-        `INSERT INTO kpp_leads (id, name, phone_text, phone_normalized, province, source, need, stage, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?)`,
-      ).bind(id, name, phone.text, phone.normalized, str(r.province, 100) || null, str(r.source, 100) || null, str(r.need, 500) || null, auth.user.id, now, now),
+        `INSERT INTO kpp_leads (id, name, phone_text, phone_normalized, province, source, need, stage, channel, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?)`,
+      ).bind(id, name, phone.text, phone.normalized, str(r.province, 100) || null, str(r.source, 100) || null, str(r.need, 500) || null,
+        leadChannel(r.channel ?? b.channel), auth.user.id, now, now),
     );
   }
   for (let i = 0; i < stmts.length; i += 50) await c.env.DB.batch(stmts.slice(i, i + 50));
@@ -451,6 +459,7 @@ kppRoutes.patch('/leads/:id', requirePermission('customer.update'), async (c) =>
   for (const [k, max] of [['province', 100], ['address', 300], ['source', 100], ['need', 500]] as const) {
     if (k in b) set(k, str(b[k], max) || null);
   }
+  if ('channel' in b) set('channel', leadChannel(b.channel));
   const stmts: D1PreparedStatement[] = [];
   if ('stage' in b) {
     const stage = String(b.stage) as LeadStage;
@@ -513,8 +522,10 @@ kppRoutes.post('/leads/:id/convert', requirePermission('customer.create'), async
   const lead = await getLead(c, c.req.param('id'));
   if (lead.stage === 'WON' && lead.customer_id) return ok(c, { customer_id: lead.customer_id });
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Body;
-  const tierId = str(b.tier_id, 60);
-  if (!tierId) throw badRequest('MISSING_TIER', 'Chọn cấp giá cho khách trước khi lên đơn', { tier_id: 'Chọn cấp giá' });
+  // Khách Kênh OEM không có cấp giá: thành khách dùng bảng giá riêng (chị Hoa 06/12).
+  const oem = lead.channel === 'oem';
+  const tierId = oem ? null : str(b.tier_id, 60);
+  if (!oem && !tierId) throw badRequest('MISSING_TIER', 'Chọn cấp giá cho khách trước khi lên đơn', { tier_id: 'Chọn cấp giá' });
   const { id: customerId } = await createCustomer(
     c.env.DB,
     auth,
@@ -533,6 +544,7 @@ kppRoutes.post('/leads/:id/convert', requirePermission('customer.create'), async
   );
   const now = nowIso();
   await c.env.DB.batch([
+    ...(oem ? [c.env.DB.prepare("UPDATE customers SET price_mode = 'CUSTOM' WHERE id = ?").bind(customerId)] : []),
     c.env.DB.prepare("UPDATE kpp_leads SET stage = 'WON', customer_id = ?, won_at = ?, next_date = NULL, updated_at = ? WHERE id = ?").bind(
       customerId, now, now, lead.id,
     ),
@@ -958,10 +970,10 @@ kppRoutes.get('/board', requirePermission('price.read'), async (c) => {
   const s = await kppSettings(db);
   const chq = str(c.req.query('channel'), 5);
   const channel: Channel = chq === 'oem' || chq === 'pp' ? chq : 'all';
-  const leads = channel === 'oem' ? { results: [] as Array<{ id: string; code: string; name: string; stage: string; owner_name: string | null }> } : await db
+  const leads = await db
     .prepare(
       `SELECT l.id, l.code, l.name, l.stage, u.display_name AS owner_name FROM kpp_leads l LEFT JOIN users u ON u.id = l.owner_id
-       WHERE l.deleted_at IS NULL AND l.owner_id IS NOT NULL AND l.stage <> 'WON' ${own ? 'AND l.owner_id = ?' : ''}
+       WHERE l.deleted_at IS NULL AND l.owner_id IS NOT NULL AND l.stage <> 'WON' ${channel === 'all' ? '' : `AND l.channel = '${channel}'`} ${own ? 'AND l.owner_id = ?' : ''}
        ORDER BY l.updated_at DESC LIMIT 600`,
     )
     .bind(...(own ? [ownerId] : []))
@@ -975,7 +987,7 @@ kppRoutes.get('/board', requirePermission('price.read'), async (c) => {
     .bind(s.reorder_default_days, ...(own ? [ownerId] : []))
     .all<{ id: string; code: string; name: string; stage: string; last_order_date: string; cycle: number; owner_name: string | null }>();
   const cols: Record<string, Array<{ id: string; kind: 'lead' | 'customer'; code: string; name: string; owner_name: string | null; info?: string }>> = {
-    NEW: [], CONTACTED: [], QUOTED: [], NEGOTIATING: [], FIRST: [], REGULAR: [], LATE: [], DORMANT: [], LOST_LEAD: [], LOST_CUSTOMER: [],
+    NEW: [], CONTACTED: [], QUOTED: [], SAMPLED: [], NEGOTIATING: [], FIRST: [], REGULAR: [], LATE: [], DORMANT: [], LOST_LEAD: [], LOST_CUSTOMER: [],
   };
   for (const l of leads.results ?? []) {
     (cols[l.stage === 'LOST' ? 'LOST_LEAD' : l.stage] ?? cols.NEW).push({ id: l.id, kind: 'lead', code: l.code, name: l.name, owner_name: l.owner_name });

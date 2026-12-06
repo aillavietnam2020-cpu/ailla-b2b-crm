@@ -1,3 +1,4 @@
+import { OEM_CUSTOMER, channelSql, type Channel } from './channel';
 import { nowIso, shipDayToIso, vnDate } from '@shared/datetime';
 import {
   computeLineTotal,
@@ -777,7 +778,7 @@ export async function listOrders(
   db: D1Database,
   scopeSql: string,
   scopeParams: unknown[],
-  filters: { status?: string; customerId?: string; q?: string; limit?: number; khoStatus?: string },
+  filters: { status?: string; customerId?: string; q?: string; limit?: number; khoStatus?: string; channel?: Channel },
 ): Promise<OrderListItem[]> {
   const where: string[] = ['o.deleted_at IS NULL', scopeSql];
   const params: unknown[] = [...scopeParams];
@@ -789,6 +790,7 @@ export async function listOrders(
     where.push('o.customer_id = ?');
     params.push(filters.customerId);
   }
+  if (filters.channel && filters.channel !== 'all') where.push(channelSql(filters.channel));
   if (filters.khoStatus) {
     where.push('o.flow_on = 1 AND o.kho_status = ?');
     params.push(filters.khoStatus);
@@ -807,7 +809,7 @@ export async function listOrders(
 
   const rows = await db
     .prepare(
-      `SELECT o.id, o.order_no, o.customer_id, c.name AS customer_name, o.owner_id,
+      `SELECT o.id, o.order_no, o.customer_id, c.name AS customer_name, ${OEM_CUSTOMER} AS is_oem, o.owner_id,
               u.display_name AS owner_name, o.order_date, o.total_amount, o.cod_amount,
               o.approval_status, o.delivery_status, o.payment_status, o.accounting_status, o.accounting_auto,
               o.flow_on, o.kho_status, o.ship_date, o.need_date, o.hold_until, o.updated_at, o.sales_month,

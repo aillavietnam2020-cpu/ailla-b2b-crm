@@ -11,6 +11,7 @@ import { useApi, useDebounced } from '../lib/hooks';
 import { Card, Field, Modal, StageBadge, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import { hubPeriodParam } from '../lib/hubPeriod';
+import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
 
 export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const { me, can } = useAuth();
@@ -48,8 +49,10 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   // Khung bảng vừa khít tới chân màn hình để thanh kéo ngang luôn nhìn thấy (như Pancake).
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  // Khách gia công thuộc Kênh OEM, không hiện ở danh sách Kênh phân phối (chị Hoa 03/12).
-  const query = new URLSearchParams({ page: '1', page_size: '100', channel: 'kpp' });
+  // Một danh sách chung hai kênh, tích chọn Kênh phân phối / Kênh OEM (chị Hoa duyệt 06/12).
+  const ch = useChannel();
+  const query = new URLSearchParams({ page: '1', page_size: '100' });
+  if (ch.channel) query.set('channel', ch.channel);
   if (debouncedQ) query.set('q', debouncedQ);
   if (stage) query.set('stage', stage);
   if (owner) query.set('owner_id', owner);
@@ -237,6 +240,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
           </div>
         </div>
 
+        <ChannelTicks ch={ch} />
         <StateBlock
           loading={customers.loading}
           error={customers.error}
@@ -249,9 +253,10 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                 <tr>
                   <th>Mã KH</th>
                   <th>Khách hàng</th>
+                  <th>Loại khách</th>
                   <th>Số điện thoại</th>
                   <th>Khu vực</th>
-                  <th>Cấp giá</th>
+                  <th>{ch.pp && ch.oem ? 'Cấp / cách tính giá' : ch.oem ? 'Cách tính giá' : 'Cấp giá'}</th>
                   <th>Giai đoạn</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th
@@ -284,6 +289,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                 {(customers.data ?? []).map((customer) => {
                   const overdue =
                     customer.next_follow_up_at !== null && customer.next_follow_up_at < vnDate();
+                  const isOem = customer.price_mode === 'CUSTOM' && !customer.tier_id;
                   return (
                     <tr key={customer.id}>
                       <td className="nowrap muted">{customer.code ?? '—'}</td>
@@ -291,6 +297,9 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                         <Link to={`/${mode}/customers/${customer.id}`} className="rowlink">
                           {customer.name}
                         </Link>
+                      </td>
+                      <td>
+                        <ChannelTag oem={isOem} />
                       </td>
                       <td className="nowrap">
                         {customer.phone_text ? (
@@ -311,7 +320,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       </td>
                       <td>{customer.province ?? '—'}</td>
                       <td>
-                        {customer.tier_name ?? <span className="muted">—</span>}
+                        {isOem ? 'Bảng giá riêng' : (customer.tier_name ?? <span className="muted">—</span>)}
                       </td>
                       <td>
                         <StageBadge stage={customer.stage} />

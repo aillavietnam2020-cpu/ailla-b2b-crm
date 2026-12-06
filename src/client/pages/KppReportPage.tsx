@@ -172,7 +172,7 @@ function WeekChart({ weeks, need }: { weeks: Report['weeks']; need: number }) {
 }
 
 const LIFE: Array<[string, string[], boolean?]> = [
-  ['Đang tìm hiểu', ['NEW', 'CONTACTED', 'QUOTED', 'NEGOTIATING']],
+  ['Đang tìm hiểu', ['NEW', 'CONTACTED', 'QUOTED', 'SAMPLED', 'NEGOTIATING']],
   ['Đang mua', ['FIRST', 'REGULAR']],
   ['Cần cứu', ['LATE', 'DORMANT'], true],
   ['Kết thúc', ['LOST_LEAD', 'LOST_CUSTOMER']],

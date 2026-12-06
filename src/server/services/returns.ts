@@ -1,3 +1,4 @@
+import { OEM_CUSTOMER, channelSql, type Channel } from './channel';
 import { nowIso, vnDate } from '@shared/datetime';
 import type {
   ReturnConfirmInput,
@@ -49,6 +50,7 @@ const seesAll = (auth: AuthContext) => auth.user.role !== 'EMPLOYEE' || seesAllO
 
 interface ReturnRow {
   id: string;
+  is_oem?: number;
   return_no: string;
   customer_id: string;
   customer_name: string;
@@ -75,7 +77,7 @@ interface ReturnRow {
 }
 
 const SELECT_RETURN = `
-  SELECT r.id, r.return_no, r.customer_id, c.name AS customer_name, c.owner_id AS owner_id,
+  SELECT r.id, r.return_no, r.customer_id, c.name AS customer_name, ${OEM_CUSTOMER} AS is_oem, c.owner_id AS owner_id,
          r.order_id, o.order_no AS order_no, r.status, r.return_date, r.reason, r.note,
          r.claimed_amount, r.credit_amount, r.resolution, r.no_collect, r.created_by,
          cu.display_name AS created_by_name, r.created_at,
@@ -94,6 +96,7 @@ function toListItem(r: ReturnRow): ReturnListItem {
     return_no: r.return_no,
     customer_id: r.customer_id,
     customer_name: r.customer_name,
+    is_oem: r.is_oem ? 1 : 0,
     order_id: r.order_id,
     order_no: r.order_no,
     status: r.status,
@@ -120,7 +123,7 @@ async function loadRow(db: D1Database, auth: AuthContext, id: string): Promise<R
 export async function listReturns(
   db: D1Database,
   auth: AuthContext,
-  filters: { status?: string; customerId?: string; orderId?: string; q?: string; limit?: number },
+  filters: { status?: string; customerId?: string; orderId?: string; q?: string; limit?: number; channel?: Channel },
 ): Promise<ReturnListItem[]> {
   const where: string[] = ['1=1'];
   const params: unknown[] = [];
@@ -128,6 +131,7 @@ export async function listReturns(
     where.push('(c.owner_id = ? OR r.created_by = ?)');
     params.push(auth.user.id, auth.user.id);
   }
+  if (filters.channel && filters.channel !== 'all') where.push(channelSql(filters.channel));
   if (filters.status) {
     where.push('r.status = ?');
     params.push(filters.status);

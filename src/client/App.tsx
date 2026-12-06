@@ -4,6 +4,7 @@ import { useAuth } from './components/AuthProvider';
 import { CustomersPage } from './pages/CustomersPage';
 import { CustomerDetailPage } from './pages/CustomerDetailPage';
 import { PricesPage } from './pages/PricesPage';
+import { PriceBookPage } from './pages/PriceBookPage';
 import { CustomerPricesPage } from './pages/admin/CustomerPricesPage';
 import { DebtsPage } from './pages/DebtsPage';
 import { BillsPage, ReceivingAccountsPage } from './pages/BillsPage';
@@ -125,7 +126,7 @@ export function App() {
         <Route path="/admin/orders/:id" element={<OrderDetailPage mode="admin" />} />
         <Route path="/admin/orders/:id/edit" element={<NewOrderPage mode="admin" />} />
         <Route path="/admin/customer-prices" element={<CustomerPricesPage />} />
-        <Route path="/admin/prices" element={<PricesPage />} />
+        <Route path="/admin/prices" element={<PriceBookPage />} />
         <Route path="/admin/receiving-accounts" element={<ReceivingAccountsPage />} />
         <Route path="/admin/debts" element={<DebtsPage mode="admin" />} />
         <Route path="/admin/bills" element={<BillsPage />} />

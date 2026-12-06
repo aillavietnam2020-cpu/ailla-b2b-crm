@@ -5,6 +5,8 @@ import { formatVnd, formatVndNumber } from '@shared/money';
 import { useApi } from '../lib/hooks';
 import { Card, Kpi, StateBlock } from '../components/ui';
 import { CollectPaymentButton } from '../components/CollectPayment';
+import { ChannelTag, ChannelTicks, hubGo, useChannel } from '../components/ChannelTicks';
+import { useAuth } from '../components/AuthProvider';
 
 interface Totals {
   opening_debt: number;
@@ -22,7 +24,13 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [q, setQ] = useState('');
   // 13/10 chị: lọc nhanh theo tên khách (gõ không dấu cũng tìm được)
   const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
-  const debts = useApi<DebtSummary[]>(`/api/debts${filter ? `?filter=${filter}` : ''}`);
+  // Công nợ hai kênh chung một bảng, tích chọn Kênh phân phối / Kênh OEM (chị Hoa duyệt 06/12).
+  const ch = useChannel();
+  const { can } = useAuth();
+  const qs = new URLSearchParams();
+  if (filter) qs.set('filter', filter);
+  if (ch.channel) qs.set('channel', ch.channel);
+  const debts = useApi<DebtSummary[]>(`/api/debts${qs.size ? `?${qs.toString()}` : ''}`);
   const totals = debts.meta?.totals as Totals | undefined;
   const rows = (debts.data ?? []).filter((d) => !q.trim() || fold(d.customer_name ?? '').includes(fold(q.trim())));
 
@@ -66,6 +74,15 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
         />
       </div>
 
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <ChannelTicks ch={ch} />
+        <span style={{ flex: 1 }} />
+        {mode === 'admin' && ch.oem && can('order.accounting.confirm') && window.self !== window.top && (
+          <button type="button" className="btn sm" style={{ marginBottom: 10 }} onClick={() => hubGo('gc_cn')}>
+            Nợ đầu kỳ, phiếu phải thu khách OEM
+          </button>
+        )}
+      </div>
       <Card bodyClass="">
         <StateBlock
           loading={debts.loading}
@@ -78,6 +95,7 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
               <thead>
                 <tr>
                   <th>Khách hàng</th>
+                  <th>Loại khách</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th className="right">Dư nợ cũ (đ)</th>
                   <th className="right">Đã ghi nợ (đ)</th>
@@ -104,6 +122,7 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                         <div><span className="badge orange">Vượt hạn mức dự kiến</span></div>
                       )}
                     </td>
+                    <td><ChannelTag oem={debt.is_oem} /></td>
                     {mode === 'admin' && <td>{debt.owner_name ?? '—'}</td>}
                     <td className="right nowrap">{formatVndNumber(debt.opening_debt)}</td>
                     <td className="right nowrap">{formatVndNumber(debt.posted_charges)}</td>

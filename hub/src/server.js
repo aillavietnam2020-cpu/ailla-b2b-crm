@@ -324,6 +324,8 @@ PAGES.agents=m=>{
   if($("#agtokx"))$("#agtokx").onclick=()=>{SV_AGENT_TOKEN=null;renderMain()};
 };
 {const s=MODULES.find(m=>m.k==="setup");if(s){const g0=s.groups;s.groups=()=>{const G=g0();const hs=G.find(g=>g[0]==="Hệ thống");if(hs)hs[1].push(MI("agents","Agent AI",u=>u.role==="admin"));return G}}}
+/* Trang CRM trong khung xin mở trang hub (chị Hoa 06/12: Công nợ chung hai kênh mở Nợ đầu kỳ, phiếu phải thu khách OEM). */
+window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||!["gc_cn","gc_don"].includes(e.data.hubGo)||!PAGES[e.data.hubGo])return;PAGE=e.data.hubGo;MOD="";render();scrollTo(0,0)});
 window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||e.data.type!=="crm-title"||!$("#crmfr"))return;const h=$("#main .ph h1");if(h&&e.data.title&&e.data.title!=="AILLA B2B CRM")h.textContent=e.data.title});
 /* ---------- Mỗi phòng ban chỉ thấy phân hệ của mình ----------
    Phân hệ lấy từ Cài đặt › Phòng ban (cột "Dùng phân hệ"); ai cũng có Công việc & dự án

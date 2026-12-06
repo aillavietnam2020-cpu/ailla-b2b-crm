@@ -1,5 +1,5 @@
 /**
- * Khách tiềm năng Kênh phân phối (chị Hoa duyệt bản demo 05/12/2026).
+ * Khách tiềm năng chung Kênh phân phối và Kênh OEM (chị Hoa duyệt bản demo 05/12, gộp hai kênh 06/12/2026).
  * Danh sách RIÊNG (mã TN…), chỉ thành khách hàng (mã KPP…) khi sale bấm "Lên đơn":
  * lúc đó mở trang Tạo đơn có sẵn, điền sẵn khách và hàng của báo giá. Không có đường tạo đơn thứ hai.
  */
@@ -14,6 +14,7 @@ import { ApiError, api } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { Card, Field, Modal, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
+import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
 
 interface LeadItem {
   id: string;
@@ -26,6 +27,7 @@ interface LeadItem {
   owner_id: string | null;
   owner_name: string | null;
   stage: LeadStage;
+  channel?: 'pp' | 'oem';
   next_date: string | null;
   last_care_at: string | null;
   created_at: string;
@@ -73,6 +75,7 @@ const STAGE_TONE: Record<LeadStage, string> = {
   NEW: 'blue',
   CONTACTED: 'purple',
   QUOTED: 'orange',
+  SAMPLED: 'orange',
   NEGOTIATING: 'pink',
   LOST: 'red',
   WON: 'green',
@@ -96,8 +99,12 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const openId = params.get('open');
   const dq = useDebounced(q);
   const view = tab === 'data' ? 'unassigned' : 'mine';
+  // Hai kênh chung một danh sách, tích chọn Kênh phân phối / Kênh OEM (chị Hoa duyệt 06/12).
+  const ch = useChannel();
   const leads = useApi<LeadItem[]>(
-    tab === 'board' ? null : `/api/kpp/leads?view=${view}${stage ? `&stage=${stage}` : ''}${dq ? `&q=${encodeURIComponent(dq)}` : ''}`,
+    tab === 'board'
+      ? null
+      : `/api/kpp/leads?view=${view}${stage ? `&stage=${stage}` : ''}${ch.channel ? `&channel=${ch.channel}` : ''}${dq ? `&q=${encodeURIComponent(dq)}` : ''}`,
   );
   const open = (id: string | null) => {
     const p = new URLSearchParams(params);
@@ -139,8 +146,9 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
         ))}
       </div>
 
+      <ChannelTicks ch={ch} />
       {tab === 'board' ? (
-        <LifecycleBoard mode={mode} onOpenLead={open} />
+        <LifecycleBoard mode={mode} channel={ch.channel} onOpenLead={open} />
       ) : (
         <Card bodyClass="">
           <div className="toolbar" style={{ padding: 12 }}>
@@ -150,7 +158,7 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
             {tab === 'list' && (
               <select className="select" value={stage} onChange={(e) => setStage(e.target.value)}>
                 <option value="">Mọi bước</option>
-                {(['NEW', 'CONTACTED', 'QUOTED', 'NEGOTIATING', 'LOST', 'WON'] as LeadStage[]).map((s) => (
+                {(['NEW', 'CONTACTED', 'QUOTED', 'SAMPLED', 'NEGOTIATING', 'LOST', 'WON'] as LeadStage[]).map((s) => (
                   <option key={s} value={s}>
                     {LEAD_STAGE_LABELS[s]}
                   </option>
@@ -168,6 +176,7 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
                     <tr>
                       <th>Mã</th>
                       <th>Khách</th>
+                      <th>Loại khách</th>
                       <th>Số điện thoại</th>
                       <th>Khu vực</th>
                       <th>Bước</th>
@@ -185,6 +194,9 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
                           <button className="link-btn rowlink" onClick={() => open(l.id)}>
                             {l.name}
                           </button>
+                        </td>
+                        <td>
+                          <ChannelTag oem={l.channel === 'oem'} />
                         </td>
                         <td className="nowrap">{l.phone_text ? formatPhone(l.phone_text) : '—'}</td>
                         <td>{l.province ?? '—'}</td>
@@ -208,6 +220,7 @@ export function LeadsPage({ mode }: { mode: 'sales' | 'admin' }) {
       {showAdd && (
         <AddLeadModal
           manager={manager}
+          channel={ch.channel === 'oem' ? 'oem' : 'pp'}
           onClose={() => setShowAdd(false)}
           onSaved={() => {
             setShowAdd(false);
@@ -326,6 +339,7 @@ const BOARD_COLS: Array<[string, string, string]> = [
   ['NEW', 'Mới vào', 'Khách tiềm năng'],
   ['CONTACTED', 'Đã liên hệ', 'Khách tiềm năng'],
   ['QUOTED', 'Đã báo giá', 'Khách tiềm năng'],
+  ['SAMPLED', 'Đã gửi mẫu', 'Khách tiềm năng'],
   ['NEGOTIATING', 'Thương lượng', 'Khách tiềm năng'],
   ['FIRST', 'Mới mua', 'Khách hàng'],
   ['REGULAR', 'Mua đều', 'Khách hàng'],
@@ -335,9 +349,9 @@ const BOARD_COLS: Array<[string, string, string]> = [
   ['LOST_CUSTOMER', 'Mất khách', 'Khách hàng'],
 ];
 
-function LifecycleBoard({ mode, onOpenLead }: { mode: 'sales' | 'admin'; onOpenLead: (id: string) => void }) {
+function LifecycleBoard({ mode, channel, onOpenLead }: { mode: 'sales' | 'admin'; channel: string; onOpenLead: (id: string) => void }) {
   const board = useApi<Record<string, Array<{ id: string; kind: 'lead' | 'customer'; code: string; name: string; owner_name: string | null; info?: string }>>>(
-    '/api/kpp/board',
+    `/api/kpp/board${channel ? `?channel=${channel}` : ''}`,
   );
   const navigate = useNavigate();
   return (
@@ -384,10 +398,10 @@ function LifecycleBoard({ mode, onOpenLead }: { mode: 'sales' | 'admin'; onOpenL
 }
 
 /* ------------------------------------------------------------------ Thêm khách / dán data */
-function AddLeadModal({ manager, onClose, onSaved }: { manager: boolean; onClose: () => void; onSaved: () => void }) {
+function AddLeadModal({ manager, channel, onClose, onSaved }: { manager: boolean; channel: 'pp' | 'oem'; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const users = useApi<UserSummary[]>(manager ? '/api/users' : null);
-  const [form, setForm] = useState({ name: '', phone_text: '', province: '', address: '', source: '', need: '', owner_id: '' });
+  const [form, setForm] = useState({ name: '', phone_text: '', province: '', address: '', source: '', need: '', owner_id: '', channel });
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const submit = async (e: React.FormEvent) => {
@@ -424,6 +438,12 @@ function AddLeadModal({ manager, onClose, onSaved }: { manager: boolean; onClose
         <div className="modal-body">
           {err && <div className="alert-box" style={{ marginBottom: 14 }}>{err}</div>}
           <div className="form-grid">
+            <Field label="Kênh *">
+              <select value={form.channel} onChange={set('channel')}>
+                <option value="pp">Kênh phân phối</option>
+                <option value="oem">Kênh OEM</option>
+              </select>
+            </Field>
             <Field label="Tên khách / cửa hàng *">
               <input value={form.name} onChange={set('name')} required />
             </Field>
@@ -554,12 +574,18 @@ function LeadPanel({ id, onClose, onChanged }: { id: string; onClose: () => void
             <div className="stack">
               <div className="toolbar">
                 <LeadStageBadge stage={d.stage} />
+                <ChannelTag oem={d.channel === 'oem'} />
                 <span className="muted">
                   {d.phone_text ? formatPhone(d.phone_text) : 'Chưa có số'} · {d.province ?? 'Chưa rõ tỉnh'} · Sale: {d.owner_name ?? 'Chưa chia'}
                 </span>
                 <span className="sp" style={{ flex: 1 }} />
                 {!closed && (
                   <>
+                    {d.stage !== 'SAMPLED' && (
+                      <button className="btn sm" disabled={busy} onClick={() => run(() => api.patch(`/api/kpp/leads/${d.id}`, { stage: 'SAMPLED' }), 'Đã ghi Đã gửi mẫu')}>
+                        Đã gửi mẫu
+                      </button>
+                    )}
                     <button className="btn sm" disabled={busy} onClick={() => run(() => api.patch(`/api/kpp/leads/${d.id}`, { stage: 'NEGOTIATING' }), 'Đã chuyển sang Thương lượng')}>
                       Thương lượng
                     </button>
@@ -717,6 +743,7 @@ function LeadPanel({ id, onClose, onChanged }: { id: string; onClose: () => void
           onClose={() => setConvert(null)}
           footer={
             <ConvertButton
+              oem={d.channel === 'oem'}
               leadId={d.id}
               quoteId={convert.quoteId}
               tiers={tiers.data ?? []}
@@ -739,23 +766,27 @@ function LeadPanel({ id, onClose, onChanged }: { id: string; onClose: () => void
   );
 }
 
-function ConvertButton({ leadId, quoteId, tiers, onDone }: { leadId: string; quoteId: string | null; tiers: PriceTier[]; onDone: (cid: string) => void }) {
+function ConvertButton({ oem, leadId, quoteId, tiers, onDone }: { oem: boolean; leadId: string; quoteId: string | null; tiers: PriceTier[]; onDone: (cid: string) => void }) {
   const toast = useToast();
   const [tier, setTier] = useState('');
   const [busy, setBusy] = useState(false);
   return (
     <div className="toolbar">
-      <select className="select" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Cấp giá">
-        <option value="">Chọn cấp giá</option>
-        {tiers.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </select>
+      {oem ? (
+        <span className="muted">Khách Kênh OEM dùng bảng giá riêng, không chọn cấp giá.</span>
+      ) : (
+        <select className="select" value={tier} onChange={(e) => setTier(e.target.value)} aria-label="Cấp giá">
+          <option value="">Chọn cấp giá</option>
+          {tiers.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      )}
       <button
         className="btn primary"
-        disabled={!tier || busy}
+        disabled={(!oem && !tier) || busy}
         onClick={async () => {
           setBusy(true);
           try {

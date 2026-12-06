@@ -3,12 +3,16 @@
  * Dùng chung máy chủ + giao diện để màn hình và việc hôm nay tính giống nhau.
  */
 
-export const LEAD_STAGES = ['NEW', 'CONTACTED', 'QUOTED', 'NEGOTIATING', 'LOST', 'WON'] as const;
+export const LEAD_STAGES = ['NEW', 'CONTACTED', 'QUOTED', 'SAMPLED', 'NEGOTIATING', 'LOST', 'WON'] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
+/** Kênh của khách tiềm năng (chị Hoa 06/12): pp = Kênh phân phối, oem = Kênh OEM. */
+export type LeadChannel = 'pp' | 'oem';
+export const leadChannel = (v: unknown): LeadChannel => (v === 'oem' ? 'oem' : 'pp');
 export const LEAD_STAGE_LABELS: Record<LeadStage, string> = {
   NEW: 'Mới vào',
   CONTACTED: 'Đã liên hệ',
   QUOTED: 'Đã báo giá',
+  SAMPLED: 'Đã gửi mẫu',
   NEGOTIATING: 'Thương lượng',
   LOST: 'Không thành',
   WON: 'Đã lên đơn',

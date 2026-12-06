@@ -1,3 +1,4 @@
+import { channelSql, parseChannel } from '../services/channel';
 import { Hono } from 'hono';
 import { derivePaymentStatus } from '@shared/orders';
 import { RECEIVED_BY_ORDER } from '../lib/sql';
@@ -37,7 +38,8 @@ financeRoutes.get('/debts/aging', requirePermission('debt.read.own'), async (c) 
 financeRoutes.get('/debts', requirePermission('debt.read.own'), async (c) => {
   const auth = c.get('auth');
   const scope = customerScopeClause(auth);
-  const list = await listDebts(c.env.DB, scope.sql, scope.params, {
+  const ch = parseChannel(c.req.query('channel'));
+  const list = await listDebts(c.env.DB, ch === 'all' ? scope.sql : `${scope.sql} AND ${channelSql(ch)}`, scope.params, {
     onlyExceeded: c.req.query('filter') === 'exceeded',
     onlyWithDebt: c.req.query('filter') === 'has_debt',
   });

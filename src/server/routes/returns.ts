@@ -1,3 +1,4 @@
+import { parseChannel } from '../services/channel';
 import { Hono } from 'hono';
 import {
   returnConfirmSchema,
@@ -36,6 +37,7 @@ returnRoutes.get('/', async (c) => {
     orderId: c.req.query('order_id') ?? undefined,
     q: c.req.query('q') ?? undefined,
     limit: Number(c.req.query('limit') ?? 100),
+    channel: parseChannel(c.req.query('channel')),
   });
   return ok(c, items);
 });

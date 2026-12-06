@@ -251,6 +251,8 @@ export interface OrderListItem {
   order_no: string;
   customer_id: string;
   customer_name: string;
+  /** 1 = khách Kênh OEM (chỉ bảng giá riêng, không cấp giá). */
+  is_oem?: number;
   owner_id: string | null;
   owner_name: string | null;
   order_date: string;
@@ -350,6 +352,8 @@ export interface ApprovalItem {
 export interface DebtSummary {
   customer_id: string;
   customer_name: string;
+  /** 1 = khách Kênh OEM (chỉ bảng giá riêng, không cấp giá). */
+  is_oem?: number;
   owner_name?: string | null;
   opening_debt: number;
   posted_charges: number;

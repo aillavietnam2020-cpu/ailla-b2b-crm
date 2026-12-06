@@ -1,5 +1,6 @@
 import { nowIso, vnDate, vnDateOffset } from '@shared/datetime';
 import { normalizePhone } from '@shared/phone';
+import { channelSql, parseChannel } from './channel';
 import { canTransition, isOpenStage, requiresManagerToReopen } from '@shared/stages';
 import { can } from '@shared/permissions';
 import type { CustomerStage } from '@shared/enums';
@@ -49,7 +50,7 @@ export interface CustomerFilters {
   /** Zalo (27/11): wait = khách đang chờ trả lời trên Zalo, none = chưa có hội thoại Zalo. */
   zalo?: 'wait' | 'none';
   /** kpp = bỏ khách gia công (giá riêng, không có cấp giá: đúng cách Kênh OEM nhận khách, hub/src/gc.js gcIs). */
-  channel?: 'kpp';
+  channel?: 'kpp' | 'pp' | 'oem';
   sort?: string;
   /** Tháng tính doanh số (YYYY-MM); bỏ trống là tháng hiện tại. */
   month?: string;
@@ -120,9 +121,7 @@ export async function listCustomers(
     const like = `%${filters.q}%`;
     params.push(like, like, like, like, like);
   }
-  if (filters.channel === 'kpp') {
-    where.push("NOT (c.price_mode = 'CUSTOM' AND c.tier_id IS NULL)");
-  }
+  if (filters.channel) where.push(channelSql(parseChannel(filters.channel)));
   if (filters.stage) {
     where.push('c.stage = ?');
     params.push(filters.stage);
