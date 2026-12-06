@@ -65,6 +65,7 @@ interface Staff {
   quote_won: number | null;
   debt30: number;
   pending: number;
+  awaiting: number;
   collected: number;
   customers: number;
   open_tasks: number;
@@ -95,6 +96,7 @@ interface Report {
   month_target: number;
   forecast: number;
   pending: { n: number; revenue: number };
+  awaiting: { n: number; revenue: number };
   debt: { total: number; d30: number; customers30: number; limit30: number };
   collected: number;
   sales: Array<{ id: string; name: string }>;
@@ -349,11 +351,20 @@ function TeamCard({ d }: { d: Report }) {
   );
 }
 
+/** Cảnh báo gom theo loại việc (chị Hoa 07/12): mỗi loại một dòng có số lượng, bấm mở danh sách bên dưới. */
 function AlertsCard() {
   const alerts = useApi<AlertItem[]>('/api/alerts');
-  const list = (alerts.data ?? []).slice(0, 6);
+  const [openCode, setOpenCode] = useState('');
+  const groups = new Map<string, { label: string; crit: boolean; items: AlertItem[] }>();
+  for (const a of alerts.data ?? []) {
+    const g = groups.get(a.code) ?? { label: a.label, crit: false, items: [] };
+    g.items.push(a);
+    if (a.severity === 'CRITICAL') g.crit = true;
+    groups.set(a.code, g);
+  }
+  const list = [...groups.entries()].sort((x, y) => Number(y[1].crit) - Number(x[1].crit) || y[1].items.length - x[1].items.length);
   return (
-    <Card title="Cảnh báo cần xử lý" action={alerts.data && alerts.data.length > list.length ? <span className="muted">6 / {alerts.data.length} cảnh báo</span> : undefined}>
+    <Card title="Cảnh báo cần xử lý" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
       {alerts.loading && !alerts.data ? (
         <p className="muted">Đang tải…</p>
       ) : !list.length ? (
@@ -362,10 +373,20 @@ function AlertsCard() {
         </p>
       ) : (
         <div className="dq-al">
-          {list.map((a) => (
-            <div key={a.id} className={a.severity === 'CRITICAL' ? 'crit' : undefined}>
-              <b>{a.label}</b>
-              <small>{a.message}</small>
+          {list.map(([code, g]) => (
+            <div key={code} className={g.crit ? 'crit' : undefined}>
+              <button className="dq-al-h" onClick={() => setOpenCode(openCode === code ? '' : code)}>
+                <b>{g.label}</b>
+                <span className="dq-al-n">{g.items.length}</span>
+                <span className="muted">{openCode === code ? '▴' : '▾'}</span>
+              </button>
+              {openCode === code && (
+                <ul className="dq-al-l">
+                  {g.items.map((a) => (
+                    <li key={a.id}>{a.message}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>
@@ -855,6 +876,7 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
         {/* Doanh thu dự kiến (chị Hoa 07/12): doanh số đã xuất + đơn đã duyệt chưa xuất kho */}
         <Tile label="Doanh thu dự kiến" value={short(d.revenue + d.pending.revenue)}>
           <span className="pk-c muted">{d.pending.n ? `gồm ${d.pending.n} đơn chờ xuất ${short(d.pending.revenue)}` : 'không có đơn chờ xuất'}</span>
+          {d.awaiting.n > 0 && <span className="pk-c muted">chưa tính {d.awaiting.n} đơn chờ duyệt {short(d.awaiting.revenue)}</span>}
         </Tile>
         <Tile label="Số đơn" value={String(T.orders)}>
           <Delta now={T.orders} prev={T.prev_orders} />
@@ -1006,6 +1028,7 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                   <td>
                     {short(s.revenue + (s.pending || 0))}
                     {s.pending ? <span className="pk-c muted">gồm {short(s.pending)} chờ xuất</span> : null}
+                    {s.awaiting ? <span className="pk-c muted">chưa tính {short(s.awaiting)} chờ duyệt</span> : null}
                   </td>
                   <td>{s.target_pct == null ? <span className="muted">chưa đặt</span> : pct(s.target_pct)}</td>
                   <td>{short(s.collected)}</td>

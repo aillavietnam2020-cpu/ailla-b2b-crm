@@ -112,7 +112,7 @@ export async function kppReport(
   const op = owner ? [owner] : [];
   const { targets, thresholds } = await loadKppTargets(db, channel);
 
-  const [ordersR, custsR, firstR, pendingR, usersR] = await Promise.all([
+  const [ordersR, custsR, firstR, pendingR, usersR, awaitR] = await Promise.all([
     db
       .prepare(
         `SELECT o.id, o.customer_id, c.owner_id, c.tier_id, ${OEM_CUSTOMER} AS is_oem, ${B2B_SHIP_DAY} AS day, ${REV} AS rev,
@@ -156,6 +156,14 @@ export async function kppReport(
          ORDER BY display_name`,
       )
       .all<{ id: string; display_name: string; role: string }>(),
+    // Đơn sale đã gửi, đang chờ duyệt: chưa tính vào doanh thu dự kiến, chỉ hiện riêng (chị Hoa 07/12).
+    db
+      .prepare(
+        `SELECT c.owner_id, SUM(${REV}) AS rev, COUNT(*) AS n FROM orders o JOIN customers c ON c.id = o.customer_id
+         WHERE o.deleted_at IS NULL AND o.approval_status = 'PENDING_APPROVAL' AND ${CH} ${ownerSql} GROUP BY c.owner_id`,
+      )
+      .bind(...op)
+      .all<{ owner_id: string | null; rev: number; n: number }>(),
   ]);
   const orders = ordersR.results ?? [];
   const custs = custsR.results ?? [];
@@ -310,6 +318,9 @@ export async function kppReport(
     const pendRows = (pendingR.results ?? []).filter((r) => mine(r));
     const pending = pendRows.reduce((s, r) => s + (r.rev || 0), 0);
     const pendingN = pendRows.reduce((s, r) => s + (r.n || 0), 0);
+    const awRows = (awaitR.results ?? []).filter((r) => mine(r));
+    const awaiting = awRows.reduce((s, r) => s + (r.rev || 0), 0);
+    const awaitingN = awRows.reduce((s, r) => s + (r.n || 0), 0);
     const quoteW = (quoteWeightR.results ?? [])
       .filter((r) => mine(r))
       .reduce((s, r) => s + (r.total || 0) * (r.stage === 'NEGOTIATING' ? 0.6 : 0.3), 0);
@@ -339,6 +350,8 @@ export async function kppReport(
       mtd,
       pending,
       pendingN,
+      awaiting,
+      awaitingN,
       orders: inP.length,
       prevOrders: inPrev.length,
       buyers: buyers.size,
@@ -448,6 +461,7 @@ export async function kppReport(
             debt30: s.debt30,
             revenue: s.revenue,
             pending: s.pending,
+            awaiting: s.awaiting,
             target: s.target,
             target_pct: s.target ? (s.revenue / s.target) * 100 : null,
             buyers: s.buyers,
@@ -525,6 +539,7 @@ export async function kppReport(
       prev_returning: all.prevReturning,
     },
     pending: { n: all.pendingN, revenue: all.pending },
+    awaiting: { n: all.awaitingN, revenue: all.awaiting },
     collected: all.collected,
     debt: { total: all.debtTotal, d30: all.debt30, customers30: all.debt30Customers, limit30: Math.round((all.revenue * t.debt30_pct) / 100) },
     groups: groupsR.results ?? [],
