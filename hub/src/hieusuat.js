@@ -8,7 +8,7 @@
    Ô số trên đầu chạy theo Loại việc đang chọn: Tổng + Hoàn thành, Đang làm, Chờ duyệt, Trễ, Cần sửa (bấm để lọc).
    Bộ lọc là nút bấm xổ danh sách (chị Hoa chốt 06/12). Mỗi người thấy của mình; người quản lý chọn xem từng người.
    Tên toàn cục bắt đầu bằng "hs". */
-const HS={m:"",u:"",lo:"",st:"",q:"",dd:""};
+const HS={m:"",u:"",lo:"",st:"",q:"",dd:"",wt:"pb",wq:""};
 const HS_LO=[["","Tất cả"],["giao","Việc được giao"],["tu","Việc tự giao"],["vid","Video"],["fb","Bài đăng"],["khac","Công việc khác"]];
 const HS_ST=[["","Tất cả"],["done","Hoàn thành"],["lam","Đang làm"],["cho","Chờ duyệt"],["tre","Trễ"],["sua","Cần sửa"]];
 const HS_TAG={giao:["Việc được giao","#2563eb"],tu:["Việc tự giao","#0d9488"],vid:["Video","#d97706"],fb:["Bài đăng","#9333ea"]};
@@ -43,6 +43,23 @@ function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),o
     const st=p.st==="p"?(p.ngay&&p.link?"bai":"bai"):p.st==="d"?"duyet":p.st==="c"?"cho":p.st==="s"?"sua":(p.ngay<td?"tre":"lam");
     out.push({lo:"fb",ten:String(p.angle||"Bài đăng").slice(0,90),ai:p.page,ngay:p.ngay,han:p.ngay,xong:p.st==="p"?p.ngay:"",st,don:null,gmv:null,open:()=>{if(typeof cmFpOpen==="function")cmFpOpen(p.id)}})})}
   return out.sort((a,b)=>String(b.ngay).localeCompare(String(a.ngay)))}
+/* Chọn người kiểu Pancake (chị Hoa 07/12): mặc định Tất cả; lọc theo Phòng ban hoặc Nhân viên, chọn một, không lọc loại trừ / chọn nhiều.
+   HS.u = "" (tất cả người được xem) | "pb:<mã phòng>" | id người. */
+const hsPbN=k=>((D().departments||[]).find(p=>p.k===k)||{}).n||k||"Chưa có phòng";
+function hsWhoIds(P){return HS.u===""?P.map(u=>u.id):HS.u.startsWith("pb:")?P.filter(u=>(u.phongBan||"")===HS.u.slice(3)).map(u=>u.id):[HS.u]}
+function hsWhoLb(){return HS.u===""?"Tất cả":HS.u.startsWith("pb:")?hsPbN(HS.u.slice(3)):userName(HS.u)||"—"}
+function hsRowsAll(P,M){const ids=hsWhoIds(P);if(ids.length===1)return hsRows(ids[0],M);
+  return ids.flatMap(id=>hsRows(id,M).map(r=>({...r,who:userName(id)}))).sort((a,b)=>String(b.ngay).localeCompare(String(a.ngay)))}
+function hsWho(){const w=document.getElementById("hs-who");if(!w)return;const P=hsPeople(),q=HS.wq.toLowerCase(),op=HS.dd==="who";
+  const pbs=[...new Set(P.map(u=>u.phongBan||""))].map(k=>["pb:"+k,hsPbN(k),P.filter(u=>(u.phongBan||"")===k).length]).sort((a,b)=>a[1].localeCompare(b[1]));
+  const L=(HS.wt==="pb"?pbs:P.map(u=>[u.id,u.name,""])).filter(x=>!q||x[1].toLowerCase().includes(q));
+  w.innerHTML=`<button type="button" class="hs-ddb${HS.u?" set":""}" data-hswho="1">Người: <b>${esc(hsWhoLb())}</b> ▾</button>${op?`<div class="hs-ddm hs-w2"><div class="hs-wl"><button type="button" class="${HS.u===""?"on":""}" data-hswu="">Tất cả</button><button type="button" class="${HS.wt==="pb"?"cur":""}" data-hswt="pb">Phòng ban <em>›</em></button><button type="button" class="${HS.wt==="nv"?"cur":""}" data-hswt="nv">Nhân viên <em>›</em></button></div>
+   <div class="hs-wr"><input id="hs-wq" placeholder="${HS.wt==="pb"?"Tìm phòng ban":"Tìm nhân viên"}" value="${esc(HS.wq)}"><div class="hs-wli">${L.map(([k,t,n])=>`<button type="button" class="${HS.u===k?"on":""}" data-hswu="${esc(k)}"><span>${esc(t)}</span>${n!==""?`<em>${n}</em>`:""}</button>`).join("")||`<p class="hint" style="padding:8px">Không thấy.</p>`}</div></div></div>`:""}`;
+  const m=w.querySelector(".hs-ddm");if(m)m.onclick=e=>e.stopPropagation();
+  w.querySelector("[data-hswho]").onclick=e=>{e.stopPropagation();HS.dd=op?"":"who";if(HS.dd==="who")HS.wq="";hsWho();const i=document.getElementById("hs-wq");if(i)i.focus()};
+  w.querySelectorAll("[data-hswt]").forEach(b=>b.onclick=()=>{HS.wt=b.dataset.hswt;HS.wq="";hsWho()});
+  w.querySelectorAll("[data-hswu]").forEach(b=>b.onclick=()=>{HS.u=b.dataset.hswu;HS.dd="";hsWho();hsBody()});
+  const i=w.querySelector("#hs-wq");if(i)i.oninput=e=>{HS.wq=e.target.value;const pos=e.target.selectionStart;hsWho();const j=document.getElementById("hs-wq");if(j){j.focus();j.setSelectionRange(pos,pos)}}}
 const hsDone=r=>["xong","xtre","duyet","dang","bai"].includes(r.st);
 const hsStOk=(r,f)=>!f||(f==="done"?hsDone(r):f==="tre"?(r.st==="tre"||r.st==="xtre"):r.st===f);
 const hsLoOk=(r,k)=>!k||(k==="giao"||k==="tu"?r.lo===k:k==="khac"?(r.lo==="giao"||r.lo==="tu")&&r.nhom==="khac":r.lo===k||((r.lo==="giao"||r.lo==="tu")&&r.nhom===k));
@@ -59,10 +76,13 @@ function hsCss(){if(document.getElementById("hs-css"))return;const s=document.cr
 .hs-ddb{border:1px solid var(--line,#e4e7ee);background:var(--card,#fff);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;white-space:nowrap}.hs-ddb.set{border-color:#4f46e5;color:#4f46e5}
 .hs-ddm{position:absolute;top:calc(100% + 4px);left:0;z-index:30;background:var(--card,#fff);border:1px solid var(--line,#e4e7ee);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:220px}
 .hs-ddm button{display:flex;width:100%;justify-content:space-between;gap:16px;border:0;background:none;font:inherit;padding:8px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}.hs-ddm button:hover{background:#f1f2f8}.hs-ddm button.on{background:#4f46e51f;color:#4f46e5;font-weight:600}.hs-ddm em{font-style:normal;color:var(--muted,#6b7385)}
+.hs-bar{flex-wrap:nowrap}.hs-bar #hs-q{width:280px;max-width:40vw}
+.hs-w2{display:flex;padding:0;min-width:0}.hs-wl{border-right:1px solid var(--line,#e4e7ee);padding:6px;min-width:170px}.hs-wl button.cur{background:#f1f2f8}
+.hs-wr{padding:8px;width:260px}.hs-wr input{width:100%;margin-bottom:6px}.hs-wli{max-height:300px;overflow:auto}
 .hs-pl{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .hs-t td{white-space:nowrap}.hs-t td.wrap{white-space:normal;min-width:260px}.hs-t tr.clk{cursor:pointer}
 @media(max-width:900px){.hs-kp{grid-template-columns:repeat(2,minmax(0,1fr))}}`;document.head.appendChild(s)}
-function hsBody(){const box=document.getElementById("hs-body");if(!box)return;const R=hsRows(HS.u,HS.m),td=hsToday();
+function hsBody(){const box=document.getElementById("hs-body");if(!box)return;const P0=hsPeople(),R=hsRowsAll(P0,HS.m),many=hsWhoIds(P0).length>1,td=hsToday();
   const q=HS.q.toLowerCase(),B0=R.filter(r=>(!q||(r.ten+" "+r.ai).toLowerCase().includes(q))&&hsLoOk(r,HS.lo)),B=HS.lo==="vid"||HS.lo==="fb"?B0.filter(r=>r.lo===HS.lo):B0,nLq=B0.length-B.length;
   const LB=(HS_LO.find(x=>x[0]===HS.lo)||HS_LO[0])[1],dv=HS.lo==="vid"?"video":HS.lo==="fb"?"bài":"việc",D0=B.filter(hsDone),dung=D0.filter(r=>r.st!=="xtre").length;
   const sub={done:"đúng hạn "+(D0.length?Math.round(dung/D0.length*100):0)+"%"+(HS.lo==="vid"?" · lên kênh "+B.filter(r=>r.dang&&r.dang.startsWith(HS.m)).length:""),lam:"chưa xong",cho:"đã nộp, chờ người duyệt",tre:"đang trễ + xong trễ",sua:"bị trả lại"};
@@ -76,20 +96,19 @@ function hsBody(){const box=document.getElementById("hs-body");if(!box)return;co
   <section class="card"><div class="card-h"><h2>Việc làm xong theo tuần</h2></div><div class="hs-wk">${cnt.map((o,i)=>`<div class="hs-col"><b>${sum(o)}</b><div class="hs-stk" style="height:${sum(o)/mx*110}px">${Object.keys(HS_TAG).map(k=>o[k]?`<i style="height:${o[k]/sum(o)*100}%;background:${HS_TAG[k][1]}" title="${HS_TAG[k][0]}: ${o[k]}"></i>`:"").join("")}</div><small>Tuần ${i+1} · ${W[i][0]}–${W[i][1]}/${mo}</small></div>`).join("")}</div>
    <div class="hs-lg">${Object.keys(HS_TAG).map(k=>`<span><span class="hs-dot" style="background:${HS_TAG[k][1]}"></span>${HS_TAG[k][0]}</span>`).join("")}</div></section>
   <section class="card"><div class="hs-fl">${dd("lo","Loại việc",HS_LO,HS.lo,nL)}${dd("st","Trạng thái",HS_ST,HS.st,nS)}${HS.lo||HS.st?'<button type="button" class="lnk" id="hs-clr">Xóa lọc</button>':""}<span class="hint">${Lr.length} việc</span></div>
-   <div class="tbl-wrap"><table class="tbl hs-t"><thead><tr><th>Ngày</th><th>Loại</th><th>Việc</th><th>Ai giao / kênh</th><th>Hạn</th><th>Xong ngày</th><th>Tình trạng</th><th class="n">Đơn</th><th class="n">GMV</th></tr></thead><tbody>
-   ${Lr.map((r,i)=>`<tr class="clk" data-hsr="${i}"><td>${hsDM(r.ngay)}</td><td>${hsPill(HS_TAG[r.lo][0],HS_TAG[r.lo][1])}</td><td class="wrap">${esc(r.ten)}</td><td>${esc(r.ai||"—")}</td><td>${hsDM(r.han)}</td><td>${hsDM(r.xong)}</td><td>${hsPill(HS_PL[r.st][0],HS_PL[r.st][1])}</td><td class="n">${r.don==null?"":r.don?nf(r.don):"—"}</td><td class="n">${r.gmv==null?"":r.gmv?money(r.gmv):"—"}</td></tr>`).join("")||`<tr><td colspan="9" class="empty">Không có việc nào.</td></tr>`}</tbody></table></div>
+   <div class="tbl-wrap"><table class="tbl hs-t"><thead><tr><th>Ngày</th><th>Loại</th><th>Việc</th>${many?"<th>Người làm</th>":""}<th>Ai giao / kênh</th><th>Hạn</th><th>Xong ngày</th><th>Tình trạng</th><th class="n">Đơn</th><th class="n">GMV</th></tr></thead><tbody>
+   ${Lr.map((r,i)=>`<tr class="clk" data-hsr="${i}"><td>${hsDM(r.ngay)}</td><td>${hsPill(HS_TAG[r.lo][0],HS_TAG[r.lo][1])}</td><td class="wrap">${esc(r.ten)}</td>${many?`<td>${esc(r.who||"—")}</td>`:""}<td>${esc(r.ai||"—")}</td><td>${hsDM(r.han)}</td><td>${hsDM(r.xong)}</td><td>${hsPill(HS_PL[r.st][0],HS_PL[r.st][1])}</td><td class="n">${r.don==null?"":r.don?nf(r.don):"—"}</td><td class="n">${r.gmv==null?"":r.gmv?money(r.gmv):"—"}</td></tr>`).join("")||`<tr><td colspan="${many?10:9}" class="empty">Không có việc nào.</td></tr>`}</tbody></table></div>
    <p class="hint">Bấm một dòng để mở việc. Video tính vào tháng Lead duyệt, cho người làm; video kho đem đăng lại không tính là video làm mới.</p></section>`;
   box.querySelectorAll("[data-hsk]").forEach(e=>e.onclick=()=>{HS.st=K[+e.dataset.hsk][3];hsBody()});
   box.querySelectorAll("[data-hsdd]").forEach(b=>b.onclick=e=>{e.stopPropagation();HS.dd=HS.dd===b.dataset.hsdd?"":b.dataset.hsdd;hsBody()});
   box.querySelectorAll("[data-hspk]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [id,k]=b.dataset.hspk.split("|");HS[id]=k;HS.dd="";hsBody()});
   const c=box.querySelector("#hs-clr");if(c)c.onclick=()=>{HS.lo="";HS.st="";hsBody()};
   box.querySelectorAll("[data-hsr]").forEach(t=>t.onclick=()=>{const r=Lr[+t.dataset.hsr];if(r&&r.open)r.open()})}
-document.addEventListener("click",()=>{if(HS.dd&&document.getElementById("hs-body")){HS.dd="";hsBody()}});
-function pHieuSuat(m){hsCss();const d=D(),P=hsPeople(),Ms=hsMonths();HS.m=pMonth();/* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */if(!HS.u||!P.some(u=>u.id===HS.u))HS.u=P.some(u=>u.id===ME.id)?ME.id:(P[0]||{}).id||ME.id;
-  const mon=k=>"Tháng "+k.slice(5)+"/"+k.slice(0,4);
-  m.innerHTML=`<div class="ph"><div><h1>Hiệu suất công việc</h1><div class="ph-sub">Mọi việc trong tháng ở một chỗ: việc được giao, việc tự giao, video, bài đăng.${P.length>1?" Chọn người để xem từng người.":""}</div></div></div>
-  <div class="hs-bar"><span class="pill p-blu">${mon(HS.m)}</span>${P.length>1?`<label class="field" style="margin:0">Người <select id="hs-u">${opt(P.map(u=>[u.id,u.name]),HS.u)}</select></label>`:""}<span class="sp"></span><input id="hs-q" placeholder="Tìm việc, mã video, sản phẩm" value="${esc(HS.q)}" style="width:280px"></div><div id="hs-body"></div>`;
-  const u=m.querySelector("#hs-u");if(u)u.onchange=e=>{HS.u=e.target.value;hsBody()};
+document.addEventListener("click",()=>{if(HS.dd&&document.getElementById("hs-body")){const w=HS.dd==="who";HS.dd="";if(w)hsWho();else hsBody()}});
+function pHieuSuat(m){hsCss();const d=D(),P=hsPeople(),Ms=hsMonths();HS.m=pMonth();/* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */if(P.length<2)HS.u=ME.id;else if(HS.u&&!HS.u.startsWith("pb:")&&!P.some(u=>u.id===HS.u))HS.u="";
+  m.innerHTML=`<div class="ph"><div><h1>Hiệu suất công việc</h1><div class="ph-sub">Mọi việc trong tháng ở một chỗ: việc được giao, việc tự giao, video, bài đăng.${P.length>1?" Lọc theo phòng ban hoặc từng người.":""}</div></div></div>
+  <div class="hs-bar">${/* chị Hoa 07/12: bỏ nhãn tháng (trùng ô thời gian trên cùng), ô chọn người gọn một dòng */P.length>1?`<div class="hs-dd" id="hs-who"></div>`:""}<span class="sp"></span><input id="hs-q" placeholder="Tìm việc, mã video, sản phẩm" value="${esc(HS.q)}"></div><div id="hs-body"></div>`;
+  hsWho();
   m.querySelector("#hs-q").oninput=e=>{HS.q=e.target.value.trim();hsBody()};hsBody()}
 PAGES.cv_hs=pHieuSuat;
 /* gắn vào menu Task giao việc, ngay sau "Việc của tôi" */
