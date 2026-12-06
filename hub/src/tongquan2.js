@@ -92,7 +92,8 @@ function tq2Page(m){
   const chot=N.ym<plYmAdd(iso(new Date()).slice(0,7),-1)||(N.ym===plYmAdd(iso(new Date()).slice(0,7),-1)&&+iso(new Date()).slice(8,10)>=10);
   const pc=(a,b)=>a==null||!b?"—":(Math.round(a/b*1000)/10).toLocaleString("vi-VN")+"%";
   const kv=(l,v,cl)=>`<div class="tq2-kv"><span>${l}</span><b class="${cl||""}">${v}</b></div>`,mu=s=>` <span class="hint">· ${s}</span>`;
-  const note=(c,t)=>`<div class="tq2-note"><i class="tq2-dot ${c}"></i>${t}</div>`;
+  /* Chữ phụ cuối khung: một dòng, cắt "…", bấm vào xem đủ (chị Hoa 07/12) */
+  const note=(c,t)=>`<div class="tq2-note" title="Bấm để xem đủ"><i class="tq2-dot ${c}"></i><span>${t}</span></div>`;
   /* Kênh bán lẻ */
   const le=N.le,qc=(dhGet().nguong||{}).qcMax||.4;
   const worst=PLC_K.filter(([k])=>["tts","fb","spe"].includes(k)&&N.A.cols[k]&&N.A.cols[k].dt).map(([k,n])=>({n,c:N.A.cols[k]})).sort((a,b)=>b.c.ads/b.c.dt-a.c.ads/a.c.dt)[0];
@@ -131,6 +132,7 @@ function tq2Page(m){
   m.querySelectorAll("[data-tq2go]").forEach(b=>b.onclick=()=>tq2Go(b.dataset.tq2go));
   m.querySelectorAll("[data-tq2sub]").forEach(b=>b.onclick=()=>tq2Go("exec",b.dataset.tq2sub));
   m.querySelectorAll("[data-tq2h]").forEach(b=>b.onclick=()=>tq2Go(HL[+b.dataset.tq2h].go));
+  m.querySelectorAll(".tq2-note").forEach(n=>n.onclick=()=>n.classList.toggle("open"));
   m.querySelectorAll("[data-tq2w]").forEach(b=>b.onclick=()=>{try{W[+b.dataset.tq2w][4]()}catch(e){}});
   if(V&&V.G){m.querySelectorAll(".tq2-gs").forEach(s=>s.onclick=e=>{if(e.target.closest("button"))return;const g=s.parentElement,k=g.dataset.tq2g,on=!TQ2.open[k];TQ2.open[k]=on;g.classList.toggle("open",on);g.querySelector(".tq2-gl").hidden=!on});
     m.querySelectorAll("[data-tq2open]").forEach(b=>b.onclick=()=>{const [gi,i]=b.dataset.tq2open.split("|").map(Number);try{V.G[gi].items[i].go()}catch(e){}});
@@ -154,7 +156,8 @@ function tq2Page(m){
 .tq2-skt.s-grn{border-left-color:#17915f}.tq2-skt.s-amb{border-left-color:#c2810f}.tq2-skt.s-red{border-left-color:#d63c3c;background:#fffafa}.tq2-skt.s-red b{color:#d63c3c}
 .tq2-blks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}.tq2-blks .card{margin:0}.tq2-blk .tq2-ch a{margin-left:4px}
 .tq2-kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed #eef1f6}.tq2-kv b{font-weight:700;text-align:right}
-.tq2-note{margin-top:6px;font-size:11.5px;display:flex;gap:5px;align-items:flex-start;color:#4b5570}.tq2-dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex:none;background:#b7bfcf}.tq2-dot.red{background:#d63c3c}.tq2-dot.amb{background:#e0a020}.tq2-dot.grn{background:#17915f}
+.tq2-note{margin-top:6px;font-size:11.5px;display:flex;gap:5px;align-items:flex-start;color:#4b5570}.tq2-note{cursor:pointer}.tq2-note>span{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tq2-note.open>span{white-space:normal}
+.tq2-dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex:none;background:#b7bfcf}.tq2-dot.red{background:#d63c3c}.tq2-dot.amb{background:#e0a020}.tq2-dot.grn{background:#17915f}
 .tq2-leo{font-size:11px;font-weight:700;color:#fff;background:#d63c3c;border-radius:10px;padding:2px 8px}
 .tq2-g{border-top:1px solid #e5e9f0}.tq2-g:first-of-type{border-top:0}
 .tq2-gs{display:grid;grid-template-columns:16px 110px 1fr auto auto;gap:10px;align-items:center;padding:7px 4px;cursor:pointer}.tq2-gs:hover{background:#f7f9fd}
