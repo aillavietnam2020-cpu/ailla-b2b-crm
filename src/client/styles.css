@@ -2317,6 +2317,11 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 .dq-al > div { border-left: 3px solid #d97706; background: #f5f7fa; border-radius: 6px; padding: 8px 10px; }
 .dq-al > div.crit { border-color: #e5383b; }
 .dq-al small { display: block; color: #7a8190; }
+.dq-al-h { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.dq-al-h b { flex: 1; }
+.dq-al-n { min-width: 26px; padding: 1px 8px; border-radius: 10px; background: #fde8e8; color: #c62828; font-weight: 700; text-align: center; }
+.dq-al-l { margin: 8px 0 0; padding: 0 0 0 18px; max-height: 260px; overflow: auto; color: #4a5263; font-size: 13px; }
+.dq-al-l li { padding: 2px 0; }
 @media (max-width: 1100px) { .dq-st6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dq-st6 > div { border-left: 0; padding: 6px 0; } .dq-g2 { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .dq-do, .dq-st6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dq-panel table.pk th, .dq-panel table.pk td { text-align: left; }
