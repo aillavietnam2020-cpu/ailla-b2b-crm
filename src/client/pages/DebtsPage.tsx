@@ -61,7 +61,10 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const debts = useApi<DebtSummary[]>(`/api/debts${qs.size ? `?${qs.toString()}` : ''}`);
   const totals = debts.meta?.totals as Totals | undefined;
   const pt = debts.meta?.period as PeriodTotals | undefined;
-  const rows = (debts.data ?? []).filter((d) => !q.trim() || fold(d.customer_name ?? '').includes(fold(q.trim())));
+  // Khách không có số nào (mọi cột đều 0) thì không hiện dòng (chị Hoa 07/12: trống thì thêm làm gì).
+  const hasNum = (d: DebtSummary) =>
+    [d.period?.open, d.period?.charges, d.period?.paid, d.period?.close, d.pending_charges, d.pending_cash, d.projected_debt].some((v) => Number(v ?? 0) !== 0);
+  const rows = (debts.data ?? []).filter((d) => hasNum(d) && (!q.trim() || fold(d.customer_name ?? '').includes(fold(q.trim()))));
 
   return (
     <>
