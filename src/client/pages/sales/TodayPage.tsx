@@ -4,6 +4,7 @@ import type { AlertItem, SalesPerformance, TaskItem } from '@shared/types';
 import { formatVnDate } from '@shared/datetime';
 import { formatCompactVnd } from '@shared/money';
 import { useApi } from '../../lib/hooks';
+import { hubPeriodLabel, hubPeriodParam, useHubPeriod } from '../../lib/hubPeriod';
 import { api } from '../../lib/api';
 import { Card, Kpi, StateBlock, initialsOf, shortName, useToast } from '../../components/ui';
 import { useAuth } from '../../components/AuthProvider';
@@ -28,9 +29,10 @@ export function TodayPage() {
   const { me } = useAuth();
   const toast = useToast();
   const [queue, setQueue] = useState<Queue>('today');
+  useHubPeriod(); // doanh số theo ô thời gian ở thanh trên cùng, đổi ô là đổi theo (chị Hoa 07/12)
 
   const tasks = useApi<TaskItem[]>(`/api/tasks?filter=${queue}`);
-  const performance = useApi<SalesPerformance>('/api/dashboards/me');
+  const performance = useApi<SalesPerformance>(`/api/dashboards/me?month=${hubPeriodParam()}`);
   const alerts = useApi<AlertItem[]>('/api/alerts');
   // Việc từ luồng chăm + lịch hẹn khách tiềm năng (CRM Kênh phân phối, chị Hoa 05/12): khách mới và khách cũ chung một danh sách.
   const kpp = useApi<KppTodayItem[]>('/api/kpp/today');
@@ -90,9 +92,9 @@ export function TodayPage() {
           hint={stats ? `Tỷ lệ có đơn ${stats.order_rate}%` : ''}
         />
         <Kpi
-          label="Doanh số tháng"
+          label="Doanh số"
           value={stats ? formatCompactVnd(stats.revenue_month) : '—'}
-          hint="Đơn đã duyệt trong tháng"
+          hint={`Đơn đã duyệt · ${hubPeriodLabel()}`}
         />
       </div>
 

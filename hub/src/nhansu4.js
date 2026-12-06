@@ -41,13 +41,13 @@ const PL_CSS=`.pl-sheet{background:#fff;color:#14213d;font-family:"Be Vietnam Pr
 let PLF={ky:"",ma:""};
 function pHrPhieuMau(m){
   if(!hrOk()){m.innerHTML=H("Phiếu lương")+`<section class="card"><p>Trang này chỉ CEO, kế toán và phòng Hành chính nhân sự xem được.</p></section>`;return}
-  const h=HRD(),ks=[...new Set(Object.keys(h.blFile||{}).concat(Object.keys(h.cc||{})).concat(Object.keys(h.payroll||{})))].filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().reverse();if(!ks.length)ks.push(HRM);if(!ks.includes(PLF.ky))PLF.ky=ks[0];
+  const h=HRD(),ks=[...new Set(Object.keys(h.blFile||{}).concat(Object.keys(h.cc||{})).concat(Object.keys(h.payroll||{})))].filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().reverse();if(!ks.length)ks.push(HRM);PLF.ky=hrmFromPeriod();/* chị Hoa 07/12: theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
   const inKy=new Set(Object.keys((h.blFile||{})[PLF.ky]||{}).concat(Object.keys((h.cc||{})[PLF.ky]||{}))),L=D().staff.filter(x=>inKy.size?inKy.has(x.ma):x.tt!=="Đã nghỉ");if(!L.some(x=>x.ma===PLF.ma))PLF.ma=(L[0]||{}).ma||"";
   m.innerHTML=H("Phiếu lương",`Mẫu phiếu theo tab PhieuLuong của HR MASTER · kỳ ${PLF.ky.slice(5)}/${PLF.ky.slice(0,4)}`)+`<style>${PL_CSS}</style>
-  <div class="filters"><label class="inl">Kỳ lương <select id="pl-k">${opt(ks.map(k=>[k,k.slice(5)+"/"+k.slice(0,4)]),PLF.ky)}</select></label><label class="inl">Nhân viên <select id="pl-m">${opt(L.map(x=>[x.ma,x.ma+" · "+x.ten]),PLF.ma)}</select></label><span class="sp"></span><button class="btn" id="pl-in">In / lưu PDF phiếu này</button><button class="btn pri" id="pl-all">In cả kỳ (${L.length} phiếu)</button></div>
+  <div class="filters"><span class="pill p-blu">Kỳ lương ${PLF.ky.slice(5)}/${PLF.ky.slice(0,4)}</span><label class="inl">Nhân viên <select id="pl-m">${opt(L.map(x=>[x.ma,x.ma+" · "+x.ten]),PLF.ma)}</select></label><span class="sp"></span><button class="btn" id="pl-in">In / lưu PDF phiếu này</button><button class="btn pri" id="pl-all">In cả kỳ (${L.length} phiếu)</button></div>
   ${(h.blFile||{})[PLF.ky]?"":`<div class="note">Kỳ này chưa có bảng lương trong file HR MASTER nên số trên phiếu do web <b>tự tính tạm</b> theo chính sách ở Cài đặt lương (thuế, giảm trừ còn chờ kế toán xác nhận).</div>`}
   ${PLF.ma?plHTML(PLF.ma,PLF.ky):`<section class="card"><p>Chưa có nhân viên nào trong kỳ này. Nạp file HR MASTER ở Nhân sự › Nạp file HR MASTER.</p></section>`}`;
-  $("#pl-k").onchange=e=>{PLF.ky=e.target.value;renderMain()};$("#pl-m").onchange=e=>{PLF.ma=e.target.value;renderMain()};
+  $("#pl-m").onchange=e=>{PLF.ma=e.target.value;renderMain()};
   const pr=(title,html)=>{const w=window.open("","_blank");if(!w){toast("Trình duyệt chặn cửa sổ in");return}w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;700;800&display=swap"><style>body{margin:0;padding:12px;background:#fff}${PL_CSS}.pl-sheet{border:0;page-break-after:always;max-width:none}@page{size:A4;margin:10mm}</style>${html}<script>onload=()=>setTimeout(()=>print(),400)<\/script>`);w.document.close()};
   $("#pl-in").onclick=()=>{if(PLF.ma)pr(`Phieu luong ${PLF.ma} ${PLF.ky}`,plHTML(PLF.ma,PLF.ky))};
   $("#pl-all").onclick=()=>pr(`Phieu luong ky ${PLF.ky}`,L.map(x=>plHTML(x.ma,PLF.ky)).join(""));

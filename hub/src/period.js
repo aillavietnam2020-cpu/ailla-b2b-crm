@@ -15,6 +15,8 @@ function presetRange(k,ref){
 let PERIOD=(()=>{try{const s=JSON.parse(sessionStorage.getItem("ailla_period")||"null");if(s&&s.from)return s}catch(e){}return presetRange("mo")})();
 function setPeriod(p){PERIOD=p;try{sessionStorage.setItem("ailla_period",JSON.stringify(p))}catch(e){}render()}
 const inP=s=>s>=PERIOD.from&&s<=PERIOD.to;
+/* Trang chỉ xem được theo một tháng: lấy tháng của ngày cuối kỳ đang chọn ở thanh trên; kỳ kéo tới tương lai (Quý này, Năm nay) thì lấy tháng hiện tại (chị Hoa 07/12: một ô thời gian duy nhất). */
+function pMonth(){const t=iso(new Date());let d=PERIOD.to||t;if(d>t&&PERIOD.from<=t)d=t;return d.slice(0,7)}
 const pLabel=()=>`${PERIOD.label?PERIOD.label+" · ":""}${PERIOD.from===PERIOD.to?vnd(PERIOD.from):vnd(PERIOD.from).slice(0,5)+" – "+vnd(PERIOD.to)}`;
 const pDays=()=>{const o=[];for(let d=pdate(PERIOD.from);iso(d)<=PERIOD.to&&o.length<800;d=addD(d,1))o.push(iso(d));return o};
 function pSum(src,idx){const D=DAYD[src]||{};let v=0,n=0;for(const k in D)if(inP(k)){v+=+D[k][idx]||0;n++}return {v,n}}

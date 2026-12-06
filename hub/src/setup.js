@@ -225,15 +225,15 @@ function pHoSo(m){
 /* ---------- Thiết lập: SKU & giá vốn ---------- */
 let SKF={k:"",q:"",thang:"2026-08"};
 function pSku(m){
-  const d=D(),ed=can(ME,"thietlap.quanly"),months=[...new Set(d.skus.flatMap(s=>Object.keys(s.giaVon||{})))].sort();if(!months.includes(SKF.thang))SKF.thang=months[months.length-1]||"2026-08";
+  const d=D(),ed=can(ME,"thietlap.quanly"),months=[...new Set(d.skus.flatMap(s=>Object.keys(s.giaVon||{})))].sort();{const pm=pMonth();SKF.thang=months.filter(x=>x<=pm).pop()||months[months.length-1]||"2026-08"}/* chị Hoa 07/12: theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
   const list=d.skus.filter(s=>(!SKF.k||s.k===SKF.k)&&(!SKF.q||(s.ma+" "+s.ten).toLowerCase().includes(SKF.q.toLowerCase())));
   const catOpts=(d.catalog||[]).map(c=>[c.k,c.n]).concat([["KHAC","Chưa gán sản phẩm"]]);
-  m.innerHTML=H("SKU & giá vốn",`${d.skus.length} SKU · giá vốn theo bảng giá thành từng tháng`)+`<div class="filters"><select id="sk-k">${opt([["","Mọi sản phẩm"]].concat(catOpts),SKF.k)}</select><input id="sk-q" placeholder="Tìm mã, tên SKU…" value="${esc(SKF.q)}" style="max-width:240px"><select id="sk-m">${opt(months.map(x=>[x,"Giá vốn tháng "+x.slice(5)+"/"+x.slice(0,4)]),SKF.thang)}</select></div>
+  m.innerHTML=H("SKU & giá vốn",`${d.skus.length} SKU · giá vốn theo bảng giá thành từng tháng`)+`<div class="filters"><select id="sk-k">${opt([["","Mọi sản phẩm"]].concat(catOpts),SKF.k)}</select><input id="sk-q" placeholder="Tìm mã, tên SKU…" value="${esc(SKF.q)}" style="max-width:240px"><span class="pill p-blu">Giá vốn tháng ${SKF.thang.slice(5)}/${SKF.thang.slice(0,4)}</span></div>
   <style>.skl td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis;padding-top:7px;padding-bottom:7px}.skl tr[data-skr]{cursor:pointer}.skl tr[data-skr]:hover td{background:#f5f7ff}</style>
   <section class="card flush"><div class="tbl skl"><table><thead><tr><th>Mã SKU</th><th>Tên thành phẩm</th><th>Thuộc sản phẩm</th><th>Quy cách</th>${months.map(x=>`<th class="n">Giá vốn ${x.slice(5)}/${x.slice(2,4)}</th>`).join("")}<th class="n">Giá bán lẻ</th><th class="n">Biên gộp</th><th>Đang bán</th></tr></thead><tbody>
   ${list.map(s=>{const i=d.skus.indexOf(s),gv=(s.giaVon||{})[SKF.thang]||0,bien=s.giaBan?Math.round((s.giaBan-gv)/s.giaBan*100):null;return `<tr data-skr="${i}"${s.active?"":' class="muted"'}><td class="mono">${esc(s.ma)}</td><td title="${esc(s.ten)}">${esc(s.ten)}</td><td>${esc(sk(s.k).n)}</td><td>${esc(s.qc||"")}</td>${months.map(x=>`<td class="n">${(s.giaVon||{})[x]?nf(s.giaVon[x]):"—"}</td>`).join("")}<td class="n">${s.giaBan?nf(s.giaBan):"—"}</td><td class="n">${bien===null?"—":pill(bien+"%",bien>=50?"grn":bien>=30?"amb":"red")}</td><td>${s.active?"Có":"Ngừng"}</td></tr>`}).join("")}</tbody></table></div></section>
   `;
-  $("#sk-k").onchange=e=>{SKF.k=e.target.value;renderMain()};$("#sk-q").onchange=e=>{SKF.q=e.target.value;renderMain()};$("#sk-m").onchange=e=>{SKF.thang=e.target.value;renderMain()};
+  $("#sk-k").onchange=e=>{SKF.k=e.target.value;renderMain()};$("#sk-q").onchange=e=>{SKF.q=e.target.value;renderMain()};
   /* Chị Hoa 03/12: mỗi mã một dòng như Pancake, bấm vào dòng mới hiện ô sửa. */
   m.querySelectorAll("[data-skr]").forEach(r=>r.onclick=()=>{const i=+r.dataset.skr,s=d.skus[i];if(!s)return;
     openDrawerHTML(`<h2 style="margin:0 0 4px">${esc(s.ten)}</h2><p class="hint mono">${esc(s.ma)}</p>
@@ -268,16 +268,16 @@ function pChiPhiDM(m){
 /* ---------- Chi phí theo tháng ---------- */
 let CPM=MONTH.key;
 function pChiPhi(m){
+  CPM=pMonth();/* chị Hoa 07/12: theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
   const d=D(),ed=can(ME,"chiphi.nhap"),L=d.costs.filter(c=>c.thang===CPM),adsAuto=CPM===MONTH.key?sum(d.weekly,w=>w.ads):0;
   const cat=k=>d.costCats.find(c=>c.k===k)||{n:k,nhom:"Khác"};const byG=COST_GROUPS.map(g=>[g,sum(L.filter(c=>cat(c.cat).nhom===g),c=>c.tien)+(g==="Marketing"?adsAuto:0)]);
   const prev=(()=>{const [y,mo]=CPM.split("-").map(Number);const p=mo===1?`${y-1}-12`:`${y}-${String(mo-1).padStart(2,"0")}`;return p})();
-  m.innerHTML=H("Chi phí theo tháng",`${L.length} khoản đã nhập`)+`<div class="filters"><label class="inl">Tháng <input type="month" id="cp-m" value="${CPM}"></label>${ed?`<button class="btn" id="cp-copy">Chép khoản cố định từ tháng ${prev.slice(5)}/${prev.slice(0,4)}</button>`:""}</div>
+  m.innerHTML=H("Chi phí theo tháng",`${L.length} khoản đã nhập`)+`<div class="filters"><span class="pill p-blu">Tháng ${CPM.slice(5)}/${CPM.slice(0,4)}</span>${ed?`<button class="btn" id="cp-copy">Chép khoản cố định từ tháng ${prev.slice(5)}/${prev.slice(0,4)}</button>`:""}</div>
   <div class="grid kpis">${kpi("Tổng chi phí",money(sum(byG,x=>x[1])))}${byG.filter(x=>x[1]).map(([g,v])=>kpi(g,money(v))).join("")}</div>
   ${adsAuto?`<div class="note">Đã tự cộng ${money(adsAuto)} chi Ads Facebook từ báo cáo Ads vào nhóm Marketing, không cần nhập lại.</div>`:""}
   <section class="card">${tbl(["Khoản chi","Nhóm","Phòng ban","Kênh","Sản phẩm","Số tiền","Ghi chú","Người nhập",""],L.map(c=>`<tr><td><b>${esc(cat(c.cat).n)}</b></td><td>${esc(cat(c.cat).nhom)}</td><td>${esc((d.departments.find(p=>p.k===c.pb)||{}).n||"—")}</td><td>${esc(c.kenh||"—")}</td><td>${c.sku?esc(sk(c.sku).n):"—"}</td><td class="n">${nf(c.tien)}</td><td>${esc(c.note)}</td><td>${esc(c.by)}</td><td>${ed?`<button class="btn sm danger" data-cpx="${c.id}">Xóa</button>`:""}</td></tr>`))}</section>
   ${ed?`<section class="card"><div class="card-h"><h2>Nhập chi phí</h2></div><form class="frm" id="cpf"><div class="row4"><label class="field">Khoản chi<select id="cp-c">${opt(d.costCats.map(c=>[c.k,c.n+" · "+c.nhom]),"")}</select></label><label class="field">Số tiền (đ)<input id="cp-t" type="number" min="0" required></label><label class="field">Phòng ban<select id="cp-p">${opt([["","—"]].concat(d.departments.map(p=>[p.k,p.n])),"")}</select></label><label class="field">Kênh<select id="cp-k">${opt([["","—"]].concat(d.saleChannels.map(c=>[c.n,c.n])),"")}</select></label></div><div class="row4"><label class="field">Sản phẩm<select id="cp-s">${opt([["","—"]].concat((d.catalog||[]).map(c=>[c.k,c.n])),"")}</select></label><label class="field grow">Ghi chú<input id="cp-n"></label></div><button class="btn pri">Thêm</button></form>
    <h3>Hoặc kéo file Excel</h3><p class="hint">Cột: Tháng (yyyy-mm) · Mã khoản chi · Phòng ban · Kênh · Sản phẩm · Số tiền · Ghi chú. Sau này nối thẳng file xuất MISA.</p>${dropZone("cp")}</section>`:""}`;
-  $("#cp-m").onchange=e=>{CPM=e.target.value||MONTH.key;renderMain()};
   m.querySelectorAll("[data-cpx]").forEach(b=>b.onclick=()=>{DB.mutate(ME.name,"xóa khoản chi",dt=>dt.costs=dt.costs.filter(c=>c.id!==b.dataset.cpx));renderMain()});
   if($("#cp-copy"))$("#cp-copy").onclick=()=>{const src=d.costs.filter(c=>c.thang===prev&&cat(c.cat).loai==="Cố định");if(!src.length){toast("Tháng trước chưa có khoản cố định nào");return}DB.mutate(ME.name,"chép chi phí cố định",dt=>src.forEach(c=>dt.costs.push({...c,id:uid("cp"),thang:CPM,by:ME.name})));toast(`Đã chép ${src.length} khoản`);renderMain()};
   if($("#cpf"))$("#cpf").onsubmit=e=>{e.preventDefault();DB.mutate(ME.name,"nhập chi phí",dt=>dt.costs.push({id:uid("cp"),thang:CPM,cat:$("#cp-c").value,tien:+$("#cp-t").value||0,pb:$("#cp-p").value,kenh:$("#cp-k").value,sku:$("#cp-s").value,note:$("#cp-n").value,by:ME.name}));toast("Đã thêm");renderMain()};

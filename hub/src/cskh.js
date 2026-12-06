@@ -546,16 +546,14 @@ function csPosSteps(w){const s=w.pos_status,n=w.pos_status_name||"Đang lấy tr
   const L=["Mới","Xác nhận","Đóng hàng","Đã gửi","Giao xong"];
   return `${bad?pill(n,"red"):`<div class="cs-stp">${L.map((t,i)=>`<span class="${i<=st?"on":""}${i===st?" cur":""}"><i></i>${t}</span>`).join("")}</div><div style="margin-top:4px;font-weight:600;font-size:12.5px">${esc(s===null||s===undefined?n:n)}</div>`}`}
 function pCsDon(m){
-  const month=CSK.dmonth||csToday().slice(0,7);
+  const month=pMonth();/* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
   if(CSK.me&&(!CSK.orders||CSK.orders.month!==month)&&!CSK.orders_busy){CSK.orders_busy=1;csApi("/orders?month="+month).then(r=>{CSK.orders={rows:r,month};CSK.orders_busy=0;csRe()}).catch(e=>{CSK.orders={error:e.message,month};CSK.orders_busy=0;csRe()})}
   csFrame(m,"Đơn hàng CSKH tạo","Gửi sang Poscake để kho đóng hàng như đơn thường",()=>{const O=CSK.orders;
-    const months=[0,1,2,3,4,5].map(i=>{const d=new Date(Date.parse(csToday().slice(0,7)+"-15T00:00:00Z"));d.setUTCMonth(d.getUTCMonth()-i);return d.toISOString().slice(0,7)});
-    const head=`<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><select id="csdm" style="width:auto">${opt(months.map(x=>[x,"Tháng "+x.slice(5)+"/"+x.slice(0,4)]),month)}</select></div>`;
+    const head=`<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><span class="pill p-blu">Tháng ${month.slice(5)}/${month.slice(0,4)}</span></div>`;
     if(!O||O.month!==month)return head+`<section class="card"><p class="hint">Đang tải…</p></section>`;if(O.error)return head+`<section class="card"><p>${esc(O.error)}</p></section>`;
     const it=w=>{try{return JSON.parse(w.items)}catch(e){return []}};
     return head+`<section class="card flush">${O.rows.length?tbl(["Mã đơn","Khách","Sản phẩm","Tổng tiền","Mã Poscake","Mã vận đơn","Trạng thái"].concat(csLead()?["CSKH"]:[]),O.rows.map(w=>`<tr><td><b>${esc(w.id)}</b><br><span class="hint">${csFd(w.day)}</span></td><td class="clk" data-csopen="${w.phone}"><b>${esc(w.cus_name||w.recv_name)}</b><div class="cs-ct"><b>📞 ${esc(csPh(w.recv_phone))}</b><span>📍 ${esc(w.recv_addr)}</span></div></td><td>${it(w).map(i=>esc(i.n)+" × "+i.q).join("<br>")}</td><td class="n">${nf(w.total)}</td>
       ${w.pos_id?`<td><b>#${esc(w.pos_id)}</b></td><td>${w.ship_code?`<b>${esc(w.ship_code)}</b>${w.carrier?`<div class="hint">${esc(w.carrier)}</div>`:""}`:`<span class="hint">chưa có</span>`}</td><td style="min-width:220px">${csPosSteps(w)}</td>`:`<td colspan="3">${pill("Chưa gửi được","red")}<div class="hint">${esc(w.pos_error)}</div><div class="acts" style="margin:4px 0 0"><button class="btn sm" data-csres="${esc(w.id)}">Gửi lại</button><button class="btn sm" data-cspos="${esc(w.id)}">Đã lên tay, ghi mã</button></div></td>`}${csLead()?`<td>${esc(w.by_name)}</td>`:""}</tr>`)):`<p class="hint pad">Chưa có đơn nào trong tháng. Bấm ＋ Tạo đơn ở trên.</p>`}</section>`});
-  const s=m.querySelector("#csdm");if(s)s.onchange=()=>{CSK.dmonth=s.value;renderMain()};
   m.querySelectorAll("[data-csres]").forEach(b=>b.onclick=()=>{b.disabled=true;csApi("/order/"+b.dataset.csres+"/resend",{method:"POST"}).then(r=>{toast(r.pos_id?"Đã gửi sang Poscake #"+r.pos_id:"Vẫn chưa gửi được: "+r.error);CSK.orders=null;renderMain()}).catch(e=>{b.disabled=false;csErr(e)})});
   m.querySelectorAll("[data-cspos]").forEach(b=>b.onclick=()=>{crmModal("Ghi mã đơn Poscake · "+esc(b.dataset.cspos),`<label class="cs-fl"><span>Mã đơn trên Poscake</span><input id="cspid" inputmode="numeric"></label><div id="cspe" class="err"></div><div class="acts" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="closeCM()">Hủy</button><button class="btn pri" id="cspok">Lưu</button></div>`);
     $("#cspok").onclick=()=>csApi("/order/"+b.dataset.cspos+"/pos",{method:"PUT",body:JSON.stringify({pos_id:$("#cspid").value})}).then(()=>{closeCM();toast("Đã ghi mã");CSK.orders=null;renderMain()}).catch(e=>{$("#cspe").textContent=e.message})});
@@ -583,18 +581,16 @@ function pCsChia(m){
 
 /* ---------- Báo cáo ---------- */
 function pCsBc(m){
-  const month=CSK.rmonth||csToday().slice(0,7);
+  const month=pMonth();/* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
   if(CSK.me&&csLead()&&(!CSK.rep||CSK.rep.month!==month)&&!CSK.rep_busy){CSK.rep_busy=1;csApi("/report?month="+month).then(r=>{CSK.rep=r;CSK.rep_busy=0;csRe()}).catch(e=>{CSK.rep={error:e.message,month};CSK.rep_busy=0;csRe()})}
   csFrame(m,"Báo cáo CSKH","Theo nhân viên, theo tháng",()=>{if(!csLead())return `<section class="card"><p>Chỉ Lead Sale, CEO xem báo cáo.</p></section>`;const R=CSK.rep;
-    const months=[0,1,2,3,4,5].map(i=>{const d=new Date(Date.parse(csToday().slice(0,7)+"-15T00:00:00Z"));d.setUTCMonth(d.getUTCMonth()-i);return d.toISOString().slice(0,7)});
-    const head=`<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><select id="csrm" style="width:auto">${opt(months.map(x=>[x,"Tháng "+x.slice(5)+"/"+x.slice(0,4)]),month)}</select></div>`;
+    const head=`<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><span class="pill p-blu">Tháng ${month.slice(5)}/${month.slice(0,4)}</span></div>`;
     if(!R||R.month!==month)return head+`<section class="card"><p class="hint">Đang tải…</p></section>`;if(R.error)return head+`<section class="card"><p>${esc(R.error)}</p></section>`;
     return head+`<section class="card flush">${tbl(["CSKH","Khách phụ trách","Đã gọi","Bắt máy","Đơn CSKH","Doanh thu CSKH","Trung bình 1 đơn","Quá hạn"],R.rows.map(r=>`<tr><td><b>${esc(r.name||"(chưa rõ tên)")}</b></td><td class="n">${nf(r.khach)}</td><td class="n">${nf(r.goi)}</td><td class="n">${nf(r.bat)}</td><td class="n">${nf(r.don)}</td><td class="n">${nf(r.dt)}</td><td class="n">${nf(r.tb)}</td><td class="n"${r.qua>4?' style="color:#c0352b;font-weight:700"':""}>${nf(r.qua)}</td></tr>`))}</section>
     <p class="hint">Doanh thu CSKH = đơn của khách giao thành công, tạo trong 7 ngày sau cuộc gọi "Đã chốt đơn" của CSKH đó, hoặc đơn CSKH tạo trên web. Không nhập tay. Đã gọi, bắt máy tính theo số khách.</p>
     <div class="cs-g2"><section class="card"><h2>Kết quả cuộc gọi</h2>${R.results.length?tbl(["Kết quả","Số lần"],R.results.map(x=>`<tr><td>${esc(x.result)}</td><td class="n">${nf(x.n)}</td></tr>`)):`<p class="hint">Chưa có.</p>`}</section>
      <section class="card"><h2>Khách từ chối vì</h2>${R.reasons.length?tbl(["Lý do","Số lần"],R.reasons.map(x=>`<tr><td>${esc(x.reason||"Không ghi")}</td><td class="n">${nf(x.n)}</td></tr>`)):`<p class="hint">Chưa có.</p>`}</section></div>
     <section class="card"><h2>Câu hỏi khó của khách</h2>${R.questions.length?`<ul>${R.questions.map(q=>`<li>${esc(q.question)} <span class="hint">· ${esc(q.by_name)} ${csFd(q.day)}</span></li>`).join("")}</ul>`:`<p class="hint">Chưa có.</p>`}</section>`});
-  const s=m.querySelector("#csrm");if(s)s.onchange=()=>{CSK.rmonth=s.value;renderMain()};
 }
 
 /* ---------- Cài đặt ---------- */
