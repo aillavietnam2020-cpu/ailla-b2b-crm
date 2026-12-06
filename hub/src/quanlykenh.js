@@ -23,7 +23,7 @@ function qlkDoiKenh(){const d=D(),o="Page aillvn",n="Page Ailla store";if(!qlkFu
   DB.mutate(ME.name,"đổi kênh "+o+" thành "+n,dt=>{(dt.kenhThem||[]).forEach(x=>{if(x&&x.k===o){x.k=n;x.short=n;x.acc=n}});dt.qlkKenh=dt.qlkKenh||{};delete dt.qlkKenh[o];dt.qlkKenh[n]={link:"https://www.facebook.com/105017945992971",pid:"105017945992971"}});
   CHANNELS.forEach(c=>{if(c.k===o){c.k=n;c.short=n;c.acc=n}});if(QLK.ch===o)QLK.ch=n}
 const QLK_FBM=[["Lượt xem",0],["Lượt xem video ≥ 3 giây",1],["Thời gian xem",2],["Lượt tương tác",3],["Người theo dõi mới",4],["Bỏ theo dõi",5]];
-const QLK_TTK=["vv","pf","lk","cm","sh","fd"],QLK_TTM=[["vv","Lượt xem video"],["pf","Lượt xem hồ sơ"],["lk","Lượt thích"],["cm","Bình luận"],["sh","Lượt chia sẻ"],["fd","Follower mới"],["gmv","GMV từ video"]];
+const QLK_TTK=["vv","pf","lk","cm","sh","fd","tv"],QLK_TTM=[["vv","Lượt xem video"],["tv","Người xem"],["pf","Lượt xem hồ sơ"],["lk","Lượt thích"],["cm","Bình luận"],["sh","Lượt chia sẻ"],["fd","Follower mới"],["gmv","GMV từ video"]];
 const QLK_AV=["#2563eb","#0d9488","#db2777","#7c3aed","#ea580c"];
 const qlkS=a=>a.reduce((s,x)=>s+(+x||0),0),qlkU=a=>[...new Set(a)];
 const qlkFp=x=>x==null?"-":(Math.round(x*100)/100).toLocaleString("vi-VN")+"%",qlkF1=x=>(Math.round(x*10)/10).toLocaleString("vi-VN");
@@ -173,24 +173,34 @@ const qlkVNDay=t=>{const x=new Date(t);if(isNaN(x))return String(t||"").slice(0,
 const qlkVNTime=t=>{const x=new Date(t);if(isNaN(x))return String(t||"");const v=new Date(x.getTime()+7*3600e3).toISOString();return `${+v.slice(8,10)}/${+v.slice(5,7)} ${v.slice(11,16)}`};
 function qlkNapBox(c,o){const has=!!o;return `<div class="ql-nap"><div><p class="ql-h3">${has?"Số liệu từ file đã nạp":"Chưa nạp báo cáo TikTok cho kênh này"}</p>
   <p class="ql-hint" style="margin:4px 0 0">${has?`Nạp lần cuối ${esc(o.at||"")}${o.by?" · "+esc(o.by):""}${o.shopRg&&o.shopRg[0]?` · file Shop ${qlkDM(o.shopRg[0])} – ${qlkDM(o.shopRg[1])}`:""}`:"TikTok không cho lấy số tự động. Mỗi tuần tải file từ TikTok Studio và TikTok Shop rồi nạp vào đây, trang tự vẽ lại."}</p></div><span class="ql-sp"></span>
-  ${qlkFull()||qlkOwn(c.k)?`<label class="ql-btn ${has?"g":""}">Nạp báo cáo TikTok Studio<input type="file" accept=".xlsx,.xls,.csv" multiple data-qnap="${esc(c.k)}" hidden></label>
-  <label class="ql-btn g">Nạp báo cáo TikTok Shop<input type="file" accept=".xlsx,.xls,.csv" multiple data-qnap="${esc(c.k)}" hidden></label>`:""}</div>
-  ${has?"":`<ol class="ql-huong"><li>Vào TikTok Studio › Phân tích › chọn <b>28 ngày gần nhất</b> › bấm <b>Tải dữ liệu về</b> (file nén thì giải nén trước).</li><li>Vào TikTok Shop (Seller Center) › Phân tích › Video › chọn cùng khoảng ngày › <b>Xuất dữ liệu</b>.</li><li>Bấm nút nạp ở trên, chọn các file vừa tải (chọn được nhiều file một lần). Trang tự ghép video với người làm theo link đã dán trên thẻ video.</li></ol>`}`}
+  ${qlkFull()||qlkOwn(c.k)?`<label class="ql-btn ${has?"g":""}">Nạp báo cáo TikTok<input type="file" accept=".zip,.xlsx,.xls,.csv" multiple data-qnap="${esc(c.k)}" hidden></label>`:""}</div>
+  ${has?"":`<ol class="ql-huong"><li>Vào TikTok Studio › Phân tích, chọn khoảng ngày, bấm <b>Tải dữ liệu về</b> ở từng tab Tổng quan, Nội dung, Người xem, Follower.</li><li>Muốn có GMV từng video mà trợ lý chưa nạp: TikTok Shop (Seller Center) › Phân tích › Video › <b>Xuất dữ liệu</b>.</li><li>Bấm <b>Nạp báo cáo TikTok</b>, chọn hết các file vừa tải một lần, file nén (.zip) để nguyên không cần giải nén. Trang tự nhận từng loại file.</li></ol>`}`}
 const qlkOwn=k=>{const p=(D().kenhPT||{})[k]||{};return !!ME&&(p.chinh===ME.id||p.phu===ME.id)};
 function qlkPerfTt(c){const o=(D().kenhTT||{})[c.k];if(!o)return `<div class="ql-card">${qlkNapBox(c,null)}</div>`;
   const days={};Object.keys(o.days||{}).forEach(d=>days[d]=QLK_TTK.map(k=>+(o.days[d][k])||0));const w=qlkWinP(days),k=QLK.pm.tt;
-  const shop=o.shop||[],gmv=qlkS(shop.map(v=>v.gmv)),V=cmVids().filter(v=>v.src==="card"),byId={};(o.vids||[]).forEach(v=>byId[v.id]=Object.assign({},v));shop.forEach(v=>byId[v.id]=Object.assign(byId[v.id]||{},{id:v.id,ten:byId[v.id]&&byId[v.id].ten||v.ten,t:byId[v.id]&&byId[v.id].t||v.t,vv:Math.max(+v.vv||0,+(byId[v.id]||{}).vv||0),don:v.don,gmv:v.gmv,xh:v.xh}));
+  const ag=qlkAgShop(c),shop=ag||o.shop||[],gmv=qlkS(shop.map(v=>v.gmv)),V=cmVids().filter(v=>v.src==="card"),byId={};(o.vids||[]).forEach(v=>byId[v.id]=Object.assign({},v));shop.forEach(v=>byId[v.id]=Object.assign(byId[v.id]||{},{id:v.id,ten:byId[v.id]&&byId[v.id].ten||v.ten,t:byId[v.id]&&byId[v.id].t||v.t,vv:Math.max(+v.vv||0,+(byId[v.id]||{}).vv||0),don:v.don,gmv:v.gmv,xh:v.xh}));
   const rows=Object.values(byId).map(v=>{const card=V.find(x=>(x.tid&&x.tid===v.id)||(x.link&&x.link.includes(v.id)));return {m:v.ten||(card&&card.ten)||"Video "+v.id,u:v.u||(c.ac?`https://www.tiktok.com/${c.ac}/video/${v.id}`:""),t:v.t?"Đăng "+(/^\d{4}-\d{2}-\d{2}/.test(v.t)?qlkDM(v.t.slice(0,10)):v.t):"",w:card?card.nguoi:"",sp:card&&card.sp?cmSpN(card.sp):"",v:+v.vv||0,lk:+v.lk||0,cm:+v.cm||0,sh:+v.sh||0,xh:+v.xh||0,don:+v.don||0,gmv:+v.gmv||0,icon:"♪"}}).sort((a,b)=>b.v-a.v);
   const tot=k=>k==="gmv"?gmv:w?w.cur[QLK_TTK.indexOf(k)]:0,pv=k=>k==="gmv"||!w||!w.prev?null:w.prev[QLK_TTK.indexOf(k)];
   const fo=Object.keys(o.days||{}).sort().reverse().map(d=>o.days[d].fo).find(v=>v!=null);
   return `<div class="ql-card" style="margin-bottom:14px">${qlkNapBox(c,o)}</div>
   ${w?`<div class="ql-card" style="margin-bottom:14px"><div class="ql-fl"><p class="ql-h3">Số liệu chính · ${esc(c.nm)} ${esc(c.ac)}</p><span class="ql-sp"></span><span class="ql-rng">${qlkDM(w.start)} – ${qlkDM(w.end)}</span></div>
-   <div class="ql-ttm">${QLK_TTM.map(([kk,l])=>`<button type="button" class="${k===kk?"on":""}" data-qpm="tt|${kk}"><span class="ql-lb">${l}</span><b>${kk==="gmv"?nf(gmv)+" đ":nf(tot(kk))}</b>${kk==="gmv"?'<span class="ql-na">theo file Shop</span>':qlkPc(tot(kk),pv(kk))}</button>`).join("")}</div>
+   <div class="ql-ttm">${QLK_TTM.map(([kk,l])=>`<button type="button" class="${k===kk?"on":""}" data-qpm="tt|${kk}"><span class="ql-lb">${l}</span><b>${kk==="gmv"?nf(gmv)+" đ":nf(tot(kk))}</b>${kk==="gmv"?`<span class="ql-na">${ag?"trợ lý nạp từ TikTok Shop":"theo file Shop"}</span>`:qlkPc(tot(kk),pv(kk))}</button>`).join("")}</div>
    <div style="margin-top:10px">${k==="gmv"?'<p class="ql-empty">GMV lấy theo tổng từng video trong file TikTok Shop, không có theo ngày.</p>':qlkLine(w.series[QLK_TTK.indexOf(k)],w.dates,null,"#14b8a6")}</div>
    <p class="ql-hint" style="margin:6px 0 0">% xanh/đỏ so với ${w.dates.length} ngày trước đó${w.prev?"":" (chưa có số kỳ trước: nạp thêm file cũ hơn)"}.</p></div>`:Object.keys(days).length?qlkNoP("TikTok Studio"):`<div class="ql-alert">Chưa có file Tổng quan TikTok Studio nên chưa vẽ được số theo ngày.</div>`}
   ${qlkBlk("Video đã đăng",`<span class="ql-hint">ghép theo link video với thẻ video trên web để biết người làm, sản phẩm</span><span class="ql-sp"></span><input class="ql-q" id="ql-q" placeholder="Tìm video, người làm (Enter)" value="${esc(QLK.q)}">`,
    qlkLib(rows,[["w","Người làm",0,r=>r.w?`<span class="ql-nm">${qlkIcNg(r.w)}<span>${esc(r.w)}</span></span>`:'<span class="ql-na">chưa ghép</span>'],["sp","Sản phẩm",0,r=>esc(r.sp||"—")],["v","Lượt xem",1],["lk","Lượt thích",1],["cm","Bình luận",1],["sh","Chia sẻ",1],["xh","Xem hết",1,r=>r.xh?qlkF1(r.xh)+"%":"-"],["don","Đơn",1],["gmv","GMV",1,r=>nf(r.gmv)+" đ"]],"ttlib","Video"))}
-  ${fo!=null||w?qlkBlk("Follower","",`<div class="ql-pad"><div class="ql-kv"><span class="ql-lb">Tổng follower</span><span class="ql-lb">Follower mới trong kỳ</span><span class="ql-num">${fo!=null?nf(fo):"-"}</span><span class="ql-num">${nf(tot("fd"))}</span><span class="ql-hint">theo file nạp gần nhất</span><span>${qlkPc(tot("fd"),pv("fd"))}</span></div></div>`):""}`}
+  ${fo!=null||w?qlkBlk("Follower","",`<div class="ql-pad"><div class="ql-kv"><span class="ql-lb">Tổng follower</span><span class="ql-lb">Follower mới trong kỳ</span><span class="ql-num">${fo!=null?nf(fo):"-"}</span><span class="ql-num">${nf(tot("fd"))}</span><span class="ql-hint">theo file nạp gần nhất</span><span>${qlkPc(tot("fd"),pv("fd"))}</span></div>${qlkFoMore(o)}</div>`):""}`}
+/* giờ follower hoạt động nhiều nhất, giới tính, khu vực (file Follower của TikTok Studio) */
+function qlkFoMore(o){const P=[],pc=v=>Math.round(v*100)+"%",G={female:"Nữ",male:"Nam",other:"Khác"},T={VN:"Việt Nam",others:"Khác"};
+  if(o.act&&o.act.some(v=>v>0)){const top=o.act.map((v,h)=>[h,v]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+"h").join(", ");P.push(`<span class="ql-lb">Giờ follower hoạt động nhiều nhất</span><b>${top}</b>`)}
+  if(o.gender)P.push(`<span class="ql-lb">Giới tính</span><b>${o.gender.filter(x=>x[1]>0).map(x=>(G[qlkNz(x[0])]||x[0])+" "+pc(x[1])).join(" · ")}</b>`);
+  if(o.terr)P.push(`<span class="ql-lb">Khu vực</span><b>${o.terr.filter(x=>x[1]>=0.01).slice(0,4).map(x=>(T[x[0]]||T[qlkNz(x[0])]||x[0])+" "+pc(x[1])).join(" · ")}</b>`);
+  return P.length?`<div class="ql-fl" style="gap:28px;margin-top:12px">${P.map(x=>`<div style="display:flex;flex-direction:column;gap:2px">${x}</div>`).join("")}</div>`:""}
+/* GMV từng video do trợ lý nạp vào trang TikTok mỗi ngày (kho tts_range "videos"), theo kỳ đang xem và đúng tài khoản kênh */
+function qlkAgShop(c){if(typeof ttsMerge!=="function"||typeof TSB==="undefined")return null;
+  if(!TSB.all){if(!QLK.tsb&&typeof tsbLoadAll==="function"){QLK.tsb=1;tsbLoadAll().then(()=>{if(PAGE==="cm_qlk"&&!svTyping())qlkDraw()}).catch(()=>{})}return null}
+  const h=String(c.ac||"").replace("@","").toLowerCase(),MG=h?ttsMerge("videos",PERIOD.from,PERIOD.to):null;if(!MG)return null;
+  const L=(MG.data.top||[]).filter(v=>String(v.u||"").replace("@","").toLowerCase()===h).map(v=>({id:String(v.id),ten:v.t||"",t:v.post||"",vv:+v.vv||0,don:+v.don||0,gmv:+v.gmv||0}));return L.length?L:null}
 function qlkSo(c){return c.fb?qlkPerfFb(c):qlkPerfTt(c)}
 
 /* ---------- thêm kênh bằng link ---------- */
@@ -238,17 +248,22 @@ function qlkBc(){const mm=+QLK.m.slice(5),day=qlkDay(QLK.m),txt=qlkReport(),sv=(
 
 /* ---------- nạp file TikTok ---------- */
 async function qlkNap(k,files){if(typeof XLSX==="undefined"){toast("Chưa tải được thư viện đọc Excel (cần mạng)");return}
-  const today=qlkToday(),got={days:{},vids:[],shop:null},bad=[];
-  for(const f of files){if(/\.zip$/i.test(f.name)){bad.push(f.name+" (file nén: giải nén rồi chọn các file bên trong)");continue}
-    let wb;try{wb=XLSX.read(await f.arrayBuffer(),/\.csv$/i.test(f.name)?{type:"array",raw:true}:{type:"array"})}catch(e){bad.push(f.name);continue}
+  const today=qlkToday(),got={days:{},vids:[],shop:null,act:null,dist:{}},bad=[],L=[];
+  /* file nén TikTok Studio (.zip): đọc thẳng các file bên trong, không cần giải nén */
+  for(const f of files){const buf=new Uint8Array(await f.arrayBuffer());
+    if(/\.zip$/i.test(f.name)){try{const z=XLSX.CFB.read(buf,{type:"array"});z.FileIndex.forEach((e,i)=>{if(e.type===2&&/\.(csv|xlsx|xls)$/i.test(e.name)&&e.content)L.push({name:f.name+" › "+e.name,buf:new Uint8Array(e.content)})})}catch(e){bad.push(f.name)}}
+    else L.push({name:f.name,buf})}
+  for(const f of L){
+    let wb;try{wb=XLSX.read(f.buf,/\.csv$/i.test(f.name)?{type:"array",raw:true}:{type:"array"})}catch(e){bad.push(f.name);continue}
     let any=false;wb.SheetNames.forEach(n=>{const r=qlkParseSheet(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}),today);
-      if(r.kind==="days"){got.days=qlkMergeDays(got.days,r.days,400);any=true}else if(r.kind==="vids"){got.vids.push(...r.vids);any=true}else if(r.kind==="shop"){got.shop=r;any=true}});
+      if(r.kind==="days"){got.days=qlkMergeDays(got.days,r.days,400);any=true}else if(r.kind==="vids"){got.vids.push(...r.vids);any=true}else if(r.kind==="shop"){got.shop=r;any=true}
+      else if(r.kind==="act"){got.act=r.act;any=true}else if(r.kind==="dist"){got.dist[r.what]=r.rows;any=true}});
     if(!any)bad.push(f.name)}
-  const nd=Object.keys(got.days).length;if(!nd&&!got.vids.length&&!got.shop){toast("Không nhận ra file nào: "+bad.join(", ")+". Cần file tải từ TikTok Studio hoặc TikTok Shop.");return}
+  const nd=Object.keys(got.days).length;if(!nd&&!got.vids.length&&!got.shop&&!got.act&&!Object.keys(got.dist).length){toast("Không nhận ra file nào: "+bad.join(", ")+". Cần file tải từ TikTok Studio hoặc TikTok Shop.");return}
   DB.mutate(ME.name,"nạp báo cáo TikTok kênh "+k,d=>{d.kenhTT=d.kenhTT||{};const o=d.kenhTT[k]=d.kenhTT[k]||{};if(nd)o.days=qlkMergeDays(o.days,got.days,120);
     if(got.vids.length){const m={};(o.vids||[]).concat(got.vids).forEach(v=>m[v.id]=v);o.vids=Object.values(m).sort((a,b)=>String(b.t||"").localeCompare(String(a.t||""))).slice(0,200)}
-    if(got.shop){o.shop=got.shop.vids.slice(0,300);o.shopRg=[got.shop.tu,got.shop.den]}o.at=new Date().toLocaleString("vi-VN");o.by=ME.name});
-  toast(`Đã nạp: ${nd?nd+" ngày số liệu":""}${got.vids.length?(nd?", ":"")+got.vids.length+" video Studio":""}${got.shop?((nd||got.vids.length)?", ":"")+got.shop.vids.length+" video Shop":""}${bad.length?". Bỏ qua: "+bad.join(", "):""}`);qlkDraw()}
+    if(got.shop){o.shop=got.shop.vids.slice(0,300);o.shopRg=[got.shop.tu,got.shop.den]}if(got.act)o.act=got.act;if(got.dist.gender)o.gender=got.dist.gender;if(got.dist.terr)o.terr=got.dist.terr.slice(0,8);o.at=new Date().toLocaleString("vi-VN");o.by=ME.name});
+  toast(`Đã nạp: ${nd?nd+" ngày số liệu":""}${got.vids.length?(nd?", ":"")+got.vids.length+" video Studio":""}${got.shop?((nd||got.vids.length)?", ":"")+got.shop.vids.length+" video Shop":""}${got.act||Object.keys(got.dist).length?", số follower (giờ hoạt động, giới tính, khu vực)":""}${bad.length?". Bỏ qua: "+bad.join(", "):""}`);qlkDraw()}
 
 /* ---------- khung trang ---------- */
 function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.createElement("style");s.id="ql-css";s.textContent=`

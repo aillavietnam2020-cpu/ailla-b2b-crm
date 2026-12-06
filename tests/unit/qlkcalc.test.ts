@@ -64,6 +64,18 @@ describe('Nhận ra loại file TikTok', () => {
     expect(r.den).toBe('2026-12-05');
     expect(r.vids[0]).toMatchObject({ id: '7580000000000000001', vv: 9000, don: 3, gmv: 447000, xh: 12.5, t: '2026-12-02' });
   });
+  it('bộ file TikTok Studio thật: Nội dung, Người xem, Follower (giờ hoạt động, giới tính, khu vực)', () => {
+    const c = Q.qlkParseSheet([['Time', 'Video title', 'Video link', 'Post time', 'Total likes', 'Total comments', 'Total shares', 'Total views'], ['6 tháng Mười Hai', 'Bí quyết đuổi ruồi', 'https://www.tiktok.com/@aillavietnamstore/video/7489040028576861456', '4 tháng Tư', '6844', '132', '592', '4864317']], T);
+    expect(c.kind).toBe('vids');
+    expect(c.vids[0]).toMatchObject({ id: '7489040028576861456', t: '2025-04-04', vv: 4864317, lk: 6844, cm: 132, sh: 592 });
+    const v = Q.qlkParseSheet([['Date', 'Total Viewers', 'New Viewers', 'Returning Viewers'], ['4 tháng Mười Hai', '74104', '12888', '61216'], ['5 tháng Mười Hai', 'undefined', '0', '0']], T);
+    expect(v.days).toEqual({ '2026-12-04': { tv: 74104, nv: 12888 } });
+    const a = Q.qlkParseSheet([['Date', 'Hour', 'Active followers'], ['4 tháng Mười Hai', '20', '18334'], ['4 tháng Mười Hai', '21', '18809'], ['5 tháng Mười Hai', '21', '0']], T);
+    expect(a.kind).toBe('act');
+    expect(a.act[21]).toBe(18809);
+    expect(Q.qlkParseSheet([['Top territories', 'Distribution'], ['VN', '0.916'], ['Others', '0.077']], T)).toEqual({ kind: 'dist', what: 'terr', rows: [['VN', 0.916], ['Others', 0.077]] });
+    expect(Q.qlkParseSheet([['Gender', 'Distribution'], ['Female', '0.58']], T).what).toBe('gender');
+  });
   it('file lạ thì báo không nhận ra', () => {
     expect(Q.qlkParseSheet([['a', 'b'], ['1', '2']], T).kind).toBe('none');
   });
