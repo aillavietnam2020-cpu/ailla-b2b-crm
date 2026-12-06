@@ -645,3 +645,5 @@ body.pop-open{overflow:hidden}
 .tbl:not(.edit):not(.sheet) td{padding:9px 12px;border-bottom:1px solid #edf0f3;border-left:0;border-right:0;vertical-align:middle}
 .tbl:not(.edit):not(.sheet) tbody tr:nth-child(even):not([class]):not([style])>td:not([style]){background:#fafbfc}
 .tbl:not(.edit):not(.sheet) tbody tr:hover>td{background:#f5f8ff}
+/* Điện thoại: dải ô số vẫn một khung, ngăn vạch mảnh (thắng luật gap/bo góc của mobile.css) */
+@media (max-width:760px){.grid.kpis.kpis{gap:0!important}.grid.kpis>.kpi.kpi{border-radius:0!important;border-top-width:1px}}
