@@ -44,7 +44,7 @@ const mtqF=(v,u)=>u==="v"?nf(Math.round(v))+" video":tr(v);
 const mtqPill=(a,t,f)=>{if(!t)return `<span class="hint">chưa đặt</span>`;const p=a/t,c=p>=1||p>=f?"grn":p>=f*.8?"amb":"red";return pill(Math.round(p*100)+"%",c)};
 const mtqBar=(a,t,f)=>{if(!t)return "";const p=a/t,c=p>=1||p>=f?"#16a34a":p>=f*.8?"#f08c00":"#e5383b";return `<div class="mtqbar"><i style="width:${Math.min(100,p*100)}%;background:${c}"></i></div>`};
 function mtqCard(m,ym,f,L){
-  let co=null;try{const g=typeof mtGet==="function"?mtGet(ym):null;const tb=m.querySelector(".xkenh table"),tots=tb?[...tb.querySelectorAll("tr.tot")]:[],all=tots[tots.length-1];
+  let co=null;try{const g=typeof mtGet==="function"?mtGet(ym):null;const tb=m.querySelector(".xkenh table"),tots=tb?[...tb.querySelectorAll("tr.tot")]:[],all=tots.find(r=>/tất cả kênh/i.test(r.textContent));
     if(all){const H=[...tb.querySelectorAll("thead th")].map(x=>x.textContent.trim()),iD=H.findIndex(h=>/^Doanh/.test(h));co={t:g&&g.tong||0,a:cqtNum((all.children[iD]||{}).textContent)}}}catch(e){}
   const row=(k,n,cs,a,t,u,cl,ld)=>`<tr class="${cl||""}" ${k?`data-mtq="${k}"`:""}><td>${n}</td><td class="hint">${cs}</td><td class="n">${ld?`<span class="hint">đang tải…</span>`:t?`<b>${mtqF(a,u)}</b> / ${mtqF(t,u)}`:a?`<b>${mtqF(a,u)}</b>`:"—"}</td><td>${mtqBar(a,t,f)}</td><td class="n">${t?mtqF(Math.round(t*f),u):"—"}</td><td class="n">${ld?"":mtqPill(a,t,f)}</td></tr>`;
   const sum=(D0,x)=>D0.rows.reduce((s,r)=>s+r[x],0);
