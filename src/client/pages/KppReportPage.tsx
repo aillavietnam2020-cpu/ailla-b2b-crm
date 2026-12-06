@@ -100,7 +100,7 @@ interface Report {
   debt: { total: number; d30: number; customers30: number; limit30: number };
   collected: number;
   sales: Array<{ id: string; name: string }>;
-  groups: Array<{ name: string; revenue: number; qty: number }>;
+  products: ProductRow[];
   seg: { kind: 'channel' | 'customer' | 'tier'; rows: Array<{ name: string; revenue: number; orders: number; buyers: number }> };
   metrics: Metric[];
   weeks: Array<{ from: string; to: string; revenue: number }>;
@@ -867,7 +867,7 @@ function KpiCards({ metrics, onDrill }: { metrics: Metric[]; onDrill?: (m: Metri
 
 function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Channel; board: Record<string, BoardCol> | undefined; open: (t: string, k: string) => void; setDrill: (x: { title: string; items: Drill[] }) => void }) {
   const T = d.tiles;
-  const gs = d.groups.reduce((s, g) => s + (g.revenue || 0), 0) || 1;
+  const [allProducts, setAllProducts] = useState(false);
   const ss = d.seg.rows.reduce((s, g) => s + g.revenue, 0) || 1;
   const segTitle = d.seg.kind === 'channel' ? 'Doanh số theo kênh' : d.seg.kind === 'customer' ? 'Doanh số theo khách OEM' : 'Doanh số theo cấp khách';
   return (
@@ -911,35 +911,9 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
       </div>
       {/* Chị Hoa 07/12: hai bảng dàn từng hàng, không chia đôi; mỗi bảng hiện khoảng 5 dòng, trượt xuống xem thêm. */}
       <div className="stack">
-        <Card title="Doanh số theo nhóm sản phẩm" bodyClass="">
+        <Card title="Top 10 sản phẩm theo doanh số" bodyClass="" action={d.products.length ? <button className="btn sm" onClick={() => setAllProducts(true)}>Chi tiết</button> : undefined}>
           <div className="table-wrap dq-5r">
-            <table className="pk">
-              <thead>
-                <tr>
-                  <th>Nhóm</th>
-                  <th>Doanh số</th>
-                  <th>Tỷ trọng</th>
-                  <th>Số lượng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.groups.map((g) => (
-                  <tr key={g.name}>
-                    <td>{g.name}</td>
-                    <td>{short(g.revenue)}</td>
-                    <td>{Math.round(((g.revenue || 0) / gs) * 100)}%</td>
-                    <td>{formatVndNumber(Math.round(g.qty || 0))}</td>
-                  </tr>
-                ))}
-                {!d.groups.length && (
-                  <tr>
-                    <td colSpan={4} className="muted">
-                      Chưa có đơn xuất kho trong kỳ.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <ProductTable rows={d.products.slice(0, 10)} total={d.products.reduce((s, p) => s + (p.revenue || 0), 0)} />
           </div>
         </Card>
         <Card title={segTitle} bodyClass="">
@@ -974,7 +948,61 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
           </div>
         </Card>
       </div>
+      {allProducts && (
+        <Modal title={`Doanh số từng sản phẩm (${d.products.length} mã)`} onClose={() => setAllProducts(false)} wide>
+          <div className="modal-body">
+            <p className="muted" style={{ marginTop: 0 }}>
+              Chỉ tính phần bán, không tính hàng tặng.
+            </p>
+            <div className="table-wrap">
+              <ProductTable rows={d.products} total={d.products.reduce((s, p) => s + (p.revenue || 0), 0)} />
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
+  );
+}
+
+type ProductRow = { sku: string; name: string; revenue: number; qty: number; orders: number; buyers: number };
+/** Bảng doanh số từng mã sản phẩm (không tính hàng tặng): dùng cho Top 10 và cửa sổ Chi tiết. */
+function ProductTable({ rows, total }: { rows: ProductRow[]; total: number }) {
+  return (
+    <table className="pk">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th className="l">Mã</th>
+          <th className="l">Sản phẩm</th>
+          <th>Doanh số</th>
+          <th>Tỷ trọng</th>
+          <th>Số lượng bán</th>
+          <th>Số đơn</th>
+          <th>Khách mua</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p, i) => (
+          <tr key={p.sku}>
+            <td className="l">{i + 1}</td>
+            <td className="l">{p.sku}</td>
+            <td className="l">{p.name}</td>
+            <td>{short(p.revenue)}</td>
+            <td>{total ? Math.round(((p.revenue || 0) / total) * 100) : 0}%</td>
+            <td>{formatVndNumber(Math.round(p.qty || 0))}</td>
+            <td>{p.orders}</td>
+            <td>{p.buyers}</td>
+          </tr>
+        ))}
+        {!rows.length && (
+          <tr>
+            <td colSpan={8} className="muted">
+              Chưa có đơn xuất kho trong kỳ.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
   );
 }
 

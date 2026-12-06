@@ -479,17 +479,20 @@ export async function kppReport(
         })
         .filter((r) => r.revenue || r.target || r.buyers || r.late || r.care_per_day || r.customers || r.open_tasks || r.collected);
 
-  const groupsR = await db
+  // Doanh số từng mã sản phẩm (chị Hoa 07/12): chỉ phần bán, bỏ dòng hàng tặng và số lượng tặng kèm.
+  const productsR = await db
     .prepare(
-      `SELECT COALESCE(g.name, 'Chưa phân nhóm') AS name, SUM(i.line_total) AS revenue, SUM(i.qty) AS qty
+      `SELECT p.sku, p.name, SUM(i.line_total) AS revenue, SUM(i.qty - COALESCE(i.gift_qty, 0)) AS qty,
+              COUNT(DISTINCT o.id) AS orders, COUNT(DISTINCT o.customer_id) AS buyers
        FROM order_items i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id
-       JOIN products p ON p.id = i.product_id LEFT JOIN product_groups g ON g.id = p.group_id
+       JOIN products p ON p.id = i.product_id
        WHERE o.deleted_at IS NULL AND o.approval_status = 'APPROVED' AND ${B2B_SHIPPED} AND ${CH}
          AND ${B2B_SHIP_DAY} BETWEEN ? AND ? ${ownerSql}
-       GROUP BY 1 ORDER BY revenue DESC`,
+         AND COALESCE(i.is_gift, 0) = 0 AND i.line_total > 0
+       GROUP BY p.id ORDER BY revenue DESC`,
     )
     .bind(from, to, ...op)
-    .all<{ name: string; revenue: number; qty: number }>();
+    .all<{ sku: string; name: string; revenue: number; qty: number; orders: number; buyers: number }>();
   const tiersR = await db.prepare('SELECT id, name FROM price_tiers ORDER BY rank').all<{ id: string; name: string }>();
   const tierName = new Map((tiersR.results ?? []).map((x) => [x.id, x.name]));
   const inPeriod = orders.filter((o) => (!owner || o.owner_id === owner) && o.day >= from && o.day <= to);
@@ -542,7 +545,7 @@ export async function kppReport(
     awaiting: { n: all.awaitingN, revenue: all.awaiting },
     collected: all.collected,
     debt: { total: all.debtTotal, d30: all.debt30, customers30: all.debt30Customers, limit30: Math.round((all.revenue * t.debt30_pct) / 100) },
-    groups: groupsR.results ?? [],
+    products: productsR.results ?? [],
     seg,
     revenue: all.revenue,
     prev_revenue: all.prevRevenue,
