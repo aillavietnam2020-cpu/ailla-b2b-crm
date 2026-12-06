@@ -11,7 +11,8 @@
 const SPB={shop:"all",al:"tuan",ky:"",rows:{},busy:{},ops:{},opsBusy:{}};
 const spbShops=()=>SPB.shop==="all"?speShopsAll():[SPB.shop];
 const spbAdsMax=()=>typeof scQcMax==="function"?scQcMax():0.38;
-const spbChips=()=>`<button class="chip${SPB.shop==="all"?" on":""}" data-spbshop="all">Cả ${speShopsAll().length} shop</button>${speShopsAll().map(s=>`<button class="chip${SPB.shop===s?" on":""}" data-spbshop="${esc(s)}">${esc(speShopL(s))}</button>`).join("")}`;
+/* CEO 06/12: lọc shop là ô chọn xổ danh sách, không bày hàng nút */
+const spbChips=()=>`<select class="tb2-sel" data-spbsel title="Chọn shop"><option value="all">Cả ${speShopsAll().length} shop</option>${speShopsAll().map(s=>`<option value="${esc(s)}"${SPB.shop===s?" selected":""}>${esc(speShopL(s))}</option>`).join("")}</select>`;
 
 async function spbLoadRows(ky,shop){const k=ky+"|"+shop;if(SPB.rows[k]!==undefined||SPB.busy[k])return;SPB.busy[k]=1;
   try{const r=await speApi(`/month/${ky}/${encodeURIComponent(shop)}`);SPB.rows[k]=r&&r.data?r.data.rows||[]:null}catch(e){SPB.rows[k]=null}
@@ -45,19 +46,19 @@ function spbCost(M,so){
   const dt=M.dt,sum=a=>(a||[]).reduce((s,x)=>s+(+x.t||0),0),R=so.rieng?sum(so.rieng):null,C=so.chung?sum(so.chung):null,ln=R!=null&&C!=null?M.lai-R-C:null;
   const bar=[["Giá vốn",M.gv,"#8a8799"],["Phí sàn",M.phi,"#e07a3f"],["Quảng cáo",M.ads,"#e2494a"]].concat(R?[["Chi riêng",R,"#b06ab3"]]:[]).concat(C?[["Chi chung",C,"#5d6d8e"]]:[]).concat([[ln!=null?"Lợi nhuận ròng":"Lãi đóng góp",ln!=null?ln:M.lai,"#17804a"]]);
   const row=(k,c,n,t,h,sub)=>{const has=sub&&sub.length;
-    return `<tr class="${has?"tb-tg":""}" ${has?`data-tbtg="${k}"`:""}><td>${has?`<span class="tb-car" data-car="${k}">▸</span>`:`<span class="tb-car"></span>`}<span class="tb-dot" style="background:${c}"></span>${has?`<b>${esc(n)}</b>`:esc(n)}</td><td class="n">${t==null?`<span class="hint">chưa có số</span>`:tbF(t)}</td><td class="n">${t==null?"":tbP(t,dt)}</td><td class="hint">${esc(h||"")}</td></tr>`
-     +(has?sub.map(x=>`<tr class="tb-sub" data-tbs="${k}" style="display:none"><td>${esc(x.n)}</td><td class="n">${tbF(x.t)}</td><td class="n">${tbP(x.t,dt)}</td><td></td></tr>`).join(""):"")};
+    return `<tr class="${has?"tb-tg":""}" ${has?`data-tbtg="${k}"`:""}><td>${has?`<span class="tb-car" data-car="${k}">▸</span>`:`<span class="tb-car"></span>`}<span class="tb-dot" style="background:${c}"></span>${has?`<b>${esc(n)}</b>`:esc(n)}${h?` <span class="tb2-i" title="${esc(h)}">ⓘ</span>`:""}</td><td class="n">${t==null?`<span class="hint">chưa có số</span>`:tbF(t)}</td><td class="n">${t==null?"":tbP(t,dt)}</td></tr>`
+     +(has?sub.map(x=>`<tr class="tb-sub" data-tbs="${k}" style="display:none"><td>${esc(x.n)}</td><td class="n">${tbF(x.t)}</td><td class="n">${tbP(x.t,dt)}</td></tr>`).join(""):"")};
   const sh=M.shops.length>1?" · "+M.shops.map(s=>speShopL(s.shop)+" "+tr(s.ads)).join(" · "):"";
-  return {ln,html:`<section class="card"><div class="card-h"><h2>Cơ cấu chi phí</h2><span class="hint">mọi khoản chi của kênh trên doanh thu thực ${tbF(dt)} đ</span></div>
-   <div class="tb-bar">${bar.filter(b=>b[1]>0).map(([n,t,c])=>{const ty=dt?t/dt:0;return `<div style="width:${(ty*100).toFixed(2)}%;background:${c}" title="${esc(n)} ${tbF(t)}">${ty>=0.06?esc(n)+" "+tbP(t,dt):tbP(t,dt)}</div>`}).join("")}</div>
-   ${tbl(["Khoản","Số tiền (đ)","% doanh thu","Ghi chú"],[
+  return {ln,html:`<section class="card">${tb2H("Cơ cấu chi phí","trên doanh thu thực "+tr(dt))}
+   <div class="tb-bar tb2-bar">${bar.filter(b=>b[1]>0).map(([n,t,c])=>{const ty=dt?t/dt:0;return `<div style="width:${(ty*100).toFixed(2)}%;background:${c}" title="${esc(n)} ${tbF(t)}">${ty>=0.12?esc(n)+" "+tbP(t,dt):ty>=0.05?tbP(t,dt):""}</div>`}).join("")}</div>
+   ${tb2T(["Khoản","n:Số tiền (đ)","n:% DT"],[
      row("gv","#8a8799","Giá vốn hàng bán",M.gv,M.dtUocGv?"chưa tính giá vốn của "+tr(M.dtUocGv)+" doanh thu (chưa khai Quy đổi mã kênh Shopee), không ước":"theo Quy đổi mã các sàn và Giá vốn SKU"),
      row("phi","#e07a3f","Phí sàn Shopee",M.phi,"bấm để xem từng loại phí",M.fees),
      row("ads","#e2494a","Quảng cáo Shopee (Dịch vụ Hiển thị)",M.ads,"đã bỏ tiền nạp ví"+sh),
-     `<tr class="tb-sum"><td>Lãi đóng góp kênh</td><td class="n">${tbF(M.lai)}</td><td class="n">${tbP(M.lai,dt)}</td><td class="hint">trước chi riêng khác và chi chung</td></tr>`,
+     `<tr class="tb-sum"><td>Lãi đóng góp kênh</td><td class="n">${tbF(M.lai)}</td><td class="n">${tbP(M.lai,dt)}</td></tr>`,
      row("rieng","#b06ab3","Chi phí riêng khác của kênh",R,so.rieng?"bấm để xem từng khoản · Sổ chi phí":so.whyR,so.rieng),
      row("chung","#5d6d8e","Chi phí chung phân bổ",C,so.chung?"bấm để xem · theo Quy tắc phân bổ ở Sổ chi phí":so.whyC,so.chung),
-     `<tr class="tb-sum"><td>Lợi nhuận ròng kênh</td><td class="n">${ln==null?`<span class="hint">chưa có số</span>`:tbF(ln)}</td><td class="n">${ln==null?"":tbP(ln,dt)}</td><td class="hint">sau khi gánh hết chi phí riêng và chi chung</td></tr>`])}</section>`};
+     `<tr class="tb-sum"><td>Lợi nhuận ròng kênh</td><td class="n">${ln==null?`<span class="hint">chưa có số</span>`:tbF(ln)}</td><td class="n">${ln==null?"":tbP(ln,dt)}</td></tr>`],"tb2-cost")}</section>`};
 }
 
 function spbAdmBody(ky){
@@ -66,29 +67,30 @@ function spbAdmBody(ky){
   const M=speBcMonth(sums.map(s=>({s,rows:SPB.rows[ky+"|"+s.shop]||null}))),dt=M.dt,adsMax=spbAdsMax(),so=spbSoCP(ky,sums.map(s=>s.shop)),CO=spbCost(M,so);
   const W=speBcWeeks(sums,ky),last2=speBcLast2(W),L=speShopL;
   const AL=SPB.al==="tuan"?speBcAlerts({last2,label:L}):speBcAlerts({M,miss,adsMax,label:L});
-  const kp=`<div class="grid kpis">${kpi("Doanh thu thực",tr(dt),nf(M.don)+" đơn · TB "+tr(M.aov)+"/đơn")}${kpi("Giá vốn",tr(M.gv),M.dtUocGv?tbP(M.gv,dt-M.dtUocGv)+" doanh thu có giá vốn<br><span class=\"t-red\">chưa tính giá vốn "+tr(M.dtUocGv)+"</span>":tbP(M.gv,dt)+" doanh thu")}${kpi("Phí sàn",tr(M.phi),tbP(M.phi,dt)+" doanh thu")}${kpi("Quảng cáo Shopee",tr(M.ads),tbP(M.ads,dt)+" · ngưỡng "+tbP(adsMax,1))}${kpi("Lãi đóng góp kênh",tr(M.lai),tbP(M.lai,dt)+" · trước chi chung"+(M.dtUocGv?" · chưa trừ giá vốn của "+tr(M.dtUocGv):""),"var(--green)")}${kpi("Lợi nhuận ròng kênh",CO.ln==null?"—":tr(CO.ln),CO.ln==null?"chờ Sổ chi phí đủ số":tbP(CO.ln,dt)+" · sau phân bổ chi chung","var(--green)")}</div>`;
-  const ss=M.shops.length>1||miss.length?`<section class="card"><div class="card-h"><h2>So sánh ${shops.length} shop</h2><span class="hint">bấm tên shop ở trên để xem riêng từng shop</span></div>
-   ${tbl(["Shop","Doanh thu thực","Đơn","Phí sàn","Quảng cáo","ROI quảng cáo","Hủy / hoàn","Lãi đóng góp"],M.shops.map(s=>`<tr><td><b>${esc(L(s.shop))}</b>${s.den?`<br><small class="hint">số đến ${speVn(s.den)}</small>`:""}</td><td class="n">${tr(s.dt)}</td><td class="n">${nf(s.don)}</td><td class="n">${tr(s.phi)} · ${tbP(s.phi,s.dt)}</td><td class="n">${tr(s.ads)} · ${tbP(s.ads,s.dt)}</td><td class="n">${tbX(s.roi)}</td><td class="n${s.hhRate>0.15?" t-red":""}">${tbP(s.hhRate,1)}</td><td class="n${s.lai<0?" t-red":""}">${tr(s.lai)} · ${tbP(s.lai,s.dt)}</td></tr>`)
-     .concat(miss.map(s=>`<tr><td><b>${esc(L(s))}</b></td><td colspan="7" class="hint">Chưa có báo cáo tháng này. Bấm Nạp báo cáo hoặc chờ agent nạp.</td></tr>`))
+  /* CEO 06/12: trình bày theo chuẩn báo cáo kênh (giống TikTok Shop) */
+  const kp=tb2K([tb2C("Doanh thu thực",tr(dt),nf(M.don)+" đơn · TB "+tr(M.aov)+"/đơn","main"),tb2C("Giá vốn",tr(M.gv),M.dtUocGv?tbP(M.gv,dt-M.dtUocGv)+" doanh thu có giá vốn":tbP(M.gv,dt)+" doanh thu"),tb2C("Phí sàn",tr(M.phi),tbP(M.phi,dt)+" doanh thu"),tb2C("Quảng cáo Shopee",tr(M.ads),tbP(M.ads,dt)+" · ngưỡng "+tbP(adsMax,1)),tb2C("Lãi đóng góp kênh",`<span class="up">${tr(M.lai)}</span>`,tbP(M.lai,dt)+" · trước chi chung"),tb2C("Lợi nhuận ròng kênh",CO.ln==null?"chưa có số":`<span class="up">${tr(CO.ln)}</span>`,CO.ln==null?"chờ Sổ chi phí đủ số":tbP(CO.ln,dt)+" · sau chi chung",CO.ln==null?"na":"")])
+   +(M.dtUocGv?`<div class="tb2-note">⚠ Giá vốn chưa tính ${tr(M.dtUocGv)} doanh thu (chưa khai Quy đổi mã kênh Shopee), nên lãi thật có thể thấp hơn.</div>`:"");
+  const ss=M.shops.length>1||miss.length?`<section class="card">${tb2H(`So sánh ${shops.length} shop`,"chọn shop ở ô trên để xem riêng")}
+   ${tb2T(["Shop","n:Doanh thu thực","n:Đơn","n:Phí sàn","n:Quảng cáo","n:ROI quảng cáo","n:Hủy / hoàn","n:Lãi đóng góp"],M.shops.map(s=>`<tr><td>${esc(L(s.shop))}${s.den?` <small class="hint">· đến ${speVn(s.den).slice(0,5)}</small>`:""}</td><td class="n">${tr(s.dt)}</td><td class="n">${nf(s.don)}</td><td class="n">${tr(s.phi)} · ${tbP(s.phi,s.dt)}</td><td class="n">${tr(s.ads)} · ${tbP(s.ads,s.dt)}</td><td class="n">${tbX(s.roi)}</td><td class="n${s.hhRate>0.15?" t-red":""}">${tbP(s.hhRate,1)}</td><td class="n${s.lai<0?" t-red":""}">${tr(s.lai)} · ${tbP(s.lai,s.dt)}</td></tr>`)
+     .concat(miss.map(s=>`<tr><td>${esc(L(s))}</td><td colspan="7" class="hint">Chưa có báo cáo tháng này. Bấm Nhập hoặc chờ agent nạp.</td></tr>`))
      .concat(M.shops.length>1?[`<tr class="tb-sum"><td>Cộng</td><td class="n">${tr(dt)}</td><td class="n">${nf(M.don)}</td><td class="n">${tr(M.phi)} · ${tbP(M.phi,dt)}</td><td class="n">${tr(M.ads)} · ${tbP(M.ads,dt)}</td><td class="n">${tbX(M.roi)}</td><td class="n">${tbP(M.hhRate,1)}</td><td class="n">${tr(M.lai)} · ${tbP(M.lai,dt)}</td></tr>`]:[]))}</section>`:"";
-  const col=["#ee4d2d","#f6a04d","#c0392b","#ffb199"],seg=[];M.shops.forEach((s,i)=>{if(s.koc)seg.push({n:"Tiếp thị liên kết (KOC) · "+L(s.shop),v:s.koc,c:col[(i*2+1)%4],cp:s.aff?tr(s.aff)+" hoa hồng · "+tbP(s.aff,s.koc):"không có"});seg.push({n:(s.koc?"Quảng cáo + tự nhiên · ":"Cả shop · ")+L(s.shop),v:s.dt-s.koc,c:col[(i*2)%4],cp:tr(s.ads)+" quảng cáo"})});
-  let acc=0;const cg=seg.map(x=>{const a=acc;acc+=dt?x.v/dt*100:0;return `${x.c} ${a}% ${acc}%`}).join(","),mx=Math.max(1,...seg.map(x=>x.v));
-  const co=`<section class="card"><div class="card-h"><h2>Cơ cấu doanh thu</h2><span class="hint">Shopee không chia doanh thu theo video / live như TikTok: chia theo shop và tiếp thị liên kết (đơn có hoa hồng KOC)</span></div>
-   <div class="tb-co"><div class="tb-donut" style="background:conic-gradient(${cg||"#eee 0 100%"})"><div class="ct">Doanh thu<b>${tr(dt)}</b></div></div>
-   <table class="tb-src"><colgroup><col style="width:40%"><col style="width:15%"><col style="width:20%"><col style="width:25%"></colgroup>
-   <thead><tr><th>Nguồn</th><th class="n">Doanh thu</th><th>Tỷ trọng</th><th>Chi phí riêng</th></tr></thead><tbody>
-   ${seg.map(x=>`<tr><td><span class="tb-dot" style="background:${x.c}"></span><b>${esc(x.n)}</b></td><td class="n">${tr(x.v)}</td><td><div class="tb-mini"><i style="width:${(x.v/mx*100).toFixed(1)}%;background:${x.c}"></i></div><b>${tbP(x.v,dt)}</b></td><td>${x.cp}</td></tr>`).join("")}
-   ${M.vou?`<tr class="tb-adsrow"><td colspan="3" class="hint">Mã giảm giá người bán chịu (đã trừ vào doanh thu)</td><td>${tr(M.vou)}</td></tr>`:""}</tbody></table></div></section>`;
-  const top=M.hasRows?(()=>{const T=M.sp.slice(0,7),flag=M.sp.slice(7).filter(p=>p.dg!=="Gánh được ads"&&p.dg!=="Sát ngưỡng").slice(0,3),two=M.shops.length>1;
-    const r=(p,i)=>`<tr${i==null?` style="background:rgba(240,160,32,.08)"`:""}><td>${i==null?"":`<span class="tb-rk">${i+1}</span>`}</td><td>${esc(p.n.slice(0,60))}${two?`<br><small class="hint">${Object.entries(p.by).map(([s,v])=>esc(L(s))+" "+tr(v)).join(" · ")}</small>`:""}</td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n">${tbP(p.dt,dt)}</td><td class="n">${p.bien==null?pill("chưa tính giá vốn","amb"):tsbRed(Math.round(p.lg))}</td><td class="n">${p.bien==null?"—":tbP(p.lg,p.dtK)}${p.bien!=null&&p.uoc?` <small class="hint">${tr(p.uoc)} chưa tính</small>`:""}</td><td>${tsbDg(p.dg)}</td></tr>`;
-    return `<section class="card"><div class="card-h"><h2>Top sản phẩm theo doanh thu thực</h2><span class="hint">ngưỡng biên = quảng cáo ${tbP(M.ads,dt)} + 10 điểm = ${tbP(M.ng2,1)}${M.dtUocGv?" · biên chỉ tính trên phần đã có giá vốn":""}</span></div>
-     ${tbl(["#","Sản phẩm","SL","Doanh thu","% kênh","Lãi gộp sau phí sàn","Biên","Đánh giá"],T.map((p,i)=>r(p,i)).concat(flag.map(p=>r(p,null))))}
-     <div class="acts" style="justify-content:flex-end"><button class="btn sm" data-spbv="sp">Xem tất cả sản phẩm →</button></div></section>`})():`<section class="card"><p class="hint">Đang tải sản phẩm…</p></section>`;
-  const side=`<aside class="tb-side"><section class="card"><div class="card-h"><h2>⚠️ Cảnh báo & đề xuất</h2></div>
-    <div class="chips" style="margin:0 0 8px"><button class="chip${SPB.al==="tuan"?" on":""}" data-spbal="tuan">${last2?`7 ngày ${last2[1].a}–${last2[1].b}/${ky.slice(5)}`:"7 ngày gần nhất"}</button><button class="chip${SPB.al==="thang"?" on":""}" data-spbal="thang">Tháng ${ky.slice(5)}</button></div>
-    ${AL.canh.length?`<h4>Cảnh báo</h4>${AL.canh.map(tbAl).join("")}`:`<p class="hint">${SPB.al==="tuan"&&!last2?"Chưa đủ 2 tuần số theo ngày để so.":"Không có cảnh báo."}</p>`}
-    ${AL.de.length?`<h4>Đề xuất</h4>${AL.de.map(tbAl).join("")}`:""}</section></aside>`;
-  return kp+`<div class="tb-lay"><div>${ss}${co}${CO.html}${top}</div>${side}</div>`;
+  const col=["#ee4d2d","#f6a04d","#c0392b","#ffb199"],seg=[];const sn=x=>L(x).replace(/^Shopee\s*/i,"");M.shops.forEach((s,i)=>{if(s.koc)seg.push({n:"KOC · "+sn(s.shop),t:"Tiếp thị liên kết (KOC) · "+L(s.shop),v:s.koc,c:col[(i*2+1)%4],cp:s.aff?tr(s.aff)+" hoa hồng · "+tbP(s.aff,s.koc):"không có"});seg.push({n:(s.koc?"QC + tự nhiên · ":"Cả shop · ")+sn(s.shop),t:(s.koc?"Quảng cáo + tự nhiên · ":"Cả shop · ")+L(s.shop),v:s.dt-s.koc,c:col[(i*2)%4],cp:tr(s.ads)+" quảng cáo"})});
+  let acc=0;const cg=seg.map(x=>{const a=acc;acc+=dt?x.v/dt*100:0;return `${x.c} ${a}% ${acc}%`}).join(",");
+  const co=`<section class="card">${tb2H("Cơ cấu doanh thu",`<span title="Shopee không chia doanh thu theo video / live như TikTok: chia theo shop và tiếp thị liên kết (đơn có hoa hồng KOC)">theo shop và tiếp thị liên kết ⓘ</span>`)}
+   <div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg||"#eee 0 100%"})"><div class="ct">Doanh thu<b>${tr(dt)}</b></div></div>
+   <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th><th class="n">Chi phí riêng</th></tr></thead><tbody>
+   ${seg.map(x=>`<tr><td><span class="tb-dot" style="background:${x.c}"></span><span title="${esc(x.t)}">${esc(x.n)}</span></td><td class="n">${tr(x.v)}</td><td class="n">${tbP(x.v,dt)}</td><td class="n">${x.cp}</td></tr>`).join("")}
+   ${M.vou?`<tr class="dim"><td colspan="3">Mã giảm giá người bán chịu (đã trừ vào doanh thu)</td><td class="n">${tr(M.vou)}</td></tr>`:""}</tbody></table></div></section>`;
+  const top=M.hasRows?(()=>{const T=M.sp.slice(0,7),flag=M.sp.slice(7).filter(p=>p.dg!=="Gánh được ads"&&p.dg!=="Sát ngưỡng").slice(0,7),two=M.shops.length>1,spt=SPB.spt==="cx"&&flag.length?"cx":"sp";
+    const r=(p,i)=>`<tr><td>${i+1}</td><td>${tb2Nm(p.n)}${two?` <span class="tb2-i" title="${esc(Object.entries(p.by).map(([s,v])=>L(s)+" "+tr(v)).join(" · "))}">ⓘ</span>`:""}</td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n">${tbP(p.dt,dt)}</td><td class="n">${p.bien==null?pill("chưa tính giá vốn","amb"):tsbRed(Math.round(p.lg))}</td><td class="n">${p.bien==null?"—":tbP(p.lg,p.dtK)}${p.bien!=null&&p.uoc?` <small class="hint">${tr(p.uoc)} chưa tính</small>`:""}</td><td>${tsbDg(p.dg)}</td></tr>`;
+    return `<section class="card">${tb2H("Top sản phẩm theo doanh thu thực","",tb2Tabs([["sp","Sản phẩm"],["cx","Cần xem ("+flag.length+")"]],spt,"data-spbspt")+`<span style="flex:1"></span><span class="hint">ngưỡng biên = quảng cáo ${tbP(M.ads,dt)} + 10 điểm = ${tbP(M.ng2,1)}${M.dtUocGv?" · biên chỉ tính trên phần đã có giá vốn":""}</span>`)}
+     ${tb2T(["#","Sản phẩm","n:SL","n:Doanh thu","n:% kênh","n:Lãi gộp sau phí sàn","n:Biên","Đánh giá"],(spt==="sp"?T:flag).map((p,i)=>r(p,i)))}
+     <div style="text-align:right;margin-top:6px"><button class="btn sm" data-spbv="sp">Xem tất cả sản phẩm →</button></div></section>`})():`<section class="card"><p class="hint">Đang tải sản phẩm…</p></section>`;
+  const S0=(SPE.sums||[]).filter(s=>s.ky===ky);
+  const side=tb2Side(tb2Tabs([["tuan",last2?`7 ngày ${last2[1].a}–${last2[1].b}/${ky.slice(5)}`:"7 ngày gần nhất"],["thang","Tháng "+ky.slice(5)]],SPB.al,"data-spbal"),AL,SPB.al==="tuan"&&!last2?"Chưa đủ 2 tuần số theo ngày để so.":"Các chỉ số trong ngưỡng.",
+    shops.map(sh=>{const x=S0.find(z=>z.shop===sh);return x?[x.den?"⏳":"✅",`${esc(L(sh))}: ${x.den?"có số đến "+speVn(x.den).slice(0,5):"đủ tháng"}`]:["⚠",`${esc(L(sh))}: chưa có báo cáo tháng này`]})
+    .concat([M.dtUocGv?["⚠",`Còn ${tr(M.dtUocGv)} doanh thu chưa có giá vốn`]:null,["📅","Chốt sổ ngày "+tb2Chot(ky)],["🔗","Cùng số với Tổng quan công ty, P&L, So sánh kênh"]]));
+  return kp+tb2Lay(co+CO.html,ss+top,side);
 }
 
 function spbAllSp(ky){
@@ -136,7 +138,8 @@ function spbAdmPage(m){
 function spbBind(m){
   m.querySelectorAll("[data-spbv]").forEach(b=>b.onclick=()=>{SUB.bc_shopee=b.dataset.spbv;renderMain()});
   m.querySelectorAll("[data-spbal]").forEach(b=>b.onclick=()=>{SPB.al=b.dataset.spbal;renderMain()});
-  m.querySelectorAll("[data-spbshop]").forEach(b=>b.onclick=()=>{SPB.shop=b.dataset.spbshop;renderMain()});
+  m.querySelectorAll("[data-spbsel]").forEach(b=>b.onchange=()=>{SPB.shop=b.value;renderMain()});
+  m.querySelectorAll("[data-spbspt]").forEach(b=>b.onclick=()=>{SPB.spt=b.dataset.spbspt;renderMain()});
   m.querySelectorAll("[data-spbky]").forEach(b=>b.onclick=()=>{SPB.ky=b.dataset.spbky;SPB.noRep="";SUB.bc_shopee="tong";renderMain()});
   m.querySelectorAll("[data-tbtg]").forEach(tr=>tr.onclick=()=>{const k=tr.dataset.tbtg,L=m.querySelectorAll(`[data-tbs="${k}"]`),open=L.length&&L[0].style.display==="none";L.forEach(r=>r.style.display=open?"":"none");const c=m.querySelector(`[data-car="${k}"]`);if(c)c.textContent=open?"▾":"▸"});
 }

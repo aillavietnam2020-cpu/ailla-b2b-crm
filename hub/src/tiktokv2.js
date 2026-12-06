@@ -33,7 +33,7 @@
 .tb-todo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .tb2-k{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line,#e8e6f3);border:1px solid var(--line,#e8e6f3);border-radius:8px;overflow:hidden;margin-bottom:10px}
 .tb2-k>div{background:var(--card,#fff);padding:8px 10px;border-top:3px solid transparent;min-width:0}.tb2-k .main{border-top-color:#2563eb;background:#f7fbff}
-.tb2-k .l{font-size:12px;color:var(--muted,#667085)}.tb2-k .v{font-size:19px;font-weight:600;white-space:nowrap;margin:1px 0}.tb2-k .v .up{color:#16a34a}.tb2-k .s{font-size:11.5px;color:var(--muted,#667085);line-height:1.35}.tb2-k .na .v{color:#a0a6b1;font-size:15px;font-weight:500;padding:3px 0}
+.tb2-k.c6{grid-template-columns:repeat(6,minmax(0,1fr))}.tb2-k .l{font-size:12px;color:var(--muted,#667085)}.tb2-k .v{font-size:19px;font-weight:600;white-space:nowrap;margin:1px 0}.tb2-k .v .up{color:#16a34a}.tb2-k .s{font-size:11.5px;color:var(--muted,#667085);line-height:1.35}.tb2-k .na .v{color:#a0a6b1;font-size:15px;font-weight:500;padding:3px 0}
 .tb2-note{background:#fff8e6;border:1px solid #f3dca4;border-radius:8px;padding:6px 12px;font-size:13px;margin-bottom:10px;display:flex;gap:10px;align-items:center}.tb2-note a{margin-left:auto;color:var(--accent,#5b4bdb);cursor:pointer;white-space:nowrap}
 .tb2-lay{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px;align-items:start}.tb2-lay>*,.tb2-g2>*{min-width:0}
 .tb2-g2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
@@ -45,12 +45,12 @@
 .tb2-cost .tb-sum td{background:#f3faf5}.tb2-i{color:#98a2b3;cursor:help;font-size:12px}
 .tb2-bar{height:22px;border-radius:6px;margin:0 0 8px}.tb2-bar div{font-size:11px}
 .tb2-tabs{display:inline-flex;background:#f1f3f7;border-radius:8px;padding:2px}.tb2-tabs button{border:0;background:none;padding:4px 10px;border-radius:6px;font:inherit;font-size:12.5px;color:var(--muted,#667085);cursor:pointer}.tb2-tabs button.on{background:#fff;color:var(--accent,#5b4bdb);font-weight:600;box-shadow:0 1px 2px #0001}
-.tb2-nm{display:inline-block;max-width:300px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.tb2-sc{overflow-x:auto}
+.tb2-sel{font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--line,#d0d5dd);border-radius:7px;background:#fff;width:auto}.tb2-nm{display:inline-block;max-width:300px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.tb2-sc{overflow-x:auto}.tb2-rev .tb2-nm{max-width:190px}
 .tb2-pb{display:inline-block;width:70px;height:6px;background:#eef0f5;border-radius:3px;overflow:hidden;margin-right:6px;vertical-align:middle}.tb2-pb i{display:block;height:100%;background:#5b4bdb}
 .tb2-side.tb-side{position:static}.tb2-side .dt-ban{margin-top:0!important;grid-column:1/-1}.tb2-side h4{font-size:12px;color:var(--muted,#667085);margin:8px 0 4px}.tb2-side .tb-al{border-radius:8px;padding:7px 10px}
 .tb2-chk{list-style:none;margin:0;padding:0;font-size:13px}.tb2-chk li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line,#eef0f3)}.tb2-chk li:last-child{border-bottom:0}.tb2-chk i{font-style:normal;width:18px;flex:none}
 @media(max-width:1560px){.tb2-lay{grid-template-columns:minmax(0,1fr)}.tb2-side{order:-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}.tb2-side .card{margin-bottom:0}}
-@media(max-width:1180px){.tb2-g2,.tb2-side{grid-template-columns:minmax(0,1fr)}.tb2-k{grid-template-columns:repeat(4,minmax(0,1fr))}.tb2-k>div:last-child{grid-column:span 2}.tb2-nm{max-width:190px}}
+@media(max-width:1180px){.tb2-g2,.tb2-side{grid-template-columns:minmax(0,1fr)}.tb2-k{grid-template-columns:repeat(4,minmax(0,1fr))}.tb2-k>div:last-child{grid-column:span 2}.tb2-k.c6{grid-template-columns:repeat(3,minmax(0,1fr))}.tb2-k.c6>div:last-child{grid-column:auto}.tb2-nm{max-width:190px}}
 .tb-rk{display:inline-flex;width:22px;height:22px;border-radius:50%;background:rgba(91,75,219,.12);color:#5b4bdb;font-size:12px;font-weight:700;align-items:center;justify-content:center}`;document.head.appendChild(s)})();
 
 const TB={al:"tuan",ops:{},opsBusy:{}};
@@ -107,6 +107,17 @@ function tbCostTbl(C,dt,so){const whyR=so.whyR||so.why,whyC=so.whyC||so.why;
     row("chung","#5d6d8e","Chi phí chung phân bổ",C.chung?C.chung.t:null,C.chung?(C.chung.sub.length?"bấm để xem · theo Quy tắc phân bổ ở Sổ chi phí":"Sổ chi phí tháng này chưa có khoản chi chung chia cho TikTok"):whyC,C.chung&&C.chung.sub),
     `<tr class="tb-sum"><td>Lợi nhuận ròng kênh</td><td class="n">${C.ln==null?`<span class="hint">chưa có số</span>`:tbF(C.ln)}</td><td class="n">${C.ln==null?"":tbP(C.ln,dt)}</td></tr>`].join("")+`</tbody></table></div>`}
 
+/* Chuẩn trang báo cáo kênh (CEO 06/12, demo đã duyệt): dùng chung TikTok, Shopee, Facebook */
+const tb2C=(l,v,sub,cls)=>`<div class="${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+const tb2K=cells=>`<div class="tb2-k c${cells.length}">${cells.join("")}</div>`;
+const tb2H=(t,hint,extra)=>`<div class="tb2-h"><h2>${t}</h2>${hint?`<span class="hint">${hint}</span>`:""}${extra||""}</div>`;
+const tb2T=(head,rows,cls)=>`<div class="tb2-sc"><table class="tb2-t ${cls||""}"><thead><tr>${head.map(h=>/^n:/.test(h)?`<th class="n">${h.slice(2)}</th>`:`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const tb2Tabs=(list,cur,attr)=>`<div class="tb2-tabs">${list.map(([k,t])=>`<button class="${k===cur?"on":""}" ${attr}="${esc(k)}">${t}</button>`).join("")}</div>`;
+const tb2Nm=t=>{t=String(t||"").replace(/\s+/g," ");return `<span class="tb2-nm" title="${esc(t)}">${esc(t)}</span>`};
+const tb2Al=(A,empty)=>`${A.canh.length?`<h4>Cảnh báo</h4>${A.canh.map(tbAl).join("")}`:`<div class="tb-al tb-g"><b>Không có cảnh báo</b>${empty}</div>`}${A.de.length?`<h4>Đề xuất</h4>${A.de.map(tbAl).join("")}`:""}`;
+const tb2Side=(alTabs,A,empty,chk)=>`<div class="tb2-side tb-side"><section class="card">${tb2H("Cảnh báo & đề xuất")}<div style="margin:0 0 8px">${alTabs}</div>${tb2Al(A,empty)}</section><section class="card">${tb2H("Tình trạng số liệu")}<ul class="tb2-chk">${chk.filter(Boolean).map(([i,t])=>`<li><i>${i}</i><span>${t}</span></li>`).join("")}</ul></section></div>`;
+const tb2Lay=(g2,rest,side)=>`<div class="tb2-lay"><div class="tb2-main">${g2?`<div class="tb2-g2">${g2}</div>`:""}${rest}</div>${side}</div>`;
+const tb2Chot=ky=>{const mm=+ky.slice(5,7);return "10/"+String(mm===12?1:mm+1).padStart(2,"0")};
 function tbAdmTong(ky,P){
   const from=ky+"-01",to=tbKyEnd(ky),S=tsbOpsAgg(from,to),K=S.km,dt=P.dt;
   const hoaHong=-((P.fees.find(f=>/affiliate|KOC/i.test(f[0]))||[0,0])[1]);
