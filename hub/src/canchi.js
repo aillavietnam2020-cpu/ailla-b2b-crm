@@ -55,7 +55,7 @@ function ccCard(AT){
   const apH=ap.length?ap.map((a,i)=>row("amb",esc(a.t),`<small>${esc(a.dep||"")}${a.who?" · "+esc(a.who):""}</small>`,`<button class="btn sm" data-cca="${i}">Xử lý</button>`)).join(""):`<p class="cqtnone"><i class="sdot s-grn"></i>Không có đơn, video hay đề xuất nào chờ chị duyệt.</p>`;
   const wH=W.length?W.map((w,i)=>{const g=w.x?ccGiven(w):null;return row(w.c,esc(w.t),`${w.s?`<small>${esc(w.s)}</small>`:""}${w.de?`<small class="cqtde">Đề xuất: ${esc(w.de)}</small>`:""}`,g?`<span class="cqtdone">Đã giao · ${esc(g.who)} · hạn ${dd(g.han)}</span>`:`<button class="btn sm" data-ccw="${i}">${w.x?"Xử lý":"Xem"}</button>`)}).join(""):`<p class="cqtnone"><i class="sdot s-grn"></i>Không có cảnh báo.</p>`;
   return `<section class="card flush xatt cqtbox"><div class="card-h pad"><h2>Cần chị quan tâm</h2><button class="lnk" data-cc-all>Tất cả cảnh báo →</button></div>
-   <div class="cqtfill"><div class="cqtsc"><div class="cqth">Chờ chị duyệt · ${ap.length}</div>${apH}<div class="cqth">Cảnh báo & đề xuất <span class="cqtai">máy đề xuất</span></div>${wH}</div></div></section>`}
+   <div class="cqtfill"><div class="cqtsc">${ap.length?`<div class="cqth">Chờ chị duyệt · ${ap.length}</div>${apH}<div class="cqth">Cảnh báo & đề xuất</div>`:""}${wH}</div></div></section>`}
 function ccGive(w){
   const d=D(),U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),def=w.who?ccWho(w.who):"",today=d.settings.today;
   const de=(w.de||"").replace(/^./,c=>c.toUpperCase());
@@ -107,4 +107,46 @@ body .xrow2.cqtrow{align-items:stretch}body .cqtbox .card-h{justify-content:spac
     m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x)ccGive(w);else ccTab(w.go)});
     const al=m.querySelector("[data-cc-all]");if(al)al.onclick=()=>{const a=m.querySelector("[data-anc]");if(a)a.click()};
   }catch(e){console.error(e)}
+  return r}}
+
+/* ---------- Đợt 2 (mẫu duyệt 07/12: https://claude.ai/artifact/6HTPvzknR8LZuTz5w3CnfQ) ----------
+   Dải chỉ số: bỏ ô Việc cần xử lý, Cảnh báo (đã có ở khung bên phải), thay bằng 6 chỉ số so kỳ trước / ngưỡng.
+   Chú thích dưới bảng kênh vào chữ ⓘ. Bảng kênh chữ, biểu tượng nhẹ hơn. */
+function cqtNum(t){t=String(t||"").replace(/\s/g,"");const m=t.match(/^(-?[\d.,]+)(tỷ|tr|k)?/);if(!m)return 0;const v=+m[1].replace(/\./g,"").replace(",",".");return v*({"tỷ":1e9,tr:1e6,k:1e3}[m[2]]||1)}
+function cqtStrip(m){
+  const st=m.querySelector(".xkstrip"),tb=m.querySelector(".xkenh table");if(!st||!tb)return;
+  const H=[...tb.querySelectorAll("thead th")].map(x=>x.textContent.trim()),iD=H.findIndex(h=>/^Doanh/.test(h)),iO=H.indexOf("Đơn"),iK=H.indexOf("Kỳ trước");
+  const tots=[...tb.querySelectorAll("tr.tot")],all=tots[tots.length-1],le=tots[0];if(!all||iD<0)return;
+  const cell=(r,i)=>r&&i>=0&&r.children[i]?r.children[i]:null;
+  const dt=cqtNum((cell(all,iD)||{}).textContent),don=cqtNum((cell(all,iO)||{}).textContent),dtLe=cqtNum((cell(le,iD)||{}).textContent)||dt,kt=((cell(all,iK)||{}).textContent||"").trim(),donLe=cqtNum((cell(le,iO)||{}).textContent);
+  const pr=prevRange(),N=execNums(PERIOD.from,PERIOD.to),P=execNums(pr.from,pr.to);
+  const ads=(N.C.adsFB||0)+(N.C.adsTT||0)+(N.C.adsSPE||0),qc=((typeof dhGet==="function"&&D().fin?dhGet().nguong:{})||{}).qcMax||.4;
+  const ra=rAds(0,PERIOD.from,PERIOD.to),raP=rAds(0,pr.from,pr.to),roas=ra?N.adsDT/ra:0,roasP=raP?P.adsDT/raP:0;
+  const tao=pSum("fb",0).v,huy=pSum("fb",2).v,hr=tao?huy/tao:0,vuot=((typeof KDX!=="undefined"&&KDX.fbSale)||[]).filter(s=>s.tao&&s.huy/s.tao>.2).length;
+  let mt=0;try{const g=typeof mtGet==="function"?mtGet(PERIOD.to.slice(0,7)):null;mt=g&&g.tong||0}catch(e){}if(!mt){try{mt=execTargets().tong||0}catch(e){}}
+  const K=[["Doanh số theo đơn",dt?tr(dt):"—",(/[▲▼]/.test(kt)?`<span class="${/▼/.test(kt)?"t-red":"t-grn"}">${esc(kt)}</span> kỳ trước`:"")+(mt&&dt?` · ${Math.round(dt/mt*100)}% mục tiêu`:"")],
+   ["Đơn hàng",don?nf(don):"—",donLe&&don>donLe?`bán lẻ ${nf(donLe)} · phân phối, OEM ${nf(don-donLe)}`:""],
+   ["Giá trị đơn trung bình",don?nf(Math.round(dt/don/1000))+"k":"—","trên mỗi đơn"],
+   ["Chi quảng cáo",ads?tr(ads):"—",ads&&dtLe?`${Math.round(ads/dtLe*100)}% doanh số · trần ${Math.round(qc*100)}%`:""],
+   ["ROAS Ads Facebook",roas?roas.toFixed(2).replace(".",","):"—",roas?(roas>=2?`<span class="t-grn">đạt ngưỡng 2,0</span>`:`<span class="t-red">dưới ngưỡng 2,0</span>`)+(roasP?" · "+xChg(roas,roasP):""):""],
+   ["Tỷ lệ hủy Facebook",tao?(hr*100).toFixed(1).replace(".",",")+"%":"—",tao?`ngưỡng 20%${vuot?` · <span class="t-amb">${vuot} bạn vượt</span>`:""}`:""]];
+  st.classList.add("cqtks");st.innerHTML=K.map(([l,v,s])=>`<div class="cqtk"><span>${l}</span><b class="numeric">${v}</b><small>${s}</small></div>`).join("")}
+function cqtNote(m){const card=m.querySelector(".xkenh");if(!card)return;const dn=card.querySelector(".dt-don"),h=card.querySelector(".card-h h2");
+  if(dn&&h&&!h.querySelector(".cqti")){h.insertAdjacentHTML("beforeend",` <span class="cqti" tabindex="0">i<span class="cqtip">${esc(dn.textContent.trim())}</span></span>`);dn.remove();
+    const i=h.querySelector(".cqti");i.onclick=e=>{e.stopPropagation();i.classList.toggle("on")}}
+  const hint=card.querySelector(".card-h .hint");if(hint&&!hint.textContent.trim())hint.remove()}
+function cqtCss2(){if(document.getElementById("cqt-css2"))return;const s=document.createElement("style");s.id="cqt-css2";s.textContent=`
+body .xkstrip.cqtks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.cqtk{padding:12px 16px;border-left:1px solid #eef0f3}.cqtk:first-child{border-left:0}
+.cqtk>span{display:block;font-size:12.5px;color:#7a8190;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cqtk>b{display:block;font-size:20px;font-weight:600;margin:2px 0;white-space:nowrap}.cqtk>small{display:block;font-size:12px;color:#7a8190;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cqti{display:inline-flex;width:16px;height:16px;border-radius:50%;border:1px solid #c8ccd4;color:#8a909c;font-size:10.5px;font-weight:500;align-items:center;justify-content:center;cursor:pointer;position:relative;vertical-align:middle;margin-left:4px}
+.cqtip{display:none;position:absolute;left:0;top:22px;width:380px;background:#1f2329;color:#fff;font-size:12.5px;font-weight:400;line-height:1.5;padding:8px 10px;border-radius:7px;z-index:20;white-space:normal}.cqti.on .cqtip,.cqti:hover .cqtip{display:block}
+body .xkenh td b{font-weight:500}body .xkenh tr.tot td{font-weight:500}body .xkenh tr.tot td b{font-weight:500}
+body .xkenh .xchi{width:18px;height:18px;border-radius:5px;font-size:10px}body .xkenh .xchi .ic{width:12px;height:12px}
+body .xkenh .pill{font-size:12px;font-weight:500;padding:0 8px;line-height:20px}
+@media(max-width:1100px){body .xkstrip.cqtks{grid-template-columns:repeat(3,minmax(0,1fr))}}`;document.head.appendChild(s)}
+{const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){
+  const r=_ex.apply(this,arguments);
+  try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;cqtCss2();cqtNote(m);if(execFull())cqtStrip(m)}catch(e){console.error(e)}
   return r}}
