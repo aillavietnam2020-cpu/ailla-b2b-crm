@@ -344,7 +344,13 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 .ql-wsel{font:inherit;font-size:13px;padding:4px 8px;border:1px dashed var(--org);border-radius:6px;background:var(--card);color:#b45309;min-height:32px;width:auto}
 .ql-x{border:0;background:none;color:var(--mut);cursor:pointer;padding:0 4px;min-height:0}
 .ql-nap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ql-huong{margin:12px 0 0 18px;padding:0;line-height:1.9}.ql-pad{padding:0 16px 16px}
-@media(max-width:1050px){.ql-r3,.ql-main,.ql-g2{grid-template-columns:1fr}.ql-mc{grid-template-columns:repeat(3,minmax(0,1fr))}.ql-ttm{grid-template-columns:repeat(4,minmax(0,1fr))}}`;document.head.appendChild(s)}
+@media(max-width:1050px){.ql-r3,.ql-main,.ql-g2{grid-template-columns:1fr}.ql-mc{grid-template-columns:repeat(3,minmax(0,1fr))}.ql-ttm{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* CEO 07/12: gọn lại, bớt khoảng trống */
+.ql-card{padding:10px 14px}.ql-r3,.ql-main,.ql-g2{gap:10px;margin-bottom:10px}.ql-blk{margin-bottom:10px}.ql-ct{margin-bottom:6px}
+.ql-num{font-size:19px;line-height:1.25}.ql-strip{margin-top:8px}.ql-strip>div{padding:3px 10px 6px}.ql-lg{margin-top:4px}
+.ql-box2{gap:8px;margin-bottom:8px}.ql-box2>div{padding:8px 10px}.ql-bh{padding:8px 14px}.ql-bh .ql-h3{font-size:15px}
+.ql-pt th{padding:8px 10px}.ql-pt td{padding:6px 10px}.ql-pl th{padding:7px 10px}.ql-pl td{padding:7px 10px}.ql-tabs.ch{margin-bottom:10px}
+.ql-top{margin-bottom:6px}.ql-alert{padding:7px 12px!important;margin-bottom:10px!important;font-size:13.5px}`;document.head.appendChild(s)}
 function qlkBody(){const V=QLK.V,full=qlkFull();if(!V.length)return `<div class="ql-card"><p class="ql-empty">Chưa có kênh nào giao cho tài khoản này. Lead Content giao kênh ở Kế hoạch tháng TikTok (cột Giữ kênh).</p></div>`;
   if(QLK.ch!=="all"&&QLK.ch!=="bc"&&!V.includes(QLK.ch))QLK.ch=V.length>1?"all":V[0];if(QLK.ch==="all"&&V.length<2)QLK.ch=V[0];if(QLK.ch==="bc"&&!full)QLK.ch=V[0];
   const L=(V.length>1?[["all","Tất cả kênh"]]:[]).concat(V.map(k=>{const c=qlkCh(k);return [k,(c.fb?"Facebook · ":"TikTok · ")+c.nm]}),full?[["bc","Báo cáo"]]:[]);
