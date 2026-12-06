@@ -58,19 +58,9 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
 
   return (
     <>
-      {/* Kiểu Pancake (chị Hoa 07/12): bỏ tiêu đề + dòng giải thích, ô số gọn, công cụ một hàng */}
-      <PcKpis
-        items={[
-          { label: 'Nợ đầu kỳ', value: money(pt?.open), color: '#64748b', icon: 'wallet', title: hubPeriodLabel() },
-          { label: 'Nợ thêm trong kỳ', value: money(pt?.charges), color: '#d97706', icon: 'up', title: 'Đơn đã giao, kế toán xác nhận' },
-          { label: 'Đã trả trong kỳ', value: money(pt?.paid), color: '#16a34a', icon: 'check', title: 'Tiền kế toán đã xác nhận' },
-          { label: 'Còn nợ cuối kỳ', value: money(pt?.close), color: '#2563eb', icon: 'money' },
-          { label: 'Khách vượt hạn mức', value: totals?.customers_exceeded ?? 0, color: totals?.customers_exceeded ? '#dc2626' : '#16a34a', icon: 'alert', onClick: () => setFilter('exceeded') },
-        ]}
-      />
       <div className="pc-bar">
         <div className="search">
-          <input type="search" placeholder="Tìm tên khách hàng…" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 220 }} />
+          <input type="search" placeholder="Tìm tên khách hàng…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <select className="select" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">Tất cả khách</option>
@@ -86,6 +76,16 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
         )}
         <CollectPaymentButton onDone={() => debts.reload()} />
       </div>
+      {/* Kiểu Pancake (chị Hoa 07/12): bỏ tiêu đề + dòng giải thích, ô số gọn, công cụ một hàng */}
+      <PcKpis
+        items={[
+          { label: 'Nợ đầu kỳ', value: money(pt?.open), color: '#64748b', icon: 'wallet', title: hubPeriodLabel() },
+          { label: 'Nợ thêm trong kỳ', value: money(pt?.charges), color: '#d97706', icon: 'up', title: 'Đơn đã giao, kế toán xác nhận' },
+          { label: 'Đã trả trong kỳ', value: money(pt?.paid), color: '#16a34a', icon: 'check', title: 'Tiền kế toán đã xác nhận' },
+          { label: 'Còn nợ cuối kỳ', value: money(pt?.close), color: '#2563eb', icon: 'money' },
+          { label: 'Khách vượt hạn mức', value: totals?.customers_exceeded ?? 0, color: totals?.customers_exceeded ? '#dc2626' : '#16a34a', icon: 'alert', onClick: () => setFilter('exceeded') },
+        ]}
+      />
       <Card bodyClass="">
         <StateBlock
           loading={debts.loading}
@@ -94,10 +94,11 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
           emptyText={q.trim() ? `Không có khách nào tên chứa "${q.trim()}".` : 'Không có dữ liệu công nợ.'}
         >
           <div className="table-wrap">
-            <table className="data wide">
+            <table className="data wide debt-table">
               <thead>
                 <tr>
                   <th>Khách hàng</th>
+                  <th title="Vượt: công nợ chính thức đã vượt hạn mức. Sắp vượt: tính cả đơn chờ ghi nợ thì vượt.">Hạn mức</th>
                   <th>Loại khách</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th className="right">Nợ đầu kỳ (đ)</th>
@@ -120,10 +121,14 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                       >
                         {debt.customer_name}
                       </Link>
-                      {debt.official_exceeded && <div><span className="badge red">Vượt hạn mức chính thức</span></div>}
-                      {!debt.official_exceeded && debt.projected_exceeded && (
-                        <div><span className="badge orange">Vượt hạn mức dự kiến</span></div>
-                      )}
+                    </td>
+                    {/* Cột riêng, 1–2 chữ (chị Hoa 07/12) */}
+                    <td className="nowrap">
+                      {debt.official_exceeded ? (
+                        <span className="debt-over" title="Công nợ chính thức đã vượt hạn mức">⚠ Vượt</span>
+                      ) : debt.projected_exceeded ? (
+                        <span className="debt-soon" title="Tính cả đơn chờ ghi nợ thì vượt hạn mức">Sắp vượt</span>
+                      ) : null}
                     </td>
                     <td><ChannelTag oem={debt.is_oem} /></td>
                     {mode === 'admin' && <td>{debt.owner_name ?? '—'}</td>}

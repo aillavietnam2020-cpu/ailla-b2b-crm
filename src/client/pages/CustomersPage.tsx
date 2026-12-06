@@ -303,7 +303,15 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     customer.next_follow_up_at !== null && customer.next_follow_up_at < vnDate();
                   const isOem = customer.price_mode === 'CUSTOM' && !customer.tier_id;
                   return (
-                    <tr key={customer.id}>
+                    <tr
+                      key={customer.id}
+                      className="cust-row"
+                      onClick={(e) => {
+                        // Bấm chỗ nào trên dòng cũng mở cửa sổ chi tiết, trừ nút/ô nhập (chị Hoa 07/12)
+                        if ((e.target as HTMLElement).closest('button, a, input, select, label')) return;
+                        setDetailId(customer.id);
+                      }}
+                    >
                       <td className="nowrap muted">{customer.code ?? '—'}</td>
                       <td>
                         <Link
