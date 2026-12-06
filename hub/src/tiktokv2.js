@@ -125,7 +125,8 @@ function tbAdmTong(ky,P){
   const so=tbSoCP(ky),C=Object.assign(ttbcCost(P,so.rieng,so.chung),{dtUocGv:P.dtUocGv}),adsMax=typeof scQcMax==="function"?scQcMax():0.38;
   const alM=ttbcAlerts({P,lanes,last2:null,live:S.nLive?S.live:null,adsMax});
   let alW={canh:[],de:[]};if(last2){const Sw=tsbOpsAgg(ky+"-"+String(last2[1].a).padStart(2,"0"),ky+"-"+String(last2[1].b).padStart(2,"0"));alW=ttbcAlerts({P:null,lanes,last2,live:Sw.nLive?Sw.live:null,adsMax:0})}
-  const AL=TB.al==="tuan"?alW:alM;
+  /* chị Hoa 07/12: cảnh báo theo kỳ ở ô thời gian trên thanh trên cùng, bỏ nút Tuần/Tháng riêng */
+  const AL=alM;
   const cur=(TSB.sum||{})[ky]||{},DK=ttbcDuKien({dt,dtUoc:cur.dtUoc!=null?cur.dtUoc:P.dtUoc,den:cur.den||P.den},Object.entries(TSB.sum||{}).filter(([k])=>k!==ky).map(([,v])=>v));
   /* CEO 06/12: trình bày theo chuẩn Quản lý kênh (demo đã duyệt): 1 dải 7 ô số, doanh thu + chi phí cạnh nhau, cột phải cảnh báo + tình trạng số liệu */
   const den=cur.den||P.den,c1=(l,v,sub,cls)=>`<div class="${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
@@ -151,8 +152,7 @@ function tbAdmTong(ky,P){
     <div style="text-align:right;margin-top:6px"><button class="btn sm" data-tbv="sp">Xem tất cả sản phẩm & SKU →</button></div></section>`;
   const dd=x=>x?x.slice(8,10)+"/"+x.slice(5,7):"",nk=(()=>{const [y,mm]=ky.split("-").map(Number);return "10/"+String(mm===12?1:mm+1).padStart(2,"0")})();
   const side=`<div class="tb2-side tb-side"><section class="card"><div class="tb2-h"><h2>Cảnh báo & đề xuất</h2></div>
-    <div class="tb2-tabs" style="margin:0 0 8px"><button class="${TB.al==="tuan"?"on":""}" data-tbal="tuan">${last2?`7 ngày ${last2[1].a}–${last2[1].b}/${ky.slice(5)}`:"7 ngày gần nhất"}</button><button class="${TB.al==="thang"?"on":""}" data-tbal="thang">Tháng ${ky.slice(5)}</button></div>
-    ${AL.canh.length?`<h4>Cảnh báo</h4>${AL.canh.map(tbAl).join("")}`:`<div class="tb-al tb-g"><b>Không có cảnh báo</b>${TB.al==="tuan"&&!last2?"Chưa đủ 14 ngày số theo ngày để so.":"Các chỉ số trong ngưỡng."}</div>`}
+    ${AL.canh.length?`<h4>Cảnh báo</h4>${AL.canh.map(tbAl).join("")}`:`<div class="tb-al tb-g"><b>Không có cảnh báo</b>Các chỉ số trong ngưỡng.</div>`}
     ${AL.de.length?`<h4>Đề xuất</h4>${AL.de.map(tbAl).join("")}`:""}</section>
     <section class="card"><div class="tb2-h"><h2>Tình trạng số liệu</h2></div><ul class="tb2-chk">
      <li><i>${den?"⏳":"✅"}</i><span>Báo cáo quyết toán: ${den?"có số đến "+dd(den):"đủ tháng "+tsbKyL(ky)}</span></li>
@@ -209,7 +209,6 @@ function tbAdmPage(m){
 }
 function tbBind(m){
   m.querySelectorAll("[data-tbv]").forEach(b=>b.onclick=()=>{SUB.bc_tiktok=b.dataset.tbv;if(b.dataset.tbv==="tong")TSB.prev=null;renderMain()});
-  m.querySelectorAll("[data-tbal]").forEach(b=>b.onclick=()=>{TB.al=b.dataset.tbal;renderMain()});
   m.querySelectorAll("[data-tbspt]").forEach(b=>b.onclick=()=>{TB.spt=b.dataset.tbspt;renderMain()});
   m.querySelectorAll("[data-tsbky]").forEach(b=>b.onclick=()=>{TSB.prev=null;TSB.ky=b.dataset.tsbky;TB.noRep="";SUB.bc_tiktok="tong";renderMain()});
   m.querySelectorAll("[data-tbtg]").forEach(tr=>tr.onclick=()=>{const k=tr.dataset.tbtg,L=m.querySelectorAll(`[data-tbs="${k}"]`),open=L.length&&L[0].style.display==="none";L.forEach(r=>r.style.display=open?"":"none");const c=m.querySelector(`[data-car="${k}"]`);if(c)c.textContent=open?"▾":"▸"});

@@ -54,7 +54,8 @@ const TS_TT={DUNG:["p-ok","Đang dùng"],HET:["p-c","Đã hết"],GIAM:["p-ra","
 /* Các tháng để chọn: từ tháng bắt đầu sớm nhất (tối đa 24 tháng trước) tới tháng sau tháng này. */
 function tsThangDs(){const now=tsThangNay(),o=[];let ym=tsYmAdd(now,-24);const s=tsAll().map(a=>(a.s||a.d||tsDoan(a).s||"").slice(0,7)).filter(Boolean).sort()[0];if(s&&s>ym)ym=s;
   for(;ym<=tsYmAdd(now,1);ym=tsYmAdd(ym,1))o.push(ym);return o.reverse()}
-const tsYmSel=(id,v)=>`<label class="field" style="margin:0;flex-direction:row;align-items:center;gap:8px;white-space:nowrap">Tháng<select id="${id}">${tsThangDs().map(x=>`<option value="${x}"${x===v?" selected":""}>${tsYm(x)}</option>`).join("")}</select></label>`;
+/* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
+const tsYmSel=(id,v)=>`<span class="pill p-blu">Tháng ${tsYm(v)}</span>`;
 function tsCss(){if(!document.getElementById("sc-css")){const s=document.createElement("style");s.id="sc-css";s.textContent=SC_CSS;document.head.appendChild(s)}}
 const tsTabs=(cur,L)=>`<div class="sctabs">${L.map(([k,t])=>`<button class="${cur===k?"on":""}" data-tst="${k}">${t}</button>`).join("")}</div>`;
 const tsBpOpt=v=>opt(Object.entries(TS_DT).map(([k,x])=>[k,x[0]+" · "+x[2]]),v);
@@ -122,7 +123,7 @@ function pTsSo(m,kind){
   tsCss();tsCanDoi();setTimeout(tsDongBoPhi,0);const pg=kind==="TS"?"ts_so":"ts_cc";
   if(!tsCanXem()){m.innerHTML=H(kind==="TS"?"Tài sản cố định":"Công cụ dụng cụ")+`<p class="hint">Chỉ CEO và kế toán xem được trang này.</p>`;return}
   tsDdLoad();
-  const ghi=tsCanGhi(),tab=TSV.tab[pg]||"so",ym=TSV.ym[pg]||tsThangNay(),L=tsDs(kind);
+  const ghi=tsCanGhi(),tab=TSV.tab[pg]||"so",ym=pMonth(),L=tsDs(kind);
   let body="";
   if(tab==="so"){
     const ng=L.reduce((t,a)=>t+(+(a.gk??a.ng)||0),0),con=L.reduce((t,a)=>t+(tsTrangThai(a,ym)==="GIAM"?0:tsConLai(a,ym)),0),th=L.reduce((t,a)=>t+tsThang(a,ym),0),dung=L.filter(a=>tsTrangThai(a,ym)==="DUNG").length;
@@ -147,7 +148,6 @@ function pTsSo(m,kind){
   const $m=s=>m.querySelector(s);
   m.querySelectorAll("[data-tst]").forEach(b=>b.onclick=()=>{TSV.tab[pg]=b.dataset.tst;tsNhoTab();renderMain()});
   m.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{PAGE=b.dataset.go;render();scrollTo(0,0)});
-  if($m("#ts-ym"))$m("#ts-ym").onchange=e=>{TSV.ym[pg]=e.target.value;renderMain()};
   if($m("#ts-new"))$m("#ts-new").onclick=()=>{TSV.tab[pg]="gt";renderMain()};
   if($m("#ts-gt"))tsForm(kind,null,$m("#ts-gt"));
   if($m("#ts-xl"))$m("#ts-xl").onclick=()=>tsXuat(kind,ym);
@@ -344,7 +344,7 @@ function tsSxc(ym){const r=tsDongThang(tsAll(),ym),sxTs=r.dong.filter(x=>x.k==="
   const tay=(tsFin().sl||{})[ym],kho=tsLitKho(ym),lit=tay>0?tay:kho;return {sxTs,khac,tong:sxTs+khac,lit,tay:tay>0,dl:lit>0?(sxTs+khac)/lit:null}}
 function pTsKh(m){
   tsCss();tsCanDoi();setTimeout(tsDongBoPhi,0);if(!tsCanXem()){m.innerHTML=H("Khấu hao & phân bổ tháng")+`<p class="hint">Chỉ CEO và kế toán xem được trang này.</p>`;return}
-  const ghi=tsCanGhi(),hom=tsHom(),ym=TSV.ym.ts_kh||(+hom.slice(8)<=10?tsYmAdd(tsThangNay(),-1):tsThangNay()),tab=TSV.kh,R=tsDongThang(tsAll(),ym),run=(tsFin().run||{})[ym],khoa=tsKhoa(ym,hom),xong=ym<tsThangNay();
+  const ghi=tsCanGhi(),hom=tsHom(),ym=pMonth(),tab=TSV.kh,R=tsDongThang(tsAll(),ym),run=(tsFin().run||{})[ym],khoa=tsKhoa(ym,hom),xong=ym<tsThangNay();
   const ts=R.dong.filter(x=>x.kind==="TS").reduce((t,x)=>t+x.t,0),cc=R.tong-ts,by={};R.dong.forEach(x=>{by[x.k]=(by[x.k]||0)+x.t});
   const misa=((scFin().nkc)||[]).filter(x=>x.src!=="ts"&&String(x.d||"").slice(0,7)===ym&&(/^PBCC/i.test(String(x.ct||""))||x.lct==="Phân bổ CCDC"));
   let body="";
@@ -376,7 +376,6 @@ function pTsKh(m){
    ${tsTabs(tab,[["bang","Bảng tính"],["bt","Bút toán"],["dc","Đối chiếu MISA"]])}${body}</div>`;
   const $m=s=>m.querySelector(s);
   m.querySelectorAll("[data-tst]").forEach(b=>b.onclick=()=>{TSV.kh=b.dataset.tst;tsNhoTab();renderMain()});
-  $m("#tsk-ym").onchange=e=>{TSV.ym.ts_kh=e.target.value;renderMain()};
   m.querySelectorAll("tr[data-tsid]").forEach(r=>r.onclick=()=>{const a=tsAll().find(z=>z.id===r.dataset.tsid);if(a)tsForm(a.kind,a)});
   if($m("#tsk-lit"))$m("#tsk-lit").onchange=e=>{const v=+e.target.value||0;tsMut("sản lượng pha chế "+ym,T=>{T.sl=T.sl||{};if(v>0)T.sl[ym]=v;else delete T.sl[ym]});renderMain()};
   if($m("#tsk-run"))$m("#tsk-run").onclick=()=>{const b=$m("#tsk-run");

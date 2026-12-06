@@ -87,9 +87,10 @@ function koAdm(m,K,X,r){
   if(!K.pdt)AM.c.push(["a",`Tháng ${pm} chưa có đơn OEM`]);
   if(miss.length)AM.d.push(["b",`Kế toán nhập giá vốn cho ${miss.length} mã, đầu tiên ${miss[0].name||miss[0].sku}`]);
   if(K.buyers.length<=2)AM.d.push(["b","Tìm thêm khách OEM"]);
-  const AL=KO.al==="tuan"?AW:AM,chot=r.chot==="chot"&&r.frozen,nx=plYmAdd(ym,1),W=K.W;
+  /* chị Hoa 07/12: cảnh báo theo kỳ ở ô thời gian trên thanh trên cùng, bỏ nút Tuần/Tháng riêng */
+  const AL=AM,chot=r.chot==="chot"&&r.frozen,nx=plYmAdd(ym,1),W=K.W;
   const li=x=>`<li><i class="d-${x[0]}"></i>${esc(x[1])}</li>`;
-  const side=`<aside><section class="card ko-al"><div class="card-h"><h2>Cần làm</h2><span class="ko-al-t"><button class="${KO.al==="tuan"?"on":""}" data-koal="tuan">Tuần ${kpVn(W[1].a)}–${kpVn(W[1].b)}</button><button class="${KO.al==="thang"?"on":""}" data-koal="thang">${one?"Tháng "+ym.slice(5):"Cả kỳ"}</button></span></div>
+  const side=`<aside><section class="card ko-al"><div class="card-h"><h2>Cần làm</h2></div>
     ${AL.c.length||AL.d.length?`<ul>${AL.c.map(li).join("")}${AL.d.map(li).join("")}</ul>`:`<p class="hint">Không có việc gì cần làm.</p>`}
     <p class="ko-al-dt">Doanh thu ${one?"tháng "+ym.slice(5):"kỳ"}: <b>${tr(dt)}</b> · ${chot?"đã chốt":one?"chốt ngày 10/"+nx.slice(5):"chưa chốt"}</p></section>
     <style>.ko-al ul{list-style:none;margin:0;padding:0}.ko-al li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.4}
@@ -145,7 +146,6 @@ function koOps(m,K){
   m.innerHTML=H("Kênh OEM",pLabel())+kp+(todo.length?`<section class="card" style="padding:10px 14px"><div class="tb-todo"><b>Việc cần làm (${todo.length}):</b>${todo.map(t=>pill(t[1],t[0])).join("")}</div></section>`:"")+`<div class="tb-teams">${c1}${c2}${c3}${c4}</div>${sp}`;
 }
 function koBind(m){
-  m.querySelectorAll("[data-koal]").forEach(b=>b.onclick=()=>{KO.al=b.dataset.koal;renderMain()});
   m.querySelectorAll("[data-kotg]").forEach(t0=>t0.onclick=()=>{const k=t0.dataset.kotg;KO.open[k]=!KO.open[k];
     m.querySelectorAll(`[data-kos="${k}"]`).forEach(x=>x.style.display=KO.open[k]?"":"none");const c=m.querySelector(`[data-kocar="${k}"]`);if(c)c.textContent=KO.open[k]?"▾":"▸"})}
 function koPage(m){
