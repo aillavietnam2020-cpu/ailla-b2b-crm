@@ -125,17 +125,14 @@ function cqtStrip(m){
   const dt=cqtNum((cell(all,iD)||{}).textContent),don=cqtNum((cell(all,iO)||{}).textContent),dtLe=cqtNum((cell(le,iD)||{}).textContent)||dt,kt=((cell(all,iK)||{}).textContent||"").trim(),donLe=cqtNum((cell(le,iO)||{}).textContent);
   const pr=prevRange(),N=execNums(PERIOD.from,PERIOD.to),P=execNums(pr.from,pr.to);
   const ads=(N.C.adsFB||0)+(N.C.adsTT||0)+(N.C.adsSPE||0),qc=((typeof dhGet==="function"&&D().fin?dhGet().nguong:{})||{}).qcMax||.4;
+  const ra=rAds(0,PERIOD.from,PERIOD.to),raP=rAds(0,pr.from,pr.to),roas=ra?N.adsDT/ra:0,roasP=raP?P.adsDT/raP:0;
   const tao=pSum("fb",0).v,huy=pSum("fb",2).v,hr=tao?huy/tao:0,vuot=((typeof KDX!=="undefined"&&KDX.fbSale)||[]).filter(s=>s.tao&&s.huy/s.tao>.2).length;
   let mt=0;try{const g=typeof mtGet==="function"?mtGet(PERIOD.to.slice(0,7)):null;mt=g&&g.tong||0}catch(e){}if(!mt){try{mt=execTargets().tong||0}catch(e){}}
   const K=[["Doanh số theo đơn",dt?tr(dt):"—",(/[▲▼]/.test(kt)?`<span class="${/▼/.test(kt)?"t-red":"t-grn"}">${esc(kt)}</span> kỳ trước`:"")+(mt&&dt?` · ${Math.round(dt/mt*100)}% mục tiêu`:"")],
    ["Đơn hàng",don?nf(don):"—",donLe&&don>donLe?`bán lẻ ${nf(donLe)} · phân phối, OEM ${nf(don-donLe)}`:""],
    ["Giá trị đơn trung bình",don?nf(Math.round(dt/don/1000))+"k":"—","trên mỗi đơn"],
    ["Chi quảng cáo",ads?tr(ads):"—",ads&&dtLe?`${Math.round(ads/dtLe*100)}% doanh số · trần ${Math.round(qc*100)}%`:""],
-   /* 08/12 chị Hoa: ROAS riêng Facebook không đại diện công ty → doanh số kênh bán lẻ / tổng chi quảng cáo mọi kênh có số.
-      Kênh chưa có số quảng cáo thì bỏ doanh số kênh đó khỏi phép chia và ghi "chưa gồm …". */
-   (()=>{const ch=[["Facebook",N.C.adsFB,0],["TikTok",N.C.adsTT,0],["Shopee",N.C.adsSPE,N.spDT]],co=ch.filter(c=>c[1]),thieu=ch.filter(c=>!c[1]).map(c=>c[0]),
-      tu=dtLe-ch.filter(c=>!c[1]).reduce((x,c)=>x+(c[2]||0),0),r=ads?tu/ads:0;
-     return ["Doanh số / chi quảng cáo",r?r.toFixed(2).replace(".",",")+" lần":"—",r?co.map(c=>c[0]).join(" + ")+(thieu.length?" · chưa gồm "+thieu.join(", "):""):""]})(),
+   ["ROAS Ads Facebook",roas?roas.toFixed(2).replace(".",","):"—",roas?(roas>=2?`<span class="t-grn">đạt ngưỡng 2,0</span>`:`<span class="t-red">dưới ngưỡng 2,0</span>`)+(roasP?" · "+xChg(roas,roasP):""):""],
    ["Tỷ lệ hủy Facebook",tao?(hr*100).toFixed(1).replace(".",",")+"%":"—",tao?`ngưỡng 20%${vuot?` · <span class="t-amb">${vuot} bạn vượt</span>`:""}`:""]];
   st.classList.add("cqtks");st.innerHTML=K.map(([l,v,s])=>`<div class="cqtk"><span>${l}</span><b class="numeric">${v}</b><small>${s}</small></div>`).join("")}
 function cqtNote(m){const card=m.querySelector(".xkenh");if(!card)return;const dn=card.querySelector(".dt-don"),h=card.querySelector(".card-h h2");
