@@ -4,7 +4,7 @@
    - Menu chính: Tổng quan vận hành · Công việc · AI Agent · Kết quả kinh doanh (mở tại chỗ: TikTok Shop, Shopee, Facebook,
      Kênh phân phối, Kênh OEM) · CRM ↗ · Marketing ↗ · Kho – Sản xuất ↗ · Nhân sự ↗ · phần còn lại giữ nguyên.
    - Dòng ↗ bấm vào mở tab trình duyệt mới (?tab=crm|mkt|sx|hr), tab đó chỉ có menu của phần đó.
-     CRM = Kinh doanh cũ bỏ 3 trang báo cáo kênh bán lẻ (Kênh phân phối, CSKH, Zalo, Kênh OEM, Sale kênh bán lẻ).
+     CRM = Kinh doanh cũ bỏ phần báo cáo kênh bán lẻ (còn CSKH, Kênh phân phối, Zalo, Kênh OEM).
    - Điện thoại (màn hẹp) không mở tab mới: các dòng đó mở như phân hệ thường.
    Quyền xem từng trang giữ nguyên: mục chỉ hiện khi người dùng có ít nhất một trang trong đó.
    ===================================================================== */
@@ -14,7 +14,7 @@
   if(OPS&&kd){
     const TAB=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
     const NARROW=typeof matchMedia==="function"&&matchMedia("(max-width:760px)").matches;
-    const KQ_ONLY=["bc_tiktok","bc_shopee","bc_fb"];
+    const KQ_ONLY=["bc_tiktok","bc_shopee","bc_fb","fb_sale"];/* fb_sale nằm chung dòng Facebook (PAGE_SETS) ở Kết quả kinh doanh */
     const KQ=[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cr_rp","Kênh phân phối"],["gc_tq","Kênh OEM"]];
     const get=k=>MODULES.find(m=>m.k===k&&!m.adm);
     /* CRM: Kinh doanh cũ, bỏ 3 trang báo cáo kênh bán lẻ (đã nằm ở Kết quả kinh doanh) */
