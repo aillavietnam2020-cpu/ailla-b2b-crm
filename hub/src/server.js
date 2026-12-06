@@ -212,7 +212,7 @@ const CRM_GROUPS=()=>{const L=CRM_EMB.filter(x=>x[3]()&&(x[0]!=="cr_gia"||(HOST_
 MODULES.splice(MODULES.findIndex(m=>m.k==="mkt"),0,{k:"b2blink",zone:"Bán hàng",ic:"box",n:"Kênh phân phối",sub:"Đại lý · NPP",groups:CRM_GROUPS});
 const CRM_SRC={};
 /* Trang CRM nhúng không lọc theo kỳ (danh sách đơn/khách tiềm năng/công nợ/hàng trả, giá, luồng chăm, khuyến mại, nhập dữ liệu): ẩn ô thời gian trên thanh trên cùng (chị Hoa 07/12: một ô thời gian duy nhất). */
-window.NO_PP=window.NO_PP||new Set();["cr_tn","cr_dn","cr_cn","cr_ret","cr_gia","cr_luong","cr_km","cr_dc","cr_im","cr_s_tn","cr_s_dn","cr_s_gia","cr_s_cn","cr_s_ret","cr_giagc","cr_rcv","cr_import","cr_audit"].forEach(k=>NO_PP.add(k));
+window.NO_PP=window.NO_PP||new Set();["cr_tn","cr_cn","cr_ret","cr_gia","cr_luong","cr_km","cr_dc","cr_im","cr_s_tn","cr_s_cn","cr_s_gia","cr_s_ret","cr_giagc","cr_rcv","cr_import","cr_audit"].forEach(k=>NO_PP.add(k));
 CRM_EMB.forEach(([k,t,p])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Khách sỉ, đại lý, đơn hàng, công nợ")+'<div class="crmembed"><iframe id="crmfr" src="'+esc(CRM_SRC[k]||p)+'" title="'+esc(t)+'"></iframe></div>'}});
 /* Kết quả kinh doanh: 2 dòng Kênh phân phối / Kênh OEM mở Dashboard quản trị với kênh bật sẵn (chị Hoa duyệt 06/12) */
 [["cr_rpp","Kênh phân phối","pp"],["cr_rpo","Kênh OEM","oem"]].forEach(([k,t,c])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Dashboard quản trị")+'<div class="crmembed"><iframe id="crmfr" src="/admin/kpp-report?kenh='+c+'&khoa=1" title="'+esc(t)+'"></iframe></div>'}});
