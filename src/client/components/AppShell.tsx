@@ -27,7 +27,7 @@ const SALES_NAV: NavItem[] = [
 
 /** Việc hằng ngày. */
 const ADMIN_NAV: NavItem[] = [
-  { to: '/admin/reports', label: 'Dashboard kinh doanh', short: 'Dashboard', mobile: true },
+  { to: '/admin/kpp-report', label: 'Dashboard quản trị', short: 'Dashboard', mobile: true },
   { to: '/admin/customers', label: 'Khách hàng', short: 'Khách hàng', mobile: true },
   { to: '/admin/orders', label: 'Đơn hàng & duyệt', short: 'Đơn hàng', mobile: true },
   { to: '/admin/debts', label: 'Công nợ', short: 'Công nợ' },

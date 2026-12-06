@@ -253,6 +253,47 @@ describe('Báo cáo Kênh phân phối: doanh số theo ngày kho xuất (chị 
     // Mặc định (không ghi kênh) vẫn là Kênh phân phối như trước.
     expect((await ctx.request(`/api/kpp/report?from=${from}&to=${to}`, { as: USERS.ceo })).body.data.revenue).toBe(3_000_000);
   });
+
+  it('Dashboard quản trị thêm số từ bảng số cũ: tiền đã thu, khách phụ trách, việc quá hạn (chị Hoa duyệt bản mẫu 07/12)', async () => {
+    const to = vnDate();
+    const from = vnDateOffset(-9);
+    await ctx.db.prepare("UPDATE customers SET price_mode = 'CUSTOM', tier_id = NULL WHERE id = 'cus-thao-2'").run();
+    const pay = (id: string, customer: string, amount: number, status: string, day = vnDateOffset(-1)) =>
+      ctx.db
+        .prepare(
+          `INSERT INTO payments (id, customer_id, amount, paid_at, accounting_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(id, customer, amount, day, status, day + 'T00:00:00.000Z', day + 'T00:00:00.000Z')
+        .run();
+    await pay('p1', 'cus-thao-1', 4_000_000, 'DA_XAC_NHAN');
+    await pay('p2', 'cus-thao-1', 9_000_000, 'CHUA_XAC_NHAN'); // kế toán chưa xác nhận: không tính
+    await pay('p3', 'cus-thao-1', 7_000_000, 'DA_XAC_NHAN', vnDateOffset(-40)); // ngoài kỳ
+    await pay('p4', 'cus-thao-2', 6_000_000, 'DA_XAC_NHAN'); // khách Kênh OEM
+    const task = (id: string, due: string) =>
+      ctx.db
+        .prepare(
+          `INSERT INTO tasks (id, customer_id, assignee_id, type, title, due_at, status, created_at, updated_at)
+           VALUES (?, 'cus-thao-1', 'user-thao', 'FOLLOW_UP', 'Gọi hỏi đơn', ?, 'OPEN', ?, ?)`,
+        )
+        .bind(id, due, due + 'T00:00:00.000Z', due + 'T00:00:00.000Z')
+        .run();
+    await task('t1', vnDateOffset(-3)); // quá hạn
+    await task('t2', vnDateOffset(2)); // còn hạn
+    const get = async (ch: string) => (await ctx.request(`/api/kpp/report?from=${from}&to=${to}&channel=${ch}`, { as: USERS.ceo })).body.data;
+    const pp = await get('pp');
+    const all = await get('all');
+    expect(pp.collected).toBe(4_000_000);
+    expect((await get('oem')).collected).toBe(6_000_000);
+    expect(all.collected).toBe(10_000_000);
+    const thao = all.staff.find((s: { id: string }) => s.id === 'user-thao');
+    expect(thao.collected).toBe(10_000_000);
+    expect(thao.open_tasks).toBe(2);
+    expect(thao.overdue_tasks).toBe(1);
+    const owned = await ctx.db.prepare("SELECT COUNT(*) AS n FROM customers WHERE owner_id = 'user-thao' AND deleted_at IS NULL").first<{ n: number }>();
+    expect(thao.customers).toBe(owned?.n);
+    expect(all.sales.length).toBeGreaterThan(0);
+  });
 });
 
 describe('Khuyến mại Kênh phân phối (chị Hoa 06/12)', () => {

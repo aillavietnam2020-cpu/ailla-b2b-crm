@@ -2296,3 +2296,26 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 .dq-ticks input { accent-color: #7c3aed; width: 15px; height: 15px; }
 .dq-kt { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; background: #ede9fe; color: #5b21b6; }
 .dq-kt.oem { background: #e0f2fe; color: #075985; }
+
+/* Dashboard quản trị: số đưa sang từ bảng số cũ (chị Hoa duyệt bản mẫu 07/12) */
+.dq-do { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.dq-do > div { border: 1px solid #edf0f3; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; min-width: 0; background: #fff; }
+.dq-do > div.sel { border-color: #7253e0; box-shadow: 0 0 0 2px rgba(114, 83, 224, 0.2); }
+.dq-do b { font-size: 22px; font-weight: 600; }
+.dq-do .pk-c { margin-bottom: 10px; }
+.dq-do button { align-self: flex-start; margin-top: auto; }
+.dq-panel { margin-top: 14px; }
+.dq-panel-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.dq-panel .select { min-width: 140px; }
+.dq-st6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.dq-st6 > div { padding: 2px 14px; border-left: 1px solid #edf0f3; display: flex; flex-direction: column; min-width: 0; }
+.dq-st6 > div:first-child { border-left: 0; padding-left: 0; }
+.dq-st6 b { font-size: 20px; font-weight: 600; white-space: nowrap; }
+.dq-g2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; }
+.dq-al { display: grid; gap: 8px; }
+.dq-al > div { border-left: 3px solid #d97706; background: #f5f7fa; border-radius: 6px; padding: 8px 10px; }
+.dq-al > div.crit { border-color: #e5383b; }
+.dq-al small { display: block; color: #7a8190; }
+@media (max-width: 1100px) { .dq-st6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dq-st6 > div { border-left: 0; padding: 6px 0; } .dq-g2 { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .dq-do, .dq-st6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dq-panel table.pk th, .dq-panel table.pk td { text-align: left; }

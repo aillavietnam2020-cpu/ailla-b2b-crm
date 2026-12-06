@@ -23,7 +23,6 @@ import { CareFlowsPage } from './pages/admin/CareFlowsPage';
 import { ImportPage } from './pages/admin/ImportPage';
 import { AuditPage } from './pages/admin/AuditPage';
 import { UsersPage } from './pages/admin/UsersPage';
-import { DashboardPage } from './pages/admin/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { PrintOrderPage } from './pages/PrintOrderPage';
@@ -79,7 +78,7 @@ export function App() {
   }
 
   const isAdminSpace = me.user.role === 'MANAGER' || me.user.role === 'CEO';
-  const homePath = isAdminSpace ? (me.user.role === 'CEO' ? '/admin/ceo' : '/admin') : '/sales';
+  const homePath = isAdminSpace ? '/admin/kpp-report' : '/sales';
 
   if (location.pathname === '/') return <Navigate to={homePath} replace />;
   if (location.pathname.startsWith('/admin') && !isAdminSpace) {
@@ -114,8 +113,9 @@ export function App() {
         <Route path="/sales/leads" element={<LeadsPage mode="sales" />} />
         <Route path="/sales/kpp-report" element={<KppReportPage mode="sales" />} />
 
-        <Route path="/admin" element={<DashboardPage initial="doingu" />} />
-        <Route path="/admin/ceo" element={<DashboardPage initial="ceo" />} />
+        {/* Bảng số cũ đã bỏ 07/12 (số cần giữ đã đưa sang Dashboard quản trị); đường dẫn cũ chuyển sang trang mới. */}
+        <Route path="/admin" element={<Navigate to="/admin/kpp-report" replace />} />
+        <Route path="/admin/ceo" element={<Navigate to="/admin/kpp-report" replace />} />
         <Route path="/admin/customers" element={<CustomersPage mode="admin" />} />
         <Route path="/admin/customers/:id" element={<CustomerDetailPage mode="admin" />} />
         <Route path="/admin/leads" element={<LeadsPage mode="admin" />} />
@@ -135,7 +135,7 @@ export function App() {
         <Route path="/admin/bonus" element={<BonusHubPage />} />
         <Route path="/admin/bonus-policy" element={<BonusHubPage initial="policy" />} />
         <Route path="/admin/shipping-vouchers" element={<ShippingVouchersPage />} />
-        <Route path="/admin/reports" element={<DashboardPage initial="tong" />} />
+        <Route path="/admin/reports" element={<Navigate to="/admin/kpp-report" replace />} />
         <Route path="/admin/users" element={<UsersPage />} />
         <Route path="/admin/imports" element={<ImportPage />} />
         <Route path="/admin/audit" element={<AuditPage />} />

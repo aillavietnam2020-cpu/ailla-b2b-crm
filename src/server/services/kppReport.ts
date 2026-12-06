@@ -210,6 +210,37 @@ export async function kppReport(
       .all<{ customer_id: string; owner_id: string | null; day: string; due: number }>(),
   ]);
 
+  // Tiền đã thu trong kỳ (kế toán đã xác nhận), việc đang mở của sale, lần chăm 30 ngày.
+  const [paidR, tasksR, care30R] = await Promise.all([
+    db
+      .prepare(
+        `SELECT c.owner_id, SUM(CASE WHEN p.is_adjustment = 1 THEN -p.amount ELSE p.amount END) AS amount
+         FROM payments p JOIN customers c ON c.id = p.customer_id
+         WHERE p.accounting_status = 'DA_XAC_NHAN' AND substr(p.paid_at, 1, 10) BETWEEN ? AND ? AND ${CH} ${ownerSql}
+         GROUP BY c.owner_id`,
+      )
+      .bind(from, to, ...op)
+      .all<{ owner_id: string | null; amount: number }>(),
+    db
+      .prepare(
+        `SELECT assignee_id AS user_id, COUNT(*) AS open, SUM(CASE WHEN substr(due_at, 1, 10) < ? THEN 1 ELSE 0 END) AS overdue
+         FROM tasks WHERE status = 'OPEN' ${owner ? 'AND assignee_id = ?' : ''} GROUP BY assignee_id`,
+      )
+      .bind(today, ...op)
+      .all<{ user_id: string; open: number; overdue: number }>(),
+    db
+      .prepare(
+        `SELECT user_id, COUNT(*) AS n FROM (
+           SELECT user_id, created_at FROM kpp_care_logs UNION ALL SELECT user_id, created_at FROM customer_activities
+         ) WHERE substr(created_at, 1, 10) > ? ${owner ? 'AND user_id = ?' : ''} GROUP BY user_id`,
+      )
+      .bind(addDays(today, -30), ...op)
+      .all<{ user_id: string; n: number }>(),
+  ]);
+  const paid = paidR.results ?? [];
+  const taskBy = new Map((tasksR.results ?? []).map((r) => [r.user_id, r]));
+  const care30By = new Map((care30R.results ?? []).map((r) => [r.user_id, r.n]));
+
   const leads = leadsR.results ?? [];
   const care = careR.results ?? [];
   const appts = apptR.results ?? [];
@@ -282,7 +313,10 @@ export async function kppReport(
     const myQuotes = quotes.filter((r) => mine(r));
     const debt30 = debts.filter((d) => mine(d)).reduce((s, d) => s + d.due, 0);
     const debtTotal = debtAll.filter((d) => mine(d)).reduce((s, d) => s + d.due, 0);
+    const collected = paid.filter((r) => mine(r)).reduce((s, r) => s + (r.amount || 0), 0);
     return {
+      collected,
+      customers: myCusts.length,
       revenue,
       prevRevenue,
       target,
@@ -407,9 +441,14 @@ export async function kppReport(
             late: s.late,
             care_per_day: s.carePerDay,
             appt_on_time: s.apptOnTime,
+            collected: s.collected,
+            customers: s.customers,
+            open_tasks: taskBy.get(u.id)?.open ?? 0,
+            overdue_tasks: taskBy.get(u.id)?.overdue ?? 0,
+            care_30d: care30By.get(u.id) ?? 0,
           };
         })
-        .filter((r) => r.revenue || r.target || r.buyers || r.late || r.care_per_day);
+        .filter((r) => r.revenue || r.target || r.buyers || r.late || r.care_per_day || r.customers || r.open_tasks || r.collected);
 
   const groupsR = await db
     .prepare(
@@ -471,6 +510,7 @@ export async function kppReport(
       prev_returning: all.prevReturning,
     },
     pending: { n: all.pendingN, revenue: all.pending },
+    collected: all.collected,
     debt: { total: all.debtTotal, d30: all.debt30, customers30: all.debt30Customers, limit30: Math.round((all.revenue * t.debt30_pct) / 100) },
     groups: groupsR.results ?? [],
     seg,

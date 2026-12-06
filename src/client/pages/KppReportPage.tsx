@@ -3,15 +3,20 @@
  * Chị Hoa duyệt bản mẫu 06/12/2026 (thay báo cáo vòng tròn 05/12): bỏ hết vòng tròn; nút chọn kênh Tất cả / Kênh phân phối / Kênh OEM;
  * 3 nút Báo cáo kinh doanh, Báo cáo sale (đủ 15 chỉ số KPI, thẻ theo 3 nhóm), Báo cáo khuyến mại; dùng chữ "Mục tiêu".
  * Bấm số nào cũng ra danh sách khách đứng sau số đó (với các số có danh sách).
+ * 07/12 thêm số từ bảng số cũ (chị duyệt bản mẫu): dải Cần xử lý ngay, Thu tiền & công nợ, Việc của đội ngũ, Cảnh báo; bỏ nút Bảng số cũ.
  */
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { vnDate } from '@shared/datetime';
 import { formatVndNumber } from '@shared/money';
 import { useApi } from '../lib/hooks';
-import { Card, Modal, StateBlock } from '../components/ui';
+import { ApiError, api } from '../lib/api';
+import type { AlertItem, ApprovalItem, CustomerListItem, TaskItem } from '@shared/types';
+import { Card, Modal, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
+import { ChannelTag } from '../components/ChannelTicks';
 import { PromoTracking } from './KppPromoPage';
+import { ApprovalTable } from './OrdersPage';
 
 interface Metric {
   key: string;
@@ -56,6 +61,11 @@ interface Staff {
   appt_on_time: number | null;
   quote_won: number | null;
   debt30: number;
+  collected: number;
+  customers: number;
+  open_tasks: number;
+  overdue_tasks: number;
+  care_30d: number;
 }
 interface Report {
   channel: Channel;
@@ -82,6 +92,8 @@ interface Report {
   forecast: number;
   pending: { n: number; revenue: number };
   debt: { total: number; d30: number; customers30: number; limit30: number };
+  collected: number;
+  sales: Array<{ id: string; name: string }>;
   groups: Array<{ name: string; revenue: number; qty: number }>;
   seg: { kind: 'channel' | 'customer' | 'tier'; rows: Array<{ name: string; revenue: number; orders: number; buyers: number }> };
   metrics: Metric[];
@@ -252,33 +264,323 @@ function GoalCard({ d, mine }: { d: Report; mine?: boolean }) {
   );
 }
 
-function DebtCard({ d, onOpen }: { d: Report; onOpen: () => void }) {
+interface DebtTotals {
+  official_debt: number;
+  receivable?: number;
+  projected_debt: number;
+  pending_charges: number;
+  pending_cash: number;
+}
+/** Thu tiền & công nợ (thay ô Công nợ, chị Hoa duyệt bản mẫu 07/12): số công nợ lấy đúng như trang Công nợ. */
+function MoneyCard({ d, channel, onOpen }: { d: Report; channel: Channel; onOpen: () => void }) {
+  const debts = useApi<unknown[]>(`/api/debts${channel === 'all' ? '' : `?channel=${channel}`}`);
+  const T = debts.meta?.totals as DebtTotals | undefined;
   const ok = d.debt.d30 <= d.debt.limit30;
+  const v = (n: number | undefined) => (T ? short(n ?? 0) : '…');
   return (
-    <Card title="Công nợ">
-      <div className="dq-st4">
+    <Card title="Thu tiền & công nợ">
+      <div className="dq-st6">
         <div>
-          <span className="pk-lb">Tổng công nợ</span>
-          <b>{short(d.debt.total)}</b>
+          <span className="pk-lb dq-1l">Tiền đã thu</span>
+          <b>{short(d.collected)}</b>
+          <span className="pk-c muted dq-1l">trong kỳ, kế toán đã xác nhận</span>
         </div>
         <div>
-          <span className="pk-lb">Nợ quá 30 ngày</span>
-          <b className="pk-dn">{short(d.debt.d30)}</b>
+          <span className="pk-lb dq-1l">Công nợ chính thức</span>
+          <b>{v(T?.receivable ?? T?.official_debt)}</b>
+          <span className="pk-c muted dq-1l">kế toán đã chốt</span>
         </div>
         <div>
-          <span className="pk-lb">Mục tiêu nợ quá 30 ngày</span>
-          <b>≤ {short(d.debt.limit30)}</b>
-          <span className={`pk-c ${ok ? 'pk-up' : 'pk-dn'}`}>
-            {ok ? '✓ Đạt' : '✕ Chưa đạt'} · {d.thresholds.debt30_pct ?? 10}% doanh số
-          </span>
+          <span className="pk-lb dq-1l">Chờ ghi nợ</span>
+          <b>{v(T?.pending_charges)}</b>
+          <span className="pk-c muted dq-1l">đơn đã xuất, chưa chốt</span>
+        </div>
+        <div>
+          <span className="pk-lb dq-1l">Chờ tiền về</span>
+          <b>{v(T?.pending_cash)}</b>
+          <span className="pk-c muted dq-1l">sale báo đã thu, chờ kế toán</span>
+        </div>
+        <div>
+          <span className="pk-lb dq-1l">Công nợ dự kiến</span>
+          <b>{v(T?.projected_debt)}</b>
+          <span className="pk-c muted dq-1l">dùng để cảnh báo hạn mức</span>
         </div>
         <div>
           <button className="dq-link" onClick={onOpen}>
-            <span className="pk-lb">Khách nợ quá 30 ngày</span>
-            <b>{d.debt.customers30} khách ›</b>
+            <span className="pk-lb dq-1l">Nợ quá 30 ngày ›</span>
+            <b className="pk-dn">{short(d.debt.d30)}</b>
           </button>
+          <span className={`pk-c dq-1l ${ok ? 'pk-up' : 'pk-dn'}`} title={`Mục tiêu ≤ ${short(d.debt.limit30)} (${d.thresholds.debt30_pct ?? 10}% doanh số)`}>
+            {d.debt.customers30} khách · {ok ? '✓ Đạt' : '✕ Chưa đạt'} mục tiêu ≤ {short(d.debt.limit30)}
+          </span>
         </div>
       </div>
+    </Card>
+  );
+}
+
+/** Việc của đội ngũ: từng sale giữ bao nhiêu khách, việc nào trễ. */
+function TeamCard({ d }: { d: Report }) {
+  return (
+    <Card title="Việc của đội ngũ" bodyClass="">
+      <div className="table-wrap">
+        <table className="pk">
+          <thead>
+            <tr>
+              <th>Sale</th>
+              <th>Khách phụ trách</th>
+              <th>Việc đang mở</th>
+              <th>Việc quá hạn</th>
+              <th>Lần chăm 30 ngày</th>
+              <th>Đơn trong kỳ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.staff.map((s) => (
+              <tr key={s.id}>
+                <td>{s.name}</td>
+                <td>{s.customers}</td>
+                <td>{s.open_tasks}</td>
+                <td className={s.overdue_tasks ? 'pk-dn' : 'pk-up'}>{s.overdue_tasks ? s.overdue_tasks : '0 ✓'}</td>
+                <td>{s.care_30d}</td>
+                <td>{s.orders}</td>
+              </tr>
+            ))}
+            {!d.staff.length && (
+              <tr>
+                <td colSpan={6} className="muted">
+                  Chưa có sale nào có khách ở kênh này.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function AlertsCard() {
+  const alerts = useApi<AlertItem[]>('/api/alerts');
+  const list = (alerts.data ?? []).slice(0, 6);
+  return (
+    <Card title="Cảnh báo cần xử lý" action={alerts.data && alerts.data.length > list.length ? <span className="muted">6 / {alerts.data.length} cảnh báo</span> : undefined}>
+      {alerts.loading && !alerts.data ? (
+        <p className="muted">Đang tải…</p>
+      ) : !list.length ? (
+        <p className="muted" style={{ margin: 0 }}>
+          Không có cảnh báo nào.
+        </p>
+      ) : (
+        <div className="dq-al">
+          {list.map((a) => (
+            <div key={a.id} className={a.severity === 'CRITICAL' ? 'crit' : undefined}>
+              <b>{a.label}</b>
+              <small>{a.message}</small>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+type TodoKey = 'apv' | 'chia' | 'tre' | 'hs';
+const daysLate = (due: string) => Math.max(0, Math.round((Date.parse(vnDate() + 'T00:00:00Z') - Date.parse(due.slice(0, 10) + 'T00:00:00Z')) / 864e5));
+const ddmm = (v: string | null | undefined) => (v ? v.slice(0, 10).split('-').reverse().join('/') : '—');
+
+/** Cần xử lý ngay: 4 ô trên cùng Dashboard quản trị, bấm nút mở danh sách ngay bên dưới (chị Hoa duyệt bản mẫu 07/12). */
+function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales' | 'admin'; sales: Array<{ id: string; name: string }> }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [cur, setCur] = useState<TodoKey | ''>('');
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const chq = channel === 'all' ? '' : `&channel=${channel}`;
+  const apv = useApi<ApprovalItem[]>(can('order.approve.normal') ? '/api/approvals?status=PENDING&only=orders' : null);
+  const chia = useApi<CustomerListItem[]>(`/api/customers?owner_id=UNASSIGNED&page_size=50${chq}`);
+  const tre = useApi<TaskItem[]>('/api/tasks?filter=overdue');
+  const hs = useApi<CustomerListItem[]>(`/api/customers?data_quality=NEEDS_REVIEW&page_size=50${chq}`);
+  const total = (x: { data: unknown[] | null; meta?: Record<string, unknown> }) => (x.data ? Number(x.meta?.total ?? x.data.length) : null);
+  const boxes: Array<[TodoKey, string, number | null, string, string]> = [
+    ['apv', 'Yêu cầu chờ duyệt', apv.data ? apv.data.length : null, 'đơn cần duyệt giá, hạn mức', 'Xem & duyệt'],
+    ['chia', 'Khách chưa phân công', total(chia), 'khách chưa có sale phụ trách', 'Chia sale'],
+    ['tre', 'Việc chăm quá hạn', tre.data ? tre.data.length : null, 'việc đã trễ hẹn, cả đội', 'Xem danh sách'],
+    ['hs', 'Hồ sơ cần kiểm tra', total(hs), 'hồ sơ khách thiếu hoặc sai', 'Xem danh sách'],
+  ];
+  const assign = async (c: CustomerListItem) => {
+    const owner = pick[c.id];
+    if (!owner) return toast.error('Chọn sale nhận khách trước');
+    try {
+      await api.post(`/api/customers/${c.id}/reassign`, { owner_id: owner, reason: 'Chia khách chưa có sale phụ trách từ Dashboard quản trị' });
+      toast.success(`Đã giao ${c.name}`);
+      chia.reload();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không giao được khách');
+    }
+  };
+  const remind = async (t: TaskItem) => {
+    try {
+      await api.post('/api/hub/chat/reminders', {
+        user_id: t.assignee_id,
+        due_at: new Date().toISOString(),
+        text: `Việc trễ hẹn ${daysLate(t.due_at)} ngày: ${t.title}${t.customer_name ? ` · ${t.customer_name}` : ''}`,
+      });
+      setDone((x) => ({ ...x, [t.id]: true }));
+      toast.success(`Đã nhắc ${t.assignee_name ?? 'sale'}`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Không gửi được nhắc việc');
+    }
+  };
+  const title = boxes.find((b) => b[0] === cur);
+  const empty = (n: number) => (
+    <tr>
+      <td colSpan={n} className="muted">
+        Không còn mục nào.
+      </td>
+    </tr>
+  );
+  return (
+    <Card title="Cần xử lý ngay">
+      <div className="dq-do">
+        {boxes.map(([k, label, n, sub, btn]) => (
+          <div key={k} className={cur === k ? 'sel' : undefined}>
+            <span className="pk-lb dq-1l">{label}</span>
+            <b className={n ? 'pk-dn' : undefined}>{n == null ? '…' : n}</b>
+            <span className="pk-c muted dq-1l" title={sub}>
+              {sub}
+            </span>
+            <button className="btn primary" onClick={() => setCur(cur === k ? '' : k)} disabled={k === 'apv' && !can('order.approve.normal')}>
+              {btn}
+            </button>
+          </div>
+        ))}
+      </div>
+      {cur && title && (
+        <div className="dq-panel">
+          <div className="dq-panel-h">
+            <b>
+              {title[1]} ({title[2] ?? 0})
+            </b>
+            <button className="btn" onClick={() => setCur('')}>
+              Đóng ✕
+            </button>
+          </div>
+          {cur === 'apv' && (apv.data?.length ? <ApprovalTable approvals={apv.data} onDecided={() => apv.reload()} /> : <p className="muted">Không có yêu cầu nào đang chờ.</p>)}
+          {cur === 'chia' && (
+            <div className="table-wrap">
+              <table className="pk">
+                <thead>
+                  <tr>
+                    <th>Mã KH</th>
+                    <th>Khách</th>
+                    <th>Kênh</th>
+                    <th>Tỉnh</th>
+                    <th>Giao cho</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(chia.data ?? []).map((c) => (
+                    <tr key={c.id}>
+                      <td className="nowrap muted">{c.code ?? '—'}</td>
+                      <td>{c.name}</td>
+                      <td>
+                        <ChannelTag oem={c.price_mode === 'CUSTOM' && !c.tier_id} />
+                      </td>
+                      <td>{c.province ?? '—'}</td>
+                      <td className="nowrap">
+                        <select className="select" value={pick[c.id] ?? ''} onChange={(e) => setPick((x) => ({ ...x, [c.id]: e.target.value }))} aria-label="Chọn sale">
+                          <option value="">Chọn sale</option>
+                          {sales.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name}
+                            </option>
+                          ))}
+                        </select>{' '}
+                        {can('customer.reassign') && (
+                          <button className="btn primary" onClick={() => assign(c)}>
+                            Giao
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {!chia.data?.length && empty(5)}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {cur === 'tre' && (
+            <div className="table-wrap">
+              <table className="pk">
+                <thead>
+                  <tr>
+                    <th>Khách</th>
+                    <th>Việc cần làm</th>
+                    <th>Hẹn ngày</th>
+                    <th>Trễ</th>
+                    <th>Sale</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(tre.data ?? []).map((t) => (
+                    <tr key={t.id}>
+                      <td>{t.customer_name ?? '—'}</td>
+                      <td>{t.title}</td>
+                      <td>{ddmm(t.due_at)}</td>
+                      <td className="pk-dn">{daysLate(t.due_at)} ngày</td>
+                      <td className="nowrap">{t.assignee_name ?? '—'}</td>
+                      <td className="nowrap">
+                        {done[t.id] ? (
+                          <span className="pk-up">✓ Đã nhắc</span>
+                        ) : (
+                          <button className="btn" onClick={() => remind(t)}>
+                            Nhắc sale
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {!tre.data?.length && empty(6)}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {cur === 'hs' && (
+            <div className="table-wrap">
+              <table className="pk">
+                <thead>
+                  <tr>
+                    <th>Mã KH</th>
+                    <th>Khách</th>
+                    <th>Cần kiểm tra</th>
+                    <th>Sale</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(hs.data ?? []).map((c) => (
+                    <tr key={c.id}>
+                      <td className="nowrap muted">{c.code ?? '—'}</td>
+                      <td>{c.name}</td>
+                      <td>{c.data_quality_note || 'Hồ sơ cần kiểm tra lại'}</td>
+                      <td className="nowrap">{c.owner_name ?? 'Chưa có sale'}</td>
+                      <td className="nowrap">
+                        <button className="btn" onClick={() => navigate(`/${mode}/customers/${c.id}`)}>
+                          Sửa hồ sơ
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!hs.data?.length && empty(5)}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -343,7 +645,7 @@ function KpiCards({ metrics, onDrill }: { metrics: Metric[]; onDrill?: (m: Metri
   );
 }
 
-function KdView({ d, board, open, setDrill }: { d: Report; board: Record<string, BoardCol> | undefined; open: (t: string, k: string) => void; setDrill: (x: { title: string; items: Drill[] }) => void }) {
+function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Channel; board: Record<string, BoardCol> | undefined; open: (t: string, k: string) => void; setDrill: (x: { title: string; items: Drill[] }) => void }) {
   const T = d.tiles;
   const gs = d.groups.reduce((s, g) => s + (g.revenue || 0), 0) || 1;
   const ss = d.seg.rows.reduce((s, g) => s + g.revenue, 0) || 1;
@@ -371,7 +673,11 @@ function KdView({ d, board, open, setDrill }: { d: Report; board: Record<string,
         </Tile>
       </div>
       <GoalCard d={d} />
-      <DebtCard d={d} onOpen={() => open('Khách có nợ quá 30 ngày', 'debt30')} />
+      <MoneyCard d={d} channel={channel} onOpen={() => open('Khách có nợ quá 30 ngày', 'debt30')} />
+      <div className="dq-g2">
+        <TeamCard d={d} />
+        <AlertsCard />
+      </div>
       <div className="grid-2">
         <Card title="Doanh số theo tuần, 8 tuần gần nhất" action={<span className="muted">vạch đỏ = mục tiêu mỗi tuần</span>}>
           <WeekChart weeks={d.weeks} need={d.week_need} />
@@ -467,6 +773,9 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                 <th>Đạt KPI</th>
                 <th>Doanh số</th>
                 <th>% mục tiêu</th>
+                <th>Tiền đã thu</th>
+                <th>Khách phụ trách</th>
+                <th>Việc quá hạn</th>
                 <th>Khách mua</th>
                 <th>Giá trị đơn</th>
                 <th>Mã hàng / đơn</th>
@@ -494,6 +803,9 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                     <Delta now={s.revenue} prev={s.prev_revenue} />
                   </td>
                   <td>{s.target_pct == null ? <span className="muted">chưa đặt</span> : pct(s.target_pct)}</td>
+                  <td>{short(s.collected)}</td>
+                  <td>{s.customers}</td>
+                  <td className={s.overdue_tasks ? 'pk-dn' : undefined}>{s.overdue_tasks}</td>
                   {cell(s, 'buyers', String(s.buyers))}
                   {cell(s, 'aov', short(s.aov))}
                   {cell(s, 'skuPer', dec(s.sku_per))}
@@ -514,6 +826,9 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                 <td />
                 <td>{short(sum((s) => s.revenue))}</td>
                 <td>{sum((s) => s.target) ? pct((sum((s) => s.revenue) / sum((s) => s.target)) * 100) : '—'}</td>
+                <td>{short(sum((s) => s.collected))}</td>
+                <td>{sum((s) => s.customers)}</td>
+                <td>{sum((s) => s.overdue_tasks)}</td>
                 <td>{sum((s) => s.buyers)}</td>
                 <td />
                 <td />
@@ -571,7 +886,8 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [from, to] = useMemo(() => rangeOf(period), [period]);
   // Sale: báo cáo của chính mình (máy chủ tự lọc), cả hai kênh.
   const ch = manager ? channel : 'all';
-  const rep = useApi<Report>(view === 'km' && manager ? null : `/api/kpp/report?from=${from}&to=${to}&channel=${ch}`);
+  // Quản lý: luôn tải để dải Cần xử lý ngay có danh sách sale, kể cả khi xem Báo cáo khuyến mại.
+  const rep = useApi<Report>(`/api/kpp/report?from=${from}&to=${to}&channel=${ch}`);
   const board = useApi<Record<string, BoardCol>>(view === 'kd' ? `/api/kpp/board?channel=${ch}` : null);
   const [drill, setDrill] = useState<{ title: string; items: Drill[] } | null>(null);
   const d = rep.data;
@@ -596,11 +912,6 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
               <p className="muted">Doanh số tính theo ngày kho xuất hàng, đã trừ chiết khấu, không tính phí vận chuyển. Đơn chưa xuất chưa tính.</p>
             </div>
             <div className="actions">
-              {mode === 'admin' && (
-                <button className="btn" onClick={() => navigate('/admin/reports')} title="Bảng số Dashboard kinh doanh trước đây">
-                  Bảng số cũ
-                </button>
-              )}
               {view !== 'km' && periodSel}
             </div>
           </div>
@@ -612,6 +923,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
               </button>
             ))}
           </div>
+          {d && <ActionStrip channel={channel} mode={mode} sales={d.sales} />}
           <div className="dq-tabs">
             {(
               [
@@ -633,7 +945,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
                 (view === 'sale' ? (
                   <SaleView d={d} channel={channel} from={from} to={to} setDrill={setDrill} />
                 ) : (
-                  <KdView d={d} board={board.data ?? undefined} open={open} setDrill={setDrill} />
+                  <KdView d={d} channel={channel} board={board.data ?? undefined} open={open} setDrill={setDrill} />
                 ))}
             </StateBlock>
           )}
