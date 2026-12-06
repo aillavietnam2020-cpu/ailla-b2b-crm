@@ -32,7 +32,10 @@ export const financeRoutes = new Hono<AppEnv>();
 /** Tuổi nợ phải thu + DSO cho trang quản trị (Chi phí & Tiền › Phải thu khách). */
 financeRoutes.get('/debts/aging', requirePermission('debt.read.own'), async (c) => {
   const scope = customerScopeClause(c.get('auth'));
-  return ok(c, await debtAging(c.env.DB, scope.sql, scope.params, vnDate()));
+  const today = vnDate();
+  const q = c.req.query('as_of') ?? '';
+  const asOf = /^\d{4}-\d{2}-\d{2}$/.test(q) && q < today ? q : today;
+  return ok(c, await debtAging(c.env.DB, scope.sql, scope.params, asOf, today));
 });
 
 financeRoutes.get('/debts', requirePermission('debt.read.own'), async (c) => {

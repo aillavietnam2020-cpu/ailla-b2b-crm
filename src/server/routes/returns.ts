@@ -38,6 +38,8 @@ returnRoutes.get('/', async (c) => {
     q: c.req.query('q') ?? undefined,
     limit: Number(c.req.query('limit') ?? 100),
     channel: parseChannel(c.req.query('channel')),
+    from: /^\d{4}-\d{2}-\d{2}$/.test(c.req.query('from') ?? '') ? c.req.query('from') : undefined,
+    to: /^\d{4}-\d{2}-\d{2}$/.test(c.req.query('to') ?? '') ? c.req.query('to') : undefined,
   });
   return ok(c, items);
 });

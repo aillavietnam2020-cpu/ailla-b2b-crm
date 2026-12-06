@@ -15,6 +15,7 @@ import { formatVnDate, formatVnDateTime } from '@shared/datetime';
 import { formatVnd } from '@shared/money';
 import { ApiError, api } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
+import { useHubPeriod } from '../lib/hubPeriod';
 import { useAuth } from '../components/AuthProvider';
 import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
 import { Card, ErrorBox, Field, Modal, PageHead, StateBlock, useToast } from '../components/ui';
@@ -47,6 +48,10 @@ export function ReturnsPage() {
   const qs = new URLSearchParams();
   if (status) qs.set('status', status);
   if (ch.channel) qs.set('channel', ch.channel);
+  // Phiếu có ngày trả trong kỳ ở ô thời gian trên thanh trên cùng (chị Hoa 07/12).
+  const per = useHubPeriod();
+  qs.set('from', per.from);
+  qs.set('to', per.to);
   const list = useApi<ReturnListItem[]>(`/api/returns${qs.size ? `?${qs.toString()}` : ''}`);
   const canCreate = can('order.create') || can('order.create.team') || can('order.kho.process');
 
