@@ -1,0 +1,95 @@
+/* ================= HIỆU SUẤT CÔNG VIỆC (chị Hoa duyệt bản mẫu 06/12/2026) =================
+   Task giao việc › Hiệu suất công việc: mọi việc một người làm trong tháng ở một chỗ.
+   - Việc được giao / tự giao: d.tasks (tháng đang chạy) + luuTru.tasks (tháng cũ). Tự giao = tuThem hoặc người tạo = người làm.
+     Việc còn chia nhóm theo nội dung (video / bài đăng / công việc khác) để lọc "Video", "Bài đăng", "Công việc khác".
+   - Video: thẻ video (d.cards + luuTru.cards) tính cho người làm (mkOf), vào tháng Lead duyệt; video kho đăng nguyên và đăng lại không tính.
+     Video chưa duyệt (đang làm, chờ duyệt, cần sửa) chỉ hiện ở tháng đang chạy.
+   - Bài đăng: bài Fanpage (cmFpPosts) của người đó theo ngày đăng.
+   Ô số trên đầu chạy theo Loại việc đang chọn: Tổng + Hoàn thành, Đang làm, Chờ duyệt, Trễ, Cần sửa (bấm để lọc).
+   Bộ lọc là nút bấm xổ danh sách (chị Hoa chốt 06/12). Mỗi người thấy của mình; người quản lý chọn xem từng người.
+   Tên toàn cục bắt đầu bằng "hs". */
+const HS={m:"",u:"",lo:"",st:"",q:"",dd:""};
+const HS_LO=[["","Tất cả"],["giao","Việc được giao"],["tu","Việc tự giao"],["vid","Video"],["fb","Bài đăng"],["khac","Công việc khác"]];
+const HS_ST=[["","Tất cả"],["done","Hoàn thành"],["lam","Đang làm"],["cho","Chờ duyệt"],["tre","Trễ"],["sua","Cần sửa"]];
+const HS_TAG={giao:["Việc được giao","#2563eb"],tu:["Việc tự giao","#0d9488"],vid:["Video","#d97706"],fb:["Bài đăng","#9333ea"]};
+const HS_PL={xong:["Xong đúng hạn","#16a34a"],xtre:["Xong trễ","#d97706"],lam:["Đang làm","#2563eb"],cho:["Chờ duyệt","#7c3aed"],tre:["Đang trễ","#dc2626"],sua:["Cần sửa","#dc2626"],duyet:["Đã duyệt, chờ đăng","#0d9488"],dang:["Đã lên kênh","#16a34a"],bai:["Đã đăng","#16a34a"]};
+const hsNhom=t=>/video|quay|edit|dựng|nhân bản|hook|kịch bản|worker/i.test(t)?"vid":/bài|fanpage|caption|page/i.test(t)?"fb":"khac";
+const hsPad=n=>String(n).padStart(2,"0");
+const hsIso=(m,n)=>{if(!n)return "";const [y,mo]=m.split("-").map(Number),x=new Date(y,mo-1,+n);return x.getFullYear()+"-"+hsPad(x.getMonth()+1)+"-"+hsPad(x.getDate())};
+const hsVN=s=>{const m=String(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${hsPad(m[2])}-${hsPad(m[1])}`:""};
+const hsDM=s=>s?s.slice(8,10)+"/"+s.slice(5,7):"—";
+const hsToday=()=>{const t=new Date();return t.getFullYear()+"-"+hsPad(t.getMonth()+1)+"-"+hsPad(t.getDate())};
+function hsBoss(){return !!ME&&(ME.role==="admin"||(typeof cwBoss==="function"&&cwBoss()))}
+function hsPeople(){const U=(D().users||[]).filter(u=>u.active!==false&&u.role!=="admin");if(hsBoss())return U;
+  if(typeof cwMgr==="function"&&cwMgr()&&typeof teamOf==="function"){const t=teamOf(ME);return U.filter(u=>u.id===ME.id||teamOf(u)===t)}return U.filter(u=>u.id===ME.id)}
+function hsMonths(){const d=D(),L=d.luuTru||{},s=new Set([d.month]);(L.tasks||[]).concat(L.cards||[]).forEach(x=>{if(/^\d{4}-\d{2}$/.test(x.thang||""))s.add(x.thang)});return [...s].sort().reverse()}
+/* gom việc của một người trong một tháng về một dạng dòng */
+function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),out=[];
+  const T=cur?(d.tasks||[]):(L.tasks||[]).filter(t=>t.thang===M);
+  T.forEach(t=>{if(t.nguoi!==uid)return;const han=hsIso(M,t.han),xong=t.st==="done"?hsIso(M,t.xongNgay):"",tu=!!t.tuThem||(!!t.tao&&t.tao===t.nguoi);
+    const st=t.st==="done"?(xong&&han&&xong>han?"xtre":"xong"):t.tlNote?"sua":t.st==="review"?"cho":(han&&han<td)?"tre":"lam";
+    out.push({lo:tu?"tu":"giao",nhom:hsNhom(t.ten||""),ten:String(t.ten||"").trim(),ai:tu?"Tự giao":userName(t.tao)||"—",ngay:xong||han,han,xong,st,don:null,gmv:null,open:()=>openTask(t.id)})});
+  const C=(d.cards||[]).concat(L.cards||[]);
+  C.forEach(c=>{if(typeof cmIsFpCard==="function"&&cmIsFpCard(c))return;if(c.fpId||!chOf(c.kenh).needId||c.repostOf||c.agency)return;
+    if(typeof mixOf==="function"&&mixOf(c)==="ton")return;if((typeof mkOf==="function"?mkOf(c):c.nguoiEdit)!==uid)return;
+    const h=c.history||[],at=to=>{const x=h.find(e=>to.includes(e.to));return x?hsVN(x.t||x.at):""},duyet=at(["dceo","dang","xong"]);
+    let st;if(duyet){if(!duyet.startsWith(M))return;st=c.step==="xong"?"dang":c.step==="dceo"?"cho":"duyet"}
+    else{if(!cur||!["kb","edit","quay","dkb","dvd","worker"].includes(c.step))return;st=c.step==="dvd"?"cho":(c.gopy||[]).length?"sua":"lam"}
+    const dang=c.step==="xong"?at(["xong"]):"";
+    out.push({lo:"vid",ten:(c.maVideo||c.id)+" · "+String(c.hookText||c.yTuong||"Video").slice(0,70)+" · "+sk(c.sku).n,ai:chOf(c.kenh).short,ngay:duyet||at(["dvd"])||"",han:"",xong:duyet,dang,st,don:+c.don||0,gmv:+c.gmv||0,open:()=>openCard(c.id)})});
+  if(typeof cmFpPosts==="function"){const nm=userName(uid);cmFpPosts().forEach(p=>{if(p.nguoi!==nm||!String(p.ngay||"").startsWith(M))return;
+    const st=p.st==="p"?(p.ngay&&p.link?"bai":"bai"):p.st==="d"?"duyet":p.st==="c"?"cho":p.st==="s"?"sua":(p.ngay<td?"tre":"lam");
+    out.push({lo:"fb",ten:String(p.angle||"Bài đăng").slice(0,90),ai:p.page,ngay:p.ngay,han:p.ngay,xong:p.st==="p"?p.ngay:"",st,don:null,gmv:null,open:()=>{if(typeof cmFpOpen==="function")cmFpOpen(p.id)}})})}
+  return out.sort((a,b)=>String(b.ngay).localeCompare(String(a.ngay)))}
+const hsDone=r=>["xong","xtre","duyet","dang","bai"].includes(r.st);
+const hsStOk=(r,f)=>!f||(f==="done"?hsDone(r):f==="tre"?(r.st==="tre"||r.st==="xtre"):r.st===f);
+const hsLoOk=(r,k)=>!k||(k==="giao"||k==="tu"?r.lo===k:k==="khac"?(r.lo==="giao"||r.lo==="tu")&&r.nhom==="khac":r.lo===k||((r.lo==="giao"||r.lo==="tu")&&r.nhom===k));
+const hsPill=(t,c)=>`<span class="hs-pl" style="background:${c}1f;color:${c}">${esc(t)}</span>`;
+function hsCss(){if(document.getElementById("hs-css"))return;const s=document.createElement("style");s.id="hs-css";s.textContent=`
+.hs-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}.hs-bar .sp{flex:1}
+.hs-kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.hs-k{background:var(--card,#fff);border:1px solid var(--line,#e4e7ee);border-radius:12px;padding:12px 14px;cursor:pointer}.hs-k.on{outline:2px solid #4f46e5}
+.hs-k small,.hs-k i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#6b7385)}.hs-k small{font-size:13px}.hs-k i{font-style:normal;font-size:12.5px}.hs-k b{display:block;font-size:26px;line-height:1.2}
+.hs-wk{display:flex;gap:14px;align-items:flex-end;height:160px}.hs-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%}
+.hs-stk{width:min(70px,70%);display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden}.hs-stk i{display:block}.hs-col small{color:var(--muted,#6b7385);font-size:12.5px;white-space:nowrap}
+.hs-lg{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:13px;color:var(--muted,#6b7385)}.hs-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.hs-fl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}.hs-dd{position:relative}
+.hs-ddb{border:1px solid var(--line,#e4e7ee);background:var(--card,#fff);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;white-space:nowrap}.hs-ddb.set{border-color:#4f46e5;color:#4f46e5}
+.hs-ddm{position:absolute;top:calc(100% + 4px);left:0;z-index:30;background:var(--card,#fff);border:1px solid var(--line,#e4e7ee);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:220px}
+.hs-ddm button{display:flex;width:100%;justify-content:space-between;gap:16px;border:0;background:none;font:inherit;padding:8px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}.hs-ddm button:hover{background:#f1f2f8}.hs-ddm button.on{background:#4f46e51f;color:#4f46e5;font-weight:600}.hs-ddm em{font-style:normal;color:var(--muted,#6b7385)}
+.hs-pl{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.hs-t td{white-space:nowrap}.hs-t td.wrap{white-space:normal;min-width:260px}.hs-t tr.clk{cursor:pointer}
+@media(max-width:900px){.hs-kp{grid-template-columns:repeat(2,minmax(0,1fr))}}`;document.head.appendChild(s)}
+function hsBody(){const box=document.getElementById("hs-body");if(!box)return;const R=hsRows(HS.u,HS.m),td=hsToday();
+  const q=HS.q.toLowerCase(),B0=R.filter(r=>(!q||(r.ten+" "+r.ai).toLowerCase().includes(q))&&hsLoOk(r,HS.lo)),B=HS.lo==="vid"||HS.lo==="fb"?B0.filter(r=>r.lo===HS.lo):B0,nLq=B0.length-B.length;
+  const LB=(HS_LO.find(x=>x[0]===HS.lo)||HS_LO[0])[1],dv=HS.lo==="vid"?"video":HS.lo==="fb"?"bài":"việc",D0=B.filter(hsDone),dung=D0.filter(r=>r.st!=="xtre").length;
+  const sub={done:"đúng hạn "+(D0.length?Math.round(dung/D0.length*100):0)+"%"+(HS.lo==="vid"?" · lên kênh "+B.filter(r=>r.dang&&r.dang.startsWith(HS.m)).length:""),lam:"chưa xong",cho:"đã nộp, chờ người duyệt",tre:"đang trễ + xong trễ",sua:"bị trả lại"};
+  const K=[["Tổng "+(HS.lo?LB.toLowerCase():"số việc"),B.length,nLq?"+ "+nLq+" việc liên quan "+dv:dv+" trong tháng",""]].concat(HS_ST.slice(1).map(([k,t])=>[t,B.filter(r=>hsStOk(r,k)).length,sub[k],k]));
+  const [y,mo]=HS.m.split("-").map(Number),nd=new Date(y,mo,0).getDate(),W=[];for(let a=1;a<=nd;a+=7)W.push([a,Math.min(nd,a+6)]);
+  const cnt=W.map(([a,b])=>{const o={};R.filter(r=>hsDone(r)&&r.xong&&r.xong.startsWith(HS.m)).forEach(r=>{const x=+r.xong.slice(8,10);if(x>=a&&x<=b)o[r.lo]=(o[r.lo]||0)+1});return o}),sum=o=>Object.values(o).reduce((s,x)=>s+x,0),mx=Math.max(1,...cnt.map(sum));
+  const nL=k=>R.filter(r=>(!q||(r.ten+" "+r.ai).toLowerCase().includes(q))&&hsLoOk(r,k)&&hsStOk(r,HS.st)).length,nS=k=>B0.filter(r=>hsStOk(r,k)).length;
+  const dd=(id,lb,list,cur,n)=>`<div class="hs-dd"><button type="button" class="hs-ddb${cur?" set":""}" data-hsdd="${id}">${lb}: <b>${esc((list.find(x=>x[0]===cur)||list[0])[1])}</b> ▾</button>${HS.dd===id?`<div class="hs-ddm">${list.map(([k,t])=>`<button type="button" class="${k===cur?"on":""}" data-hspk="${id}|${k}"><span>${esc(t)}</span><em>${n(k)}</em></button>`).join("")}</div>`:""}</div>`;
+  const Lr=B0.filter(r=>hsStOk(r,HS.st));
+  box.innerHTML=`<div class="hs-kp">${K.map((k,i)=>`<div class="hs-k${HS.st===k[3]?" on":""}" data-hsk="${i}"><small>${esc(k[0])}</small><b${(k[3]==="tre"||k[3]==="sua")&&k[1]?' style="color:#dc2626"':""}>${k[1]}</b><i>${esc(k[2])}</i></div>`).join("")}</div>
+  <section class="card"><div class="card-h"><h2>Việc làm xong theo tuần</h2></div><div class="hs-wk">${cnt.map((o,i)=>`<div class="hs-col"><b>${sum(o)}</b><div class="hs-stk" style="height:${sum(o)/mx*110}px">${Object.keys(HS_TAG).map(k=>o[k]?`<i style="height:${o[k]/sum(o)*100}%;background:${HS_TAG[k][1]}" title="${HS_TAG[k][0]}: ${o[k]}"></i>`:"").join("")}</div><small>Tuần ${i+1} · ${W[i][0]}–${W[i][1]}/${mo}</small></div>`).join("")}</div>
+   <div class="hs-lg">${Object.keys(HS_TAG).map(k=>`<span><span class="hs-dot" style="background:${HS_TAG[k][1]}"></span>${HS_TAG[k][0]}</span>`).join("")}</div></section>
+  <section class="card"><div class="hs-fl">${dd("lo","Loại việc",HS_LO,HS.lo,nL)}${dd("st","Trạng thái",HS_ST,HS.st,nS)}${HS.lo||HS.st?'<button type="button" class="lnk" id="hs-clr">Xóa lọc</button>':""}<span class="hint">${Lr.length} việc</span></div>
+   <div class="tbl-wrap"><table class="tbl hs-t"><thead><tr><th>Ngày</th><th>Loại</th><th>Việc</th><th>Ai giao / kênh</th><th>Hạn</th><th>Xong ngày</th><th>Tình trạng</th><th class="n">Đơn</th><th class="n">GMV</th></tr></thead><tbody>
+   ${Lr.map((r,i)=>`<tr class="clk" data-hsr="${i}"><td>${hsDM(r.ngay)}</td><td>${hsPill(HS_TAG[r.lo][0],HS_TAG[r.lo][1])}</td><td class="wrap">${esc(r.ten)}</td><td>${esc(r.ai||"—")}</td><td>${hsDM(r.han)}</td><td>${hsDM(r.xong)}</td><td>${hsPill(HS_PL[r.st][0],HS_PL[r.st][1])}</td><td class="n">${r.don==null?"":r.don?nf(r.don):"—"}</td><td class="n">${r.gmv==null?"":r.gmv?money(r.gmv):"—"}</td></tr>`).join("")||`<tr><td colspan="9" class="empty">Không có việc nào.</td></tr>`}</tbody></table></div>
+   <p class="hint">Bấm một dòng để mở việc. Video tính vào tháng Lead duyệt, cho người làm; video kho đem đăng lại không tính là video làm mới.</p></section>`;
+  box.querySelectorAll("[data-hsk]").forEach(e=>e.onclick=()=>{HS.st=K[+e.dataset.hsk][3];hsBody()});
+  box.querySelectorAll("[data-hsdd]").forEach(b=>b.onclick=e=>{e.stopPropagation();HS.dd=HS.dd===b.dataset.hsdd?"":b.dataset.hsdd;hsBody()});
+  box.querySelectorAll("[data-hspk]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [id,k]=b.dataset.hspk.split("|");HS[id]=k;HS.dd="";hsBody()});
+  const c=box.querySelector("#hs-clr");if(c)c.onclick=()=>{HS.lo="";HS.st="";hsBody()};
+  box.querySelectorAll("[data-hsr]").forEach(t=>t.onclick=()=>{const r=Lr[+t.dataset.hsr];if(r&&r.open)r.open()})}
+document.addEventListener("click",()=>{if(HS.dd&&document.getElementById("hs-body")){HS.dd="";hsBody()}});
+function pHieuSuat(m){hsCss();const d=D(),P=hsPeople(),Ms=hsMonths();if(!HS.m||!Ms.includes(HS.m))HS.m=d.month;if(!HS.u||!P.some(u=>u.id===HS.u))HS.u=P.some(u=>u.id===ME.id)?ME.id:(P[0]||{}).id||ME.id;
+  const mon=k=>"Tháng "+k.slice(5)+"/"+k.slice(0,4);
+  m.innerHTML=`<div class="ph"><div><h1>Hiệu suất công việc</h1><div class="ph-sub">Mọi việc trong tháng ở một chỗ: việc được giao, việc tự giao, video, bài đăng.${P.length>1?" Chọn người để xem từng người.":""}</div></div></div>
+  <div class="hs-bar"><label class="field" style="margin:0">Tháng <select id="hs-m">${opt(Ms.map(k=>[k,mon(k)]),HS.m)}</select></label>${P.length>1?`<label class="field" style="margin:0">Người <select id="hs-u">${opt(P.map(u=>[u.id,u.name]),HS.u)}</select></label>`:""}<span class="sp"></span><input id="hs-q" placeholder="Tìm việc, mã video, sản phẩm" value="${esc(HS.q)}" style="width:280px"></div><div id="hs-body"></div>`;
+  m.querySelector("#hs-m").onchange=e=>{HS.m=e.target.value;hsBody()};const u=m.querySelector("#hs-u");if(u)u.onchange=e=>{HS.u=e.target.value;hsBody()};
+  m.querySelector("#hs-q").oninput=e=>{HS.q=e.target.value.trim();hsBody()};hsBody()}
+PAGES.cv_hs=pHieuSuat;
+/* gắn vào menu Task giao việc, ngay sau "Việc của tôi" */
+(function(){const M=typeof MODULES!=="undefined"&&MODULES.find(x=>x.k==="cv");if(!M||M._hs)return;M._hs=1;const g0=M.groups;
+  M.groups=()=>g0().map(([t,L])=>{const i=L.findIndex(x=>x&&x[0]==="cv_v");if(i<0||L.some(x=>x&&x[0]==="cv_hs"))return [t,L];const N=L.slice();N.splice(i+1,0,MI("cv_hs","Hiệu suất công việc"));return [t,N]})})();
