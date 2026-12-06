@@ -87,9 +87,10 @@ function csFrame(m,title,sub,body,bar){
   const tabs=[["cs_tq","Tổng quan"],["cs_today","Việc hôm nay",cnt],["cs_kh","Khách hàng"],["cs_don","Đơn hàng"]].concat(lead?[["cs_chia","Chia khách"],["cs_bc","Báo cáo"],["cs_cd","Cài đặt"]]:[]);
   const cur=PAGE==="fb_cskh"?"cs_tq":PAGE;
   if(CSK.open){m.innerHTML=H("Hồ sơ khách","")+csProfile();csBind(m);csProfBind(m);return}
-  m.innerHTML=H(title,sub)+`
-   <div class="cs-bar">${bar&&bar.search||`<div class="cs-s"><input id="csgq" placeholder="Tìm khách: SĐT, tên, mã đơn" value="${esc(CSK.gq)}" autocomplete="off">${csDrop()}</div>`}${bar&&bar.extra||""}<span class="cs-sp"></span>${csItyDot()}
-   <button class="btn" data-csnewkh="1">＋ Thêm khách</button><button class="btn pri" data-csnewdon="">＋ Tạo đơn</button></div>`+(CSK.open?csProfile():body());
+  const call=["cs_today","cs_kh"].includes(PAGE),don=PAGE==="cs_don";
+  m.innerHTML=H(title,sub)+(call||don?`
+   <div class="cs-bar">${bar&&bar.search||`<div class="cs-s"><input id="csgq" placeholder="Tìm khách: SĐT, tên, mã đơn" value="${esc(CSK.gq)}" autocomplete="off">${csDrop()}</div>`}${bar&&bar.extra||""}<span class="cs-sp"></span>${call?csItyDot()+`
+   <button class="btn" data-csnewkh="1">＋ Thêm khách</button>`:""}<button class="btn pri" data-csnewdon="">＋ Tạo đơn</button></div>`:"")+(CSK.open?csProfile():body());
   csLt(m);csBind(m);csItyStart();
 }
 function csLt(m){const card=m.querySelector(".cs-cmp"),bar=m.querySelector(".cs-bar");if(!card||!bar||!bar.querySelector("#cstq,#cslq"))return;
