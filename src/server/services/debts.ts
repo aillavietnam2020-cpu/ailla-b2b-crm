@@ -143,6 +143,56 @@ export async function listDebts(
   return list;
 }
 
+/** Công nợ chính thức theo kỳ của một khách (chị Hoa chọn cách 1 ngày 07/12): nợ đầu kỳ, nợ thêm trong kỳ, đã trả trong kỳ, còn nợ cuối kỳ. */
+export interface DebtPeriod {
+  open: number;
+  /** Đơn đã giao + kế toán xác nhận, thu nhập khác, trừ hàng trả đã giảm nợ (theo ngày chứng từ trong kỳ). */
+  charges: number;
+  /** Tiền kế toán đã xác nhận trong kỳ (bút toán đảo trừ lại). */
+  paid: number;
+  close: number;
+}
+
+/** Một khoản làm đổi công nợ chính thức: C tăng nợ (có thể âm khi trả hàng), P là tiền trả (giảm nợ). */
+export interface DebtMove { customer_id: string; d: string; k: 'C' | 'P'; a: number }
+
+/** Cộng các khoản vào đầu kỳ / trong kỳ; khoản sau ngày cuối kỳ bỏ qua. Dư nợ cũ (opening_debt) tính vào đầu kỳ. */
+export function foldDebtPeriod(opening: Record<string, number>, moves: DebtMove[], from: string, to: string): Record<string, DebtPeriod> {
+  const out: Record<string, DebtPeriod> = {};
+  const get = (id: string) => (out[id] ??= { open: opening[id] ?? 0, charges: 0, paid: 0, close: 0 });
+  for (const id of Object.keys(opening)) get(id);
+  for (const m of moves) {
+    const r = get(m.customer_id);
+    const a = Number(m.a) || 0;
+    if (m.d < from) r.open += m.k === 'C' ? a : -a;
+    else if (m.d <= to) {
+      if (m.k === 'C') r.charges += a;
+      else r.paid += a;
+    }
+  }
+  for (const r of Object.values(out)) r.close = r.open + r.charges - r.paid;
+  return out;
+}
+
+/** Các khoản làm đổi công nợ chính thức, cùng điều kiện với BASE_SQL để cuối kỳ hôm nay khớp công nợ chính thức. */
+const MOVES_SQL = `
+SELECT customer_id, substr(order_date, 1, 10) AS d, 'C' AS k, total_amount AS a FROM orders
+ WHERE deleted_at IS NULL AND approval_status = 'APPROVED' AND accounting_status = 'DA_XAC_NHAN' AND delivery_status IN ('DA_XUAT_KHO','DA_GIAO')
+UNION ALL
+SELECT customer_id, substr(return_date, 1, 10), 'C', -credit_amount FROM order_returns WHERE status = 'DA_GIAM_NO'
+UNION ALL
+SELECT customer_id, substr(charge_date, 1, 10), 'C', amount FROM customer_other_charges WHERE deleted_at IS NULL
+UNION ALL
+SELECT customer_id, substr(paid_at, 1, 10), 'P', amount * CASE WHEN is_adjustment = 1 THEN -1 ELSE 1 END FROM payments
+ WHERE accounting_status = 'DA_XAC_NHAN'`;
+
+export async function debtPeriods(db: D1Database, customers: Array<{ customer_id: string; opening_debt: number }>, from: string, to: string): Promise<Record<string, DebtPeriod>> {
+  const ids = new Set(customers.map((c) => c.customer_id));
+  const rows = await db.prepare(MOVES_SQL).all<DebtMove>();
+  const moves = (rows.results ?? []).filter((m) => ids.has(m.customer_id));
+  return foldDebtPeriod(Object.fromEntries(customers.map((c) => [c.customer_id, c.opening_debt ?? 0])), moves, from, to);
+}
+
 export interface DebtTotals {
   opening_debt: number;
   official_debt: number;

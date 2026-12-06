@@ -368,6 +368,8 @@ export interface DebtSummary {
   limit: number;
   official_exceeded: boolean;
   projected_exceeded: boolean;
+  /** Có khi trang hỏi theo kỳ (from/to): nợ đầu kỳ, nợ thêm, đã trả, còn nợ cuối kỳ (công nợ chính thức). */
+  period?: { open: number; charges: number; paid: number; close: number };
 }
 
 export interface AlertItem {
