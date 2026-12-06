@@ -31,6 +31,26 @@
 .tb-team .row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line,#e8e6f3);font-size:13px}.tb-team .row:last-of-type{border-bottom:0}
 .tb-ico{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
 .tb-todo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.tb2-k{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line,#e8e6f3);border:1px solid var(--line,#e8e6f3);border-radius:8px;overflow:hidden;margin-bottom:10px}
+.tb2-k>div{background:var(--card,#fff);padding:8px 10px;border-top:3px solid transparent;min-width:0}.tb2-k .main{border-top-color:#2563eb;background:#f7fbff}
+.tb2-k .l{font-size:12px;color:var(--muted,#667085)}.tb2-k .v{font-size:19px;font-weight:600;white-space:nowrap;margin:1px 0}.tb2-k .v .up{color:#16a34a}.tb2-k .s{font-size:11.5px;color:var(--muted,#667085);line-height:1.35}.tb2-k .na .v{color:#a0a6b1;font-size:15px;font-weight:500;padding:3px 0}
+.tb2-note{background:#fff8e6;border:1px solid #f3dca4;border-radius:8px;padding:6px 12px;font-size:13px;margin-bottom:10px;display:flex;gap:10px;align-items:center}.tb2-note a{margin-left:auto;color:var(--accent,#5b4bdb);cursor:pointer;white-space:nowrap}
+.tb2-lay{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px;align-items:start}.tb2-lay>*,.tb2-g2>*{min-width:0}
+.tb2-g2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+.tb2-lay .card{padding:12px 16px;margin-bottom:10px;box-shadow:none;border-radius:8px;overflow-x:auto}.tb2-g2 .card{margin-bottom:0}.tb2-g2{margin-bottom:10px}
+.tb2-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.tb2-h h2{font-size:14px;margin:0}.tb2-h .hint{font-size:12px}
+.tb2-rev{display:flex;gap:10px;align-items:center}.tb2-rev .tb-donut{width:96px;height:96px}.tb2-rev .tb-donut:after{inset:17px}.tb2-rev .tb-donut .ct{font-size:11px}.tb2-rev .tb-donut .ct b{font-size:13px}
+.tb2-t{width:100%;border-collapse:collapse;font-size:13px}.tb2-t th{font-size:12px;font-weight:500;color:var(--muted,#667085);text-transform:none;letter-spacing:0;padding:5px 6px;white-space:nowrap;background:#f8f9fb;height:auto}
+.tb2-t td{padding:5px 6px;white-space:nowrap;height:auto;vertical-align:middle;border-bottom:1px solid var(--line,#eef0f3)}.tb2-t .n{text-align:right}.tb2-t tr.dim td{color:var(--muted,#667085)}
+.tb2-cost .tb-sum td{background:#f3faf5}.tb2-i{color:#98a2b3;cursor:help;font-size:12px}
+.tb2-bar{height:22px;border-radius:6px;margin:0 0 8px}.tb2-bar div{font-size:11px}
+.tb2-tabs{display:inline-flex;background:#f1f3f7;border-radius:8px;padding:2px}.tb2-tabs button{border:0;background:none;padding:4px 10px;border-radius:6px;font:inherit;font-size:12.5px;color:var(--muted,#667085);cursor:pointer}.tb2-tabs button.on{background:#fff;color:var(--accent,#5b4bdb);font-weight:600;box-shadow:0 1px 2px #0001}
+.tb2-nm{display:inline-block;max-width:300px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.tb2-sc{overflow-x:auto}
+.tb2-pb{display:inline-block;width:70px;height:6px;background:#eef0f5;border-radius:3px;overflow:hidden;margin-right:6px;vertical-align:middle}.tb2-pb i{display:block;height:100%;background:#5b4bdb}
+.tb2-side.tb-side{position:static}.tb2-side .dt-ban{margin-top:0!important;grid-column:1/-1}.tb2-side h4{font-size:12px;color:var(--muted,#667085);margin:8px 0 4px}.tb2-side .tb-al{border-radius:8px;padding:7px 10px}
+.tb2-chk{list-style:none;margin:0;padding:0;font-size:13px}.tb2-chk li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line,#eef0f3)}.tb2-chk li:last-child{border-bottom:0}.tb2-chk i{font-style:normal;width:18px;flex:none}
+@media(max-width:1560px){.tb2-lay{grid-template-columns:minmax(0,1fr)}.tb2-side{order:-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}.tb2-side .card{margin-bottom:0}}
+@media(max-width:1180px){.tb2-g2,.tb2-side{grid-template-columns:minmax(0,1fr)}.tb2-k{grid-template-columns:repeat(4,minmax(0,1fr))}.tb2-k>div:last-child{grid-column:span 2}.tb2-nm{max-width:190px}}
 .tb-rk{display:inline-flex;width:22px;height:22px;border-radius:50%;background:rgba(91,75,219,.12);color:#5b4bdb;font-size:12px;font-weight:700;align-items:center;justify-content:center}`;document.head.appendChild(s)})();
 
 const TB={al:"tuan",ops:{},opsBusy:{}};
@@ -75,17 +95,17 @@ function tbNoUoc(P){
 /* ---------- Quản trị ---------- */
 function tbCostTbl(C,dt,so){const whyR=so.whyR||so.why,whyC=so.whyC||so.why;
   const row=(k,c,n,t,h,sub,sample)=>{const has=sub&&sub.length;
-    return `<tr class="${has?"tb-tg":""}" ${has?`data-tbtg="${k}"`:""}><td>${has?`<span class="tb-car" data-car="${k}">▸</span>`:`<span class="tb-car"></span>`}<span class="tb-dot" style="background:${c}"></span>${has?`<b>${esc(n)}</b>`:esc(n)}</td><td class="n">${t==null?`<span class="hint">chưa có số</span>`:tbF(t)}</td><td class="n">${t==null?"":tbP(t,dt)}</td><td class="hint">${esc(h||"")}</td></tr>`
-     +(has?sub.map(x=>`<tr class="tb-sub" data-tbs="${k}" style="display:none"><td>${esc(x.n)}</td><td class="n">${tbF(x.t)}</td><td class="n">${tbP(x.t,dt)}</td><td></td></tr>`).join(""):"")};
+    return `<tr class="${has?"tb-tg":""}" ${has?`data-tbtg="${k}"`:""}><td>${has?`<span class="tb-car" data-car="${k}">▸</span>`:`<span class="tb-car"></span>`}<span class="tb-dot" style="background:${c}"></span>${has?`<b>${esc(n)}</b>`:esc(n)}${h?` <span class="tb2-i" title="${esc(h)}">ⓘ</span>`:""}</td><td class="n">${t==null?`<span class="hint">chưa có số</span>`:tbF(t)}</td><td class="n">${t==null?"":tbP(t,dt)}</td></tr>`
+     +(has?sub.map(x=>`<tr class="tb-sub" data-tbs="${k}" style="display:none"><td>${esc(x.n)}</td><td class="n">${tbF(x.t)}</td><td class="n">${tbP(x.t,dt)}</td></tr>`).join(""):"")};
   const L=C.lines;
-  return tbl(["Khoản","Số tiền (đ)","% doanh thu","Ghi chú"],[
+  return `<div class="tb2-sc"><table class="tb2-t tb2-cost"><thead><tr><th>Khoản</th><th class="n">Số tiền (đ)</th><th class="n">% DT</th></tr></thead><tbody>`+[
     row("gv",L[0].c,L[0].n,L[0].t,C.dtUocGv?"chưa tính giá vốn của "+tr(C.dtUocGv)+" doanh thu (mã thiếu giá vốn), không ước":"theo Quy đổi mã các sàn và Giá vốn SKU"),
     row("phi",L[1].c,L[1].n,L[1].t,"bấm để xem từng loại phí",L[1].sub),
     row("ads",L[2].c,L[2].n,L[2].t,"theo kỳ chi tiêu, đã cộng VAT 10%"),
-    `<tr class="tb-sum"><td>Lãi đóng góp kênh</td><td class="n">${tbF(C.lai)}</td><td class="n">${tbP(C.lai,dt)}</td><td class="hint">trước chi riêng khác và chi chung</td></tr>`,
+    `<tr class="tb-sum"><td>Lãi đóng góp kênh</td><td class="n">${tbF(C.lai)}</td><td class="n">${tbP(C.lai,dt)}</td></tr>`,
     row("rieng","#b06ab3","Chi phí riêng khác của kênh",C.rieng?C.rieng.t:null,C.rieng?(C.rieng.sub.length?"bấm để xem từng khoản · Sổ chi phí":"Sổ chi phí chưa ghi khoản nào cho TikTok"):whyR,C.rieng&&C.rieng.sub),
     row("chung","#5d6d8e","Chi phí chung phân bổ",C.chung?C.chung.t:null,C.chung?(C.chung.sub.length?"bấm để xem · theo Quy tắc phân bổ ở Sổ chi phí":"Sổ chi phí tháng này chưa có khoản chi chung chia cho TikTok"):whyC,C.chung&&C.chung.sub),
-    `<tr class="tb-sum"><td>Lợi nhuận ròng kênh</td><td class="n">${C.ln==null?`<span class="hint">chưa có số</span>`:tbF(C.ln)}</td><td class="n">${C.ln==null?"":tbP(C.ln,dt)}</td><td class="hint">sau khi gánh hết chi phí riêng và chi chung</td></tr>`])}
+    `<tr class="tb-sum"><td>Lợi nhuận ròng kênh</td><td class="n">${C.ln==null?`<span class="hint">chưa có số</span>`:tbF(C.ln)}</td><td class="n">${C.ln==null?"":tbP(C.ln,dt)}</td></tr>`].join("")+`</tbody></table></div>`}
 
 function tbAdmTong(ky,P){
   const from=ky+"-01",to=tbKyEnd(ky),S=tsbOpsAgg(from,to),K=S.km,dt=P.dt;
@@ -96,28 +116,38 @@ function tbAdmTong(ky,P){
   let alW={canh:[],de:[]};if(last2){const Sw=tsbOpsAgg(ky+"-"+String(last2[1].a).padStart(2,"0"),ky+"-"+String(last2[1].b).padStart(2,"0"));alW=ttbcAlerts({P:null,lanes,last2,live:Sw.nLive?Sw.live:null,adsMax:0})}
   const AL=TB.al==="tuan"?alW:alM;
   const cur=(TSB.sum||{})[ky]||{},DK=ttbcDuKien({dt,dtUoc:cur.dtUoc!=null?cur.dtUoc:P.dtUoc,den:cur.den||P.den},Object.entries(TSB.sum||{}).filter(([k])=>k!==ky).map(([,v])=>v));
-  const dtKpi=(cur.den||P.den)?kpi("Doanh thu dự kiến",DK.dk==null?tr(dt):tr(DK.dk),DK.dk==null?`Đến ${tsbVn(cur.den||P.den)}: ${tr(dt)}<br>Chưa trừ hoàn (chưa có tháng đủ số)`:`Đến ${tsbVn(cur.den||P.den)}: ${tr(dt)}<br>− Hoàn dự kiến ${tbP(DK.rate,1)} trên ${tr(cur.dtUoc||P.dtUoc||0)} chưa quyết toán: ${tr((cur.dtUoc||P.dtUoc||0)*DK.rate)}`):kpi("Doanh thu thực",tr(dt),nf(P.don)+" đơn · TB "+tr(P.aov)+"/đơn");
-  const kp=`<div class="grid kpis">${dtKpi}${kpi("Giá vốn",tr(P.gv),P.dtUocGv?tbP(P.gv,dt-P.dtUocGv)+" doanh thu có giá vốn<br><span class=\"t-red\">chưa tính giá vốn "+tr(P.dtUocGv)+"</span>":tbP(P.gv,dt)+" doanh thu")}${kpi("Phí sàn",tr(-P.phi),tbP(-P.phi,dt)+" doanh thu")}${kpi("Quảng cáo (đã VAT)",tr(P.ads),tbP(P.ads,dt)+" · ngưỡng "+tbP(adsMax,1))}${kpi("Lãi đóng góp kênh",tr(P.lai),tbP(P.lai,dt)+" · trước chi chung"+(P.dtUocGv?" · chưa trừ giá vốn của "+tr(P.dtUocGv):""),"var(--green)")}${kpi("Lợi nhuận ròng kênh",C.ln==null?"—":tr(C.ln),C.ln==null?"chờ Sổ chi phí đủ số":tbP(C.ln,dt)+" · sau phân bổ chi chung","var(--green)")}</div>`;
-  const co=lanes?(()=>{let acc=0;const cg=lanes.rows.map(r=>{const a=acc;acc+=r.ty*100;return `${r.c} ${a}% ${acc}%`}).join(","),mx=Math.max(...lanes.rows.map(r=>r.ty));
-    const cpTxt=r=>r.cp==null?`<span class="hint">${r.key==="vInh"?"lương content (trong chi phí riêng)":"chi phí live (trong chi phí riêng)"}</span>`:r.cp?tr(r.cp)+" hoa hồng":"không có";
-    return `<section class="card"><div class="card-h"><h2>Cơ cấu doanh thu</h2><span class="hint">tỷ trọng theo GMV (trước hủy/hoàn) · TikTok chỉ chia nguồn theo GMV</span></div>
-     <div class="tb-co"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">GMV<b>${tr(lanes.tot)}</b></div></div>
-     <table class="tb-src"><colgroup><col style="width:30%"><col style="width:14%"><col style="width:22%"><col style="width:22%"><col style="width:12%"></colgroup>
-     <thead><tr><th>Nguồn</th><th class="n">GMV</th><th>Tỷ trọng</th><th>Chi phí riêng</th><th class="n">Tốn / 100đ</th></tr></thead><tbody>
-     ${lanes.rows.map(r=>`<tr><td><span class="tb-dot" style="background:${r.c}"></span><b>${esc(r.n)}</b></td><td class="n">${tr(r.gmv)}</td><td><div class="tb-mini"><i style="width:${(r.ty/mx*100).toFixed(1)}%;background:${r.c}"></i></div><b>${tbP(r.ty,1)}</b></td><td>${cpTxt(r)}</td><td class="n">${r.cp100==null?"—":(r.cp100*100).toFixed(1).replace(".",",")+"đ"}</td></tr>`).join("")}
-     <tr class="tb-adsrow"><td><span class="tb-dot" style="background:#e2494a"></span><b>Quảng cáo GMV Max</b><br><small class="hint">đẩy cả shop, không chia theo nguồn</small></td><td class="n">—</td><td></td><td>${tr(lanes.ads)}</td><td class="n t-red">${(lanes.ads100*100).toFixed(1).replace(".",",")}đ</td></tr></tbody></table></div></section>`})():`<section class="card"><div class="card-h"><h2>Cơ cấu doanh thu</h2></div><p class="empty">Tháng này team chưa tải file Key metrics nên chưa chia được doanh thu theo nguồn.</p></section>`;
-  const cost=`<section class="card"><div class="card-h"><h2>Cơ cấu chi phí</h2><span class="hint">mọi khoản chi của kênh trên doanh thu thực ${tbF(dt)} đ</span></div>
-    <div class="tb-bar">${C.bar.filter(b=>b.t>0).map(b=>`<div style="width:${(b.ty*100).toFixed(2)}%;background:${b.c}" title="${esc(b.n)} ${tbF(b.t)}">${b.ty>=0.06?esc(b.n)+" "+tbP(b.t,dt):tbP(b.t,dt)}</div>`).join("")}</div>${tbCostTbl(C,dt,so)}</section>`;
-  const ng2=P.ng2,flag=new Set((P.g1||[]).map(r=>r.pn).concat((P.g2||[]).map(r=>r.pn)));
-  const top=`<section class="card"><div class="card-h"><h2>Top sản phẩm theo doanh thu thực</h2><span class="hint">ngưỡng biên = quảng cáo ${tbP(P.ads,dt)} + 10 điểm = ${tbP(ng2,1)}</span></div>
-    ${tbl(["#","Sản phẩm","SL","Doanh thu","% kênh","Lãi gộp sau phí sàn","Biên","Đánh giá"],P.sp.slice(0,6).map((p,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(p.n.slice(0,60))}</td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n">${tbP(p.dt,dt)}</td><td class="n">${p.bien==null?"—":tsbRed(p.lg)}</td><td class="n">${p.bien==null?"—":tbP(p.lg,p.dtK||p.dt)}</td><td>${tsbDg(p.dg)}</td></tr>`)
-      .concat((P.g1||[]).concat((P.g2||[]).slice().sort((a,b)=>b.dt-a.dt)).slice(0,3).map(r=>`<tr style="background:rgba(240,160,32,.08)"><td></td><td>${esc(String(r.pn).slice(0,60))}<br><small class="hint">${esc(r.vr||r.ss||"")}</small></td><td class="n">${nf(r.q)}</td><td class="n">${tr(r.dt)}</td><td class="n">${tbP(r.dt,dt)}</td><td class="n">${tsbRed(r.lg)}</td><td class="n">${tbP(r.lg,r.dt)}</td><td>${tsbDg(r.dg)}</td></tr>`)))}
-    <div class="acts" style="justify-content:flex-end"><button class="btn sm" data-tbv="sp">Xem tất cả sản phẩm & SKU →</button></div></section>`;
-  const side=`<aside class="tb-side"><section class="card"><div class="card-h"><h2>⚠️ Cảnh báo & đề xuất</h2></div>
-    <div class="chips" style="margin:0 0 8px"><button class="chip${TB.al==="tuan"?" on":""}" data-tbal="tuan">${last2?`7 ngày ${last2[1].a}–${last2[1].b}/${ky.slice(5)}`:"7 ngày gần nhất"}</button><button class="chip${TB.al==="thang"?" on":""}" data-tbal="thang">Tháng ${ky.slice(5)}</button></div>
-    ${AL.canh.length?`<h4>Cảnh báo</h4>${AL.canh.map(tbAl).join("")}`:`<p class="hint">${TB.al==="tuan"&&!last2?"Chưa đủ 14 ngày số theo ngày để so.":"Không có cảnh báo."}</p>`}
-    ${AL.de.length?`<h4>Đề xuất</h4>${AL.de.map(tbAl).join("")}`:""}</section></aside>`;
-  return kp+`<div class="tb-lay"><div>${co}${cost}${top}</div>${side}</div>`;
+  /* CEO 06/12: trình bày theo chuẩn Quản lý kênh (demo đã duyệt): 1 dải 7 ô số, doanh thu + chi phí cạnh nhau, cột phải cảnh báo + tình trạng số liệu */
+  const den=cur.den||P.den,c1=(l,v,sub,cls)=>`<div class="${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const dtC=den?c1("Doanh thu dự kiến",DK.dk==null?tr(dt):tr(DK.dk),DK.dk==null?`đến ${tsbVn(den)}: ${tr(dt)} · chưa trừ hoàn`:`đến ${tsbVn(den)}: ${tr(dt)} · − hoàn dự kiến ${tr((cur.dtUoc||P.dtUoc||0)*DK.rate)}`,"main"):c1("Doanh thu thực",tr(dt),nf(P.don)+" đơn · TB "+tr(P.aov)+"/đơn","main");
+  const kp=`<div class="tb2-k">${dtC}${c1("GMV",S.nKm?tr(K.gmv||0):"—",S.nKm?nf(K.don||0)+" đơn · trước hủy/hoàn":"chưa có Key metrics")}${c1("Giá vốn",tr(P.gv),P.dtUocGv?tbP(P.gv,dt-P.dtUocGv)+" doanh thu có giá vốn":tbP(P.gv,dt)+" doanh thu")}${c1("Phí sàn",tr(-P.phi),tbP(-P.phi,dt)+" doanh thu")}${c1("Quảng cáo (đã VAT)",tr(P.ads),tbP(P.ads,dt)+" · ngưỡng "+tbP(adsMax,1))}${c1("Lãi đóng góp kênh",`<span class="up">${tr(P.lai)}</span>`,tbP(P.lai,dt)+" · trước chi chung")}${c1("Lợi nhuận ròng kênh",C.ln==null?"chưa có số":`<span class="up">${tr(C.ln)}</span>`,C.ln==null?"chờ Sổ chi phí đủ số":tbP(C.ln,dt)+" · sau chi chung",C.ln==null?"na":"")}</div>`
+   +(P.dtUocGv?`<div class="tb2-note">⚠ Giá vốn chưa tính ${tr(P.dtUocGv)} doanh thu vì có mã chưa có giá vốn, nên lãi thật có thể thấp hơn.<a id="tb-dl2">Xem mã thiếu giá vốn →</a></div>`:"");
+  const d1=v=>(v*100).toFixed(1).replace(".",",")+"đ";
+  const co=lanes?(()=>{let acc=0;const cg=lanes.rows.map(r=>{const a=acc;acc+=r.ty*100;return `${r.c} ${a}% ${acc}%`}).join(",");
+    const cpTxt=r=>r.cp==null?`<span class="hint">${r.key==="vInh"?"lương content":"chi phí live"}</span>`:r.cp?tr(r.cp)+" hoa hồng":`<span class="hint">không có</span>`;
+    return `<section class="card"><div class="tb2-h"><h2>Cơ cấu doanh thu</h2><span class="hint" title="TikTok chỉ chia nguồn theo GMV">theo GMV (trước hủy/hoàn)</span></div>
+     <div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">GMV<b>${tr(lanes.tot)}</b></div></div>
+     <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">GMV</th><th class="n">Tỷ trọng</th><th class="n">Chi phí riêng · /100đ</th></tr></thead><tbody>
+     ${lanes.rows.map(r=>`<tr><td><span class="tb-dot" style="background:${r.c}"></span>${esc(r.n)}</td><td class="n">${tr(r.gmv)}</td><td class="n">${tbP(r.ty,1)}</td><td class="n">${cpTxt(r)}${r.cp100==null?"":" · "+d1(r.cp100)}</td></tr>`).join("")}
+     <tr class="dim"><td title="đẩy cả shop, không chia theo nguồn"><span class="tb-dot" style="background:#e2494a"></span>GMV Max (cả shop)</td><td class="n">—</td><td class="n">—</td><td class="n t-red">${tr(lanes.ads)} · ${d1(lanes.ads100)}</td></tr></tbody></table></div></section>`})():`<section class="card"><div class="tb2-h"><h2>Cơ cấu doanh thu</h2></div><p class="empty">Tháng này team chưa tải file Key metrics nên chưa chia được doanh thu theo nguồn.</p></section>`;
+  const cost=`<section class="card"><div class="tb2-h"><h2>Cơ cấu chi phí</h2><span class="hint">trên doanh thu thực ${tr(dt)}</span></div>
+    <div class="tb-bar tb2-bar">${C.bar.filter(b=>b.t>0).map(b=>`<div style="width:${(b.ty*100).toFixed(2)}%;background:${b.c}" title="${esc(b.n)} ${tbF(b.t)}">${b.ty>=0.12?esc(b.n)+" "+tbP(b.t,dt):b.ty>=0.05?tbP(b.t,dt):""}</div>`).join("")}</div>${tbCostTbl(C,dt,so)}</section>`;
+  const ng2=P.ng2,sku=(P.g1||[]).concat((P.g2||[]).slice().sort((a,b)=>b.dt-a.dt)),spt=TB.spt==="sku"&&sku.length?"sku":"sp";
+  const spRow=(p,i)=>`<tr><td>${i+1}</td><td><span class="tb2-nm" title="${esc(p.n)}">${esc(p.n)}</span></td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n"><span class="tb2-pb"><i style="width:${Math.min(100,p.dt/(P.sp[0]?P.sp[0].dt:1)*100).toFixed(1)}%"></i></span>${tbP(p.dt,dt)}</td><td class="n">${p.bien==null?"—":tsbRed(p.lg)}</td><td class="n">${p.bien==null?"—":tbP(p.lg,p.dtK||p.dt)}</td><td>${tsbDg(p.dg)}</td></tr>`;
+  const skRow=(r,i)=>`<tr><td>${i+1}</td><td>${(()=>{const t=String(r.pn).replace(/\s+/g," ")+((r.vr||r.ss)?" · "+String(r.vr||r.ss).replace(/\s+/g," "):"");return `<span class="tb2-nm" title="${esc(t)}">${esc(t)}</span>`})()}</td><td class="n">${nf(r.q)}</td><td class="n">${tr(r.dt)}</td><td class="n">${tbP(r.dt,dt)}</td><td class="n">${tsbRed(r.lg)}</td><td class="n">${tbP(r.lg,r.dt)}</td><td>${tsbDg(r.dg)}</td></tr>`;
+  const top=`<section class="card"><div class="tb2-h"><h2>Top sản phẩm theo doanh thu thực</h2><div class="tb2-tabs"><button class="${spt==="sp"?"on":""}" data-tbspt="sp">Sản phẩm</button><button class="${spt==="sku"?"on":""}" data-tbspt="sku">SKU biên mỏng (${sku.length})</button></div><span style="flex:1"></span><span class="hint">biên mỏng = dưới ${tbP(ng2,1)} (quảng cáo ${tbP(P.ads,dt)} + 10 điểm)</span></div>
+    <div class="tb2-sc"><table class="tb2-t"><thead><tr><th>#</th><th>Sản phẩm</th><th class="n">SL</th><th class="n">Doanh thu</th><th class="n">% kênh</th><th class="n">Lãi gộp sau phí sàn</th><th class="n">Biên</th><th>Đánh giá</th></tr></thead><tbody>
+    ${spt==="sp"?P.sp.slice(0,6).map(spRow).join(""):sku.slice(0,6).map(skRow).join("")||`<tr><td colspan="8" class="hint">Không có SKU biên mỏng.</td></tr>`}</tbody></table></div>
+    <div style="text-align:right;margin-top:6px"><button class="btn sm" data-tbv="sp">Xem tất cả sản phẩm & SKU →</button></div></section>`;
+  const dd=x=>x?x.slice(8,10)+"/"+x.slice(5,7):"",nk=(()=>{const [y,mm]=ky.split("-").map(Number);return "10/"+String(mm===12?1:mm+1).padStart(2,"0")})();
+  const side=`<div class="tb2-side tb-side"><section class="card"><div class="tb2-h"><h2>Cảnh báo & đề xuất</h2></div>
+    <div class="tb2-tabs" style="margin:0 0 8px"><button class="${TB.al==="tuan"?"on":""}" data-tbal="tuan">${last2?`7 ngày ${last2[1].a}–${last2[1].b}/${ky.slice(5)}`:"7 ngày gần nhất"}</button><button class="${TB.al==="thang"?"on":""}" data-tbal="thang">Tháng ${ky.slice(5)}</button></div>
+    ${AL.canh.length?`<h4>Cảnh báo</h4>${AL.canh.map(tbAl).join("")}`:`<div class="tb-al tb-g"><b>Không có cảnh báo</b>${TB.al==="tuan"&&!last2?"Chưa đủ 14 ngày số theo ngày để so.":"Các chỉ số trong ngưỡng."}</div>`}
+    ${AL.de.length?`<h4>Đề xuất</h4>${AL.de.map(tbAl).join("")}`:""}</section>
+    <section class="card"><div class="tb2-h"><h2>Tình trạng số liệu</h2></div><ul class="tb2-chk">
+     <li><i>${den?"⏳":"✅"}</i><span>Báo cáo quyết toán: ${den?"có số đến "+dd(den):"đủ tháng "+tsbKyL(ky)}</span></li>
+     ${P.dtUocGv?`<li><i>⚠</i><span>Còn ${tr(P.dtUocGv)} doanh thu chưa có giá vốn</span></li>`:""}
+     <li><i>📅</i><span>Chốt sổ ngày ${nk}</span></li><li><i>🔗</i><span>Cùng số với Tổng quan công ty, P&L, So sánh kênh</span></li></ul></section></div>`;
+  return kp+`<div class="tb2-lay"><div class="tb2-main"><div class="tb2-g2">${co}${cost}</div>${top}</div>${side}</div>`;
 }
 
 /* Tháng đang chạy tải hằng ngày (chị Hoa 06/11: agent Kế toán tải báo cáo mỗi ngày, cần số mới nhất).
@@ -163,11 +193,13 @@ function tbAdmPage(m){
   m.innerHTML=head+body+srcNote("Báo cáo quyết toán TikTok do kế toán tải (OrderSKUList, income, Campaign overview); nguồn doanh thu từ Key metrics team TikTok tải; chi riêng khác và chi chung từ Sổ chi phí. Quy tắc: skill ailla-baocao-quantri-tiktok.");
   tbBind(m);
   const on=(id,f)=>{const b=m.querySelector("#"+id);if(b)b.onclick=f};
+  on("tb-dl2",()=>{const b=m.querySelector("#tb-dl");if(b)b.click()});
   on("tb-dl",()=>{openDrawerHTML(`<h2>Kiểm dữ liệu TikTok · ${tsbKyL(ky)}</h2>`+tsbChecks(P,todo));const w=$("#drawerIn");w.querySelectorAll("[data-go]").forEach(x=>x.onclick=()=>window.open(location.pathname+"#go="+x.dataset.go,"_blank"))/* mở tab mới, giữ tab đang xem (chị Hoa 18/11) */});
 }
 function tbBind(m){
   m.querySelectorAll("[data-tbv]").forEach(b=>b.onclick=()=>{SUB.bc_tiktok=b.dataset.tbv;if(b.dataset.tbv==="tong")TSB.prev=null;renderMain()});
   m.querySelectorAll("[data-tbal]").forEach(b=>b.onclick=()=>{TB.al=b.dataset.tbal;renderMain()});
+  m.querySelectorAll("[data-tbspt]").forEach(b=>b.onclick=()=>{TB.spt=b.dataset.tbspt;renderMain()});
   m.querySelectorAll("[data-tsbky]").forEach(b=>b.onclick=()=>{TSB.prev=null;TSB.ky=b.dataset.tsbky;TB.noRep="";SUB.bc_tiktok="tong";renderMain()});
   m.querySelectorAll("[data-tbtg]").forEach(tr=>tr.onclick=()=>{const k=tr.dataset.tbtg,L=m.querySelectorAll(`[data-tbs="${k}"]`),open=L.length&&L[0].style.display==="none";L.forEach(r=>r.style.display=open?"":"none");const c=m.querySelector(`[data-car="${k}"]`);if(c)c.textContent=open?"▾":"▸"});
   m.querySelectorAll('[data-go="bc_tiktok_ops"]').forEach(a=>a.onclick=e=>{e.preventDefault();if(typeof OPS_URL!=="undefined"&&OPS_URL)window.open(OPS_URL.replace(/\/$/,"")+"/hub/#bc_tiktok","_blank")});
