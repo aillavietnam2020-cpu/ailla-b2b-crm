@@ -2384,3 +2384,13 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 .tg-row > span { flex: 1; min-width: 0; }
 .tg-in { width: 90px; height: 28px; padding: 0 8px; border: 1px solid #e3e7ee; border-radius: 6px; background: #f8f9fb; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 .tg-in:focus { outline: none; border-color: #1d4fd7; background: #fff; box-shadow: 0 0 0 2px #1d4fd71a; }
+/* Cần xử lý ngay gọn kiểu Pancake (chị Hoa 07/12): ô thấp, nút nhỏ nằm bên phải số */
+.dq-dob { padding: 8px 10px !important; }
+.dq-do { gap: 8px; }
+.dq-do > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: #f8f9fb; }
+.dq-do > div .pk-lb { grid-column: 1; font-size: 12px; color: #667085; }
+.dq-do b { grid-column: 1; font-size: 20px; font-weight: 650; line-height: 1.2; }
+.dq-do button { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; padding: 3px 10px; font-size: 12.5px; }
+/* Cột Khách hàng hẹp lại, tên dài cắt "…" (chị Hoa 07/12) */
+table.data.cust-table td:nth-child(2), table.data.cust-table th:nth-child(2) { width: 220px; max-width: 220px; }
+table.data.cust-table td:nth-child(2) a.rowlink { display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

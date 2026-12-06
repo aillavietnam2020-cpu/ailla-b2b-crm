@@ -293,7 +293,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     <tr key={customer.id}>
                       <td className="nowrap muted">{customer.code ?? '—'}</td>
                       <td>
-                        <Link to={`/${mode}/customers/${customer.id}`} className="rowlink">
+                        <Link to={`/${mode}/customers/${customer.id}`} className="rowlink" title={customer.name}>
                           {customer.name}
                         </Link>
                       </td>

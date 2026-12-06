@@ -455,13 +455,13 @@ function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales'
     </tr>
   );
   return (
-    <Card title="Cần xử lý ngay">
+    <Card title="Cần xử lý ngay" bodyClass="card-body dq-dob">
       <div className="dq-do">
         {boxes.map(([k, label, n, sub, btn]) => (
           <div key={k} className={cur === k ? 'sel' : undefined} title={sub}>
             <span className="pk-lb dq-1l">{label}</span>
             <b className={n ? 'pk-dn' : undefined}>{n == null ? '…' : n}</b>
-            <button className="btn primary" onClick={() => setCur(cur === k ? '' : k)} disabled={k === 'apv' && !can('order.approve.normal')}>
+            <button className="btn sm" onClick={() => setCur(cur === k ? '' : k)} disabled={k === 'apv' && !can('order.approve.normal')}>
               {btn}
             </button>
           </div>
