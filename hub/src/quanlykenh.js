@@ -168,7 +168,7 @@ function qlkPerfFb(c){if(!QLK.fb)return `<div class="ql-card"><p class="ql-empty
   <div class="ql-lg"><span><i style="border-color:#1877f2"></i>${QLK_FBM.find(x=>x[1]===k)[0]} mỗi ngày</span>${QLK.act?'<span><i style="border-color:#0b2e59"></i>Số bài đăng mỗi ngày (trục phải)</span>':""}<span class="ql-sp"></span><label class="ql-tg"><input type="checkbox" id="ql-act" ${QLK.act?"checked":""}> Hoạt động đăng</label></div>
   <p class="ql-hint" style="margin:6px 0 0">% xanh/đỏ so với ${w.dates.length} ngày trước đó${w.prev?` (${qlkDM(w.ps)} – ${qlkDM(w.pe)})`:""}. Số khớp Meta Business Suite, cập nhật lần cuối ${esc(qlkVNTime(QLK.fb.at))}.</p></div>
   ${qlkBlk("Thư viện nội dung",`<span class="ql-hint">${posts.length} bài trong kỳ (máy lấy bài 35 ngày gần nhất) · người viết là người được giao viết bài, không phải người bấm đăng</span><span class="ql-sp"></span><input class="ql-q" id="ql-q" placeholder="Tìm bài, người viết (Enter)" value="${esc(QLK.q)}">`,
-   qlkLib(rows,[["w","Người viết",0,wSel],["v","Lượt xem",1],["r","Người xem",1],["vv","Xem video ≥ 3 giây",1],["re","Cảm xúc",1],["c","Bình luận",1],["s","Chia sẻ",1],["cl","Lượt click",1]],"fblib","Bài"))}`}
+   qlkLib(rows,[["w","Người viết",0,wSel],["v","Lượt xem",1],["r","Người xem",1],["vv","Xem video ≥3s",1],["re","Cảm xúc",1],["c","Bình luận",1],["s","Chia sẻ",1],["cl","Lượt click",1]],"fblib","Bài"))}`}
 const qlkVNDay=t=>{const x=new Date(t);if(isNaN(x))return String(t||"").slice(0,10);const v=new Date(x.getTime()+7*3600e3);return v.toISOString().slice(0,10)};
 const qlkVNTime=t=>{const x=new Date(t);if(isNaN(x))return String(t||"");const v=new Date(x.getTime()+7*3600e3).toISOString();return `${+v.slice(8,10)}/${+v.slice(5,7)} ${v.slice(11,16)}`};
 function qlkNapBox(c,o){const has=!!o;return `<div class="ql-nap"><div><p class="ql-h3">${has?"Số liệu từ file đã nạp":"Chưa nạp báo cáo TikTok cho kênh này"}</p>
@@ -292,7 +292,11 @@ function qlkCss(){if(document.getElementById("ql-css"))return;const s=document.c
 .ql-g2 .ql-pt th,.ql-g2 .ql-pt td{padding-left:6px;padding-right:6px}.ql-g2 .ql-pt th{font-size:12.5px}.ql-g2 .ql-pt th .so{margin-left:2px;font-size:9px}.ql-g2 .ql-pt td:first-child{padding-left:8px}.ql-g2 .ql-nm{gap:6px}
 .ql-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}.ql-g2 .ql-blk{margin-bottom:0}
 .ql-blk{background:var(--card);border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin-bottom:14px}.ql-bh{display:flex;align-items:center;gap:10px;padding:10px 16px;flex-wrap:wrap}.ql-bh .ql-h3{font-size:16px}
-.ql-scroll{overflow:auto;max-height:560px}.ql-scroll::-webkit-scrollbar{height:12px;width:10px}.ql-scroll::-webkit-scrollbar-thumb{background:#c3c8d1;border-radius:8px}.ql-scroll::-webkit-scrollbar-track{background:var(--soft)}
+.ql-scroll{overflow:auto;max-height:560px}
+/* bảng thư viện bài/video gọn (CEO 06/12: chữ nhỏ lại, khung rộng đủ cột) */
+.ql-pt.lib{width:100%;font-size:13px}.ql-pt.lib th{font-size:12px;padding:7px 6px}.ql-pt.lib td{padding:5px 6px}
+.ql-pt.lib .ql-thumb{width:28px;height:28px;font-size:12px}.ql-pt.lib .ql-pt2{max-width:250px;font-size:13px}.ql-pt.lib .ql-hint{font-size:11.5px}
+.ql-pt.lib .ql-wsel{font-size:12px;min-height:26px;padding:2px 6px}.ql-pt.lib td.auto-wrap{min-width:0;white-space:nowrap}.ql-scroll[data-qsk$="lib"]{max-height:calc(100vh - 150px)}.ql-scroll::-webkit-scrollbar{height:12px;width:10px}.ql-scroll::-webkit-scrollbar-thumb{background:#c3c8d1;border-radius:8px}.ql-scroll::-webkit-scrollbar-track{background:var(--soft)}
 .qlk table{border-collapse:collapse;width:100%;margin:0}
 .ql-pt th{background:#f4f6f8;color:var(--ink);font-weight:500;font-size:13px;text-align:right;padding:11px 10px;border-bottom:1px solid var(--ln);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;z-index:2}
 .qlk th{text-transform:none;letter-spacing:0}
