@@ -40,6 +40,13 @@ describe('Nhận ra loại file TikTok', () => {
     expect(r.kind).toBe('days');
     expect(r.days['2026-12-05']).toEqual({ vv: 1500, pf: 40, lk: 60, cm: 1, sh: 0 });
   });
+  it('Tổng quan TikTok Studio thật: ngày ghi bằng chữ "6 tháng Mười", "1 tháng Mười Hai"', () => {
+    const r = Q.qlkParseSheet([['Date', 'Video Views', 'Profile Views', 'Likes', 'Comments', 'Shares'], ['6 tháng Mười', '133852', '220', '406', '17', '48'], ['30 tháng Mười Một', '29670', '71', '97', '2', '11'], ['4 tháng Mười Hai', '68203', '76', '79', '1', '13']], T);
+    expect(r.kind).toBe('days');
+    expect(Object.keys(r.days).sort()).toEqual(['2026-10-06', '2026-11-30', '2026-12-04']);
+    expect(r.days['2026-12-04']).toEqual({ vv: 68203, pf: 76, lk: 79, cm: 1, sh: 13 });
+    expect(Q.qlkDate('5 tháng Năm 2025', T)).toBe('2025-05-05');
+  });
   it('Người theo dõi (tiếng Việt)', () => {
     const r = Q.qlkParseSheet([['Ngày', 'Người theo dõi', 'Chênh lệch so với ngày trước'], ['04/12/2026', '48.100', '15'], ['05/12/2026', '48.115', '15']], T);
     expect(r.kind).toBe('days');

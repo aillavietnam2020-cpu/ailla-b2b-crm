@@ -25,7 +25,10 @@ function qlkDate(v,today,order){
   if((m=s.match(/^([a-z]{3})[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?/))&&QLK_THANG[m[1]])return ok(+m[3]||0,QLK_THANG[m[1]],+m[2]);
   if((m=s.match(/^(\d{1,2}) ([a-z]{3})[a-z]*\.?(?:,? (\d{4}))?/))&&QLK_THANG[m[2]])return ok(+m[3]||0,QLK_THANG[m[2]],+m[1]);
   if((m=s.match(/(\d{1,2}) thg (\d{1,2})(?:,? (\d{4}))?/)||s.match(/(\d{1,2}) thang (\d{1,2})(?:,? (?:nam )?(\d{4}))?/)))return ok(+m[3]||0,+m[2],+m[1]);
+  /* TikTok Studio tiếng Việt: "6 tháng Mười", "1 tháng Mười Hai" */
+  if((m=s.match(/^(\d{1,2}) thang ([a-z ]+?)(?:,? (?:nam )?(\d{4}))?$/))&&QLK_THANG_VN[m[2]])return ok(+m[3]||0,QLK_THANG_VN[m[2]],+m[1]);
   return ""}
+const QLK_THANG_VN={"mot":1,"gieng":1,"hai":2,"ba":3,"tu":4,"bon":4,"nam":5,"sau":6,"bay":7,"tam":8,"chin":9,"muoi":10,"muoi mot":11,"muoi hai":12,"chap":12};
 /* cả cột ngày: thử ngày/tháng và tháng/ngày, lấy cách đọc ra nhiều ngày hợp lệ và liền nhau nhất */
 function qlkDates(vals,today){const run=o=>vals.map(v=>qlkDate(v,today,o)),A=run("dm"),B=run("md");
   const sc=L=>{const k=L.filter(Boolean);let g=0;for(let i=1;i<k.length;i++)if(Math.abs((Date.parse(k[i])-Date.parse(k[i-1]))/864e5)!==1)g++;return k.length*1000-g};
