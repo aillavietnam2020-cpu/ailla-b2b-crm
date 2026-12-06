@@ -303,6 +303,8 @@ function pCcXn(m){
 
 /* ---------- Hôm nay (trưởng nhóm: phòng mình; CEO, HCNS: cả công ty) ---------- */
 function pCcNgay(m){
+  /* chị Hoa 07/12: ngày xem = ngày cuối của ô thời gian trên thanh trên cùng (không quá hôm nay), không có ô chọn ngày riêng */
+  if(ccTopOn()){const t=iso(new Date()),d=PERIOD.to<t?PERIOD.to:t,k=d===t?"":d;if(CC.ngay!==k){CC.ngay=k;CC.day=null}}
   const R=CC.day;if(!R||R.loading){m.innerHTML=H("Chấm công hôm nay")+`<section class="card"><p class="empty">Đang tải…</p></section>`;ccLoadDay();return}
   if(R.err){m.innerHTML=H("Chấm công hôm nay")+`<section class="card"><p class="empty">${esc(R.err)}</p></section>`;return}
   const L=R.list.filter(x=>!CC.pb||x.pb===CC.pb),lam=L.some(x=>x.lam);
@@ -315,11 +317,11 @@ function pCcNgay(m){
     const extra=[kc,ly].filter(Boolean).join("<br>");
     return `<tr><td><b>${esc(x.name)}</b><div class="hint">${esc(ccPbName(x.pb))} · ${esc(x.lich)}${x.ca?" · "+esc(x.ca):""}</div></td><td class="mono">${ccHm(x.vao)} – ${ccHm(x.ra)}</td><td>${ccNote(x)||(x.vao?pill(x.kieu!=="tudo"?"Đúng giờ":"Đã chấm","grn"):x.lam?pill("Chưa chấm","gry"):pill(x.kieu==="ca"?"Không có ca":"Ngày nghỉ","gry"))}${extra?`<div class="hint">${extra}</div>`:""}</td></tr>`});
   m.innerHTML=H("Chấm công hôm nay",R.vai.all?"Cả công ty":"Phòng "+esc(ccPbName(R.vai.pb)))+`
-  <div class="filters"><input type="date" id="cc-d" value="${R.ngay}" max="${R.today}">${R.vai.all&&pbs.length>1?`<select id="cc-pb"><option value="">Tất cả phòng</option>${pbs.map(p=>`<option value="${esc(p)}"${p===CC.pb?" selected":""}>${esc(ccPbName(p))}</option>`).join("")}</select>`:""}<span class="sp"></span><button class="btn" id="cc-rl">Tải lại</button></div>
+  <div class="filters">${ccTopOn()?`<span class="pill p-blu">Ngày ${esc(vnd(R.ngay))}</span>`:`<input type="date" id="cc-d" value="${R.ngay}" max="${R.today}">`}${R.vai.all&&pbs.length>1?`<select id="cc-pb"><option value="">Tất cả phòng</option>${pbs.map(p=>`<option value="${esc(p)}"${p===CC.pb?" selected":""}>${esc(ccPbName(p))}</option>`).join("")}</select>`:""}<span class="sp"></span><button class="btn" id="cc-rl">Tải lại</button></div>
   ${!lam?`<section class="card"><p class="hint">Ngày ${ccDm(R.ngay)} là ngày nghỉ theo lịch làm của mọi người.</p></section>`:""}
   <div class="grid kpis">${kpi("Có mặt",co.length+"/"+L.filter(x=>x.lam||x.vao).length)}${kpi("Đi muộn",muon.length)}${kpi("Chưa chấm vào",chua.length)}${kpi("Chấm ngoài văn phòng",cn.length,cnCho.length?`${cnCho.length} chờ xác nhận`:"")}${ngoai.length?kpi("Ngoài phạm vi",ngoai.length):""}</div>${cnCho.length&&(ccLead(ME)||ccHr(ME))?`<p class="hint"><a class="lnk" href="#" id="cc-goxn">Xem ảnh và xác nhận ${cnCho.length} lượt chấm ngoài →</a></p>`:""}
   <section class="card flush">${tbl(["Người","Vào – ra","Tình trạng"],rows)}</section>`;
-  $("#cc-d").onchange=e=>{CC.ngay=e.target.value;ccLoadDay(true)};
+  if($("#cc-d"))$("#cc-d").onchange=e=>{CC.ngay=e.target.value;ccLoadDay(true)};
   if($("#cc-pb"))$("#cc-pb").onchange=e=>{CC.pb=e.target.value;renderMain()};
   $("#cc-rl").onclick=()=>ccLoadDay(true);
   if($("#cc-goxn"))$("#cc-goxn").onclick=e=>{e.preventDefault();CC.xn=null;PAGE="cc_xn";render();scrollTo(0,0)};

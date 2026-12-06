@@ -187,7 +187,7 @@ function mtProg(ym){const KH=mtGet(ym);if(!KH)return null;const A=plMonth(ym),R=
 const mtBar=(dat,nhip)=>{const w=Math.max(0,Math.min(100,(dat||0)*100)),col=dat==null?"#c9ced8":dat>=nhip?"var(--green)":dat>=nhip*0.9?"#e8a23a":"var(--red)";return `<div style="position:relative;height:10px;background:#eef0f5;border-radius:99px;min-width:120px"><i style="display:block;height:100%;width:${w}%;background:${col};border-radius:99px"></i><span title="nhịp cần đạt theo số ngày đã qua" style="position:absolute;top:-3px;left:${Math.min(100,nhip*100)}%;width:2px;height:16px;background:#333"></span></div>`};
 function pMucTieu(m){
   if(!dhOk()){m.innerHTML=H("Kế hoạch doanh thu","")+`<div class="note">Trang này chỉ dành cho CEO và kế toán.</div>`;return}
-  dhLoad();const ym=MT.ym||plYmNow(),G=mtProg(ym),vn=x=>x.slice(5,7)+"/"+x.slice(0,4),p=v=>v==null?"—":dhPct(v);
+  dhLoad();const ym=plYmNow(),G=mtProg(ym),vn=x=>x.slice(5,7)+"/"+x.slice(0,4),p=v=>v==null?"—":dhPct(v);
   const ms=[];for(let i=-2;i<=3;i++)ms.push(plYmAdd(ym,i));
   const T=D().targets||{},th=T.thang||{};
   const prog=G?`<section class="card flush"><div class="card-h pad"><h2>Tiến độ tháng ${vn(ym)}</h2><span class="hint">đã qua ${G.qua}/${G.nd} ngày · nhịp cần ${p(G.nhip)} · vạch đen là nhịp cần</span></div><div class="tbl"><table><thead><tr><th>Kênh</th><th class="n">Kế hoạch</th><th class="n">Đã đạt (doanh thu thực)</th><th class="n">% đạt</th><th style="min-width:160px">Tiến độ</th><th class="n">Còn thiếu</th><th class="n">Cần mỗi ngày còn lại</th></tr></thead><tbody>
@@ -196,12 +196,12 @@ function pMucTieu(m){
     ${G.A.thieu.length?`<p class="hint pad">Chưa có số thực: ${esc(G.A.thieu.join(", "))}, nên cả công ty đang thiếu phần này.</p>`:""}</section>`:`<div class="note">Tháng ${vn(ym)} chưa đặt kế hoạch. Nhập ở bảng dưới rồi bấm Lưu.</div>`;
   const inp=(k2,k)=>{const v=th[k2]&&th[k2][k];return `<input type="text" inputmode="numeric" data-mt-ym="${k2}" data-mt-k="${k}" value="${v?nf(v):""}" style="width:120px;text-align:right">`};
   m.innerHTML=H("Kế hoạch doanh thu theo kênh","Kế hoạch doanh thu thực từng tháng, từng kênh · dùng cho cột Kế hoạch ở Lãi lỗ P&L và thanh tiến độ ở Tổng quan")+`
-  <div class="acts" style="margin-bottom:10px"><button class="btn" id="mt-prev">‹ Tháng trước</button><b style="padding:6px 10px">Tháng ${vn(ym)}</b><button class="btn" id="mt-next">Tháng sau ›</button></div>${prog}
+  <div class="acts" style="margin-bottom:10px"><b style="padding:6px 0">Tháng ${vn(ym)}</b></div>${prog}
   <section class="card flush"><div class="card-h pad"><h2>Nhập kế hoạch (đ, doanh thu thực)</h2><span class="hint">TikTok, Shopee: doanh thu thuần sau hủy hoàn · Facebook: giao thành công · Kênh phân phối, Kênh OEM: đơn đã xuất kho</span></div>
    <div class="tbl"><table><thead><tr><th>Tháng</th>${PLK.map(([,n])=>`<th class="n">${n}</th>`).join("")}<th class="n">Cộng</th></tr></thead><tbody>
    ${ms.map(k2=>{const KH=mtGet(k2);return `<tr class="${k2===ym?"sel":""}"><td><b>${vn(k2)}</b></td>${PLK.map(([k])=>`<td class="n">${inp(k2,k)}</td>`).join("")}<td class="n"><b>${KH?tr(KH.tong):"—"}</b></td></tr>`}).join("")}</tbody></table></div>
    <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>`;
-  m.querySelector("#mt-prev").onclick=()=>{MT.ym=plYmAdd(ym,-1);renderMain()};m.querySelector("#mt-next").onclick=()=>{MT.ym=plYmAdd(ym,1);renderMain()};
+  /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
   m.querySelectorAll("[data-mt-k]").forEach(i=>i.onblur=()=>{const v=+String(i.value).replace(/\D/g,"");i.value=v?nf(v):""});
   m.querySelector("#mt-save").onclick=()=>{const V={};m.querySelectorAll("[data-mt-k]").forEach(i=>{const v=+String(i.value).replace(/\D/g,"")||0;(V[i.dataset.mtYm]=V[i.dataset.mtYm]||{})[i.dataset.mtK]=v});
     DB.mutate(ME.name,"sửa kế hoạch doanh thu theo kênh",dt=>{if(typeof execTargets==="function")execTargets();dt.targets=dt.targets||{};dt.targets.thang=dt.targets.thang||{};Object.entries(V).forEach(([k2,o])=>{if(Object.values(o).some(Boolean))dt.targets.thang[k2]=o;else delete dt.targets.thang[k2]})});toast("Đã lưu kế hoạch");renderMain()};

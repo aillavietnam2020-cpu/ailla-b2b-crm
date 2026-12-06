@@ -186,9 +186,10 @@ function pDtDoiChieu(m){
   const t=dtToday(),cur=t.slice(0,7),pk=PERIOD.from+"|"+PERIOD.to;
   /* Tháng theo ô chọn thời gian (tháng của ngày cuối kỳ); bấm nút tháng trên trang thì giữ tháng đó tới khi đổi kỳ. */
   if(DTD.pk!==pk){DTD.pk=pk;DTD.ym="";DTD.open=""}
-  const ym=DTD.ym||plYmNow(),st=dtTrangThai(ym,t);if(typeof bcLoad==="function")bcLoad(ym);
+  const ym=plYmNow(),st=dtTrangThai(ym,t);if(typeof bcLoad==="function")bcLoad(ym);
   const S=dtShownMonth(ym),L=dtLiveMonth(ym),ceo=typeof isCeo==="function"&&isCeo();
-  const tabs=[],tk=[];for(let i=-3;i<=0;i++){const k=plYmAdd(cur,i);if(k>="2026-08")tk.push(k)}if(!tk.includes(ym))tk.unshift(ym);tk.forEach(k=>{tabs.push(`<button data-dtym="${k}" class="${k===ym?"on":""}">Tháng ${dtYmVN(k)}</button>`)})
+  /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
+  const tabs=[`<button class="on">Tháng ${dtYmVN(ym)}</button>`];
   /* Chị Hoa 18/11 duyệt demo: bảng gọn (Kênh · Doanh thu web · Số đơn · Số kế toán MISA · Lệch), bấm dòng mở cửa sổ chi tiết
      (số web + Chốt lại, so file nguồn, nhập số kế toán, file Drive, từng ngày/từng đơn). */
   const tot={w:0,k:0,hasK:false};
@@ -215,7 +216,6 @@ function pDtDoiChieu(m){
    <li><b>Facebook:</b> tháng đã đối soát tiền về (trang Facebook › Đối soát tiền về SPX, Best): tiền hãng vận chuyển đã trả của đơn tạo trong tháng. Chưa đối soát: tạm theo đơn giao thành công trên Pancake.</li>
    <li><b>Kênh phân phối, Kênh OEM:</b> đơn đã xuất kho hoặc đã giao trên CRM, tính theo ngày xuất kho; đơn chưa xuất chưa tính vào tháng nào (sau chiết khấu, trừ thưởng).</li>
    <li><b>Chốt số:</b> đơn tháng nào tính tháng đó. Từ ngày 10 tháng sau số web được lưu lại, mọi trang hiện đúng số đã lưu; số sai thì CEO bấm "Chốt lại" trong cửa sổ chi tiết.</li></ul></section>`;
-  m.querySelectorAll("[data-dtym]").forEach(b=>b.onclick=()=>{DTD.ym=b.dataset.dtym;DTD.open="";renderMain()});
   m.querySelectorAll("[data-dtopen]").forEach(tr=>tr.onclick=()=>{DTD.open=tr.dataset.dtopen;dtDlg(ym)});
   /* Đang mở cửa sổ (vd. danh sách đơn vừa tải xong) thì vẽ lại nội dung cửa sổ. */
   if(DTD.open&&$("#drawer")&&!$("#drawer").hidden&&DTD.dlgYm===ym)dtDlg(ym);

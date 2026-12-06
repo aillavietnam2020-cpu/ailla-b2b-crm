@@ -114,9 +114,10 @@ function kpAdm(m,K,X,r,D2){
   const main=grp.filter(g=>g.cov>=cv*.05),best=main.slice().sort((a,b)=>b.b-a.b)[0];
   if(best&&best.b>.4)AM.d.push(["b",`Đẩy nhóm ${best.n}`,`Biên ${kpPct(best.b)}, cao nhất kênh.`,""]);
   if(main.length&&main.every(g=>g.b>=minB)&&cv)AM.d.push(["g",`✓ Biên gộp phần có giá vốn ${kpP(cv-gv,cv)}`,`Các nhóm chính đều trên mức tối thiểu ${kpPct(minB)}.`,""]);
-  const AL=KP.al==="tuan"?AW:AM,chot=r.chot==="chot"&&r.frozen,nx=plYmAdd(ym,1);
+  /* chị Hoa 07/12: cảnh báo theo kỳ ở ô thời gian trên thanh trên cùng, bỏ nút Tuần/Tháng riêng */
+  const AL=AM,chot=r.chot==="chot"&&r.frozen,nx=plYmAdd(ym,1);
   const side=`<aside><section class="card"><div class="card-h"><h2>⚠️ Cảnh báo & đề xuất</h2></div>
-    <div class="chips" style="margin:0 0 8px"><button class="chip${KP.al==="tuan"?" on":""}" data-kpal="tuan">Tuần ${kpVn(W[1].a)}–${kpVn(W[1].b)}</button><button class="chip${KP.al==="thang"?" on":""}" data-kpal="thang">${one?"Tháng "+ym.slice(5):"Cả kỳ"}</button></div>
+    
     ${AL.c.length?`<h4 class="kp-h4">Cảnh báo</h4>${AL.c.map(kpAl).join("")}`:`<p class="hint">Không có cảnh báo.</p>`}${AL.d.length?`<h4 class="kp-h4">Đề xuất</h4>${AL.d.map(kpAl).join("")}`:""}</section>
     <div class="note dt-ban" style="margin-top:12px"><b>Doanh thu thực ${esc(pLabel())}: ${tr(dt)}</b> ${pill(chot?"đã chốt":one?"chưa chốt · chốt 10/"+nx.slice(5):"chưa chốt",chot?"grn":"amb")}<br><small class="hint">đơn đã xuất kho / đã giao trên CRM theo ngày xuất, chưa trừ thưởng cấp đơn (thưởng tính vào chi phí) · cùng số với Tổng quan công ty, Lãi lỗ, Đối chiếu doanh thu</small></div></aside>`;
   /* cơ cấu doanh thu theo cấp khách */
@@ -190,7 +191,6 @@ function kpOps(m,K,D2){
 }
 
 function kpBind(m){
-  m.querySelectorAll("[data-kpal]").forEach(b=>b.onclick=()=>{KP.al=b.dataset.kpal;renderMain()});
   m.querySelectorAll("[data-kptg]").forEach(tr0=>tr0.onclick=()=>{const k=tr0.dataset.kptg;KP.open[k]=!KP.open[k];
     m.querySelectorAll(`[data-kps="${k}"]`).forEach(x=>x.style.display=KP.open[k]?"":"none");const c=m.querySelector(`[data-kpcar="${k}"]`);if(c)c.textContent=KP.open[k]?"▾":"▸"})}
 

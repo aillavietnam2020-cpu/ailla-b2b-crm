@@ -85,11 +85,11 @@ function hsBody(){const box=document.getElementById("hs-body");if(!box)return;co
   const c=box.querySelector("#hs-clr");if(c)c.onclick=()=>{HS.lo="";HS.st="";hsBody()};
   box.querySelectorAll("[data-hsr]").forEach(t=>t.onclick=()=>{const r=Lr[+t.dataset.hsr];if(r&&r.open)r.open()})}
 document.addEventListener("click",()=>{if(HS.dd&&document.getElementById("hs-body")){HS.dd="";hsBody()}});
-function pHieuSuat(m){hsCss();const d=D(),P=hsPeople(),Ms=hsMonths();if(!HS.m||!Ms.includes(HS.m))HS.m=d.month;if(!HS.u||!P.some(u=>u.id===HS.u))HS.u=P.some(u=>u.id===ME.id)?ME.id:(P[0]||{}).id||ME.id;
+function pHieuSuat(m){hsCss();const d=D(),P=hsPeople(),Ms=hsMonths();HS.m=pMonth();/* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */if(!HS.u||!P.some(u=>u.id===HS.u))HS.u=P.some(u=>u.id===ME.id)?ME.id:(P[0]||{}).id||ME.id;
   const mon=k=>"Tháng "+k.slice(5)+"/"+k.slice(0,4);
   m.innerHTML=`<div class="ph"><div><h1>Hiệu suất công việc</h1><div class="ph-sub">Mọi việc trong tháng ở một chỗ: việc được giao, việc tự giao, video, bài đăng.${P.length>1?" Chọn người để xem từng người.":""}</div></div></div>
-  <div class="hs-bar"><label class="field" style="margin:0">Tháng <select id="hs-m">${opt(Ms.map(k=>[k,mon(k)]),HS.m)}</select></label>${P.length>1?`<label class="field" style="margin:0">Người <select id="hs-u">${opt(P.map(u=>[u.id,u.name]),HS.u)}</select></label>`:""}<span class="sp"></span><input id="hs-q" placeholder="Tìm việc, mã video, sản phẩm" value="${esc(HS.q)}" style="width:280px"></div><div id="hs-body"></div>`;
-  m.querySelector("#hs-m").onchange=e=>{HS.m=e.target.value;hsBody()};const u=m.querySelector("#hs-u");if(u)u.onchange=e=>{HS.u=e.target.value;hsBody()};
+  <div class="hs-bar"><span class="pill p-blu">${mon(HS.m)}</span>${P.length>1?`<label class="field" style="margin:0">Người <select id="hs-u">${opt(P.map(u=>[u.id,u.name]),HS.u)}</select></label>`:""}<span class="sp"></span><input id="hs-q" placeholder="Tìm việc, mã video, sản phẩm" value="${esc(HS.q)}" style="width:280px"></div><div id="hs-body"></div>`;
+  const u=m.querySelector("#hs-u");if(u)u.onchange=e=>{HS.u=e.target.value;hsBody()};
   m.querySelector("#hs-q").oninput=e=>{HS.q=e.target.value.trim();hsBody()};hsBody()}
 PAGES.cv_hs=pHieuSuat;
 /* gắn vào menu Task giao việc, ngay sau "Việc của tôi" */
