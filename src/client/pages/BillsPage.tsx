@@ -1,5 +1,5 @@
 import { CustomerSelect } from '../components/CustomerSelect';
-import { hubPeriodLabel, hubPeriodParam, hubPeriodRange } from '../lib/hubPeriod';
+import { hubPeriodLabel, hubPeriodParam, hubPeriodRange, useHubPeriod } from '../lib/hubPeriod';
 import { useMemo, useState } from 'react';
 import type { CustomerListItem, OrderListItem } from '@shared/types';
 import { formatVnDate, vnDate } from '@shared/datetime';
@@ -55,6 +55,7 @@ export function BillsPage() {
   const { can } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState<'bills' | 'history' | 'report'>('bills');
+  useHubPeriod(); // đổi ô thời gian ở thanh trên cùng là trang vẽ lại theo kỳ mới (chị Hoa 07/12)
   const month = hubPeriodParam();
   const [customerId, setCustomerId] = useState('');
   // Khoảng ngày theo bộ chọn thời gian trên cùng của Trang quản trị.
