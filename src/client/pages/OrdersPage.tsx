@@ -1,4 +1,5 @@
 import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
+import { PhoneCell } from '../components/PhoneCell';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
@@ -349,7 +350,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                   <th>SĐT</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th>Ngày</th>
-                  {ch.oem && <th title="Khách Kênh OEM hẹn ngày cần hàng">Cần hàng ngày</th>}
+                  {ch.oem && <th title="Ngày khách Kênh OEM hẹn cần nhận hàng">Hẹn giao</th>}
                   <th>Tính doanh số</th>
                   <th className="right">Tổng phải thu (đ)</th>
                   <th className="right">Còn phải thu (đ)</th>
@@ -383,7 +384,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     </td>
                     <td className="nw" title={order.customer_name}>{order.customer_name}</td>
                     <td><ChannelTag oem={order.is_oem} /></td>
-                    <td className="nowrap">{order.customer_phone ?? ''}</td>
+                    <td className="nowrap"><PhoneCell text={order.customer_phone} empty="" /></td>
                     {mode === 'admin' && <td className="nw" title={order.owner_name ?? ''}>{order.owner_name ?? '—'}</td>}
                     <td className="nowrap">{formatVnDate(order.order_date)}</td>
                     {ch.oem && <td className="nowrap">{order.is_oem && order.need_date ? formatVnDate(order.need_date) : ''}</td>}

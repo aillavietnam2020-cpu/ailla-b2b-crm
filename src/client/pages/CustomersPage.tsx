@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PhoneCell } from '../components/PhoneCell';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CustomerListItem, PriceTier, UserSummary } from '@shared/types';
 import { CUSTOMER_STAGES, STAGE_LABELS } from '@shared/enums';
 import { formatVnDate, vnDate } from '@shared/datetime';
 import { formatVndNumber } from '@shared/money';
-import { formatPhone } from '@shared/phone';
 import { ApiError, api, newIdempotencyKey } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { Card, Field, Modal, StageBadge, StateBlock, useToast } from '../components/ui';
@@ -134,13 +134,6 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
             <p>Chỉ hiển thị khách được phân công cho bạn (giới hạn ở backend).</p>
           )}
         </div>
-        <div className="actions">
-          {can('customer.create') && (
-            <button className="btn primary" onClick={() => setShowCreate(true)}>
-              Thêm khách hàng
-            </button>
-          )}
-        </div>
       </div>
 
       <Card bodyClass="">
@@ -239,9 +232,14 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
               </div>
             )}
           </div>
+          <ChannelTicks ch={ch} />
+          {can('customer.create') && (
+            <button className="btn primary cust-add" onClick={() => setShowCreate(true)}>
+              Thêm khách hàng
+            </button>
+          )}
         </div>
 
-        <ChannelTicks ch={ch} />
         <StateBlock
           loading={customers.loading}
           error={customers.error}
@@ -305,7 +303,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       <td className="nowrap">
                         {customer.phone_text ? (
                           <>
-                            {formatPhone(customer.phone_text)}
+                            <PhoneCell text={customer.phone_text} />
                             {customer.data_quality === 'NEEDS_REVIEW' && (
                               <span
                                 className="cust-miss"
