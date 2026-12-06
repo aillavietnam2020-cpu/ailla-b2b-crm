@@ -10,6 +10,8 @@
    Tên toàn cục bắt đầu bằng "mtq" / "MTQ".
    ===================================================================== */
 const MTQ={kpp:{},fbw:0};
+/* trang báo cáo từng phòng → mã phòng */
+const MTQ_PG={adshieuqua:"dg",cm_tq:"ct",fb_sale:"sl"};
 const mtqYm=()=>PERIOD.to.slice(0,7);
 function mtqFrac(ym){const [y,m]=ym.split("-").map(Number),nd=new Date(y,m,0).getDate(),t=iso(new Date());if(t.slice(0,7)>ym)return 1;if(t.slice(0,7)<ym)return 0;return +t.slice(8,10)/nd}
 function mtqDays(ym){const [y,m]=ym.split("-").map(Number),e=iso(new Date(y,m,0)),t=iso(new Date());return fbdRange(ym+"-01",e<t?e:t)}
@@ -18,17 +20,19 @@ async function mtqKpp(ch,ym){const k=ch+"|"+ym,c=MTQ.kpp[k];if(c&&(c.busy||Date.
   try{const [y,m]=ym.split("-").map(Number),to=iso(new Date(y,m,0));
     const [r,t]=await Promise.all([svApi(`/api/kpp/report?from=${ym}-01&to=${to}&channel=${ch}`),svApi(`/api/kpp/targets?channel=${ch}`)]);
     o.staff=(r&&r.staff)||[];o.t=(t&&t.targets)||{};o.th=(t&&t.thresholds)||{}}catch(e){o.err=1}
-  o.busy=false;if(PAGE==="exec"&&!svTyping())renderMain()}
+  o.busy=false;mtqRe()}
+/* vẽ lại trang đang mở (Tổng quan hoặc trang phòng) khi số tải xong */
+function mtqRe(){if((PAGE==="exec"||MTQ_PG[PAGE]||PAGE==="viectoi")&&!svTyping())renderMain()}
 /* Các phòng: rows = [{id, n (tên), t (mục tiêu), a (đã đạt)}] ; u: "d" đồng, "v" video */
-function mtqDeps(ym){
-  const d=D(),L=[];
-  try{const AP=(typeof KDX!=="undefined"&&KDX.adsPeople)||[],A=typeof adsSum==="function"?adsSum():{};
+function mtqDeps(ym,only){
+  const d=D(),L=[],w=k=>!only||only.includes(k);
+  if(w("dg"))try{const AP=(typeof KDX!=="undefined"&&KDX.adsPeople)||[],A=typeof adsSum==="function"?adsSum():{};
     if(AP.length)L.push({k:"dg",n:"Digital",cs:"Doanh số từ Ads Facebook",u:"d",rows:AP.map(p=>{const t0=((d.adsTargets||{})[ym]||{})[p.n];return {id:p.n,n:p.n,t:+(t0!=null?t0:(typeof adsTarget==="function"?adsTarget(p.n):p.kpi))||0,a:(A[p.n]&&A[p.n].dt)||0}})})}catch(e){}
-  try{if(typeof cmTT==="function"){const K=cmTT();L.push({k:"ct",n:"Content & Media",cs:"Video lên kênh",u:"v",rows:K.map(k=>({id:k,n:cmKn(k)+(cmOwner(k)?" · "+cmOwner(k):""),t:+cmKT(ym,k)||0,a:cmAir(ym,k)})).filter(r=>r.t||r.a)})}}catch(e){}
-  try{if(typeof fbsLoad==="function")fbsLoad();const P=typeof fbsPeople==="function"?fbsPeople(mtqDays(ym)):null,ts=((d.mtNguoi||{})[ym]||{}).sl||{};
+  if(w("ct"))try{if(typeof cmTT==="function"){const K=cmTT();L.push({k:"ct",n:"Content & Media",cs:"Video lên kênh",u:"v",rows:K.map(k=>({id:k,n:cmKn(k)+(cmOwner(k)?" · "+cmOwner(k):""),uid:((d.kenhPT||{})[k]||{}).chinh||"",t:+cmKT(ym,k)||0,a:cmAir(ym,k)})).filter(r=>r.t||r.a)})}}catch(e){}
+  if(w("sl"))try{if(typeof fbsLoad==="function")fbsLoad();const P=typeof fbsPeople==="function"?fbsPeople(mtqDays(ym)):null,ts=((d.mtNguoi||{})[ym]||{}).sl||{};
     if(P)L.push({k:"sl",n:"Sale kênh bán lẻ",cs:"Doanh thu Facebook",u:"d",rows:P.list.filter(x=>x.u&&x.tao>0&&!/chưa gán|tài khoản quản lý/i.test(x.n)).map(x=>({id:x.n,n:x.n,t:+ts[x.n]||0,a:x.dt||0}))});
-    else if(!MTQ.fbw){MTQ.fbw=1;setTimeout(()=>{if(PAGE==="exec"&&!svTyping())renderMain()},5000)}}catch(e){}
-  [["pp","Sale B2B (Kênh phân phối)"],["oem","Sale gia công (Kênh OEM)"]].forEach(([ch,n])=>{mtqKpp(ch,ym);const o=MTQ.kpp[ch+"|"+ym];
+    else if(!MTQ.fbw){MTQ.fbw=1;setTimeout(mtqRe,5000)}}catch(e){}
+  [["pp","Sale B2B (Kênh phân phối)"],["oem","Sale gia công (Kênh OEM)"]].filter(([ch])=>w(ch)).forEach(([ch,n])=>{mtqKpp(ch,ym);const o=MTQ.kpp[ch+"|"+ym];
     if(!o||!o.staff){L.push({k:ch,n,cs:"Doanh thu",u:"d",load:!(o&&o.err),rows:[]});return}
     L.push({k:ch,n,cs:"Doanh thu",u:"d",rows:o.staff.map(s=>({id:s.id,n:s.name,t:+o.t[s.id]||0,a:+s.revenue||0})).filter(r=>r.t||r.a)})});
   return L}
@@ -48,6 +52,12 @@ function mtqOpen(D0,ym,f){
   const R=D0.rows.slice().sort((a,b)=>(b.t?b.a/b.t:-1)-(a.t?a.a/a.t:-1));
   openPop(`<h2 style="margin:0">${esc(D0.n)} · mục tiêu tháng ${+ym.slice(5)}</h2><p class="hint" style="margin:2px 0 10px">${D0.cs} · ${D0.k==="ct"?"từng kênh, người giữ kênh":"từng người"}</p>
    ${R.length?`<div class="tbl"><table><thead><tr><th>${D0.k==="ct"?"Kênh · giữ kênh":"Người"}</th><th class="n">Đã đạt / mục tiêu</th><th style="width:22%">Tiến độ</th><th class="n">Cần tới hôm nay</th><th class="n">% đạt</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${r.t?`<b>${mtqF(r.a,D0.u)}</b> / ${mtqF(r.t,D0.u)}`:`<b>${mtqF(r.a,D0.u)}</b>`}</td><td>${mtqBar(r.a,r.t,f)}</td><td class="n">${r.t?mtqF(Math.round(r.t*f),D0.u):"—"}</td><td class="n">${mtqPill(r.a,r.t,f)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Chưa có số trong tháng.</p>`}`)}
+/* Ghi mục tiêu vào đúng chỗ phòng đang dùng: Digital = adsTargets, Sale bán lẻ = mtNguoi[ym].sl. V = {tên: đồng | null} */
+function mtqApply(dt,k,ym,V){let o;
+  if(k==="dg"){dt.adsTargets=dt.adsTargets||{};o=dt.adsTargets[ym]=dt.adsTargets[ym]||{}}
+  else if(k==="sl"){dt.mtNguoi=dt.mtNguoi||{};const g=dt.mtNguoi[ym]=dt.mtNguoi[ym]||{};o=g.sl=g.sl||{}}else return;
+  Object.entries(V).forEach(([n,v])=>{if(v==null)delete o[n];else o[n]=v})}
+function mtqStore(k,ym){const d=D();return k==="dg"?((d.adsTargets||{})[ym]||{}):k==="sl"?(((d.mtNguoi||{})[ym]||{}).sl||{}):{}}
 function mtqSet(L,ym){
   const pv=typeof plYmAdd==="function"?plYmAdd(ym,-1):"",E=L.filter(x=>["dg","sl","pp","oem"].includes(x.k)&&x.rows.length),ct=L.find(x=>x.k==="ct");
   const inp=(D0,r)=>`<input type="number" min="0" step="0.1" class="mtqin" data-mk="${D0.k}" data-mid="${esc(r.id)}" value="${r.t?Math.round(r.t/1e5)/10:""}" placeholder="0">`;
@@ -59,8 +69,7 @@ function mtqSet(L,ym){
   const cp=$("#mtq-copy");if(cp)cp.onclick=()=>{const d=D(),a=(d.adsTargets||{})[pv]||{},s=((d.mtNguoi||{})[pv]||{}).sl||{};
     document.querySelectorAll(".mtqin").forEach(i=>{const v=i.dataset.mk==="dg"?a[i.dataset.mid]:i.dataset.mk==="sl"?s[i.dataset.mid]:null;if(v)i.value=Math.round(v/1e5)/10});toast("Đã chép số tháng trước, bấm Lưu để áp dụng")};
   $("#mtq-save").onclick=async()=>{const V={};document.querySelectorAll(".mtqin").forEach(i=>{(V[i.dataset.mk]=V[i.dataset.mk]||{})[i.dataset.mid]=i.value===""?null:Math.round((+String(i.value).replace(",",".")||0)*1e6)});
-    if(V.dg||V.sl)DB.mutate(ME.name,`đặt mục tiêu tháng ${ym}`,dt=>{if(V.dg){dt.adsTargets=dt.adsTargets||{};const o=dt.adsTargets[ym]=dt.adsTargets[ym]||{};Object.entries(V.dg).forEach(([k,v])=>{if(v==null)delete o[k];else o[k]=v})}
-      if(V.sl){dt.mtNguoi=dt.mtNguoi||{};const o=dt.mtNguoi[ym]=dt.mtNguoi[ym]||{},s=o.sl=o.sl||{};Object.entries(V.sl).forEach(([k,v])=>{if(v==null)delete s[k];else s[k]=v})}});
+    if(V.dg||V.sl)DB.mutate(ME.name,`đặt mục tiêu tháng ${ym}`,dt=>{if(V.dg)mtqApply(dt,"dg",ym,V.dg);if(V.sl)mtqApply(dt,"sl",ym,V.sl)});
     for(const ch of ["pp","oem"]){if(!V[ch])continue;const o=MTQ.kpp[ch+"|"+ym];if(!o||!o.t)continue;const t=Object.assign({},o.t);Object.entries(V[ch]).forEach(([k,v])=>{if(v)t[k]=v;else delete t[k]});
       try{await svApi("/api/kpp/targets",{method:"PUT",body:JSON.stringify({channel:ch,targets:t,thresholds:o.th||{}})});o.t=t}catch(e){toast("Chưa lưu được chỉ tiêu "+(ch==="oem"?"Kênh OEM":"Kênh phân phối")+": "+e.message)}}
     toast("Đã lưu mục tiêu tháng");closeDrawer();renderMain()}}
