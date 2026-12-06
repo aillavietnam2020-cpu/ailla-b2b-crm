@@ -689,7 +689,7 @@ if(typeof pdLoad==="function"){const _pdL=pdLoad;pdLoad=async function(f){const 
 /* ---------- 4. DỰ ÁN (tab Dự án · Mục tiêu) ---------- */
 function cwDaFrame(m,tab,inner){cwCss();
   m.innerHTML=cwHead(tab==="mt"?"Mục tiêu":"Dự án",tab==="mt"?"Mục tiêu tháng của từng người, từng phòng":"Mỗi dự án gồm nhiều việc, tiến độ tự tính từ số việc xong",{btns:false})+
-    cwTabs([{l:"Mục tiêu",ic:"target",on:tab==="mt",attr:'data-cwda="cv_mt"'}])+'<div id="cw-body"></div>';cwTop(m);
+    /* tab Mục tiêu: CEO bỏ 07/12 */'<div id="cw-body"></div>';cwTop(m);
   m.querySelectorAll("[data-cwda]").forEach(b=>b.onclick=()=>{if(b.dataset.cwda!==PAGE)cwGo(b.dataset.cwda)});
   try{inner(m.querySelector("#cw-body"))}catch(e){console.error("Dự án / mục tiêu lỗi",e);m.querySelector("#cw-body").innerHTML=`<div class="note red"><b>Trang chưa hiện được.</b> ${esc(String(e&&e.message||e))}</div>`}
   /* ô tìm, bộ lọc, nút Thêm dự án đưa lên cùng hàng tab, bên phải */
