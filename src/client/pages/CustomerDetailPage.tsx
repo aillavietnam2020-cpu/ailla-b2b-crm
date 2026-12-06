@@ -16,8 +16,10 @@ import { useAuth } from '../components/AuthProvider';
 import { KppCustomerBox } from '../components/KppCustomerBox';
 import { ZaloCustomerBox, zaloAgo, type ZaloBoxHandle, type ZaloThread } from '../components/ZaloBox';
 
-export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
-  const { id = '' } = useParams();
+/** customerId + onClose: mở trong cửa sổ ở danh sách khách, không chuyển trang (chị Hoa 07/12). */
+export function CustomerDetailPage({ mode, customerId, onClose }: { mode: 'sales' | 'admin'; customerId?: string; onClose?: () => void }) {
+  const params = useParams();
+  const id = customerId ?? params.id ?? '';
   const { can } = useAuth();
   const [showActivity, setShowActivity] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
@@ -48,7 +50,8 @@ export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
       return;
     try {
       await api.delete(`/api/customers/${c.id}`);
-      navigate(`/${mode}/customers`);
+      if (onClose) onClose();
+      else navigate(`/${mode}/customers`);
     } catch (e) {
       window.alert(e instanceof ApiError ? e.message : 'Chưa xóa được khách này');
     }
@@ -68,9 +71,11 @@ export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
           </p>
         </div>
         <div className="actions">
-          <Link className="btn" to={`/${mode}/customers`}>
-            Quay lại danh sách
-          </Link>
+          {!onClose && (
+            <Link className="btn" to={`/${mode}/customers`}>
+              Quay lại danh sách
+            </Link>
+          )}
           {can('customer.update') && (
             <button className="btn" onClick={() => setShowEdit(true)}>
               Sửa hồ sơ

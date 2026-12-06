@@ -2394,3 +2394,11 @@ table.pk tr.dq-tot td { font-weight: 600; background: #f4f6f8 !important; }
 /* Cột Khách hàng hẹp lại, tên dài cắt "…" (chị Hoa 07/12) */
 table.data.cust-table td:nth-child(2), table.data.cust-table th:nth-child(2) { width: 220px; max-width: 220px; }
 table.data.cust-table td:nth-child(2) a.rowlink { display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Khách hàng gọn thêm (chị Hoa 07/12 lần 2): chữ 12.5px, dòng ~26px, số thẳng hàng */
+table.data.cust-table td { padding: 2px 8px; font-size: 12.5px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+table.data.cust-table th { padding: 5px 8px; font-size: 12px; }
+table.data.cust-table td a.rowlink { font-size: 12.5px; }
+table.data.cust-table .rmb { height: 18px; font-size: 13px; }
+/* Chi tiết khách mở trong cửa sổ (07/12) */
+.modal.wide:has(.cust-detail-pop) { width: min(1280px, 100%); }
+.cust-detail-pop { padding: 12px 16px 16px; }
