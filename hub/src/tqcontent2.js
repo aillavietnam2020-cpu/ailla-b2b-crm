@@ -51,7 +51,7 @@ function pDqContent(m){
   const posted=C.filter(c=>c.step==="xong"),gmv=sum(posted,c=>+c.gmv||0),don=sum(posted,c=>+c.don||0);
   const set=D().settings||{},wOrd=+set.winnerOrders||100,W=(typeof winners==="function"?winners():[]).filter(w=>w.loai==="Winner"),winNew=W.filter(w=>w.cardId).length,winGoal=+(D().kpiTargets||{}).winMoi||0;
   /* ---- 8 ô số ---- */
-  const k=(cl,ic,lb,v,sub)=>`<div class="${cl}"><small>${ic} ${lb}</small><b>${v}</b><i>${sub}</i></div>`;
+  const k=(cl,ic,lb,v,sub)=>`<div class="${cl}"><small>${lb}</small><b>${v}</b><i>${sub}</i></div>`;
   const kpis=`<div class="dqk">${k("","🎯","Mục tiêu tháng",nf(plan),past?"video tháng "+M.mon:CHANNELS.filter(ch=>dqPlanOf(ch.k)).length+" kênh có kế hoạch")}
    ${k("b","🎬","Đã sản xuất",nf(N.duyet),"đã duyệt · "+dqPct(N.duyet,plan)+"%")}
    ${k("g","✅","Đã đăng",nf(N.dang),past?"cả tháng":`nhịp cần ${nf(need)}${N.dang<need?` · <span class="red">−${need-N.dang}</span>`:""}`)}
@@ -149,7 +149,7 @@ function dqHieuQua(C,past,M,set){
   const S=tsbOpsAgg(f,t),K=S.km,vat=typeof TT_ADS_VAT==="number"?TT_ADS_VAT:0.1,ads=Math.round((S.ads.chi||0)*(1+vat)),
     LN=[["vi","Video inhouse","#5b4bdb",+K.vInh||0],["koc","KOC / Affiliate","#e0607e",(+K.vKoc||0)+(+K.lKoc||0)],["the","Thẻ sản phẩm","#f0a020",+K.the||0],["live","Livestream","#2a9d8f",+K.lShop||0]],
     tot=LN.reduce((a,x)=>a+x[3],0),gmv=+K.gmv||tot,pc=v=>gmv?Math.round(v/gmv*100)+"%":"—",
-    kk=(cl,ic,lb,v,sub2)=>`<div class="${cl}"><small>${ic} ${lb}</small><b>${v}</b><i>${sub2||""}</i></div>`,
+    kk=(cl,ic,lb,v,sub2)=>`<div class="${cl}"><small>${lb}</small><b>${v}</b><i>${sub2||""}</i></div>`,
     ky=`<small class="mut">${S.nKm?"Key metrics "+S.nKm+" ngày · "+esc(ttsVn(f))+"–"+esc(ttsVn(t))+" · GMV là số đo hiệu suất, chưa trừ hủy, hoàn":"Kỳ này chưa có số Key metrics, chờ tải báo cáo TikTok"}</small>`;
   if(!S.nKm)return tabs+`<div class="card dqc"><h2 class="dqh">💹 Hiệu quả kênh TikTok</h2><p class="empty">Chưa có số Key metrics cho kỳ này. Số lên sau khi tải báo cáo TikTok (Marketing › Nhập báo cáo).</p></div>`;
   if(sub==="tq"){
@@ -196,13 +196,13 @@ function dqHieuQuaVideo(C,past,M,set,onlyHead){
   const inM=v=>{const H=v.hist||[];return H.length?H.some(h=>String(h.f||"").startsWith(ym)||String(h.t||"").startsWith(ym)):!past};
   const koc=(d.kocVideos||[]).filter(inM),kW=koc.filter(v=>(+v.don||0)>=wOrd),kT=koc.filter(v=>(+v.don||0)>=pot&&(+v.don||0)<wOrd);
   const W=(typeof winners==="function"?winners():[]).filter(w=>w.loai==="Winner"),nbN=w=>typeof winVars==="function"?winVars("TT-"+w.key).length:0,daNb=W.filter(w=>nbN(w)>0).length;
-  const k=(cl,ic,lb,v,sub)=>`<div class="${cl}"><small>${ic} ${lb}</small><b>${v}</b><i>${sub}</i></div>`;
+  const k=(cl,ic,lb,v,sub)=>`<div class="${cl}"><small>${lb}</small><b>${v}</b><i>${sub}</i></div>`;
   const wins=`<div class="dqk" style="grid-template-columns:repeat(4,minmax(0,1fr))">${k("b","✨","Tiềm năng nội bộ",nf(T.tn),"≥"+pot+" đơn")}${k("g","🤝","Win KOC",nf(kW.length),kT.length+" video KOC tiềm năng")}${k("a","🧬","Win đã nhân bản",nf(daNb),"trên "+W.length+" video win")}${k("r","⏳","Win chưa nhân bản",nf(W.length-daNb),"nên giao nhân bản")}</div>`;
   /* top 5 video theo GMV từng kênh */
   const tops=R.filter(r=>r.s.top.length),vTop=hk?vOut.filter(v=>v.kenh===hk).slice(0,0):vOut.slice(0,5);
   const topShop=vTop.length?`<div><div class="hd">Cả shop · chưa ghép thẻ</div><table class="dqt"><tr><th>Video</th><th>View</th><th>Đơn</th><th>GMV</th></tr>${vTop.map(v=>`<tr><td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(v.t||"")} · ID ${esc(v.id)}">${esc(String(v.t||v.id).slice(0,40))}</td><td>${nf(v.vv)}</td><td>${nf(v.don)}</td><td>${money(v.gmv)}</td></tr>`).join("")}</table></div>`:"";
   const topHtml=tops.length||topShop?`<h2 class="dqh">🔝 Top 5 video theo GMV từng kênh</h2><div class="dqch">${topShop}${tops.map(r=>`<div><div class="hd">${esc(r.ch.short)}</div><table class="dqt"><tr><th>Video</th><th>View</th><th>Đơn</th><th>GMV</th></tr>${r.s.top.map(c=>`<tr class="clk" data-card="${esc(c.id)}"><td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(c.hookText||c.yTuong||"")}">${esc(String(c.hookText||c.yTuong||c.id).slice(0,40))}</td><td>${nf(c.view)}</td><td>${nf(c.don)}</td><td>${money(c.gmv)}</td></tr>`).join("")}</table></div>`).join("")}</div>`:"";
-  const kk=(cl,ic,lb,v,sub)=>`<div class="${cl}"><small>${ic} ${lb}</small><b>${v}</b><i>${sub}</i></div>`;
+  const kk=(cl,ic,lb,v,sub)=>`<div class="${cl}"><small>${lb}</small><b>${v}</b><i>${sub}</i></div>`;
   const tailK=`${kk("p","👁️","View",nf(T.view),"TB "+nf(Math.round(T.vtb))+" / video")}${kk("a","👆","Tỷ lệ bấm",p1(T.ctr),"click / view")}${kk("g","✅","Tỷ lệ chốt",p1(T.chot),"đơn / click")}${kk("r","💤","Video <1k view",nf(T.dead),V?"trong "+nf(V.rows.length+C.filter(c=>c.step==="xong"&&!V.rows.some(r=>r.card&&r.card.id===c.id)&&NN(c).src).length)+" video có số chi tiết":T.rp?"trên "+nf(T.rp)+" video có số":"chưa có báo cáo")}${kk("p","🏆","Video win",nf(T.win),"≥"+wOrd+" đơn · tỷ lệ "+(T.dang?dqPct(T.win,T.dang):0)+"%")}`;
   const head=`<div class="dqk">${kk("g","💰","GMV từ video",money(T.gmv),gtT?dqPct(T.gmv,gtT)+"% mục tiêu "+money(gtT):"chưa đặt mục tiêu GMV")}${kk("b","🛒","Đơn",nf(T.don),V?"từ "+nf(V.T.n)+" video có lượt xem · "+nf(V.T.nDang)+" đăng trong kỳ":"từ "+nf(T.dang)+" video đã đăng")}${kk("","💵","GMV / video",money(T.gpv),"trung bình mỗi video")}${tailK}</div>`;
   /* top sản phẩm bán chạy: GMV từ video đã đăng trong tháng, cộng các kênh */
