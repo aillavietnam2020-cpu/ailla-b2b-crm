@@ -2414,3 +2414,13 @@ table.data.debt-table td a.rowlink { display: inline-block; max-width: 230px; ov
 .pc-bar .search { flex: 0 0 240px; min-width: 0; }
 .pc-bar .search input { width: 100%; box-sizing: border-box; }
 table.data.cust-table tr.cust-row { cursor: pointer; }
+/* Công nợ kiểu Pancake (chị Hoa 07/12 lần 2): cột tên hẹp, nền trắng kẻ mảnh, bỏ cột dính cuối */
+.table-wrap table.data.debt-table th:first-child, .table-wrap table.data.debt-table td:first-child { width: 190px; max-width: 190px; }
+table.data.debt-table td a.rowlink { max-width: 180px; }
+table.data.wide.debt-table th:last-child, table.data.wide.debt-table td:last-child { position: static; box-shadow: none; }
+table.data.wide.debt-table tbody tr:nth-child(even) td { background: #fff; }
+table.data.wide.debt-table tbody td { border-bottom: 1px solid #f0f2f5; height: 30px; }
+table.data.wide.debt-table thead th { background: #f8fafc; color: #667085; font-weight: 500; }
+table.data.wide.debt-table tbody tr:hover td { background: #f5f8ff; }
+.debt-zero { color: #c0c6d0; }
+.debt-neg { color: #dc2626; }
