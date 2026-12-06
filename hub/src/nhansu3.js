@@ -57,18 +57,18 @@ function nvThang(t){
   svApi("/api/hub/chamcong/thang?thang="+t).then(r=>{NVTH[t]={r,at:Date.now()}}).catch(e=>{NVTH[t]={err:e.message||"Không tải được",at:Date.now()}}).then(()=>{if(NVF.pop&&NVF.tab==="cc"&&NVCC===t)renderMain()});
   return NVTH[t]}
 function nvCcBody(ma){
-  const nay=ccMonths()[0];if(!NVCC)NVCC=nay;
+  const nay=ccMonths()[0];NVCC=pMonth();if(NVCC>nay)NVCC=nay;/* chị Hoa 07/12: theo ô thời gian trên thanh trên cùng, không có ô chọn tháng riêng */
   const h=HRD(),o=nvThang(NVCC),u=(D().users||[]).find(u=>u.maNS===ma&&u.crm),x=u&&o.r&&(o.r.list||[]).find(l=>l.id===u.crm);
   const days=x?x.ngay.filter(d=>d.lam||d.vao||d.ra||d.don||d.le):[],coWeb=days.some(d=>d.vao||d.ra||d.don);
   const L=(((h.ccd||{})[NVCC]||{})[ma]||[]).slice().sort((a,b)=>a[0]<b[0]?-1:1),c=((h.cc||{})[NVCC]||{})[ma];
-  const dau=`<div class="filters"><label class="inl">Tháng <input type="month" id="nvcc-k" value="${NVCC}" max="${nay}"></label></div>`;
+  const dau=`<div class="filters"><span class="pill p-blu">Tháng ${NVCC.slice(5)}/${NVCC.slice(0,4)}</span></div>`;
   if(coWeb)return dau+`<div class="grid kpis">${kpi("Ngày có công",`${x.cong} / ${x.lamChuan}`)}${kpi("Công hưởng lương",String(x.congHL??x.cong).replace(".",","))}${kpi("Đi muộn",(x.muonLan||0)+" lần")}${kpi("Quên chấm ra",x.quenRa||0)}</div>`+tbl(["Ngày","Vào","Ra","Giờ làm","Ghi chú"],days.map(d=>`<tr><td>${ccDow(d.n)} ${ccDm(d.n)}${d.ca?`<div class="hint">${esc(d.ca)}</div>`:""}</td><td class="mono">${ccHm(d.vao)}</td><td class="mono">${ccHm(d.ra)}</td><td class="mono">${ccGio(d.phut)}</td><td>${ccNote(d)}</td></tr>`));
   if(L.length)return dau+`<p class="hint">Số liệu từ file chấm công đã nạp.</p>${c?`<div class="grid kpis">${kpi("Công thực tế",`${c.cong} / ${c.congChuan||26}`)}${kpi("Phép hưởng lương",c.phep)}${kpi("Đi muộn",c.muon+" lần",c.phutMuon+" phút")}${kpi("OT",c.ot+" giờ")}${kpi("Chuyên cần",c.chuyenCan||"—")}</div>`:""}`+tbl(["Ngày","Thứ","Vào","Ra","Công","Giờ làm","Trễ (phút)","Sớm (phút)","OT (giờ)","Ký hiệu","Ghi chú"],L.map(r=>`<tr${r[11]?' class="warn"':""}><td>${vndate(r[0])}</td><td>${esc(r[1])}</td><td class="mono">${esc(r[2])}</td><td class="mono">${esc(r[3])}</td><td class="n">${r[4]}</td><td class="n">${Math.round(r[5]*10)/10}</td><td class="n">${r[6]||""}</td><td class="n">${r[7]||""}</td><td class="n">${r[8]||""}</td><td>${esc(r[9])}</td><td>${esc([r[11],r[12]].filter(Boolean).join(" · "))}</td></tr>`));
   return dau+`<p class="hint">${o.loading?"Đang tải…":o.err?esc(o.err):!u?"Hồ sơ này chưa nối với tài khoản đăng nhập nào nên chưa có chấm công trên web.":"Tháng này chưa có dữ liệu chấm công của người này."}</p>`}
 {const _h=nvHoSo;nvHoSo=function(ma,ed){let s=_h(ma,ed);s=s.replace(`<button data-nvt="ls"`,`<button data-nvt="cc" class="${NVF.tab==="cc"?"on":""}">Chấm công</button><button data-nvt="ls"`);if(NVF.tab!=="cc")return s;
   const body=nvCcBody(ma);
   return s.replace(/<div class="nv-body">[\s\S]*<\/div><\/div><\/section>/,()=>`<div class="nv-body">${body}</div></div></section>`)}}
-{const _b=nvBind;nvBind=function(ma,ed){_b(ma,ed);if($("#nvcc-k"))$("#nvcc-k").onchange=e=>{if(!e.target.value)return;NVCC=e.target.value;renderMain()}}}
+{const _b=nvBind;nvBind=function(ma,ed){_b(ma,ed);}}
 /* Tổng quan nhân sự = trang một màn (ô số + danh sách + hồ sơ), giống mẫu chị chọn. Mục "Nhân viên" gộp vào đây. */
 {const _p=pHrNV;pHrNV=function(m){_p(m);if(!hrOk())return;const h=HRD(),w=m.querySelector(".nv-strip");if(!w)return;
   /* Việc chờ xử lý (bấm để mở trang): thêm vào cuối dải "Cần bổ sung hồ sơ". Sắp hết thử việc đã có thẻ riêng. */
