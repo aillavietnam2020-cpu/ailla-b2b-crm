@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { PriceTier, ProductItem } from '@shared/types';
 import { TIER_LABELS, TIER_ORDER, type TierCode } from '@shared/enums';
 
@@ -43,6 +44,10 @@ export function PricesPage() {
   const canEditPrice = can('price.propose') && onAdminSite;
   const canApprovePrice = can('price.approve') && onAdminSite;
   const canManageProduct = can('product.manage') && onAdminSite;
+  // Phiếu điều chỉnh giá tạo từ Bảng giá (chị Hoa 06/12 bỏ dòng menu riêng); cùng quyền trang Phiếu điều chỉnh giá.
+  const { me } = useAuth();
+  const navigate = useNavigate();
+  const canAdjust = (me?.user.role ?? 'EMPLOYEE') !== 'EMPLOYEE' || can('debt.read.all');
 
   // Sản phẩm gia công chỉ nằm trong bảng giá riêng của từng khách nên không hiện ở bảng 8 cấp.
   const query = new URLSearchParams({ limit: '500', scope: 'TIER', _: String(reloadKey) });
@@ -67,11 +72,18 @@ export function PricesPage() {
             {canEditPrice && ' Bấm vào một ô giá để sửa.'}
           </p>
         </div>
-        {canManageProduct && (
+        {(canManageProduct || canAdjust) && (
           <div className="actions">
-            <button className="btn primary" onClick={() => setAdding(true)}>
-              Thêm sản phẩm
-            </button>
+            {canAdjust && (
+              <button className="btn" onClick={() => navigate('/admin/price-adjustments')} title="Tăng / giảm giá tạm thời theo nhóm, mã, cấp trong một khoảng thời gian">
+                Phiếu điều chỉnh giá
+              </button>
+            )}
+            {canManageProduct && (
+              <button className="btn primary" onClick={() => setAdding(true)}>
+                Thêm sản phẩm
+              </button>
+            )}
           </div>
         )}
       </div>

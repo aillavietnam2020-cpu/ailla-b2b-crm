@@ -17,6 +17,7 @@ import { NewOrderPage } from './pages/sales/NewOrderPage';
 import { PerformancePage } from './pages/sales/PerformancePage';
 import { LeadsPage } from './pages/LeadsPage';
 import { KppReportPage } from './pages/KppReportPage';
+import { KppPromotionsPage } from './pages/KppPromoPage';
 import { CareFlowsPage } from './pages/admin/CareFlowsPage';
 import { ImportPage } from './pages/admin/ImportPage';
 import { AuditPage } from './pages/admin/AuditPage';
@@ -118,6 +119,7 @@ export function App() {
         <Route path="/admin/customers/:id" element={<CustomerDetailPage mode="admin" />} />
         <Route path="/admin/leads" element={<LeadsPage mode="admin" />} />
         <Route path="/admin/kpp-report" element={<KppReportPage mode="admin" />} />
+        <Route path="/admin/kpp-promotions" element={<KppPromotionsPage />} />
         <Route path="/admin/care-flows" element={<CareFlowsPage />} />
         <Route path="/admin/orders" element={<OrdersPage mode="admin" />} />
         <Route path="/admin/orders/:id" element={<OrderDetailPage mode="admin" />} />

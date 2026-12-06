@@ -85,7 +85,7 @@ const PAGE_SETS=[
   {adm:true,n:"Chi phí",ids:["chiphi","chiphidm","cr_vc"],labels:["Chi phí theo tháng","Danh mục & phân bổ chi phí","Phiếu chi vận chuyển"]},
   {adm:true,n:"Tiền về & đối soát",ids:["doisoat","cr_bill","cr_rcv"],labels:["Đối soát tiền về","Kho bill giao dịch","Tài khoản nhận tiền"]},
   {adm:true,n:"Mua hàng",ids:["mh_po","mh_no","mh_gianvl"],labels:["Đơn mua hàng","Công nợ nhà cung cấp","Giá nguyên vật liệu theo tháng"]},
-  {adm:true,n:"Bảng giá",ids:["cr_gia","cr_dc"],labels:["Bảng giá 8 cấp","Giá điều chỉnh / khuyến mại"]},
+  {adm:true,n:"Bảng giá",ids:["cr_gia","cr_km"],labels:["Bảng giá 8 cấp","Khuyến mại"]},
   {adm:true,n:"Tài khoản & phòng ban",ids:["nhansu","phongban"],labels:["Tài khoản & phân quyền","Phòng ban & phân hệ"]},
   {adm:true,n:"Dữ liệu",ids:["cr_import","caidat"],labels:["Nhập dữ liệu CRM","Sao lưu dữ liệu"]},
   {adm:true,n:"Trợ lý AI",ids:["bots","agentchat","agents"],labels:["Bot AI phòng ban","Điều hành agent","Agent AI"]},

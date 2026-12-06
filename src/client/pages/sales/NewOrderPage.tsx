@@ -16,6 +16,7 @@ import { useApi, useDebounced } from '../../lib/hooks';
 import { Card, ErrorBox, StateBlock, useToast } from '../../components/ui';
 import { useAuth } from '../../components/AuthProvider';
 import { ZaloIntake, type IntakePick } from '../../components/ZaloIntake';
+import { describePromo, type Promo } from '../KppPromoPage';
 import {
   addProductLine,
   lineNeedsPrice as lineNeedsPriceOf,
@@ -163,6 +164,10 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
     cod_amount: 0,
   });
   const [promotion, setPromotion] = useState({ code: '', note: '' });
+  /** Chương trình khuyến mại khách được hưởng (đúng cấp, đúng ngày, chưa quá số lần) — chị Hoa duyệt 06/12. */
+  const promos = useApi<{ items: Promo[] }>(
+    customerId ? `/api/kpp/promotions/for-order?customer_id=${customerId}&date=${orderDate}${editId ? `&order_id=${editId}` : ''}` : null,
+  );
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   /** Ảnh / tin đơn từ Zalo đã đọc: lưu đơn xong thì gắn ảnh gốc vào đơn. */
@@ -1230,14 +1235,39 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
             0đ. Giảm giá tiền: điền vào ô <strong>Chiết khấu</strong> bên dưới.
           </p>
           <div className="form-grid">
-            <div className="field">
-              <label>Mã chương trình khuyến mại</label>
-              <input
-                value={promotion.code}
-                onChange={(e) => setPromotion({ ...promotion, code: e.target.value })}
-                placeholder="KM-T8-MUA10TANG1"
-              />
-            </div>
+            {promos.data?.items.length ? (
+              <div className="field">
+                <label>Chương trình khuyến mại</label>
+                <select
+                  className="select"
+                  value={promotion.code}
+                  onChange={(e) => {
+                    const p = promos.data?.items.find((x) => x.id === e.target.value);
+                    setPromotion({ code: p?.id ?? '', note: p ? `${p.name}: ${describePromo(p, catalog.data?.products ?? [])}`.slice(0, 300) : '' });
+                  }}
+                >
+                  <option value="">Không áp chương trình</option>
+                  {promotion.code && !promos.data.items.some((x) => x.id === promotion.code) && <option value={promotion.code}>{promotion.note || promotion.code}</option>}
+                  {promos.data.items.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  Chọn để báo cáo đếm được đơn này. Phần giảm hoặc hàng tặng vẫn ghi vào đơn như bình thường.
+                </span>
+              </div>
+            ) : (
+              <div className="field">
+                <label>Mã chương trình khuyến mại</label>
+                <input
+                  value={promotion.code}
+                  onChange={(e) => setPromotion({ ...promotion, code: e.target.value })}
+                  placeholder="KM-T8-MUA10TANG1"
+                />
+              </div>
+            )}
             <div className="field">
               <label>Nội dung khuyến mại</label>
               <input

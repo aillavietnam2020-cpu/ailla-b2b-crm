@@ -229,3 +229,70 @@ describe('Báo cáo Kênh phân phối: doanh số theo ngày kho xuất (chị 
     expect(all.body.data.staff.find((s: { id: string }) => s.id === 'user-thao').revenue).toBe(3_000_000);
   });
 });
+
+describe('Khuyến mại Kênh phân phối (chị Hoa 06/12)', () => {
+  const addOrder = async (id: string, customer: string, day: string, amount: number, code: string | null) =>
+    ctx.db
+      .prepare(
+        `INSERT INTO orders (id, order_no, customer_id, owner_id, order_date, subtotal, total_amount,
+           approval_status, delivery_status, payment_status, accounting_status, promotion_code, created_at, updated_at)
+         VALUES (?, ?, ?, 'user-thao', ?, ?, ?, 'APPROVED', 'DA_GIAO', 'CHUA_THU', 'DA_XAC_NHAN', ?, ?, ?)`,
+      )
+      .bind(id, 'DH-' + id, customer, day, amount, amount, code, day + 'T00:00:00.000Z', day + 'T00:00:00.000Z')
+      .run();
+
+  it('tạo chương trình, gợi ý đúng cấp khách, đếm đơn + quà, so với kỳ trước cùng số ngày', async () => {
+    const from = vnDateOffset(-4);
+    const to = vnDateOffset(5);
+    const body = {
+      name: 'Mua 10 tặng 1',
+      kind: 'GIFT',
+      config: { buy_id: 'prod-full', buy_qty: 10, gift_id: 'prod-full', gift_qty: 1 },
+      tier_ids: ['tier-dlc1'],
+      valid_from: from,
+      valid_to: to,
+      per_customer_limit: 2,
+    };
+    expect((await ctx.request('/api/kpp/promotions', { as: USERS.thao, method: 'POST', body })).status).toBe(403);
+    const c = await ctx.request('/api/kpp/promotions', { as: USERS.ceo, method: 'POST', body });
+    expect(c.status).toBe(201);
+    const id = c.body.data.id;
+
+    // Khách cấp Đại lý cấp 1 được gợi ý, khách cấp NPP thì không.
+    const f1 = await ctx.request(`/api/kpp/promotions/for-order?customer_id=cus-thao-1&date=${vnDate()}`, { as: USERS.thao });
+    expect(f1.body.data.items.map((x: { id: string }) => x.id)).toEqual([id]);
+    const f2 = await ctx.request(`/api/kpp/promotions/for-order?customer_id=cus-huyen-1&date=${vnDate()}`, { as: USERS.huyen });
+    expect(f2.body.data.items).toEqual([]);
+
+    await addOrder('p0', 'cus-thao-1', vnDateOffset(-7), 1_000_000, null); // kỳ trước (5 ngày trước khi chạy)
+    await addOrder('p1', 'cus-thao-1', vnDateOffset(-2), 4_000_000, id);
+    await addOrder('p2', 'cus-thao-1', vnDateOffset(-1), 2_000_000, id);
+    await ctx.db
+      .prepare(
+        `INSERT INTO order_items (id, order_id, product_id, qty, base_price, applied_price, line_total, tier_id_snapshot, is_gift, gift_qty, created_at)
+         VALUES ('pi1', 'p1', 'prod-full', 11, 50000, 50000, 500000, 'tier-dlc1', 0, 1, ?)`,
+      )
+      .bind(vnDate() + 'T00:00:00.000Z')
+      .run();
+    // Đã dùng 2 lần = hết lượt của khách này.
+    const f3 = await ctx.request(`/api/kpp/promotions/for-order?customer_id=cus-thao-1&date=${vnDate()}`, { as: USERS.thao });
+    expect(f3.body.data.items).toEqual([]);
+
+    const l = await ctx.request('/api/kpp/promotions', { as: USERS.ceo });
+    expect(l.status).toBe(200);
+    const p = l.body.data.items[0];
+    expect(p.state).toBe('RUN');
+    expect(p.orders).toBe(2);
+    expect(p.gift_qty).toBe(1);
+    expect(p.gift_value).toBe(50000);
+    expect(p.stats.revenue).toBe(6_000_000);
+    expect(p.stats.prev_revenue).toBe(1_000_000);
+    expect(p.stats.returning).toBe(100);
+    expect(p.stats.aov).toBe(3_000_000);
+
+    // Tắt thì không gợi ý nữa.
+    expect((await ctx.request(`/api/kpp/promotions/${id}/toggle`, { as: USERS.ceo, method: 'POST', body: { active: false } })).status).toBe(200);
+    const l2 = await ctx.request('/api/kpp/promotions', { as: USERS.ceo });
+    expect(l2.body.data.items[0].state).toBe('OFF');
+  });
+});

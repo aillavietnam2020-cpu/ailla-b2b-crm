@@ -76,7 +76,7 @@ export function PriceAdjustmentsPage() {
   return (
     <div>
       <PageHead
-        title="Giá điều chỉnh / khuyến mại"
+        title="Phiếu điều chỉnh giá"
         subtitle="Lớp tạm thời đặt lên trên bảng giá gốc, không sửa bảng giá. Hết hạn hoặc tắt là về giá gốc ngay. Đơn đã chốt giữ nguyên giá đã bán."
         actions={
           canEdit ? (
