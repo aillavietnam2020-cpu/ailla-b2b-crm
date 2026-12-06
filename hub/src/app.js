@@ -645,8 +645,10 @@ function pViecToi(m){
    sec("Cần làm",todo,"Bấm thẻ để làm bước tiếp theo")+sec("Đang chờ người khác",M.filter(c=>["dkb","worker","dvd","dceo"].includes(c.step)),"Chờ duyệt hoặc Worker đang dựng")+sec("Đã đăng gần đây",M.filter(c=>c.step==="xong"&&(chOf(c.kenh).needId?c.tiktokId:c.linkDang)).sort((a,b)=>b.day-a.day).slice(0,8));
 }
 function pKetQuaToi(m){
-  const s=D().settings,M=typeof mkOf==="function"?D().cards.filter(c=>mkOf(c)===ME.id):myCards(),P=M.filter(c=>c.step==="xong"),W=P.filter(c=>c.don>=s.winnerOrders);
-  m.innerHTML=H("Kết quả của "+esc(ME.name),`Số đơn cập nhật khi nhập báo cáo TikTok (đến ${dd(s.cutoff)})`)+`<div class="grid kpis">${kpi("Được giao",M.length)}${kpi("Đã đăng",P.length)}${kpi("Trễ hạn",M.filter(isLate).length)}${kpi("Đơn từ video",nf(sum(P,c=>c.don)),money(sum(P,c=>c.gmv)))}${kpi("Video Winner",W.length,"≥"+s.winnerOrders+" đơn · thưởng tạm tính "+money(W.length*s.winnerBonus),"var(--green)")}</div>
+  /* chị Hoa 07/12: chỉ tính thẻ có ngày đăng trong kỳ ở ô thời gian trên cùng (gồm cả tháng đã lưu trữ) */
+  const cd=c=>(c.thang||MONTH.key)+"-"+String(+c.day||1).padStart(2,"0"),M0=D().cards.concat((D().luuTru||{}).cards||[]).filter(c=>typeof PERIOD==="undefined"||inP(cd(c)));
+  const s=D().settings,M=typeof mkOf==="function"?M0.filter(c=>mkOf(c)===ME.id):M0.filter(c=>c.nguoi===ME.id),P=M.filter(c=>c.step==="xong"),W=P.filter(c=>c.don>=s.winnerOrders);
+  m.innerHTML=H("Kết quả của "+esc(ME.name),`${typeof PERIOD!=="undefined"?esc(pLabel())+" · ":""}Số đơn cập nhật khi nhập báo cáo TikTok (đến ${dd(s.cutoff)})`)+`<div class="grid kpis">${kpi("Được giao",M.length)}${kpi("Đã đăng",P.length)}${kpi("Trễ hạn",M.filter(c=>c.thang&&c.thang<MONTH.key?!["xong","cg"].includes(c.step):isLate(c)).length)}${kpi("Đơn từ video",nf(sum(P,c=>c.don)),money(sum(P,c=>c.gmv)))}${kpi("Video Winner",W.length,"≥"+s.winnerOrders+" đơn · thưởng tạm tính "+money(W.length*s.winnerBonus),"var(--green)")}</div>
   <section class="card">${tbl(["Video","Kênh","Ngày","View","Đơn","GMV"],P.filter(c=>c.don>0).sort((a,b)=>b.don-a.don).map(c=>`<tr data-card="${c.id}"><td>${esc(c.hookText||c.yTuong)}<small>${c.id}</small></td><td>${chOf(c.kenh).short}</td><td>${dd(c.day)}</td><td class="n">${nf(c.view)}</td><td class="n">${c.don}</td><td class="n">${money(c.gmv)}</td></tr>`))}</section>`;
 }
 

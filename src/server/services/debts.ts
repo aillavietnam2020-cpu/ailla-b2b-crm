@@ -523,8 +523,14 @@ const dsoOf = (debt: number, rev90: number) => (rev90 > 0 ? Math.round((debt / r
  * cách vào trước trả trước: phần nợ còn lại được xếp vào các đơn MỚI nhất, đơn cũ coi như đã trả trước. Tuổi tính từ ngày đơn.
  * DSO (số ngày thu tiền bình quân) = tổng nợ chính thức ÷ doanh thu đơn đã xác nhận 90 ngày gần nhất × 90.
  */
-export async function debtAging(db: D1Database, scopeSql: string, scopeParams: unknown[], asOf: string): Promise<DebtAging> {
-  const list = (await listDebts(db, scopeSql, scopeParams, { onlyWithDebt: true })).filter((d) => d.official_debt > 0);
+export async function debtAging(db: D1Database, scopeSql: string, scopeParams: unknown[], asOf: string, today = asOf): Promise<DebtAging> {
+  let all = await listDebts(db, scopeSql, scopeParams);
+  // Xem kỳ đã qua (ô thời gian trên cùng, 07/12): nợ từng khách tính đến cuối kỳ thay vì hôm nay.
+  if (asOf < today) {
+    const per = await debtPeriods(db, all, '0000-01-01', asOf);
+    all = all.map((d) => ({ ...d, official_debt: per[d.customer_id]?.close ?? 0 }));
+  }
+  const list = all.filter((d) => d.official_debt > 0);
   const ids = new Set(list.map((d) => d.customer_id));
   const kenhOf = new Map(
     ((await db.prepare(`SELECT c.id, ${KENH_SQL} AS kenh FROM customers c`).all<{ id: string; kenh: Kenh }>()).results ?? []).map((r) => [r.id, r.kenh]),
@@ -545,7 +551,7 @@ export async function debtAging(db: D1Database, scopeSql: string, scopeParams: u
   const rev: Record<Kenh, number> = { B2B: 0, GIA_CONG: 0 };
   for (const o of orders.results ?? []) {
     if (o.order_date >= since && o.order_date <= asOf) rev[o.kenh] += o.total_amount || 0;
-    if (!ids.has(o.customer_id)) continue;
+    if (!ids.has(o.customer_id) || String(o.order_date).slice(0, 10) > asOf) continue;
     const a = by.get(o.customer_id) ?? [];
     a.push({ kind: 'DON', id: o.id, ref: o.ref, date: o.order_date, amount: o.total_amount });
     by.set(o.customer_id, a);
@@ -555,7 +561,7 @@ export async function debtAging(db: D1Database, scopeSql: string, scopeParams: u
     .prepare('SELECT id, customer_id, COALESCE(voucher_no, doc_no, \'Phiếu phải thu\') AS ref, charge_date, amount FROM customer_other_charges WHERE deleted_at IS NULL')
     .all<{ id: string; customer_id: string; ref: string; charge_date: string; amount: number }>();
   for (const x of ppt.results ?? []) {
-    if (!ids.has(x.customer_id)) continue;
+    if (!ids.has(x.customer_id) || String(x.charge_date).slice(0, 10) > asOf) continue;
     const a = by.get(x.customer_id) ?? [];
     a.push({ kind: 'PPT', id: x.id, ref: x.ref, date: x.charge_date, amount: x.amount });
     by.set(x.customer_id, a);

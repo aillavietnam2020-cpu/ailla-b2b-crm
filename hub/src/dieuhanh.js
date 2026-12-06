@@ -219,7 +219,7 @@ function pDieuHanh(m){
   dhLoad();
   const tab=SUB.dh||"tongquan";
   let body="";try{body=DH.busy&&!DH.at?`<p class="hint pad">Đang tải…</p>`:tab==="tongquan"?dhTongQuan():tab==="homnay"?dhTabNgay():tab==="gia"?dhTabGia():tab==="tien"?dhTabTien():tab==="batang"?dhTabBaTang():tab==="thang"?dhTabThang():dhTabCaiDat()}catch(e){body=`<div class="note red">Lỗi tính: ${esc(e.message)}</div>`}
-  m.innerHTML=H("Phòng điều hành",esc(pLabel()))+`<div class="tabs">${DH_TABS.map(([k,t])=>`<button data-sub="${k}" class="${k===tab?"on":""}">${t}</button>`).join("")}</div>`+(DH.err?`<div class="note red">${esc(DH.err)}</div>`:"")+body;
+  m.innerHTML=H("Phòng điều hành",tab==="gia"||tab==="tien"?"Số tính đến hôm nay "+vnd(iso(new Date()))+" (không theo kỳ đang chọn)":esc(pLabel()))+`<div class="tabs">${DH_TABS.map(([k,t])=>`<button data-sub="${k}" class="${k===tab?"on":""}">${t}</button>`).join("")}</div>`+(DH.err?`<div class="note red">${esc(DH.err)}</div>`:"")+body;
   dhBind(m,tab);
 }
 function dhBind(m,tab){
