@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PcKpis } from '../components/PcKpis';
 import { createPortal } from 'react-dom';
 import { hubPeriodLabel, hubPeriodRange, useHubPeriod } from '../lib/hubPeriod';
 import { formatVnd } from '@shared/money';
@@ -150,42 +151,22 @@ function RankingPanel({ slot }: { slot: HTMLElement | null }) {
           slot,
         )}
 
-      <div className="bn-kpis">
-        <div className="bn-kpi">
-          <span>Doanh số lẻ · {label}</span>
-          <b>{shortVnd(sum((r) => r.retail_sales))}</b>
-        </div>
-        <div className="bn-kpi">
-          <span>Số đại lý / NPP có doanh số</span>
-          <b>{rows.length}</b>
-        </div>
-        <div className="bn-kpi">
-          <span>Thưởng tiền kỳ này</span>
-          <b>{shortVnd(sum((r) => r.month_cash))}</b>
-        </div>
-        <div className="bn-kpi bn-kpi-accent">
-          <span>Còn phải chi (đã ứng {shortVnd(sum((r) => r.advanced))})</span>
-          <b>{shortVnd(sum((r) => r.payable))}</b>
-        </div>
-      </div>
-
-      {podium.length > 0 && (
-        <div className="bn-podium">
-          {podium.map((r, i) => (
-            <div key={r.customer_id} className={`bn-pod bn-pod-${i + 1}`}>
-              <div className="bn-medal">{i + 1}</div>
-              <div className="bn-pod-name" title={r.customer_name}>
-                {r.customer_name}
-              </div>
-              <div className="bn-pod-sales">{shortVnd(r.retail_sales)}</div>
-              <div className="bn-pod-sub">
-                {r.month_level || 'Chưa đạt mốc'}
-                {r.month_cash ? ` · thưởng ${shortVnd(r.month_cash)}` : ''}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Kiểu Pancake (chị Hoa 07/12): một dải ô số gọn, top 3 nằm chung dải */}
+      <PcKpis
+        items={[
+          { label: 'Doanh số lẻ', value: shortVnd(sum((r) => r.retail_sales)), color: '#db2777', icon: 'cart', title: `Doanh số lẻ ${label}: số lượng × giá niêm yết; không tính hàng tặng, mã trợ giá, đơn hủy; hàng trả được trừ.` },
+          { label: 'Đại lý / NPP có doanh số', value: rows.length, color: '#2563eb', icon: 'users' },
+          { label: 'Thưởng tiền kỳ này', value: shortVnd(sum((r) => r.month_cash)), color: '#16a34a', icon: 'gift' },
+          { label: 'Còn phải chi', value: shortVnd(sum((r) => r.payable)), color: '#d97706', icon: 'wallet', tag: sum((r) => r.advanced) ? `đã ứng ${shortVnd(sum((r) => r.advanced))}` : undefined },
+          ...podium.map((r, i) => ({
+            label: `Hạng ${i + 1} · ${r.customer_name}`,
+            value: shortVnd(r.retail_sales),
+            color: ['#ca8a04', '#64748b', '#b45309'][i],
+            icon: 'target',
+            title: `${r.customer_name}: ${r.month_level || 'Chưa đạt mốc'}${r.month_cash ? ` · thưởng ${shortVnd(r.month_cash)}` : ''}`,
+          })),
+        ]}
+      />
 
       <Card bodyClass="">
         <div className="bn-toolbar">
@@ -209,10 +190,6 @@ function RankingPanel({ slot }: { slot: HTMLElement | null }) {
             onChange={(e) => setQ(e.target.value)}
             aria-label="Tìm đại lý"
           />
-          <span className="muted bn-note">
-            Xếp theo doanh số LẺ (số lượng × giá niêm yết); không tính hàng tặng, mã trợ giá, đơn hủy;
-            hàng trả được trừ.
-          </span>
         </div>
         <StateBlock
           loading={rep.loading}

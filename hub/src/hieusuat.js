@@ -12,7 +12,7 @@ const HS={m:"",u:"",lo:"",st:"",q:"",dd:"",wt:"pb",wq:""};
 const HS_LO=[["","Tất cả"],["giao","Việc được giao"],["tu","Việc tự giao"],["vid","Video"],["fb","Bài đăng"],["khac","Công việc khác"]];
 const HS_ST=[["","Tất cả"],["done","Hoàn thành"],["lam","Đang làm"],["cho","Chờ duyệt"],["tre","Trễ"],["sua","Cần sửa"]];
 const HS_TAG={giao:["Việc được giao","#2563eb"],tu:["Việc tự giao","#0d9488"],vid:["Video","#d97706"],fb:["Bài đăng","#9333ea"]};
-const HS_PL={xong:["Xong đúng hạn","#16a34a"],xtre:["Xong trễ","#d97706"],lam:["Đang làm","#2563eb"],cho:["Chờ duyệt","#7c3aed"],tre:["Đang trễ","#dc2626"],sua:["Cần sửa","#dc2626"],duyet:["Đã duyệt, chờ đăng","#0d9488"],dang:["Đã lên kênh","#16a34a"],bai:["Đã đăng","#16a34a"]};
+const HS_PL={xong:["Đúng hạn","#16a34a"],xtre:["Xong trễ","#d97706"],lam:["Đang làm","#2563eb"],cho:["Chờ duyệt","#7c3aed"],tre:["Đang trễ","#dc2626"],sua:["Cần sửa","#dc2626"],duyet:["Chờ đăng","#0d9488"],dang:["Đã lên kênh","#16a34a"],bai:["Đã đăng","#16a34a"]};
 const hsNhom=t=>/video|quay|edit|dựng|nhân bản|hook|kịch bản|worker/i.test(t)?"vid":/bài|fanpage|caption|page/i.test(t)?"fb":"khac";
 const hsPad=n=>String(n).padStart(2,"0");
 const hsIso=(m,n)=>{if(!n)return "";const [y,mo]=m.split("-").map(Number),x=new Date(y,mo-1,+n);return x.getFullYear()+"-"+hsPad(x.getMonth()+1)+"-"+hsPad(x.getDate())};

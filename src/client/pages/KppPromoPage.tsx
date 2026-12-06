@@ -289,29 +289,21 @@ export function KppPromotionsPage() {
   }
   return (
     <div className="stack">
-      <div className="page-head">
-        <div>
-          <h2>Khuyến mại</h2>
-          <p className="muted">
-            Chung một mục, chương trình hai kênh riêng nhau: mỗi chương trình thuộc đúng một kênh. Sale lên đơn thì web chỉ gợi ý chương trình đúng kênh của khách.
-            Kết quả xem ở Dashboard quản trị › Báo cáo khuyến mại.
-          </p>
-        </div>
-        <div className="actions">
-          {manager && (
-            <button className="btn primary" onClick={() => setEdit('new')}>
-              + Tạo chương trình
+      {/* Một hàng: kênh + nút tạo; bỏ tiêu đề và dòng giải thích (chị Hoa 07/12) */}
+      <div className="pc-bar">
+        <div className="dq-chips" style={{ margin: 0 }}>
+          {(['pp', 'oem'] as const).map((k) => (
+            <button key={k} className={ch === k ? 'on' : ''} onClick={() => setSp(k === 'pp' ? {} : { kenh: k }, { replace: true })}>
+              {CH_NAME[k]}
             </button>
-          )}
+          ))}
         </div>
-      </div>
-      <div className="dq-chips">
-        <span className="muted">Xem kênh:</span>
-        {(['pp', 'oem'] as const).map((k) => (
-          <button key={k} className={ch === k ? 'on' : ''} onClick={() => setSp(k === 'pp' ? {} : { kenh: k }, { replace: true })}>
-            {CH_NAME[k]}
+        <span className="grow" />
+        {manager && (
+          <button className="btn primary" onClick={() => setEdit('new')}>
+            + Tạo chương trình
           </button>
-        ))}
+        )}
       </div>
       <StateBlock loading={list.loading && !list.data} error={list.error}>
         <Card bodyClass="">

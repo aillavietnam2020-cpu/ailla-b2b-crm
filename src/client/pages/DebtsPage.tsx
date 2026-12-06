@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { PcKpis } from '../components/PcKpis';
 import { Link } from 'react-router-dom';
 import type { DebtSummary } from '@shared/types';
-import { formatVnd, formatVndNumber } from '@shared/money';
+import { formatVndNumber } from '@shared/money';
 import { useApi } from '../lib/hooks';
 import { hubPeriodLabel, useHubPeriod } from '../lib/hubPeriod';
-import { Card, Kpi, StateBlock } from '../components/ui';
+import { Card, StateBlock } from '../components/ui';
 import { CollectPaymentButton } from '../components/CollectPayment';
 import { ChannelTag, ChannelTicks, hubGo, useChannel } from '../components/ChannelTicks';
 import { useAuth } from '../components/AuthProvider';
@@ -25,6 +26,22 @@ interface PeriodTotals {
   paid: number;
   close: number;
 }
+
+/** Số tiền gọn kiểu Pancake: 1.863.283.781 đ → 1,86 tỷ; dưới 1 tỷ → 257,3 tr. */
+const money = (v: number | null | undefined) => {
+  const n = Number(v ?? 0);
+  const a = Math.abs(n);
+  if (a >= 1e9) return `${(n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} tỷ`;
+  if (a >= 1e6) return `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`;
+  return `${n.toLocaleString('vi-VN')} đ`;
+};
+
+/** Số trong bảng công nợ: 0 hiện "–" mờ, số âm màu đỏ (chị Hoa 07/12: bớt rối mắt). */
+const num = (v: number | null | undefined) => {
+  const n = Number(v ?? 0);
+  if (!n) return <span className="debt-zero">–</span>;
+  return <span className={n < 0 ? 'debt-neg' : undefined}>{formatVndNumber(n)}</span>;
+};
 
 export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [filter, setFilter] = useState('');
@@ -48,54 +65,34 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h2>{mode === 'admin' ? 'Công nợ toàn công ty' : 'Công nợ khách của tôi'}</h2>
-          <p>
-            Ba khái niệm tách riêng: công nợ chính thức (kế toán xác nhận), chờ ghi nợ / chờ tiền về, và công nợ dự
-            kiến dùng để cảnh báo hạn mức.
-          </p>
+      <div className="pc-bar">
+        <div className="search">
+          <input type="search" placeholder="Tìm tên khách hàng…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="actions">
-          <div className="search">
-            <input
-              type="search"
-              placeholder="Tìm tên khách hàng…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              style={{ minWidth: 220 }}
-            />
-          </div>
-          <CollectPaymentButton onDone={() => debts.reload()} />
-          <select className="select" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">Tất cả khách</option>
-            <option value="has_debt">Chỉ khách còn nợ</option>
-            <option value="exceeded">Chỉ khách vượt hạn mức</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="kpis kpi-slim">
-        <Kpi label="Nợ đầu kỳ" value={formatVnd(pt?.open ?? 0)} hint={hubPeriodLabel()} />
-        <Kpi label="Nợ thêm trong kỳ" value={formatVnd(pt?.charges ?? 0)} hint="Đơn đã giao, kế toán xác nhận" />
-        <Kpi label="Đã trả trong kỳ" value={formatVnd(pt?.paid ?? 0)} hint="Tiền kế toán đã xác nhận" />
-        <Kpi label="Còn nợ cuối kỳ" value={formatVnd(pt?.close ?? 0)} />
-        <Kpi
-          label="Khách vượt hạn mức"
-          value={totals?.customers_exceeded ?? 0}
-          tone={totals?.customers_exceeded ? 'bad' : 'good'}
-        />
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <select className="select" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">Tất cả khách</option>
+          <option value="has_debt">Chỉ khách còn nợ</option>
+          <option value="exceeded">Chỉ khách vượt hạn mức</option>
+        </select>
         <ChannelTicks ch={ch} />
-        <span style={{ flex: 1 }} />
+        <span className="grow" />
         {mode === 'admin' && ch.oem && can('order.accounting.confirm') && window.self !== window.top && (
-          <button type="button" className="btn sm" style={{ marginBottom: 10 }} onClick={() => hubGo('gc_cn')}>
+          <button type="button" className="btn sm" onClick={() => hubGo('gc_cn')}>
             Nợ đầu kỳ, phiếu phải thu khách OEM
           </button>
         )}
+        <CollectPaymentButton onDone={() => debts.reload()} />
       </div>
+      {/* Kiểu Pancake (chị Hoa 07/12): bỏ tiêu đề + dòng giải thích, ô số gọn, công cụ một hàng */}
+      <PcKpis
+        items={[
+          { label: 'Nợ đầu kỳ', value: money(pt?.open), color: '#64748b', icon: 'wallet', title: hubPeriodLabel() },
+          { label: 'Nợ thêm trong kỳ', value: money(pt?.charges), color: '#d97706', icon: 'up', title: 'Đơn đã giao, kế toán xác nhận' },
+          { label: 'Đã trả trong kỳ', value: money(pt?.paid), color: '#16a34a', icon: 'check', title: 'Tiền kế toán đã xác nhận' },
+          { label: 'Còn nợ cuối kỳ', value: money(pt?.close), color: '#2563eb', icon: 'money' },
+          { label: 'Khách vượt hạn mức', value: totals?.customers_exceeded ?? 0, color: totals?.customers_exceeded ? '#dc2626' : '#16a34a', icon: 'alert', onClick: () => setFilter('exceeded') },
+        ]}
+      />
       <Card bodyClass="">
         <StateBlock
           loading={debts.loading}
@@ -104,10 +101,11 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
           emptyText={q.trim() ? `Không có khách nào tên chứa "${q.trim()}".` : 'Không có dữ liệu công nợ.'}
         >
           <div className="table-wrap">
-            <table className="data wide">
+            <table className="data wide debt-table">
               <thead>
                 <tr>
                   <th>Khách hàng</th>
+                  <th title="Vượt: công nợ chính thức đã vượt hạn mức. Sắp vượt: tính cả đơn chờ ghi nợ thì vượt.">Hạn mức</th>
                   <th>Loại khách</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th className="right">Nợ đầu kỳ (đ)</th>
@@ -127,26 +125,31 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                       <Link
                         to={`/${mode}/customers/${debt.customer_id}`}
                         className="rowlink"
+                        title={debt.customer_name ?? ''}
                       >
                         {debt.customer_name}
                       </Link>
-                      {debt.official_exceeded && <div><span className="badge red">Vượt hạn mức chính thức</span></div>}
-                      {!debt.official_exceeded && debt.projected_exceeded && (
-                        <div><span className="badge orange">Vượt hạn mức dự kiến</span></div>
-                      )}
+                    </td>
+                    {/* Cột riêng, 1–2 chữ (chị Hoa 07/12) */}
+                    <td className="nowrap">
+                      {debt.official_exceeded ? (
+                        <span className="debt-over" title="Công nợ chính thức đã vượt hạn mức">⚠ Vượt</span>
+                      ) : debt.projected_exceeded ? (
+                        <span className="debt-soon" title="Tính cả đơn chờ ghi nợ thì vượt hạn mức">Sắp vượt</span>
+                      ) : null}
                     </td>
                     <td><ChannelTag oem={debt.is_oem} /></td>
                     {mode === 'admin' && <td>{debt.owner_name ?? '—'}</td>}
-                    <td className="right nowrap">{formatVndNumber(debt.period?.open ?? 0)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.period?.charges ?? 0)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.period?.paid ?? 0)}</td>
+                    <td className="right nowrap">{num(debt.period?.open)}</td>
+                    <td className="right nowrap">{num(debt.period?.charges)}</td>
+                    <td className="right nowrap">{num(debt.period?.paid)}</td>
                     <td className="right nowrap">
-                      <strong>{formatVndNumber(debt.period?.close ?? 0)}</strong>
+                      <strong>{num(debt.period?.close)}</strong>
                     </td>
-                    <td className="right nowrap">{formatVndNumber(debt.pending_charges)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.pending_cash)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.projected_debt)}</td>
-                    <td className="right nowrap muted">{formatVndNumber(debt.limit)}</td>
+                    <td className="right nowrap">{num(debt.pending_charges)}</td>
+                    <td className="right nowrap">{num(debt.pending_cash)}</td>
+                    <td className="right nowrap">{num(debt.projected_debt)}</td>
+                    <td className="right nowrap muted">{num(debt.limit)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,4 +1,5 @@
 import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
+import { PhoneCell } from '../components/PhoneCell';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
@@ -349,7 +350,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                   <th>SĐT</th>
                   {mode === 'admin' && <th>Sale</th>}
                   <th>Ngày</th>
-                  {ch.oem && <th title="Khách Kênh OEM hẹn ngày cần hàng">Cần hàng ngày</th>}
+                  {ch.oem && <th title="Ngày khách Kênh OEM hẹn cần nhận hàng">Hẹn giao</th>}
                   <th>Tính doanh số</th>
                   <th className="right">Tổng phải thu (đ)</th>
                   <th className="right">Còn phải thu (đ)</th>
@@ -383,7 +384,7 @@ export function OrdersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     </td>
                     <td className="nw" title={order.customer_name}>{order.customer_name}</td>
                     <td><ChannelTag oem={order.is_oem} /></td>
-                    <td className="nowrap">{order.customer_phone ?? ''}</td>
+                    <td className="nowrap"><PhoneCell text={order.customer_phone} empty="" /></td>
                     {mode === 'admin' && <td className="nw" title={order.owner_name ?? ''}>{order.owner_name ?? '—'}</td>}
                     <td className="nowrap">{formatVnDate(order.order_date)}</td>
                     {ch.oem && <td className="nowrap">{order.is_oem && order.need_date ? formatVnDate(order.need_date) : ''}</td>}
@@ -1180,6 +1181,14 @@ function todoOf(
   return null;
 }
 
+const TODO_HINT: Record<TodoKey, string> = {
+  approve: 'Duyệt đơn này để kho xuất hàng.',
+  send_approve: 'Gửi đơn này đi duyệt.',
+  confirm_pay: 'Xác nhận tiền khách trả đã về tài khoản công ty.',
+  confirm_debt: 'Đơn sẽ vào công nợ chính thức của khách và khóa, không sửa được nữa.',
+  ship: 'Ghi xuất kho cho đơn này.',
+};
+
 /** Nhãn ngắn cho nút trạng thái trong bảng (chữ đầy đủ hiện khi rê chuột). */
 const SHORT_STAGE: Record<string, string> = {
   'Nháp, chưa gửi duyệt': 'Nháp',
@@ -1203,6 +1212,7 @@ function TodoCell({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false);
   if (!todo) return <span className="muted">—</span>;
   if (todo.key === 'ship') {
     return (
@@ -1212,6 +1222,7 @@ function TodoCell({
     );
   }
   const go = async () => {
+    setAsk(false);
     setBusy(true);
     try {
       if (todo.key === 'confirm_pay') {
@@ -1239,9 +1250,37 @@ function TodoCell({
     }
   };
   return (
-    <button className="btn sm primary todo" disabled={busy} onClick={() => void go()}>
-      {busy ? 'Đang làm…' : todo.label}
-    </button>
+    <>
+      <button className="btn sm primary todo" disabled={busy} onClick={() => setAsk(true)}>
+        {busy ? 'Đang làm…' : todo.label}
+      </button>
+      {/* Hỏi lại trước khi làm, tránh bấm nhầm (chị Hoa 07/12) */}
+      {ask &&
+        createPortal(
+          <Modal
+            title={`${todo.label}?`}
+            onClose={() => setAsk(false)}
+            footer={
+              <>
+                <button className="btn" onClick={() => setAsk(false)}>
+                  Hủy
+                </button>
+                <button className="btn primary" onClick={() => void go()}>
+                  Xác nhận
+                </button>
+              </>
+            }
+          >
+            <p style={{ margin: 0 }}>
+              Đơn <b>{order.order_no}</b> · {order.customer_name} · {formatVnd(order.total_amount)}
+            </p>
+            <p className="muted" style={{ margin: '6px 0 0' }}>
+              {todo.label === 'Duyệt' ? TODO_HINT.approve : TODO_HINT[todo.key]}
+            </p>
+          </Modal>,
+          document.body,
+        )}
+    </>
   );
 }
 

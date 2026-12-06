@@ -1,17 +1,29 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CustomerDetailPage } from './CustomerDetailPage';
+import { PhoneCell } from '../components/PhoneCell';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CustomerListItem, PriceTier, UserSummary } from '@shared/types';
 import { CUSTOMER_STAGES, STAGE_LABELS } from '@shared/enums';
-import { formatVnDate, vnDate } from '@shared/datetime';
+import { vnDate } from '@shared/datetime';
 import { formatVndNumber } from '@shared/money';
-import { formatPhone } from '@shared/phone';
 import { ApiError, api, newIdempotencyKey } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { Card, Field, Modal, StageBadge, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import { hubPeriodParam, useHubPeriod } from '../lib/hubPeriod';
 import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
+
+/** Ngày đủ 2 chữ số dd/mm/yyyy để các cột ngày thẳng hàng (chị Hoa 07/12). */
+const ddmmyyyy = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return d && m && y ? `${d}/${m}/${y}` : iso;
+};
+const addDaysIso = (iso: string, n: number) => {
+  const t = new Date(`${iso}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
 
 export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const { me, can } = useAuth();
@@ -31,6 +43,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   }, [showFilter]);
   const [sort, setSort] = useState('follow_up');
   const [showCreate, setShowCreate] = useState(params.get('new') === '1');
+  const [detailId, setDetailId] = useState('');
   const [reassignTarget, setReassignTarget] = useState<CustomerListItem | null>(null);
   const debouncedQ = useDebounced(q);
   const canDelete = can('customer.delete');
@@ -134,13 +147,6 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
             <p>Chỉ hiển thị khách được phân công cho bạn (giới hạn ở backend).</p>
           )}
         </div>
-        <div className="actions">
-          {can('customer.create') && (
-            <button className="btn primary" onClick={() => setShowCreate(true)}>
-              Thêm khách hàng
-            </button>
-          )}
-        </div>
       </div>
 
       <Card bodyClass="">
@@ -239,9 +245,14 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
               </div>
             )}
           </div>
+          <ChannelTicks ch={ch} />
+          {can('customer.create') && (
+            <button className="btn primary cust-add" onClick={() => setShowCreate(true)}>
+              Thêm khách hàng
+            </button>
+          )}
         </div>
 
-        <ChannelTicks ch={ch} />
         <StateBlock
           loading={customers.loading}
           error={customers.error}
@@ -273,7 +284,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     Doanh số lẻ (đ)
                   </th>
                   <th>Nhập gần nhất</th>
-                  <th title="Số ngày từ đơn gần nhất so với chu kỳ nhập lại của khách">Chu kỳ nhập</th>
+                  <th title="Ngày khách nên nhập lại = ngày nhập gần nhất + chu kỳ nhập của khách">Hạn nhập lại</th>
                   <th className="right">Công nợ chính thức (đ)</th>
                   <th
                     className="right"
@@ -292,10 +303,27 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                     customer.next_follow_up_at !== null && customer.next_follow_up_at < vnDate();
                   const isOem = customer.price_mode === 'CUSTOM' && !customer.tier_id;
                   return (
-                    <tr key={customer.id}>
+                    <tr
+                      key={customer.id}
+                      className="cust-row"
+                      onClick={(e) => {
+                        // Bấm chỗ nào trên dòng cũng mở cửa sổ chi tiết, trừ nút/ô nhập (chị Hoa 07/12)
+                        if ((e.target as HTMLElement).closest('button, a, input, select, label')) return;
+                        setDetailId(customer.id);
+                      }}
+                    >
                       <td className="nowrap muted">{customer.code ?? '—'}</td>
                       <td>
-                        <Link to={`/${mode}/customers/${customer.id}`} className="rowlink">
+                        <Link
+                          to={`/${mode}/customers/${customer.id}`}
+                          className="rowlink"
+                          title={customer.name}
+                          onClick={(e) => {
+                            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                            e.preventDefault();
+                            setDetailId(customer.id);
+                          }}
+                        >
                           {customer.name}
                         </Link>
                       </td>
@@ -305,7 +333,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       <td className="nowrap">
                         {customer.phone_text ? (
                           <>
-                            {formatPhone(customer.phone_text)}
+                            <PhoneCell text={customer.phone_text} />
                             {customer.data_quality === 'NEEDS_REVIEW' && (
                               <span
                                 className="cust-miss"
@@ -343,7 +371,7 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       </td>
                       <td className="nowrap">
                         {customer.last_order_date ? (
-                          formatVnDate(customer.last_order_date)
+                          ddmmyyyy(customer.last_order_date)
                         ) : (
                           <span className="muted">Chưa mua</span>
                         )}
@@ -352,9 +380,9 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                         {!customer.last_order_date ? (
                           <span className="muted">—</span>
                         ) : customer.reorder_due ? (
-                          <span className="cust-miss">Quá hạn {customer.days_since_order} ngày</span>
+                          <span className="cust-miss">Quá {customer.days_since_order} ngày</span>
                         ) : (
-                          `${customer.days_since_order ?? 0}/${customer.reorder_cycle_days ?? 30} ngày`
+                          ddmmyyyy(addDaysIso(customer.last_order_date.slice(0, 10), customer.reorder_cycle_days ?? 30))
                         )}
                       </td>
                       <td className="right nowrap">
@@ -365,9 +393,9 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
                       </td>
                       <td
                         className={overdue ? 'nowrap' : 'nowrap'}
-                        style={overdue ? { color: 'var(--red)', fontWeight: 700 } : undefined}
+                        style={overdue ? { color: 'var(--red)' } : undefined}
                       >
-                        {formatVnDate(customer.next_follow_up_at)}
+                        {customer.next_follow_up_at ? ddmmyyyy(customer.next_follow_up_at) : '—'}
                       </td>
                       <td className="fill" />
                       <td>
@@ -420,6 +448,27 @@ export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
           document.body,
         )}
 
+      {detailId && (
+        <Modal
+          title="Chi tiết khách hàng"
+          wide
+          onClose={() => {
+            setDetailId('');
+            customers.reload();
+          }}
+        >
+          <div className="cust-detail-pop">
+            <CustomerDetailPage
+              mode={mode}
+              customerId={detailId}
+              onClose={() => {
+                setDetailId('');
+                customers.reload();
+              }}
+            />
+          </div>
+        </Modal>
+      )}
       {showCreate && (
         <CreateCustomerModal
           tiers={tiers.data ?? []}
