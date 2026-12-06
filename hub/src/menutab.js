@@ -15,7 +15,7 @@
     const TAB=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
     const NARROW=typeof matchMedia==="function"&&matchMedia("(max-width:760px)").matches;
     const KQ_ONLY=["bc_tiktok","bc_shopee","bc_fb","fb_sale"];/* fb_sale nằm chung dòng Facebook (PAGE_SETS) ở Kết quả kinh doanh */
-    const KQ=[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cr_rp","Kênh phân phối"],["gc_tq","Kênh OEM"]];
+    const KQ=[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["fb_sale","Hoạt động team Sale"],["cr_rp","Kênh phân phối"],["gc_tq","Kênh OEM"]];
     const get=k=>MODULES.find(m=>m.k===k&&!m.adm);
     /* CRM: Kinh doanh cũ, bỏ 3 trang báo cáo kênh bán lẻ (đã nằm ở Kết quả kinh doanh) */
     const crmG=()=>{let G=[];try{G=kd.groups()}catch(e){}
