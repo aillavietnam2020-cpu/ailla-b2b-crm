@@ -213,7 +213,7 @@ MODULES.splice(MODULES.findIndex(m=>m.k==="mkt"),0,{k:"b2blink",zone:"Bán hàng
 const CRM_SRC={};
 CRM_EMB.forEach(([k,t,p])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Khách sỉ, đại lý, đơn hàng, công nợ")+'<div class="crmembed"><iframe id="crmfr" src="'+esc(CRM_SRC[k]||p)+'" title="'+esc(t)+'"></iframe></div>'}});
 /* Kết quả kinh doanh: 2 dòng Kênh phân phối / Kênh OEM mở Dashboard quản trị với kênh bật sẵn (chị Hoa duyệt 06/12) */
-[["cr_rpp","Kênh phân phối","pp"],["cr_rpo","Kênh OEM","oem"]].forEach(([k,t,c])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Dashboard quản trị")+'<div class="crmembed"><iframe id="crmfr" src="/admin/kpp-report?kenh='+c+'" title="'+esc(t)+'"></iframe></div>'}});
+[["cr_rpp","Kênh phân phối","pp"],["cr_rpo","Kênh OEM","oem"]].forEach(([k,t,c])=>{PAGES[k]=m=>{m.innerHTML=H(t,"Dashboard quản trị")+'<div class="crmembed"><iframe id="crmfr" src="/admin/kpp-report?kenh='+c+'&khoa=1" title="'+esc(t)+'"></iframe></div>'}});
 /* Bảng giá riêng từng khách gia công: nằm ở Cài đặt › Danh mục, nhúng trang CRM tương ứng. */
 PAGES.cr_giagc=m=>{m.innerHTML=H("Bảng giá riêng từng khách","Mỗi khách cần giá riêng (gia công, NPP) một bảng giá · nhập từng mã hoặc tải file Excel")+'<div class="crmembed"><iframe id="crmfr" src="/admin/customer-prices" title="Bảng giá riêng từng khách"></iframe></div>'};
 {const s=MODULES.find(m=>m.k==="setup");if(s){const g0=s.groups;s.groups=()=>{const G=g0();const dm=G.find(g=>g[0]==="Danh mục");if(dm)dm[1].push(MI("cr_giagc","Bảng giá riêng từng khách",u=>can(u,"sanpham.quanly")&&(crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all"))));if(dm)dm[1].push(MI("kho_boc","Định mức & giá thành sản phẩm",u=>crmRole()!=="EMPLOYEE"));if(dm)dm[1].push(MI("kho_vo","Vỏ can, chai & thùng",u=>crmRole()!=="EMPLOYEE"));return G}}}

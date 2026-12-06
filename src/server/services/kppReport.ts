@@ -447,6 +447,7 @@ export async function kppReport(
             quote_won: s.quoteWon,
             debt30: s.debt30,
             revenue: s.revenue,
+            pending: s.pending,
             target: s.target,
             target_pct: s.target ? (s.revenue / s.target) * 100 : null,
             buyers: s.buyers,

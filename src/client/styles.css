@@ -2250,8 +2250,9 @@ table.pk tbody tr:nth-child(even) td { background: #fafbfc; }
 .pk-types button b { display: block; }
 .pk-types button span { color: #7a8190; font-size: 12.5px; }
 .pk-types button.on { border: 2px solid #7253e0; padding: 10px 11px; }
-@media (max-width: 1100px) { .pk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .pk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pk-tiles.dq-t7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .pk-tiles, .pk-tiles.dq-t7 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pk-tiles, .pk-tiles.dq-t7 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Dashboard quản trị Kênh phân phối & Kênh OEM (chị Hoa duyệt bản mẫu 06/12): nút chọn kênh, 3 nút báo cáo, ô số thẳng hàng, thẻ KPI. */
 .dq-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .dq-chips button { font: inherit; font-size: 13.5px; border: 1px solid #e6e8ef; background: #fff; color: inherit; padding: 6px 14px; border-radius: 99px; cursor: pointer; min-height: 36px; }
