@@ -151,7 +151,7 @@ function Tile({ label, value, children, onClick }: { label: string; value: strin
 function WeekChart({ weeks, need }: { weeks: Report['weeks']; need: number }) {
   const max = Math.max(need, ...weeks.map((w) => w.revenue), 1);
   const W = 640;
-  const H = 220;
+  const H = 160;
   const bw = W / weeks.length;
   const y = (v: number) => H - 30 - (v / max) * (H - 50);
   return (
@@ -906,9 +906,10 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
         </Card>
         <Card title="Khách theo vòng đời">{board ? <Lifecycle board={board} onOpen={(title, items) => setDrill({ title, items })} /> : <p className="muted">Đang tải…</p>}</Card>
       </div>
-      <div className="grid-2">
+      {/* Chị Hoa 07/12: hai bảng dàn từng hàng, không chia đôi; mỗi bảng hiện khoảng 5 dòng, trượt xuống xem thêm. */}
+      <div className="stack">
         <Card title="Doanh số theo nhóm sản phẩm" bodyClass="">
-          <div className="table-wrap">
+          <div className="table-wrap dq-5r">
             <table className="pk">
               <thead>
                 <tr>
@@ -939,7 +940,7 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
           </div>
         </Card>
         <Card title={segTitle} bodyClass="">
-          <div className="table-wrap">
+          <div className="table-wrap dq-5r">
             <table className="pk">
               <thead>
                 <tr>
