@@ -160,8 +160,8 @@ function tqSoSanhKenh(m){
   const list=[...rk,...rows.filter(r=>!rk.includes(r))];
   const p=v=>v==null||!isFinite(v)?"—":dhPct(v);
   const row=r=>{const v=r.dt!=null&&r.dt>0,c=v?plCol(r):null,hh=v?tqHuyHoan(r.k,PERIOD.from,PERIOD.to):null,qc=v?(r.ads||0)/r.dt:null;
-    return `<tr class="clk${v?"":" mut"}" data-go="${r.go}"><td class="n"><b>${r.rank||""}</b></td><td><b>${esc(r.n)}</b><br><small class="hint" title="${esc(r.src||"")}">${esc(tqSrcNgan(r.src))}</small></td>
-    <td class="n">${r.dt==null?`<span class="pill p-gry">chờ tải báo cáo</span>`:r.dt===0?"0 đ":tr(r.dt)}</td><td class="n">${v?p(r.dt/T.dt):"—"}</td>
+    return `<tr class="clk${v?"":" mut"}" data-go="${r.go}"><td class="n"><b>${r.rank||""}</b></td><td><b>${esc(r.n)}</b><small class="hint" style="display:block;max-width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(r.src||"")}">${esc(tqSrcNgan(r.src).replace(/chờ tải báo cáo/g,"đợi báo cáo"))}</small></td>
+    <td class="n">${r.dt==null?`<span class="pill p-gry">Đợi báo cáo</span>`:r.dt===0?"0 đ":tr(r.dt)}</td><td class="n">${v?p(r.dt/T.dt):"—"}</td>
     <td class="n">${c&&c.lg!=null?p(c.lg/r.dt):"—"}</td><td class="n">${c?p(c.phi/r.dt):"—"}</td>
     <td class="n">${v?(qc>ng.qcMax?`<b class="t-red">${p(qc)}</b>`:p(qc)):"—"}</td>
     <td class="n"><b class="${r.lai<0?"t-red":""}">${r.lai==null?"—":tr(r.lai)}</b></td><td class="n">${v&&r.lai!=null?p(r.lai/r.dt):"—"}</td>
@@ -172,7 +172,7 @@ function tqSoSanhKenh(m){
    <div class="xk"><span class="xkh"><span class="xkl">Doanh thu thực</span></span><span class="xkv numeric">${T.dt?tr(T.dt):"—"}</span><span class="xkm" style="white-space:normal">${ok.length} kênh có số${T.tam?" · có phần tạm tính":""}</span></div>
    <div class="xk"><span class="xkh"><span class="xkl">Lãi đóng góp</span></span><span class="xkv numeric">${T.dt?tr(T.lai):"—"}</span><span class="xkm" style="white-space:normal">${T.dt?p(T.lai/T.dt)+" doanh thu · trước chi phí chung":""}</span></div>
    <div class="xk"><span class="xkh"><span class="xkl">Kênh lãi nhiều nhất</span></span><span class="xkv">${best?esc(best.n):"—"}</span><span class="xkm" style="white-space:normal">${best?tr(best.lai):""}</span></div>
-   <div class="xk"><span class="xkh"><span class="xkl">Chờ tải báo cáo</span></span><span class="xkv">${T.thieu.length||"Không"}</span><span class="xkm" style="white-space:normal">${esc(T.thieu.join(", "))}</span></div></div>
+   <div class="xk"><span class="xkh"><span class="xkl">Đợi báo cáo</span></span><span class="xkv">${T.thieu.length||"Không"}</span><span class="xkm" style="white-space:normal">${esc(T.thieu.join(", "))}</span></div></div>
   <section class="card flush"><div class="tbl"><table><thead><tr><th class="n">Hạng</th><th>Kênh · nguồn số</th><th class="n">Doanh thu thực</th><th class="n">% trong tổng</th><th class="n">Biên lãi gộp</th><th class="n">Phí sàn, ship, thuế %</th><th class="n">Quảng cáo %</th><th class="n">Lãi đóng góp</th><th class="n">Biên đóng góp</th><th class="n">Hủy/hoàn %</th></tr></thead>
    <tbody>${list.map(row).join("")}<tr class="tot"><td></td><td><b>Tổng công ty</b></td><td class="n"><b>${tr(T.dt)}</b></td><td class="n">100%</td><td></td><td></td><td></td><td class="n"><b>${tr(T.lai)}</b></td><td class="n">${T.dt?p(T.lai/T.dt):"—"}</td><td></td></tr></tbody></table></div>
    <p class="hint pad">Các % tính trên doanh thu thực của từng kênh. Quảng cáo trên ${p(ng.qcMax)} báo đỏ (sửa ngưỡng ở Tổng quan › Thiết lập). Hủy/hoàn: TikTok theo báo cáo tháng đã tải, Facebook = (hủy + hoàn) / đơn tạo; Kênh phân phối, Kênh OEM không tính. Bấm từng dòng để xem chi tiết kênh.</p></section>`;
