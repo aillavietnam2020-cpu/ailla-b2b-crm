@@ -1,4 +1,4 @@
-import { hubPeriodParam } from '../../lib/hubPeriod';
+import { hubPeriodParam, useHubPeriod } from '../../lib/hubPeriod';
 import type { SalesPerformance } from '@shared/types';
 import { STAGE_LABELS } from '@shared/enums';
 import { formatVnd } from '@shared/money';
@@ -6,6 +6,7 @@ import { useApi } from '../../lib/hooks';
 import { Card, Kpi } from '../../components/ui';
 
 export function PerformancePage() {
+  useHubPeriod(); // đổi ô thời gian ở thanh trên cùng là trang vẽ lại theo kỳ mới (chị Hoa 07/12)
   const perf = useApi<SalesPerformance>(
     `/api/dashboards/me?month=${hubPeriodParam()}`,
   );
