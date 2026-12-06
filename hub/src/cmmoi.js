@@ -439,12 +439,15 @@ CM_B.cm_cal=m=>m.querySelectorAll("[data-ck]").forEach(b=>b.onclick=()=>{CMS.cal
 const CM_FST=[["y","Ý tưởng","gry"],["l","Đang làm","blu"],["c","Chờ Lead duyệt","amb"],["s","Cần sửa","red"],["d","Chờ đăng","vio"],["p","Đã đăng","grn"]];
 const cmFst=k=>(CM_FST.find(x=>x[0]===k)||[,k])[1];
 const cmFp=()=>D().cmFp||{};
-const cmFpPages=()=>cmFp().pages||CHANNELS.filter(c=>!c.needId).map(c=>({k:c.k,ten:c.acc||c.short,link:"",loai:"Fanpage chính",qt:"",nd:userName(((D().kenhPT||{})[c.k]||{}).chinh),fl:"",tt:"Đang hoạt động",gc:""}));
+const cmFpBase=()=>CHANNELS.filter(c=>!c.needId).map(c=>({k:c.k,ten:c.acc||c.short,link:"",loai:"Fanpage chính",qt:"",nd:userName(((D().kenhPT||{})[c.k]||{}).chinh),fl:"",tt:"Đang hoạt động",gc:""}));
+/* kênh Facebook thêm sau (Quản lý kênh › Thêm kênh) chưa có trong danh sách page đã lưu thì tự nối vào cuối (CEO 06/12) */
+const cmFpMiss=L=>cmFpBase().filter(b=>!L.some(p=>p.k===b.k||p.ten===b.ten)).map(b=>Object.assign(b,{loai:""}));
+const cmFpPages=()=>{const st=cmFp().pages;return st?st.concat(cmFpMiss(st)):cmFpBase()};
 const cmIsFpCard=c=>!chOf(c.kenh).needId&&(c.fpId==="cmfp"||c.mix==="bai"||c.nguon==="Fanpage");
 const cmFpSt=c=>c.step==="xong"?"p":c.step==="dang"?"d":["dkb","dvd","dceo"].includes(c.step)?"c":c.step==="cg"||!c.nguoi?"y":(c.gopy||[]).length?"s":"l";
 const cmFpPosts=()=>{const d=D(),pg=cmFpPages(),P=(c,arch)=>{const th=c.thang||d.month;return {id:c.id,arch,page:c.fpPage||(pg.find(x=>x.k===c.kenh)||{}).ten||chOf(c.kenh).short,kenh:c.kenh,ngay:cmDayIso(th,c.day),lam:cmDayIso(th,c.ngayLam||c.han),gio:c.gio||"",pillar:c.tuyen||"",angle:c.hookText||c.yTuong||"",nd:c.noiDung||"",doc:c.linkDoc||"",ap:c.anPham||(c.linkFinal||c.linkVideo?[["Ấn phẩm",c.linkFinal||c.linkVideo]]:[]),dd:c.dangVideo||"",nguoi:userName(c.nguoiLam||c.nguoiEdit||c.giao||c.nguoi)||"",st:cmFpSt(c),link:c.linkDang||"",view:c.view,reach:c.reach,cx:c.cx,bl:c.bl,cs:c.cs,click:c.click,msg:c.msg}};
  return ((d.luuTru||{}).cards||[]).filter(cmIsFpCard).map(c=>P(c,true)).concat((d.cards||[]).filter(cmIsFpCard).map(c=>P(c,false)))};
-const cmFpW=d=>{d.cmFp=d.cmFp||{};const f=d.cmFp;if(!f.pages)f.pages=JSON.parse(JSON.stringify(cmFpPages()));f.posts=f.posts||[];f.goals=f.goals||{};f.mix=f.mix||{};f.pil=f.pil||[];return f};
+const cmFpW=d=>{d.cmFp=d.cmFp||{};const f=d.cmFp;if(!f.pages)f.pages=JSON.parse(JSON.stringify(cmFpPages()));else f.pages.push(...cmFpMiss(f.pages));f.posts=f.posts||[];f.goals=f.goals||{};f.mix=f.mix||{};f.pil=f.pil||[];return f};
 const CM_FPG0=()=>[{cs:"Bài viết / ảnh / album",mt:0,tt:"auto"},{cs:"Video / Reels",mt:0,tt:"auto"},{cs:"Lượt xem",mt:0,tt:"auto"},{cs:"Người tiếp cận",mt:0,tt:"auto"},{cs:"Tương tác với nội dung",mt:0,tt:"auto"},{cs:"Người theo dõi mới",mt:0,tt:""},{cs:"Tin nhắn mới",mt:0,tt:"auto"}];
 const cmFpGoals=mon=>(cmFp().goals||{})[mon]||CM_FPG0();
 const cmFpMix=mon=>(cmFp().mix||{})[mon]||[];
