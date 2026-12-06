@@ -582,8 +582,7 @@ function pCsChia(m){
     if(!C||C.kind!==kind)return `<section class="card"><p class="hint">Đang tải…</p></section>`;if(C.error)return `<section class="card"><p>${esc(C.error)}</p></section>`;
     if(kind==="moi"&&!C.moi){CSK.chiaKind="cu";setTimeout(renderMain);return `<section class="card"><p class="hint">Đang tải…</p></section>`}
     const n=kind==="moi"?C.moi:C.cu,cs=staff.map(s=>[s.id,s.name]);
-    return `<section class="grid kpis cs-ck4">${kpi("Khách mới chưa chia",nf(C.moi||0),"đơn đầu trong 14 ngày")+kpi("Khách cũ chưa chia",nf(C.cu||0),"chưa ai chăm")+kpi("Đã chia hôm nay",nf(C.homNay||0),"")+kpi("Chia mà chưa gọi",nf(C.chuaGoi||0),C.chuaGoi?"thu hồi được":"")}</section>
-    <p class="hint cs-ckh">${S.chia==="auto"?"Đang bật Web tự chia: mỗi sáng web tự giao khách mới, danh sách dưới là khách còn sót.":"Đang để Lead Sale chia tay."} Khách từng có người chăm được trả về người cũ. Đổi cách chia ở Cài đặt.</p>
+    return `<p class="hint cs-ckh">${S.chia==="auto"?"Đang bật Web tự chia: mỗi sáng web tự giao khách mới, danh sách dưới là khách còn sót.":"Đang để Lead Sale chia tay."} Khách từng có người chăm được trả về người cũ. Đổi cách chia ở Cài đặt.</p>
     ${staff.length?"":`<div class="note red">Chưa có nhân sự CSKH nào: xếp nhân sự vào phòng CSKH / Sale Kênh bán lẻ hoặc cấp quyền "Chăm sóc khách lẻ" ở Tài khoản & phân quyền.</div>`}
     <section class="card flush cs-ckc"><div class="cs-ckt"><div class="cs-tabs">${C.moi?`<button data-csck="moi" class="${kind==="moi"?"on":""}">Khách mới <em>${nf(C.moi||0)}</em></button>`:""}<button data-csck="cu" class="${kind==="cu"?"on":""}">Khách cũ <em>${nf(C.cu||0)}</em></button></div><span class="cs-sp"></span>
       <button class="btn" id="csauto" ${C.rows.length&&staff.length?"":"disabled"} title="Chia xoay vòng đều cho CSKH đang nhận khách; hoặc chọn từng khách ở cột Giao cho rồi bấm Lưu phân chia">Chia đều ${nf(n)} khách</button>
