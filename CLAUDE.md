@@ -22,6 +22,13 @@ Chat được TỰ ghép vào `main` và TỰ đưa lên web, không cần hỏi
 - Đã có sẵn quy tắc chung: `hub/src/bangquytac.js` + cuối `hub/src/style.css`, `src/client/lib/bangQuyTac.ts` + cuối `src/client/styles.css` (ô > 48 ký tự tự xuống dòng, cột tối thiểu 260px). Ô cần xuống dòng chủ động gắn class `wrap`. Không đặt lại `white-space: normal` cho cả bảng.
 - Làm bảng mới hoặc sửa bảng: tự mở trang ở màn hình laptop (~1500px) xem có ô nào bị bẻ dòng hay cột thừa trống không rồi mới báo xong.
 
+## Quy tắc một ô thời gian (CEO chốt 07/12/2026, áp cho mọi trang web vận hành + quản trị)
+
+- Trang nào có ô thời gian ở thanh trên cùng (ví dụ "Tháng này · 01/12 – 31/12/2026") thì MỌI số trong trang phải lọc theo ô đó, đổi ô là số tự đổi theo.
+- Trong trang KHÔNG được có ô hay nút chọn thời gian riêng (ô tháng, nút Tháng/Quý/Năm, mũi tên kỳ trước/sau, nút "7 ngày"...). Ô ngày trong biểu mẫu nhập liệu (ngày chi, ngày giao...) không tính.
+- Trang hub (`hub/src/*.js`): đọc kỳ ở `PERIOD` / `inP()` / `pLabel()` (`hub/src/period.js`); trang chỉ dùng một tháng thì lấy tháng của ngày cuối kỳ. Trang CRM nhúng (`src/client`): gọi `useHubPeriod()` (`src/client/lib/hubPeriod.ts`) để tự vẽ lại khi đổi ô.
+- Trang thật sự không dùng thời gian thì ẩn ô ở thanh trên: thêm mã trang vào `NO_PP` (xem `hub/src/server.js`, `spcfg.js`).
+
 ## Bắt buộc trước khi sửa code (nhiều chat cùng làm trên một kho)
 
 Đọc `docs/QUY-TAC-NHIEU-CHAT.md`. Tóm tắt:

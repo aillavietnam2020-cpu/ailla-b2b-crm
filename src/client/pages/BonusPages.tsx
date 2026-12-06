@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { hubPeriodRange } from '../lib/hubPeriod';
+import { hubPeriodLabel, hubPeriodRange, useHubPeriod } from '../lib/hubPeriod';
 import { formatVnd } from '@shared/money';
 import { ApiError, api } from '../lib/api';
 import { useApi } from '../lib/hooks';
@@ -82,28 +82,14 @@ const shortVnd = (n: number) => {
   if (a >= 1e6) return f(n / 1e6, 'triệu');
   return formatVnd(n);
 };
-const pad2 = (n: number) => String(n).padStart(2, '0');
 
 function RankingPanel({ slot }: { slot: HTMLElement | null }) {
   const toast = useToast();
-  // Kỳ xếp hạng: tháng / quý / năm, bấm mũi tên để lùi hoặc tiến. Mặc định theo kỳ đang chọn ở thanh trên cùng.
-  const base = hubPeriodRange().to;
-  const [kind, setKind] = useState<'M' | 'Q' | 'Y'>('M');
-  const [y, setY] = useState(Number(base.slice(0, 4)));
-  const [m, setM] = useState(Number(base.slice(5, 7)) - 1);
-  const m0 = kind === 'Q' ? Math.floor(m / 3) * 3 : kind === 'Y' ? 0 : m;
-  const m1 = kind === 'Q' ? m0 + 2 : kind === 'Y' ? 11 : m;
-  const from = `${y}-${pad2(m0 + 1)}-01`;
-  const to = `${y}-${pad2(m1 + 1)}-${pad2(new Date(y, m1 + 1, 0).getDate())}`;
-  const label =
-    kind === 'M' ? `Tháng ${m + 1}/${y}` : kind === 'Q' ? `Quý ${Math.floor(m / 3) + 1}/${y}` : `Năm ${y}`;
-  const step = (dir: number) => {
-    if (kind === 'Y') return setY(y + dir);
-    const t = y * 12 + m + dir * (kind === 'Q' ? 3 : 1);
-    setY(Math.floor(t / 12));
-    setM(t % 12);
-  };
-  const oneMonth = kind === 'M';
+  // Kỳ xếp hạng theo ô thời gian ở thanh trên cùng, đổi ô là đổi theo; không có nút chọn kỳ riêng (chị Hoa 07/12).
+  useHubPeriod();
+  const { from, to } = hubPeriodRange();
+  const label = hubPeriodLabel();
+  const oneMonth = from.slice(0, 7) === to.slice(0, 7);
   const giftMonth = to.slice(0, 7);
   const rep = useApi<{ month: string; rows: Row[] }>(`/api/bonus/report?month=${from}..${to}`);
   const gifts = useApi<GiftVoucher[]>(`/api/bonus/gifts?month=${giftMonth}`);
@@ -159,34 +145,7 @@ function RankingPanel({ slot }: { slot: HTMLElement | null }) {
       {slot &&
         createPortal(
       <div className="bn-period">
-        <div className="bn-seg" role="tablist" aria-label="Xếp hạng theo">
-          {(
-            [
-              ['M', 'Tháng'],
-              ['Q', 'Quý'],
-              ['Y', 'Năm'],
-            ] as const
-          ).map(([k, t]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={kind === k}
-              className={kind === k ? 'on' : ''}
-              onClick={() => setKind(k)}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        <div className="bn-step">
-          <button aria-label="Kỳ trước" onClick={() => step(-1)}>
-            ‹
-          </button>
-          <b>{label}</b>
-          <button aria-label="Kỳ sau" onClick={() => step(1)}>
-            ›
-          </button>
-        </div>
+        <b>{label}</b>
       </div>,
           slot,
         )}

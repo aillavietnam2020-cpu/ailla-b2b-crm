@@ -498,14 +498,14 @@ function pMhNo(m){
     openDrawerHTML(`<h2>Sổ công nợ · ${esc(s.name)}</h2><p class="hint">Đầu kỳ ${nf(s.opening_debt)} ${s.opening_date?"(chốt "+esc(mhD(s.opening_date))+")":""}</p>${r.entries.length?tbl(["Ngày","Nội dung","Số / hình thức","Phát sinh","Còn nợ"],r.entries.map(e=>`<tr><td>${esc(mhD(e.date))}</td><td>${esc(e.kind)}</td><td>${esc(e.ref||"")}</td><td class="n">${e.delta<0?`−${nf(-e.delta)}`:"+"+nf(e.delta)}</td><td class="n"><b>${nf(e.balance)}</b></td></tr>`)):`<p class="hint">Chưa có phát sinh sau ngày chốt.</p>`}`)}catch(err){toast(err.message)}});
 }
 /* --- Giá nguyên vật liệu theo tháng --- */
-async function mhLoadPrices(){const mo=MH.pmonth||MONTH.key;if(MH.prices&&MH.prices.month===mo)return;try{MH.prices=await kApi("/mh/material-prices?month="+mo)}catch(e){MH.prices={month:mo,rows:[]};toast(e.message)}if(PAGE==="mh_gianvl")renderMain()}
+/* Tháng xem giá = tháng của ô thời gian trên thanh trên cùng (chị Hoa 07/12: không có ô chọn tháng riêng). */
+async function mhLoadPrices(){const mo=pMonth();if(MH.prices&&MH.prices.month===mo)return;try{MH.prices=await kApi("/mh/material-prices?month="+mo)}catch(e){MH.prices={month:mo,rows:[]};toast(e.message)}if(PAGE==="mh_gianvl")renderMain()}
 function pMhGiaNvl(m){
   mhLoadPrices();const T="Giá nguyên vật liệu theo tháng",S="Bình quân gia quyền, có tính tồn đầu tháng";mhLoad();
   if(mhNeedAdmin(m,T,S))return;
-  const mo=MH.pmonth||MONTH.key;
-  m.innerHTML=H(T,S)+mhGuide("mh_gianvl")+`<div class="filters"><label class="field" style="margin:0">Tháng <input type="month" id="mhv-m" value="${mo}"></label><span class="hint">Giá nhập đã gồm phí vận chuyển, bốc vác (và VAT nếu hóa đơn chọn tính vào giá vốn)</span></div>
+  const mo=pMonth();
+  m.innerHTML=H(T,S)+mhGuide("mh_gianvl")+`<div class="filters"><span class="pill p-blu">Tháng ${mo.slice(5)}/${mo.slice(0,4)}</span><span class="hint">Giá nhập đã gồm phí vận chuyển, bốc vác (và VAT nếu hóa đơn chọn tính vào giá vốn)</span></div>
   <section class="card flush">${!MH.prices||MH.prices.month!==mo?`<p class="hint pad">Đang tải…</p>`:MH.prices.rows.length?tbl(["Nguyên vật liệu","Tồn đầu tháng","Giá tồn đầu (đ)","Nhập trong tháng","Giá nhập tháng (đ)","Giá bình quân cuối tháng (đ)","Giá nhập gần nhất (đ)"],MH.prices.rows.map(r=>`<tr><td><b>${esc(r.name)}</b><br><small class="mono">${esc(r.item)}</small></td><td class="n">${mhN(r.open_qty)} ${esc(r.unit)}</td><td class="n">${r.open_qty?nf(Math.round(r.open_price)):"—"}</td><td class="n">${r.in_qty?mhN(r.in_qty)+" "+esc(r.unit):"—"}</td><td class="n">${r.in_qty?nf(Math.round(r.in_price)):"—"}</td><td class="n"><b>${nf(Math.round(r.avg_price))}</b></td><td class="n">${nf(Math.round(r.last_price))}</td></tr>`)):`<p class="hint pad">Tháng này chưa có nguyên vật liệu nào có giá nhập.</p>`}</section>`;
-  $("#mhv-m").onchange=e=>{MH.pmonth=e.target.value;MH.prices=null;renderMain()};
 }
 /* Trạng thái gộp của một phiếu mua (trang quản trị). */
 /* Phiếu còn dòng chưa có giá (thường là phiếu tự tạo khi kho nhận hàng không có phiếu đặt). */
@@ -528,7 +528,8 @@ function mhStage(p,M){
   return ["xong","Đã nhập kho · đã thanh toán","grn"]}
 /* Khoảng thời gian lọc theo ngày đặt: [từ, đến (không gồm)] */
 /* Chị Hoa 19/11: ở trang quản trị, lọc theo ô chọn kỳ trên cùng (01/10 – 31/10…), không dùng ô riêng. */
-const mhTopPer=()=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&typeof PERIOD!=="undefined"&&PERIOD&&PERIOD.from;
+/* Cả web vận hành lẫn quản trị đều theo ô thời gian trên thanh trên cùng, không còn ô chọn kỳ riêng (chị Hoa 07/12). */
+const mhTopPer=()=>typeof PERIOD!=="undefined"&&PERIOD&&PERIOD.from;
 function mhPeriod(){if(mhTopPer())return [PERIOD.from,iso(addD(pdate(PERIOD.to),1))];const t=mhToday(),y=+t.slice(0,4),mo=+t.slice(5,7),f=(Y,M)=>{while(M<1){M+=12;Y--}return Y+"-"+String(M).padStart(2,"0")+"-01"};
   return {m0:[f(y,mo),null],m1:[f(y,mo-1),f(y,mo)],m3:[f(y,mo-2),null],y:[y+"-01-01",null]}[MH.per]||[null,null]}
 /* Phiếu chi vận chuyển gắn đơn mua (mã PM… trong order_refs): cước chỉ tính MỘT nơi (đấu nối 29/10, docs/DAU-NOI-SO-CHI-TAI-SAN-KHO.md mục 10).

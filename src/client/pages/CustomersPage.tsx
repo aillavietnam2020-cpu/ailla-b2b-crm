@@ -10,12 +10,13 @@ import { ApiError, api, newIdempotencyKey } from '../lib/api';
 import { useApi, useDebounced } from '../lib/hooks';
 import { Card, Field, Modal, StageBadge, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
-import { hubPeriodParam } from '../lib/hubPeriod';
+import { hubPeriodParam, useHubPeriod } from '../lib/hubPeriod';
 import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
 
 export function CustomersPage({ mode }: { mode: 'sales' | 'admin' }) {
   const { me, can } = useAuth();
   const toast = useToast();
+  useHubPeriod(); // đổi ô thời gian ở thanh trên cùng là trang vẽ lại theo kỳ mới (chị Hoa 07/12)
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [stage, setStage] = useState('');

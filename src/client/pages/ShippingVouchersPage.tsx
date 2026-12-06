@@ -1,4 +1,4 @@
-import { hubPeriodRange } from '../lib/hubPeriod';
+import { hubPeriodRange, useHubPeriod } from '../lib/hubPeriod';
 import { useEffect, useState } from 'react';
 import { formatVnDate, vnDate } from '@shared/datetime';
 import { formatVnd } from '@shared/money';
@@ -204,6 +204,7 @@ function csvOf(rows: Voucher[]) {
 export function ShippingVouchersPage() {
   const toast = useToast();
   // Khoảng ngày theo bộ chọn thời gian trên cùng của Trang quản trị.
+  useHubPeriod(); // đổi ô thời gian ở thanh trên cùng là trang vẽ lại theo kỳ mới (chị Hoa 07/12)
   const { from, to } = hubPeriodRange();
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 300);

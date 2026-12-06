@@ -1,4 +1,4 @@
-import { hubPeriodLabel, hubPeriodParam } from '../lib/hubPeriod';
+import { hubPeriodLabel, hubPeriodParam, useHubPeriod } from '../lib/hubPeriod';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CustomerDetail } from '@shared/types';
@@ -27,6 +27,7 @@ export function CustomerDetailPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [zalo, setZalo] = useState<ZaloThread | null>(null);
   const zaloBox = useRef<ZaloBoxHandle>(null);
   const zaloCard = useRef<HTMLDivElement>(null);
+  useHubPeriod(); // đổi ô thời gian ở thanh trên cùng là trang vẽ lại theo kỳ mới (chị Hoa 07/12)
   const periodParam = hubPeriodParam();
   const navigate = useNavigate();
   const customer = useApi<CustomerDetail>(
