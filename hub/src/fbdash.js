@@ -80,8 +80,9 @@ const fbdFmt=(t,v)=>t==="m"?money(v):t==="p"?(v*100).toLocaleString("vi-VN",{max
 /* Mỗi chỉ số: {l nhãn, t kiểu số (m tiền, n đếm, p tỷ lệ, x hai số lẻ, d đồng), n(k) tử số theo ngày, d(k) mẫu số nếu là tỷ số, rev=true nếu tăng là xấu} */
 function fbdMetVal(df,ks){const n=sum(ks,k=>+df.n(k)||0);if(!df.d)return n;const d=sum(ks,k=>+df.d(k)||0);return d?n/d:0}
 function fbdMetDay(df,k){const n=+df.n(k)||0;if(!df.d)return n;const d=+df.d(k)||0;return d?n/d:0}
+let FBD_LW=900;
 function fbdLine(cur,prev,labels,t){
-  const W=900,Hh=200,pl=52,pr=14,pt=12,pb=26,iw=W-pl-pr,ih=Hh-pt-pb,mx0=Math.max(1e-9,...cur,...prev),p10=Math.pow(10,Math.floor(Math.log10(mx0))),mx=Math.ceil(mx0/p10*2)/2*p10||mx0,n=cur.length;
+  const W=FBD_LW,Hh=200,pl=52,pr=14,pt=12,pb=26,iw=W-pl-pr,ih=Hh-pt-pb,mx0=Math.max(1e-9,...cur,...prev),p10=Math.pow(10,Math.floor(Math.log10(mx0))),mx=Math.ceil(mx0/p10*2)/2*p10||mx0,n=cur.length;
   if(!cur.some(v=>v>0)&&!prev.some(v=>v>0))return '<p class="empty">Kỳ này chưa có số theo ngày.</p>';
   const x=i=>pl+(n>1?i/(n-1):.5)*iw,y=v=>pt+ih-v/mx*ih,pts=a=>a.map((v,i)=>x(i).toFixed(1)+","+y(v).toFixed(1)).join(" ");
   const grid=[0,.25,.5,.75,1].map(g=>'<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(mx*g)+'" y2="'+y(mx*g)+'" stroke="#e9ecf3"/><text x="'+(pl-6)+'" y="'+(y(mx*g)+4)+'" text-anchor="end" font-size="10" fill="#7a8397">'+fbdFmt(t,mx*g)+'</text>').join("");

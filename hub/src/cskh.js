@@ -241,7 +241,8 @@ function csKdHtml(pg){csKdCss();
   else{
     defs=[{l:"Doanh thu thực",t:"m",n:f(r=>r.dt)},{l:"Cuộc gọi",t:"n",n:f(r=>r.goi)},{l:"Tỷ lệ chốt sau gọi",t:"p",n:f(r=>r.chot),d:f(r=>r.goi)}];
     det=`<div class="pc-2">${csKdTopNv(per)}${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),csKdPct(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`}
-  return nav+`<div class="cskd-s">${fbdMetPanel("cskd_"+tab,defs,days,pdays,"",tab==="kq"?csKdTopNv(per):null)}</div>`+`<div class="cskd-g">${det}</div>`}
+  FBD_LW=tab==="kq"?900:1500;const mp=fbdMetPanel("cskd_"+tab,defs,days,pdays,"",tab==="kq"?csKdTopNv(per):null);FBD_LW=900;
+  return nav+`<div class="cskd-s">${mp}</div>`+`<div class="cskd-g">${det}</div>`}
 function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
 
 function pCsTq(m){
