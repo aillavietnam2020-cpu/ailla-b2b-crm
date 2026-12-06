@@ -193,7 +193,8 @@ const CRM_EMB=[
  ["cr_vc","Phiếu chi vận chuyển","/admin/shipping-vouchers",()=>crmRole()!=="EMPLOYEE"],
  ["cr_gia","Sản phẩm & bảng giá","/admin/prices",()=>crmRole()!=="EMPLOYEE"],
  ["cr_luong","Chỉ tiêu & luồng chăm","/admin/care-flows",()=>crmRole()!=="EMPLOYEE"],
- ["cr_dc","Giá điều chỉnh / khuyến mại","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
+ ["cr_km","Khuyến mại","/admin/kpp-promotions",()=>crmRole()!=="EMPLOYEE"], /* chị Hoa duyệt 06/12: chương trình khuyến mại kiểu Pancake */
+ ["cr_dc","Phiếu điều chỉnh giá","/admin/price-adjustments",()=>crmRole()!=="EMPLOYEE"||SV.perms.includes("debt.read.all")],
  ["cr_im","Import dữ liệu","/admin/imports",()=>crmRole()!=="EMPLOYEE"&&SV.perms.includes("import.read")],
  ["cr_s_hn","Việc hôm nay","/sales",()=>crmRole()==="EMPLOYEE"],
  ["cr_s_kh","Khách hàng của tôi","/sales/customers",()=>crmRole()==="EMPLOYEE"],
@@ -357,7 +358,7 @@ const SECRET_MODS=["exec","fin"],SALE_PAGES=["fb_sale","fb_cskh"];
 MODULES.forEach(mo=>{const g=mo.groups;mo.groups=()=>{const a=svAllowedMods();if(a&&!a.has(mo.k))return [];if(!SV.acct&&SECRET_MODS.includes(mo.k))return [];let G=g();if(a&&DEPT_OPEN.includes(mo.k))G=G.map(([n,its])=>[n,its.map(i=>[i[0],i[1],()=>true,i[3]])]);if(mo.k==="sx"&&svKhoHoanOnly())G=G.map(([n,its])=>[n,its.filter(i=>KHO_HOAN_PAGES.includes(i[0]))]).filter(x=>x[1].length);if(mo.k==="sx"&&svCongNhan())G=G.map(([n,its])=>[n,its.filter(i=>CN_PAGES.includes(i[0]))]).filter(x=>x[1].length);if(!SV.acct&&mo.k==="b2c")G=G.map(([n,its])=>[n,its.filter(i=>SALE_PAGES.includes(i[0]))]).filter(x=>x[1].length);return G}});
 {const st=MODULES.find(m=>m.k==="setup");if(st){const g=st.groups;st.groups=()=>g().map(([n,its])=>[n,its.filter(i=>SV.acct||!["sku","kenhban","chiphidm"].includes(i[0]))]).filter(x=>x[1].length)}}
 /* Sản phẩm & bảng giá 8 cấp của CRM Kênh phân phối là chỗ thiết lập, ít đụng tới: đặt ở Cài đặt › Danh mục, cạnh mục Sản phẩm. */
-{const st=MODULES.find(m=>m.k==="setup");if(st){const g=st.groups;st.groups=()=>{const G=g();const ok=crmRole()!=="EMPLOYEE"&&SV.perms.includes("price.read");if(!ok)return G;const it=MI("cr_gia","Bảng giá Kênh phân phối (CRM)",()=>true),it2=MI("cr_dc","Giá điều chỉnh / khuyến mại",()=>true);const i=G.findIndex(x=>x[0]==="Danh mục");if(i>=0){const L=G[i][1].slice(),j=L.findIndex(x=>x[0]==="sanpham");L.splice(j>=0?j+1:L.length,0,it,it2);return G.map((x,k)=>k===i?[x[0],L]:x)}return [["Danh mục",[it]]].concat(G)}}}
+{const st=MODULES.find(m=>m.k==="setup");if(st){const g=st.groups;st.groups=()=>{const G=g();const ok=crmRole()!=="EMPLOYEE"&&SV.perms.includes("price.read");if(!ok)return G;const it=MI("cr_gia","Bảng giá Kênh phân phối (CRM)",()=>true);const i=G.findIndex(x=>x[0]==="Danh mục");if(i>=0){const L=G[i][1].slice(),j=L.findIndex(x=>x[0]==="sanpham");L.splice(j>=0?j+1:L.length,0,it);return G.map((x,k)=>k===i?[x[0],L]:x)}return [["Danh mục",[it]]].concat(G)}}}
 /* Dòng ghi chú trên các trang số tài chính: đây là số quản trị nội bộ, sổ sách chính thức ở MISA. */
 const INTERNAL_PAGES=["bc_tong","bc_tiktok","bc_shopee","bc_fb","pl","chiphi","doisoat","sku","adshieuqua","fb_ads","adssp"];
 INTERNAL_PAGES.forEach(k=>{const f=PAGES[k];if(f)PAGES[k]=m=>{f(m);m.insertAdjacentHTML("afterbegin",`<div class="note internal">🔒 Số liệu <b>quản trị nội bộ</b> để điều hành (ước tính, phân bổ, so mục tiêu), không phải báo cáo tài chính. Sổ sách chính thức do Kế toán quản lý trên MISA.</div>`)}});

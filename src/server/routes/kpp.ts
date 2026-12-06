@@ -30,6 +30,7 @@ import { loadConfig } from '../lib/settings';
 import { requirePermission } from '../middleware/rbac';
 import { createCustomer } from '../services/customers';
 import { DEFAULT_THRESHOLDS, kppReport, loadKppTargets } from '../services/kppReport';
+import { PROMO_KINDS, promoList, promoOut, type PromoKind, type PromoRow } from '../services/kppPromo';
 
 export const kppRoutes = new Hono<AppEnv>();
 
@@ -1038,4 +1039,131 @@ kppRoutes.put('/targets', requirePermission('dashboard.manager'), async (c) => {
     }),
   ]);
   return ok(c, await loadKppTargets(c.env.DB));
+});
+
+/* ---------- Khuyến mại (chị Hoa duyệt bản mẫu 06/12/2026) ---------- */
+
+/** Danh sách chương trình kèm số theo dõi. Sale chỉ thấy số của khách mình. */
+kppRoutes.get('/promotions', requirePermission('price.read'), async (c) => {
+  const auth = c.get('auth');
+  return ok(c, await promoList(c.env.DB, isManager(auth) ? null : auth.user.id));
+});
+
+/** Chương trình khách được hưởng khi lên đơn: đang bật, đúng thời gian, đúng cấp, chưa quá số lần mỗi khách. */
+kppRoutes.get('/promotions/for-order', requirePermission('price.read'), async (c) => {
+  const customerId = str(c.req.query('customer_id'), 60);
+  const day = str(c.req.query('date'), 10) || vnDate();
+  const orderId = str(c.req.query('order_id'), 60);
+  if (!customerId || !isDate(day)) return ok(c, { items: [] });
+  const cust = await c.env.DB.prepare('SELECT tier_id, price_mode FROM customers WHERE id = ?').bind(customerId).first<{ tier_id: string | null; price_mode: string | null }>();
+  // Khách Kênh OEM (giá riêng, không cấp) không thuộc khuyến mại Kênh phân phối.
+  if (!cust || (cust.price_mode === 'CUSTOM' && !cust.tier_id)) return ok(c, { items: [] });
+  const rows =
+    (
+      await c.env.DB.prepare(
+        `SELECT p.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = ? AND o.promotion_code = p.id AND o.deleted_at IS NULL
+                  AND o.approval_status <> 'REJECTED' AND o.id <> ?) AS used
+         FROM kpp_promotions p WHERE p.deleted_at IS NULL AND p.status = 'ACTIVE' AND p.valid_from <= ? AND p.valid_to >= ?
+         ORDER BY p.valid_to`,
+      )
+        .bind(customerId, orderId, day, day)
+        .all<PromoRow & { used: number }>()
+    ).results ?? [];
+  const items = rows
+    .map((r) => ({ ...promoOut(r), used: r.used }))
+    .filter((p) => !p.tier_ids.length || (cust?.tier_id != null && p.tier_ids.includes(cust.tier_id)))
+    .filter((p) => !p.per_customer_limit || p.used < p.per_customer_limit);
+  // Hết ngân sách quà thì không gợi ý nữa (giá trị quà tính như ở báo cáo: số tặng × giá chuẩn lúc lên đơn).
+  const budgeted = items.filter((p) => p.gift_budget);
+  const spent = new Map<string, number>();
+  if (budgeted.length) {
+    const qs = budgeted.map(() => '?').join(',');
+    const r = await c.env.DB.prepare(
+      `SELECT o.promotion_code AS code,
+              SUM((CASE WHEN oi.is_gift = 1 THEN oi.qty ELSE COALESCE(oi.gift_qty, 0) END) * COALESCE(NULLIF(oi.base_price, 0),
+                (SELECT pp.amount FROM product_prices pp WHERE pp.product_id = oi.product_id AND pp.tier_id = oi.tier_id_snapshot
+                   AND pp.status = 'ACTIVE' ORDER BY pp.valid_from DESC LIMIT 1), 0)) AS v
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id
+       WHERE o.deleted_at IS NULL AND o.approval_status <> 'REJECTED' AND o.promotion_code IN (${qs}) GROUP BY o.promotion_code`,
+    )
+      .bind(...budgeted.map((p) => p.id))
+      .all<{ code: string; v: number }>();
+    for (const x of r.results ?? []) spent.set(x.code, Number(x.v) || 0);
+  }
+  return ok(c, { items: items.filter((p) => !p.gift_budget || (spent.get(p.id) ?? 0) < p.gift_budget) });
+});
+
+function readPromo(b: Body) {
+  const name = str(b.name, 120);
+  if (!name) throw badRequest('NO_NAME', 'Nhập tên chương trình');
+  const kind = str(b.kind, 20) as PromoKind;
+  if (!PROMO_KINDS.includes(kind)) throw badRequest('BAD_KIND', 'Kiểu chương trình không hợp lệ');
+  const from = str(b.valid_from, 10);
+  const to = str(b.valid_to, 10);
+  if (!isDate(from) || !isDate(to) || from > to) throw badRequest('BAD_RANGE', 'Thời gian chạy không hợp lệ');
+  const config = b.config && typeof b.config === 'object' && !Array.isArray(b.config) ? b.config : {};
+  const cfg = JSON.stringify(config);
+  if (cfg.length > 4000) throw badRequest('BAD_CONFIG', 'Điều kiện chương trình quá dài');
+  const tiers = Array.isArray(b.tier_ids) ? b.tier_ids.map((x) => str(x, 60)).filter(Boolean) : [];
+  const num = (v: unknown) => {
+    if (v == null || v === '') return null;
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < 0 || n > 1e12) throw badRequest('BAD_NUMBER', 'Số nhập không hợp lệ');
+    return n || null;
+  };
+  return { name, kind, cfg, tiers: JSON.stringify(tiers), from, to, limit: num(b.per_customer_limit), budget: num(b.gift_budget) };
+}
+
+const promoAudit = (c: Context<AppEnv>, action: string, id: string, after: unknown) =>
+  auditStatement(c.env.DB, {
+    actorId: c.get('auth').user.id,
+    action,
+    entityType: 'KPP_PROMOTION',
+    entityId: id,
+    after,
+    requestId: c.get('requestId'),
+    ip: clientIp(c.req.raw.headers),
+  });
+
+kppRoutes.post('/promotions', requirePermission('dashboard.manager'), async (c) => {
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Body;
+  const v = readPromo(b);
+  const id = newId();
+  const now = nowIso();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO kpp_promotions (id, name, kind, config_json, tier_ids, valid_from, valid_to, per_customer_limit, gift_budget, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)`,
+    ).bind(id, v.name, v.kind, v.cfg, v.tiers, v.from, v.to, v.limit, v.budget, c.get('auth').user.id, now, now),
+    promoAudit(c, 'KPP_PROMOTION_CREATED', id, v),
+  ]);
+  return created(c, { id });
+});
+
+kppRoutes.put('/promotions/:id', requirePermission('dashboard.manager'), async (c) => {
+  const id = c.req.param('id');
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Body;
+  const v = readPromo(b);
+  const r = await c.env.DB.prepare(
+    `UPDATE kpp_promotions SET name = ?, kind = ?, config_json = ?, tier_ids = ?, valid_from = ?, valid_to = ?, per_customer_limit = ?, gift_budget = ?, updated_at = ?
+     WHERE id = ? AND deleted_at IS NULL`,
+  )
+    .bind(v.name, v.kind, v.cfg, v.tiers, v.from, v.to, v.limit, v.budget, nowIso(), id)
+    .run();
+  if (!r.meta.changes) throw notFound('Không tìm thấy chương trình');
+  await promoAudit(c, 'KPP_PROMOTION_UPDATED', id, v).run();
+  return ok(c, { id });
+});
+
+/** Bật / tắt chương trình. Tắt thì không gợi ý khi lên đơn nữa, đơn cũ vẫn giữ. */
+kppRoutes.post('/promotions/:id/toggle', requirePermission('dashboard.manager'), async (c) => {
+  const id = c.req.param('id');
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Body;
+  const status = b.active ? 'ACTIVE' : 'OFF';
+  const r = await c.env.DB.prepare('UPDATE kpp_promotions SET status = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
+    .bind(status, nowIso(), id)
+    .run();
+  if (!r.meta.changes) throw notFound('Không tìm thấy chương trình');
+  await promoAudit(c, 'KPP_PROMOTION_TOGGLED', id, { status }).run();
+  return ok(c, { id, status });
 });

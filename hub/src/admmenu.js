@@ -29,7 +29,7 @@ PAGES.cr_audit=m=>{m.innerHTML=H("Nhật ký","Ai đã sửa gì, lúc nào (gi�
     mk("q_kho","box","Kho hàng",[["",["kho_gtri","kho_nxt","kho_vo","kho_map","kho_qd"],["Tồn kho & giá trị","Nhập – xuất – tồn","Vỏ can, chai & thùng","Đồng bộ mã Kênh phân phối","Quy đổi mã các sàn"]]]),
     mk("q_sp","bag","Sản phẩm",[
       ["",["sanpham"]],
-      ["Bảng giá",["cr_gia","cr_dc"],["Bảng giá","Giá điều chỉnh / khuyến mại"]]]),
+      ["Bảng giá",["cr_gia","cr_km"],["Bảng giá","Khuyến mại"]]]),
     mk("q_dl","users","Đại lý & khách hàng",[["",["cr_kh","cr_cn","cr_dn","cr_thuong"],["Danh sách khách hàng","Công nợ khách hàng","Đơn hàng B2B & duyệt","Thưởng & xếp hạng NPP"]]]),
     mk("q_gc","fac","Gia công",[["",["gc_tq","gc_kh","gc_don","gc_cn","cr_giagc"],["Tổng quan gia công","Khách gia công","Đơn gia công","Công nợ gia công","Bảng giá riêng"]]]),
     mk("q_cfg","gear","Cấu hình",[

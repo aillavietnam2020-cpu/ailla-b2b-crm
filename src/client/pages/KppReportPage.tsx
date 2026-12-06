@@ -10,6 +10,7 @@ import { formatVndNumber } from '@shared/money';
 import { useApi } from '../lib/hooks';
 import { Card, Modal, StateBlock } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
+import { PromoTracking } from './KppPromoPage';
 
 interface Metric {
   key: string;
@@ -233,6 +234,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
   const rep = useApi<Report>(`/api/kpp/report?from=${from}&to=${to}${owner ? `&owner=${owner}` : ''}`);
   const board = useApi<Record<string, BoardCol>>(`/api/kpp/board${owner ? `?owner=${owner}` : ''}`);
   const [drill, setDrill] = useState<{ title: string; items: Drill[] } | null>(null);
+  const [tab, setTab] = useState<'tq' | 'km'>('tq');
   const d = rep.data;
   const open = (title: string, key?: string) => key && d?.drills[key] && setDrill({ title, items: d.drills[key] });
   const t = d?.thresholds ?? {};
@@ -244,7 +246,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
           <h2>{manager ? 'Báo cáo Kênh phân phối' : 'Kết quả của tôi'}</h2>
           <p className="muted">Doanh số tính theo ngày kho xuất hàng · đơn chưa xuất chưa tính</p>
         </div>
-        <div className="actions">
+        <div className="actions" style={tab === 'km' ? { display: 'none' } : undefined}>
           {manager && (
             <select className="select" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Xem của ai">
               <option value="">Cả công ty</option>
@@ -269,6 +271,18 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
         </div>
       </div>
 
+      <div className="rtabs">
+        <button className={tab === 'tq' ? 'on' : ''} onClick={() => setTab('tq')}>
+          Tổng quan
+        </button>
+        <button className={tab === 'km' ? 'on' : ''} onClick={() => setTab('km')}>
+          Khuyến mại
+        </button>
+      </div>
+
+      {tab === 'km' ? (
+        <PromoTracking />
+      ) : (
       <StateBlock loading={rep.loading && !d} error={rep.error}>
         {d && (
           <>
@@ -405,6 +419,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
           </>
         )}
       </StateBlock>
+      )}
 
       {drill && (
         <Modal title={`${drill.title} (${drill.items.length})`} onClose={() => setDrill(null)} wide>

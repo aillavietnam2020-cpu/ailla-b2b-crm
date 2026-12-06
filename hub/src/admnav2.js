@@ -49,7 +49,7 @@ if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"){
     {k:"q_cfg",adm:true,zone:"Hệ thống",ic:"gear",n:"Cấu hình",sub:"",groups:()=>{const P=pool(),g=(n,ids,names)=>[n,pick(P,ids,names)];
       return [g("Tài khoản",["nhansu","phongban"],["Tài khoản & phân quyền","Phòng ban"]),
         g("Danh mục",["sanpham","kenhban","chiphidm","cr_rcv"],["Sản phẩm","Kênh bán & phí","Danh mục chi phí","Tài khoản nhận tiền"]),
-        g("Chính sách bán hàng",["cr_gia","cr_dc","cr_thuong","cr_giagc"],["Bảng giá","Giá điều chỉnh / khuyến mại","Cơ chế thưởng & xếp hạng NPP","Bảng giá riêng gia công"]),
+        g("Chính sách bán hàng",["cr_gia","cr_km","cr_thuong","cr_giagc"],["Bảng giá","Khuyến mại","Cơ chế thưởng & xếp hạng NPP","Bảng giá riêng gia công"]),
         g("Dữ liệu & AI",["cr_import","caidat","bots","agentchat","agents","quychuan"],["Dữ liệu","Sao lưu dữ liệu","Trợ lý AI","Điều hành agent","Agent AI","Quy chuẩn"]),
         g("Theo dõi",["quytac","nguong","soat_sl","cr_audit"],["Quy tắc vận hành & luồng việc","Ngưỡng cảnh báo & chỉ số","Máy soát số liệu","Nhật ký"])].filter(x=>x[1].length)}});
 

@@ -40,7 +40,7 @@ const ADMIN_NAV: NavItem[] = [
 /** Thiết lập: ít khi đụng tới, tách riêng cho khỏi rối màn hình làm việc hằng ngày. */
 const ADMIN_SETUP_NAV: NavItem[] = [
   { to: '/admin/prices', label: 'Sản phẩm & bảng giá', short: 'Bảng giá' },
-  { to: '/admin/price-adjustments', label: 'Giá điều chỉnh / khuyến mại', short: 'Giá điều chỉnh' },
+  { to: '/admin/kpp-promotions', label: 'Khuyến mại', short: 'Khuyến mại' },
   { to: '/admin/customer-prices', label: 'Bảng giá khách gia công', short: 'Giá gia công' },
   { to: '/admin/users', label: 'Người dùng & phân quyền', short: 'Tài khoản' },
   { to: '/admin/imports', label: 'Import dữ liệu', short: 'Import' },
@@ -60,6 +60,7 @@ const PATH_TO_HUB_PAGE: Record<string, string> = {
   '/admin/debts': 'cr_cn',
   '/admin/prices': 'cr_gia',
   '/admin/price-adjustments': 'cr_dc',
+  '/admin/kpp-promotions': 'cr_km',
   '/admin/customer-prices': 'cr_giagc',
   '/admin/bonus': 'cr_thuong',
   '/admin/bonus-policy': 'cr_thuong',
@@ -101,7 +102,8 @@ const TITLES: Record<string, string> = {
   '/admin/debts': 'Công nợ toàn công ty',
   '/admin/bills': 'Kho bill giao dịch',
   '/admin/returns': 'Hàng trả lại',
-  '/admin/price-adjustments': 'Giá điều chỉnh / khuyến mại',
+  '/admin/price-adjustments': 'Phiếu điều chỉnh giá',
+  '/admin/kpp-promotions': 'Khuyến mại',
   '/admin/bonus': 'Thưởng & xếp hạng NPP',
   '/admin/bonus-policy': 'Cơ chế thưởng NPP',
   '/admin/shipping-vouchers': 'Phiếu chi vận chuyển',

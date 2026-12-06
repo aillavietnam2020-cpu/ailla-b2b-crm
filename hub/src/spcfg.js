@@ -483,7 +483,7 @@ function spcfB2bView(m,t,sub){
   /* Sửa giá / thêm mã thành phiếu chờ chị duyệt (spbg.js); báo giá gửi khách theo cấp */
   const nNew=(SPCF.newP||[]).length;
   const tools=ed?`<button class="btn" data-spbgnew="1">+ Mã mới</button><button class="btn" data-spcfxx="1">Hủy</button><button class="btn pri" data-spcfxs="1">Lưu ${nChg+nNew?"("+(nChg?nChg+" ô":"")+(nChg&&nNew?", ":"")+(nNew?nNew+" mã mới":"")+")":""}</button>`
-    :`<button class="btn" data-spbgbq="1">🖼 Báo giá gửi khách</button>${perm?`<button class="btn pri" data-spcfxe="1">✎ Sửa giá, thêm mã</button>`:""}`;
+    :`${spcfDcOk()?`<button class="btn" data-spcfdc="1" title="Tăng / giảm giá tạm thời theo nhóm, mã, cấp trong một khoảng thời gian">Phiếu điều chỉnh giá</button>`:""}<button class="btn" data-spbgbq="1">🖼 Báo giá gửi khách</button>${perm?`<button class="btn pri" data-spcfxe="1">✎ Sửa giá, thêm mã</button>`:""}`;
   spcfFrame(m,t,sub,{noCh:1,q:"Tìm tên, mã KPP, mã MISA…",count:nf(R.length)+" sản phẩm",tools,
     inner:`<div class="spf-tiers"><div class="settabs" style="margin:0">${[["","Tất cả cấp"]].concat(T.map(x=>[x.code,x.name])).map(([k,n])=>`<button class="${SPCF.tier===k?"on":""}" data-spcftier="${esc(k)}">${esc(n)}</button>`).join("")}</div>
       <label class="inl" style="margin-left:auto;white-space:nowrap"><input type="checkbox" id="spcf-miss" ${SPCF.miss?"checked":""} style="width:auto"> Chỉ mã thiếu giá${nMiss?" ("+nMiss+")":""}</label>${nNoT?`<label class="inl" style="white-space:nowrap" title="Hàng gia công, vật tư, quà… chưa có giá cấp nào nên không bán ở Kênh phân phối"><input type="checkbox" id="spcf-notshow" ${SPCF.noTShow?"checked":""} style="width:auto"> Hiện mã chưa có giá cấp (${nNoT})</label>`:""}${nOff?`<label class="inl" style="white-space:nowrap"><input type="checkbox" id="spcf-offshow" ${SPCF.offShow?"checked":""} style="width:auto"> Hiện mã ngừng bán (${nOff})</label>`:""}</div>
@@ -495,7 +495,10 @@ function spcfB2bView(m,t,sub){
     inp.onfocus=()=>inp.select();inp.onchange=()=>{const k=inp.dataset.k,[pid,tid]=k.split("|"),p=SPCF.b2b.products.find(x=>x.id===pid),x=T0.find(y=>y.id===tid),old=p.prices[x.code],v=inp.value.trim()===""?null:spcfNum(inp.value);
       if(v===old)delete chg[k];else chg[k]=v;inp.value=v==null?"":nf(v);inp.parentNode.classList.toggle("chg",k in chg);const b=m.querySelector("[data-spcfxs]"),n=Object.keys(chg).length;if(b){const nn=(SPCF.newP||[]).length;b.textContent="Lưu"+(n+nn?" ("+(n?n+" ô":"")+(n&&nn?", ":"")+(nn?nn+" mã mới":"")+")":"")}}});
   if(mng)spcfB2bMngBind(m,R);
+  const dc=m.querySelector("[data-spcfdc]");if(dc)dc.onclick=()=>{PAGE="cr_dc";try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}renderMain();scrollTo(0,0)};
 }
+/* Phiếu điều chỉnh giá tạo từ Bảng giá (chị Hoa 06/12 bỏ dòng menu "Giá điều chỉnh / khuyến mại"); cùng quyền với trang cr_dc */
+function spcfDcOk(){const P=(typeof SV!=="undefined"&&SV.perms)||[];return (typeof crmRole==="function"&&crmRole()!=="EMPLOYEE")||P.includes("debt.read.all")}
 /* ---------- Bảng giá ngang: sửa tên, gán nhóm, ngừng bán ngay trên bảng (chị Hoa 03/12) ----------
    Người có quyền product.manage (CEO, quản lý). Gọi PATCH /api/products/:id và POST /api/products/bulk-group có sẵn.
    Mã lẻ (…-C) và mã thùng cùng sản phẩm đổi cùng nhau; tên mã thùng chỉ đổi theo khi trước đó trùng tên mã lẻ. Mã KPP, mã MISA giữ nguyên. */
