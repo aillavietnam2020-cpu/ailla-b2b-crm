@@ -36,6 +36,13 @@ const money = (v: number | null | undefined) => {
   return `${n.toLocaleString('vi-VN')} đ`;
 };
 
+/** Số trong bảng công nợ: 0 hiện "–" mờ, số âm màu đỏ (chị Hoa 07/12: bớt rối mắt). */
+const num = (v: number | null | undefined) => {
+  const n = Number(v ?? 0);
+  if (!n) return <span className="debt-zero">–</span>;
+  return <span className={n < 0 ? 'debt-neg' : undefined}>{formatVndNumber(n)}</span>;
+};
+
 export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [filter, setFilter] = useState('');
   const [q, setQ] = useState('');
@@ -118,6 +125,7 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                       <Link
                         to={`/${mode}/customers/${debt.customer_id}`}
                         className="rowlink"
+                        title={debt.customer_name ?? ''}
                       >
                         {debt.customer_name}
                       </Link>
@@ -132,16 +140,16 @@ export function DebtsPage({ mode }: { mode: 'sales' | 'admin' }) {
                     </td>
                     <td><ChannelTag oem={debt.is_oem} /></td>
                     {mode === 'admin' && <td>{debt.owner_name ?? '—'}</td>}
-                    <td className="right nowrap">{formatVndNumber(debt.period?.open ?? 0)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.period?.charges ?? 0)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.period?.paid ?? 0)}</td>
+                    <td className="right nowrap">{num(debt.period?.open)}</td>
+                    <td className="right nowrap">{num(debt.period?.charges)}</td>
+                    <td className="right nowrap">{num(debt.period?.paid)}</td>
                     <td className="right nowrap">
-                      <strong>{formatVndNumber(debt.period?.close ?? 0)}</strong>
+                      <strong>{num(debt.period?.close)}</strong>
                     </td>
-                    <td className="right nowrap">{formatVndNumber(debt.pending_charges)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.pending_cash)}</td>
-                    <td className="right nowrap">{formatVndNumber(debt.projected_debt)}</td>
-                    <td className="right nowrap muted">{formatVndNumber(debt.limit)}</td>
+                    <td className="right nowrap">{num(debt.pending_charges)}</td>
+                    <td className="right nowrap">{num(debt.pending_cash)}</td>
+                    <td className="right nowrap">{num(debt.projected_debt)}</td>
+                    <td className="right nowrap muted">{num(debt.limit)}</td>
                   </tr>
                 ))}
               </tbody>
