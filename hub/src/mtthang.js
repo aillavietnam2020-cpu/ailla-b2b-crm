@@ -23,10 +23,14 @@ async function mtqKpp(ch,ym){const k=ch+"|"+ym,c=MTQ.kpp[k];if(c&&(c.busy||Date.
   o.busy=false;mtqRe()}
 /* vẽ lại trang đang mở (Tổng quan hoặc trang phòng) khi số tải xong */
 function mtqRe(){if((PAGE==="exec"||MTQ_PG[PAGE]||PAGE==="viectoi")&&!svTyping())renderMain()}
+/* Digital: cùng nguồn với bảng xếp hạng nhân sự ở trang Hiệu quả Ads Facebook (adsday.js), tính cả tháng ym */
+function mtqDgRows(ym){if(typeof adfLive!=="function")return null;const D_=adfLive();if(!D_)return null;
+  const [y,m]=ym.split("-").map(Number),e=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"),{C}=adfAgg(D_,D_.keys.filter(k=>k>=ym+"-01"&&k<=e));
+  return ["Việt Anh","Thảo","Duẩn"].map(w=>({id:w,n:w,t:+adfTarget(w,ym)||0,a:adfSum(C.filter(x=>x.owner===w)).rev||0}))}
 /* Các phòng: rows = [{id, n (tên), t (mục tiêu), a (đã đạt)}] ; u: "d" đồng, "v" video */
 function mtqDeps(ym,only){
   const d=D(),L=[],w=k=>!only||only.includes(k);
-  if(w("dg"))try{const AP=(typeof KDX!=="undefined"&&KDX.adsPeople)||[],A=typeof adsSum==="function"?adsSum():{};
+  if(w("dg"))try{if(typeof adfLive==="function"){const R=mtqDgRows(ym);L.push({k:"dg",n:"Digital",cs:"Doanh số từ Ads Facebook",u:"d",load:!R,rows:R||[]});if(!R&&!MTQ.adw){MTQ.adw=1;setTimeout(mtqRe,4000)}throw 0}const AP=(typeof KDX!=="undefined"&&KDX.adsPeople)||[],A=typeof adsSum==="function"?adsSum():{};
     if(AP.length)L.push({k:"dg",n:"Digital",cs:"Doanh số từ Ads Facebook",u:"d",rows:AP.map(p=>{const t0=((d.adsTargets||{})[ym]||{})[p.n];return {id:p.n,n:p.n,t:+(t0!=null?t0:(typeof adsTarget==="function"?adsTarget(p.n):p.kpi))||0,a:(A[p.n]&&A[p.n].dt)||0}})})}catch(e){}
   if(w("ct"))try{if(typeof cmTT==="function"){const K=cmTT();L.push({k:"ct",n:"Content & Media",cs:"Video lên kênh",u:"v",rows:K.map(k=>({id:k,n:cmKn(k)+(cmOwner(k)?" · "+cmOwner(k):""),uid:((d.kenhPT||{})[k]||{}).chinh||"",t:+cmKT(ym,k)||0,a:cmAir(ym,k)})).filter(r=>r.t||r.a)})}}catch(e){}
   if(w("sl"))try{if(typeof fbsLoad==="function")fbsLoad();const P=typeof fbsPeople==="function"?fbsPeople(mtqDays(ym)):null,ts=((d.mtNguoi||{})[ym]||{}).sl||{};
@@ -87,5 +91,81 @@ body .mtq td b{font-weight:600}.mtqbar{height:6px;background:#eef0f3;border-radi
     row.insertAdjacentHTML("afterend",mtqCard(m,ym,f,L));
     m.querySelectorAll("[data-mtq]").forEach(t=>t.onclick=()=>{const D0=L.find(x=>x.k===t.dataset.mtq);if(D0&&!D0.load)mtqOpen(D0,ym,f)});
     const b=m.querySelector("#mtq-set");if(b)b.onclick=()=>mtqSet(L,ym);
+  }catch(e){console.error(e)}
+  return r}}
+
+/* ---------- Đợt 2 (mẫu duyệt 07/12: https://claude.ai/artifact/99YHsfBMtMcXx9L9vhPbSU) ----------
+   - Trang báo cáo từng phòng (Ads Facebook, Tổng quan Content, Hoạt động Sale bán lẻ): thêm một dòng Mục tiêu tháng ở trên cùng, bấm xem từng người.
+   - Lead / trưởng phòng: "Đề xuất mục tiêu tháng sau" → lưu d.mtDeXuat → hiện ở "Chờ chị duyệt" (Tổng quan vận hành). Chị Duyệt thì ghi vào chỗ phòng đang dùng, Trả lại thì báo người gửi.
+   - CEO: nút "Đặt mục tiêu tháng" ngay trên dòng, có hiệu lực luôn.
+   - Việc của tôi: mỗi người thấy dòng mục tiêu của chính mình.
+   Content đặt số video ở Kế hoạch Content (đã có Lead gửi, chị duyệt) nên dòng Content không có nút đề xuất. */
+function mtqNext(ym){const [y,m]=ym.split("-").map(Number);return m===12?(y+1)+"-01":y+"-"+String(m+1).padStart(2,"0")}
+const mtqMo=ym=>+ym.slice(5)+"/"+ym.slice(0,4);
+const mtqTr=v=>v?String(Math.round(v/1e5)/10).replace(".",","):"";
+function mtqLine(D0,ym,f){
+  const a=D0.rows.reduce((s,r)=>s+r.a,0),t=D0.rows.reduce((s,r)=>s+r.t,0),mo=+ym.slice(5),lead=ME.role==="lead"||ME.role==="truongphong";
+  const can=D0.k==="dg"||D0.k==="sl",act=execFull()&&can?`<button class="btn sm" data-mtq-set>Đặt mục tiêu tháng</button>`:lead&&can?`<button class="lnk" data-mtq-dx>Đề xuất mục tiêu tháng sau</button>`:"";
+  const ld=D0.load||(D0.k==="sl"&&!D0.rows.length&&!t);
+  return `<section class="card mtqln"><div class="lb">Mục tiêu tháng ${mo}<small>${D0.cs}</small></div>
+   ${t?`<div class="v"><b>${mtqF(a,D0.u)}</b> / ${mtqF(t,D0.u)}</div><div class="bw">${mtqBar(a,t,f)}</div><span class="v">cần tới hôm nay ${mtqF(Math.round(t*f),D0.u)}</span>${pill("đạt "+Math.round(a/t*100)+"%",a>=t||a/t>=f?"grn":a/t>=f*.8?"amb":"red")}`
+     :`<span class="v">${ld?"đang tải…":"Chưa đặt mục tiêu tháng "+mo}</span>`}<span class="sp"></span>${act}</section>`}
+/* Lead gửi đề xuất tháng sau */
+function mtqDx(D0,ym){
+  const nx=mtqNext(ym),d=D(),cho=(d.mtDeXuat||[]).find(x=>x.k===D0.k&&x.ym===nx&&x.st==="cho"),S=mtqStore(D0.k,nx);
+  const pre=r=>cho&&cho.v[r.id]!=null?cho.v[r.id]:S[r.id]!=null?S[r.id]:r.t;
+  openDrawerHTML(`<h2>Đề xuất mục tiêu tháng ${mtqMo(nx)} · ${esc(D0.n)}</h2>
+   <p class="hint">Điền mục tiêu ${esc(D0.cs.charAt(0).toLowerCase()+D0.cs.slice(1))} cho từng người (triệu đồng) rồi gửi chị duyệt. Chị duyệt xong mới có hiệu lực và hiện ở trang của từng nhân sự.${cho?" Đã có bản gửi đang chờ duyệt, gửi lại sẽ thay bản đó.":""}</p>
+   <section class="mtqsec"><table><tr><td class="hint">Người</td><td class="n hint">Tháng ${+ym.slice(5)}</td><td class="n hint">Tháng ${+nx.slice(5)}</td></tr>${D0.rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n hint">${r.t?tr(r.t):"—"}</td><td class="n"><input type="number" min="0" step="0.1" class="mtqin" data-mid="${esc(r.id)}" value="${mtqTr(pre(r))}" placeholder="0"> tr</td></tr>`).join("")}</table></section>
+   <div class="acts"><button class="btn pri" id="mtq-send">Gửi chị duyệt</button></div>`);
+  $("#mtq-send").onclick=()=>{const V={};document.querySelectorAll(".mtqin").forEach(i=>{V[i.dataset.mid]=i.value===""?null:Math.round((+String(i.value).replace(",",".")||0)*1e6)});
+    if(!Object.values(V).some(v=>v)){toast("Chưa điền mục tiêu nào");return}
+    const ceo=D().users.filter(u=>u.role==="admin"&&u.active!==false).map(u=>u.id);
+    DB.mutate(ME.name,`đề xuất mục tiêu tháng ${nx} · ${D0.n}`,dt=>{dt.mtDeXuat=(dt.mtDeXuat||[]).filter(x=>!(x.k===D0.k&&x.ym===nx&&x.st==="cho"));
+      dt.mtDeXuat.push({id:uid("mt"),k:D0.k,n:D0.n,ym:nx,by:ME.id,at:nowISO(),v:V,st:"cho"});
+      notifyU(dt,ceo,`🎯 ${ME.name} gửi đề xuất mục tiêu tháng ${mtqMo(nx)} · ${D0.n}, chờ chị duyệt`,"page:exec")});
+    toast("Đã gửi chị duyệt");closeDrawer();renderMain()}}
+/* Chị duyệt / trả lại */
+function mtqReview(id){
+  const d=D(),x=(d.mtDeXuat||[]).find(y=>y.id===id);if(!x)return;const S=mtqStore(x.k,x.ym);
+  openPop(`<h2 style="margin:0">Duyệt mục tiêu tháng ${mtqMo(x.ym)} · ${esc(x.n)}</h2><p class="hint" style="margin:2px 0 10px">${esc(userName(x.by)||"")} đề xuất · duyệt xong có hiệu lực ngay và hiện ở trang của từng người</p>
+   <div class="tbl"><table><thead><tr><th>Người</th><th class="n">Đang đặt</th><th class="n">Đề xuất</th></tr></thead><tbody>${Object.entries(x.v).map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${S[n]?tr(S[n]):"—"}</td><td class="n"><b>${v?tr(v):"—"}</b></td></tr>`).join("")}</tbody></table></div>
+   <label class="field" style="margin-top:10px">Lời nhắn khi trả lại (không bắt buộc)<input id="mtq-gc"></label>
+   <div class="acts" style="justify-content:flex-end"><button class="btn" id="mtq-tl">Trả lại</button><button class="btn pri" id="mtq-ok">Duyệt</button></div>`);
+  const done=(ok)=>{const gc=($("#mtq-gc").value||"").trim();
+    DB.mutate(ME.name,`${ok?"duyệt":"trả lại"} mục tiêu tháng ${x.ym} · ${x.n}`,dt=>{const y=(dt.mtDeXuat||[]).find(z=>z.id===id);if(!y||y.st!=="cho")return;
+      y.st=ok?"duyet":"tra";y.xAt=nowISO();y.xBy=ME.id;if(gc)y.gc=gc;if(ok)mtqApply(dt,y.k,y.ym,y.v);
+      notifyU(dt,[y.by],ok?`✅ Chị đã duyệt mục tiêu tháng ${mtqMo(y.ym)} · ${y.n}`:`↩️ Chị trả lại đề xuất mục tiêu tháng ${mtqMo(y.ym)} · ${y.n}${gc?": "+gc:""}`,"")});
+    toast(ok?"Đã duyệt, mục tiêu có hiệu lực":"Đã trả lại");closePop(true);renderMain()};
+  $("#mtq-ok").onclick=()=>done(true);$("#mtq-tl").onclick=()=>done(false)}
+/* Đưa đề xuất vào "Chờ chị duyệt" (canchi.js gọi a.fn khi bấm Xử lý) */
+{const _ea=execAttention;execAttention=function(){const out=_ea.apply(this,arguments);
+  try{if(execFull())(D().mtDeXuat||[]).filter(x=>x.st==="cho").forEach(x=>out.unshift({w:9,t:`Mục tiêu tháng ${mtqMo(x.ym)} · ${x.n}`,dep:x.n,who:(userName(x.by)||"")+" đề xuất",han:"Chờ duyệt",st:["Chờ duyệt","amb"],btn:"Duyệt",fn:()=>mtqReview(x.id)}))}catch(e){console.error(e)}
+  return out}}
+/* Dòng mục tiêu của chính mình (Việc của tôi) */
+function mtqMine(ym){
+  const me=String(ME.name||"").trim(),hit=n=>{n=String(n||"").trim();return n&&(n===me||me.endsWith(" "+n))};
+  const out=[];mtqDeps(ym,["dg","ct","sl"]).forEach(D0=>D0.rows.forEach(r=>{if(r.t&&(D0.k==="ct"?r.uid===ME.id:hit(r.n)))out.push({D0,r})}));return out}
+function mtqLnCss(){if(document.getElementById("mtq-css3"))return;const s=document.createElement("style");s.id="mtq-css3";s.textContent=`
+.mtqln{display:flex;align-items:center;gap:18px;padding:12px 16px;margin:0 0 14px;cursor:pointer;white-space:nowrap}.mtqln:hover{background:#f7f9ff}
+.mtqln .lb{font-weight:600}.mtqln .lb small{display:block;font-weight:400;color:#7a8190;font-size:12.5px}
+.mtqln .v{font-size:13px;color:#7a8190}.mtqln .v b{font-size:16px;color:#1f2329;font-weight:600}.mtqln .bw{flex:1;max-width:260px}.mtqln .sp{flex:1}
+.mtqln .lnk{background:none;border:0;color:#2f6fde;font:inherit;font-size:13px;cursor:pointer;padding:0}`;document.head.appendChild(s)}
+function mtqPut(m,html){const h=m.querySelector(".ph");if(h)h.insertAdjacentHTML("afterend",html);else m.insertAdjacentHTML("afterbegin",html)}
+Object.keys(MTQ_PG).forEach(pg=>{const _p=PAGES[pg];if(!_p)return;PAGES[pg]=function(m){
+  const r=_p.apply(this,arguments);
+  try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;if(m.querySelector(".mtqln"))return r;
+    const k=MTQ_PG[pg],ym=mtqYm(),f=mtqFrac(ym),D0=mtqDeps(ym,[k])[0];if(!D0)return r;
+    mtqCss();mtqLnCss();mtqPut(m,mtqLine(D0,ym,f));const ln=m.querySelector(".mtqln");
+    ln.onclick=e=>{if(e.target.closest("button"))return;if(D0.rows.length)mtqOpen(D0,ym,f)};
+    const s=ln.querySelector("[data-mtq-set]");if(s)s.onclick=()=>mtqSet([D0],ym);
+    const x=ln.querySelector("[data-mtq-dx]");if(x)x.onclick=()=>mtqDx(D0,ym);
+  }catch(e){console.error(e)}
+  return r}});
+{const _p=PAGES.viectoi;if(_p)PAGES.viectoi=function(m){
+  const r=_p.apply(this,arguments);
+  try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;if(m.querySelector(".mtqln"))return r;
+    const ym=mtqYm(),f=mtqFrac(ym),M=mtqMine(ym);if(!M.length)return r;mtqLnCss();
+    mtqPut(m,M.map(({D0,r:x})=>mtqLine({k:"me",n:D0.n,cs:D0.cs+(D0.k==="ct"?" · "+x.n.split(" · ")[0]:""),u:D0.u,rows:[x]},ym,f)).join(""));
   }catch(e){console.error(e)}
   return r}}

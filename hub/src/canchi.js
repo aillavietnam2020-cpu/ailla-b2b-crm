@@ -103,7 +103,7 @@ body .xrow2.cqtrow{align-items:stretch}body .cqtbox .card-h{justify-content:spac
     const AT=execAttention();CCQ.W=ccItems(m);
     old.outerHTML=ccCard(AT);m.querySelector(".xrow2").classList.add("cqtrow");
     m.querySelectorAll(".cqtit").forEach(it=>it.onclick=e=>{if(e.target.closest("button"))return;it.classList.toggle("open")});
-    m.querySelectorAll("[data-cca]").forEach(b=>b.onclick=()=>{const a=CCQ.A[+b.dataset.cca];if(typeof vcAtGo==="function")vcAtGo(a);else if(a.go){PAGE=a.go;MOD="";render()}});
+    m.querySelectorAll("[data-cca]").forEach(b=>b.onclick=()=>{const a=CCQ.A[+b.dataset.cca];if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);else if(a.go){PAGE=a.go;MOD="";render()}});
     m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x)ccGive(w);else ccTab(w.go)});
     const al=m.querySelector("[data-cc-all]");if(al)al.onclick=()=>{const a=m.querySelector("[data-anc]");if(a)a.click()};
   }catch(e){console.error(e)}
