@@ -69,9 +69,11 @@ function pExec(m){
   const adsSpend=N.C.adsFB+N.C.adsTT+N.C.adsSPE,adsRaw=rAds(0,PERIOD.from,PERIOD.to),roas=adsRaw?N.adsDT/adsRaw:0;
   const mkWait=d.cards.filter(c=>["dkb","dvd","dceo"].includes(c.step)).length,mkLate=d.cards.filter(isLate).length;
   const sx=typeof SX==="function"&&SX(),stk=typeof execStock==="function"?execStock()||[]:[];
-  const blk=(t,go,rows,alert)=>`<section class="card xblk"><div class="card-h"><h2>${t}</h2><button class="lnk" ${go.startsWith("/")?`data-href="${go}"`:`data-go="${go}"`}>Chi tiết →</button></div><dl class="xdl">${rows.map(([a,b,cl])=>`<dt>${a}</dt><dd class="numeric ${cl||""}">${b}</dd>`).join("")}</dl>${alert}</section>`;
+  const blk=(t,go,rows,alert)=>`<section class="card xblk"><div class="card-h"><h2>${t}</h2><button class="lnk" ${VH&&XTAB[go]?`data-xtab="${go}"`:go.startsWith("/")?`data-href="${go}"`:`data-go="${go}"`}>Chi tiết →</button></div><dl class="xdl">${rows.map(([a,b,cl])=>`<dt>${a}</dt><dd class="numeric ${cl||""}">${b}</dd>`).join("")}</dl>${alert}</section>`;
   /* Nút Chi tiết: bên vận hành các trang So sánh kênh, Kênh phân phối (/admin/ceo), Hiệu quả quảng cáo không có trong menu → bấm không ra (chị Hoa 07/12) */
   const VH=!(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST());
+  /* chị Hoa 07/12: bên vận hành bấm Chi tiết mở tab mới (trang, phân hệ, đường dẫn tab) */
+  const XTAB={bc_tiktok:["kq",""],cr_rpp:["kq",""],cm_tq:["mkt","?tab=mkt"],sx_tq:["sx","?tab=sx"]};
   const blocks=[
    blk("Kênh bán lẻ",VH?"bc_tiktok":"bc_tong",[["Doanh thu kỳ",N.tong?tr(N.tong):"Chưa đủ dữ liệu",N.tong?"":"mut"],["Đơn hàng",oTot?nf(oTot):"Chưa đủ dữ liệu",oTot?"":"mut"],["Tỷ lệ hủy FB",fbTao?(huy*100).toFixed(1)+"%":"Chưa đủ dữ liệu",huy>.2?"t-red":fbTao?"":"mut"],["Kênh đang giảm",down.length?down.join(", "):"Không có",down.length?"t-red":""]],al1(/fb_|bc_|doisoat/)),
    blk("Kênh phân phối",VH?"cr_rpp":"/admin/ceo",[["Khách theo dõi",ceo?`${nf(ceo.customers_total)} (${nf(ceo.customers_with_orders)} có đơn)`:"Đang tải…",""],["Pipeline","Chưa có","mut"],["Đơn chờ duyệt",XB.ap?nf(XB.ap.length):"—",XB.ap&&XB.ap.length?"t-amb":""],["Công nợ chính thức",ceo?tr(ceo.official_debt):"—",""]],XB.ap&&XB.ap.length?`<div class="xal1"><i class="sdot s-amb"></i>${XB.ap.length} đơn Kênh phân phối đang chờ CEO duyệt</div>`:ceo&&ceo.data_quality&&ceo.data_quality.orders_needs_review?`<div class="xal1"><i class="sdot s-amb"></i>${ceo.data_quality.orders_needs_review} đơn cần kiểm dữ liệu</div>`:`<div class="xal1 ok"><i class="sdot s-grn"></i>Không có cảnh báo</div>`),
@@ -94,6 +96,7 @@ function pExec(m){
    <div class="tbl"><table><thead><tr><th>Thời gian</th><th>Nội dung thay đổi</th><th>Người thực hiện</th><th>Bộ phận</th><th>Trạng thái</th></tr></thead><tbody>${act.map(a=>{const s=actSt(a.msg);return `<tr><td class="numeric">${esc(a.t||"")} ${esc(String(a.d||"").replace(/\/\d{4}$/,""))}</td><td>${esc(a.msg)}</td><td>${esc(a.who)}</td><td>${esc(depOfName(a.who)||"—")}</td><td>${pill(s[0],s[1])}</td></tr>`}).join("")||`<tr><td colspan="5" class="empty">Chưa có hoạt động.</td></tr>`}</tbody></table></div></section>`;
   xchIcons(m);
   m.querySelectorAll("[data-href]").forEach(b=>b.onclick=()=>{location.href=b.dataset.href});
+  m.querySelectorAll("[data-xtab]").forEach(b=>b.onclick=()=>{const p=b.dataset.xtab,[mo,q]=XTAB[p];try{localStorage.setItem(SKEY+"_p",p);localStorage.setItem(SKEY+"_m",mo)}catch(e){}window.open(location.pathname+q,"_blank","noopener");try{localStorage.setItem(SKEY+"_p",PAGE);localStorage.setItem(SKEY+"_m",MOD)}catch(e){}});
   m.querySelectorAll("[data-xai]").forEach(b=>b.onclick=()=>{const a=AT[+b.dataset.xai];if(a.href){location.href=a.href;return}if(a.open){if(a.open.src==="card")openCard(a.open.id);else if(a.open.src==="order"){PAGE="order";MOD="";render()}else openTask(a.open.id);return}if(a.go){PAGE=a.go;MOD="";render();scrollTo(0,0)}});
   /* Bấm ô Cảnh báo vận hành: mở danh sách đủ các cảnh báo, bấm từng dòng sang đúng trang (trước chỉ cuộn tới Việc cần xử lý, không thấy gì) */
   m.querySelectorAll("[data-anc]").forEach(b=>b.onclick=()=>{
