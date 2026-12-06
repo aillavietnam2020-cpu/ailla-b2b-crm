@@ -455,8 +455,9 @@ const cmFpGoalPosts=(mon,page)=>{const G=cmFpGoals(mon);return cmSum(G.filter(r=
 const cmIsVid=p=>/reels|video/i.test(p.dd||"");
 const cmPg=()=>cmFpPages().map(p=>p.ten);
 const cmFpL=()=>cmFpPosts().filter(p=>!CMS.fpPage||p.page===CMS.fpPage);
-const cmFpHead=(t,sub)=>cmH("Fanpage · "+t,sub)+`<div class="cm-row" style="margin-bottom:8px"><select id="cmfpg"><option value="">Tất cả trang</option>${cmPg().map(p=>`<option ${CMS.fpPage===p?"selected":""}>${esc(p)}</option>`).join("")}</select></div>`;
-const cmBFp=m=>{const s=m.querySelector("#cmfpg");if(s)s.onchange=()=>{CMS.fpPage=s.value;renderMain()}};
+const cmFpHead=(t,sub)=>cmH("Fanpage · "+t,sub)+`<div class="cm-row" style="margin-bottom:8px"><select id="cmfpg"><option value="">Tất cả trang</option>${cmPg().map(p=>`<option ${CMS.fpPage===p?"selected":""}>${esc(p)}</option>`).join("")}${typeof QLK!=="undefined"&&(cmEd()||ME.role==="admin")?'<option value="__them">＋ Thêm page mới (dán link)</option>':""}</select></div>`;
+/* "Thêm page mới": mở khung Thêm kênh của Quản lý kênh (CEO 06/12) */
+const cmBFp=m=>{const s=m.querySelector("#cmfpg");if(s)s.onchange=()=>{if(s.value==="__them"){QLK.kmo=true;QLK.kl="";QLK.kr=null;PAGE="cm_qlk";render();scrollTo(0,0);return}CMS.fpPage=s.value;renderMain()}};
 const cmFpEd=()=>cmSeeC(ME);
 function cmFpMut(label,fn){cmMut(label,d=>fn(cmFpW(d)))}
 PAGES.cm_fpkh=cmPage(()=>{const mon=cmMon(),ed=cmFpEd(),D2=cmFpL().filter(p=>p.st==="p"&&(p.ngay||"").slice(0,7)===mon),G=cmFpGoals(mon),MX=cmFpMix(mon),all=cmFpL().filter(p=>(p.ngay||"").slice(0,7)===mon);
