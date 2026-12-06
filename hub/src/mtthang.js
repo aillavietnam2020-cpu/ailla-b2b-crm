@@ -88,7 +88,7 @@ body .mtq td b{font-weight:600}.mtqbar{height:6px;background:#eef0f3;border-radi
   try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;if(!execFull())return r;
     const row=m.querySelector(".xrow2");if(!row||m.querySelector(".mtq"))return r;
     mtqCss();const ym=mtqYm(),f=mtqFrac(ym),L=mtqDeps(ym);
-    row.insertAdjacentHTML("afterend",mtqCard(m,ym,f,L));
+    m.insertAdjacentHTML("beforeend",mtqCard(m,ym,f,L));/* chị Hoa 08/12: Mục tiêu tháng để cuối trang */
     m.querySelectorAll("[data-mtq]").forEach(t=>t.onclick=()=>{const D0=L.find(x=>x.k===t.dataset.mtq);if(D0&&!D0.load)mtqOpen(D0,ym,f)});
     const b=m.querySelector("#mtq-set");if(b)b.onclick=()=>mtqSet(L,ym);
   }catch(e){console.error(e)}

@@ -152,6 +152,13 @@ body .xkstrip.cqtks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));g
 body .xkenh td b{font-weight:400}body .xkenh tr.tot td{font-weight:500}body .xkenh tr.tot td b{font-weight:500}
 body .xkenh .xchi{width:18px;height:18px;border-radius:5px;font-size:10px}body .xkenh .xchi .ic{width:12px;height:12px}
 body .xkenh .pill{font-size:12px;font-weight:500;padding:0 8px;line-height:20px}
+/* 08/12 chị Hoa "size chữ số lệch lạc": một thang cỡ chữ cho cả trang Tổng quan.
+   Tiêu đề khung 15/600 · chữ và số trong bảng, khối 14/400 (dòng tổng 500) · chữ phụ 12.5 · nhãn tình trạng 12/500 · nút, liên kết 13 */
+body .mtq h2{font-size:15px;font-weight:600}body .mtq .card-h .hint{font-size:12.5px;font-weight:400}
+body .mtq td,body .mtq td b{font-weight:400}body .mtq tr.co td,body .mtq tr.co td b{font-weight:500}
+body .mtq .pill,body .xkenh .pill{font-size:12px;font-weight:500}body .xkenh .xc,body .xkenh td b.t-red{font-weight:400}
+body .xblk .xdl{grid-template-columns:max-content minmax(0,1fr)}body .xblk dt{font-size:13px}body .xblk dd{font-size:14px}body .xblk dd{font-weight:400}body .xblk .xal1{font-size:12.5px}
+body .xblk .card-h .lnk,body .cqtbox .card-h .lnk{font-size:13px}
 @media(max-width:1100px){body .xkstrip.cqtks{grid-template-columns:repeat(3,minmax(0,1fr))}}`;document.head.appendChild(s)}
 {const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){
   const r=_ex.apply(this,arguments);
