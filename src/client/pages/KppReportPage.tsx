@@ -151,7 +151,7 @@ function Tile({ label, value, children, onClick }: { label: string; value: strin
 function WeekChart({ weeks, need }: { weeks: Report['weeks']; need: number }) {
   const max = Math.max(need, ...weeks.map((w) => w.revenue), 1);
   const W = 640;
-  const H = 220;
+  const H = 160;
   const bw = W / weeks.length;
   const y = (v: number) => H - 30 - (v / max) * (H - 50);
   return (
@@ -364,7 +364,9 @@ function AlertsCard() {
   }
   const list = [...groups.entries()].sort((x, y) => Number(y[1].crit) - Number(x[1].crit) || y[1].items.length - x[1].items.length);
   return (
-    <Card title="Cảnh báo cần xử lý" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
+    <Card title="Cảnh báo cần xử lý" bodyClass="card-body dq-alb" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
+      {/* Chị Hoa 07/12: khung cảnh báo cao bằng bảng sale bên cạnh, dài hơn thì có thanh trượt dọc. */}
+      <div className="dq-alb-in">
       {alerts.loading && !alerts.data ? (
         <p className="muted">Đang tải…</p>
       ) : !list.length ? (
@@ -391,6 +393,7 @@ function AlertsCard() {
           ))}
         </div>
       )}
+      </div>
     </Card>
   );
 }
@@ -906,9 +909,10 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
         </Card>
         <Card title="Khách theo vòng đời">{board ? <Lifecycle board={board} onOpen={(title, items) => setDrill({ title, items })} /> : <p className="muted">Đang tải…</p>}</Card>
       </div>
-      <div className="grid-2">
+      {/* Chị Hoa 07/12: hai bảng dàn từng hàng, không chia đôi; mỗi bảng hiện khoảng 5 dòng, trượt xuống xem thêm. */}
+      <div className="stack">
         <Card title="Doanh số theo nhóm sản phẩm" bodyClass="">
-          <div className="table-wrap">
+          <div className="table-wrap dq-5r">
             <table className="pk">
               <thead>
                 <tr>
@@ -939,7 +943,7 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
           </div>
         </Card>
         <Card title={segTitle} bodyClass="">
-          <div className="table-wrap">
+          <div className="table-wrap dq-5r">
             <table className="pk">
               <thead>
                 <tr>
