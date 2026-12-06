@@ -281,6 +281,6 @@ const dtHomQua=()=>iso(new Date());
   try{const kl=[...m.querySelectorAll(".xkl")].find(x=>x.textContent.trim()==="Doanh số");if(kl)kl.textContent="Doanh số theo đơn";/* tên dài bị cắt trong ô (chị Hoa 06/11) */
     const h=m.querySelector(".xkenh .card-h .hint")||m.querySelector(".xkenh .card-h");
     const note=`<p class="hint pad dt-don" style="margin:0 0 6px">Theo đơn đã lên, đã trừ đơn hủy, so cùng số ngày từ đầu tháng trước: Facebook là đơn chốt Pancake, TikTok là GMV các ngày đã nạp (chưa trừ hủy, hoàn), Shopee lấy từ báo cáo đã tải (chưa có thì chỉ đếm đơn xuất kho). Doanh thu thực chốt cuối tháng, khi đơn giao xong và có báo cáo sàn.</p>`;
-    const card=m.querySelector(".xkenh");if(card&&!card.querySelector(".dt-don")){const ch=card.querySelector(".card-h");if(ch)ch.insertAdjacentHTML("afterend",note)}
+    const card=m.querySelector(".xkenh");if(card&&!card.querySelector(".dt-don")){const ch=card.querySelector(".card-h");if(ch)ch.insertAdjacentHTML("afterend",note);const dn=card.querySelector(".dt-don");if(dn){dn.title="Bấm để xem đủ";dn.onclick=()=>dn.classList.toggle("open")}}
     const th=card&&[...card.querySelectorAll("thead th")].find(x=>x.textContent.trim()==="Doanh thu");if(th)th.textContent="Doanh số theo đơn";void h}catch(e){}
   return r}}
