@@ -1,0 +1,110 @@
+/* =====================================================================
+   TỔNG QUAN VẬN HÀNH: CỘT TÌNH TRẠNG + KHUNG "CẦN CHỊ QUAN TÂM"
+   Chị Hoa duyệt bản mẫu 07/12/2026: https://claude.ai/artifact/X1N2Bz6sJd6zzbs6vEZTNS
+   - Bảng kênh: nhãn Đang giảm / Ổn / Chưa có số tách thành cột "Tình trạng" riêng.
+   - Khung bên phải (chỉ tài khoản CEO, web vận hành) thay "Việc cần xử lý":
+     (1) Chờ chị duyệt  (2) Cảnh báo & đề xuất do máy đề xuất theo ngưỡng.
+     Mỗi dòng một câu, bấm xổ chi tiết + đề xuất. Nút chỉ "Xử lý" (giao việc) hoặc "Xem" (mở trang ở tab mới).
+   - Xử lý: cửa sổ giao việc điền sẵn → tạo việc trong Công việc của người làm, có thông báo.
+     Dòng cảnh báo hiện "Đã giao · người · hạn" tới khi việc xong hoặc quá hạn; số về ổn thì cảnh báo tự mất.
+   Chạy sau cùng (sau menutab.js), chỉ sửa giao diện trang exec, không đổi số liệu.
+   ===================================================================== */
+const CCQ={W:[],A:[]};
+function ccTab(pg){
+  if(!pg)return;
+  if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
+  let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
+  if(!mo){PAGE=pg;MOD="";render();scrollTo(0,0);return}
+  try{localStorage.setItem(SKEY+"_p",pg);localStorage.setItem(SKEY+"_m",mo.k)}catch(e){}
+  window.open(mo.tabLink||location.pathname,"_blank","noopener");
+  try{localStorage.setItem(SKEY+"_p",PAGE);localStorage.setItem(SKEY+"_m",MOD)}catch(e){}}
+/* Người làm mặc định: Lead (Trưởng nhóm) có chức danh / phòng khớp */
+function ccWho(re){
+  const d=D(),U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),dn=u=>((d.departments||[]).find(p=>p.k===u.phongBan)||{}).n||"";
+  const L=U.filter(u=>re.test((u.title||"")+" "+dn(u)));
+  return (L.find(u=>["lead","truongphong"].includes(u.role))||L[0]||{}).id||""}
+function ccItems(m){
+  const W=[],d=D();
+  /* 1. Kênh đang giảm (đọc từ bảng kênh đã vẽ) + Sale hủy đơn cao */
+  const dn={};m.querySelectorAll(".xkenh tbody tr").forEach(r=>{const p=r.querySelector(".pill");if(!p||!/Đang giảm/.test(p.textContent))return;const n=(r.querySelector("b")||{}).textContent||"",c=r.querySelector(".xc.dn");dn[n]=c?c.textContent.replace(/[▼\s]/g,""):""});
+  const hs=(typeof KDX!=="undefined"&&KDX.fbSale||[]).filter(s=>s.tao&&s.huy/s.tao>.2);
+  const hd=hs.map(s=>`${s.n} hủy ${(s.huy/s.tao*100).toFixed(1).replace(".",",")}%`).join(", ")+" (ngưỡng 20%)";
+  if(dn.Facebook!=null||hs.length){const g=dn.Facebook!=null;
+    W.push({k:"fb",c:"red",t:(g?`Facebook đang giảm ${dn.Facebook}`:"")+(g&&hs.length?", ":"")+(hs.length?`${hs.length} bạn Sale hủy đơn cao`:"")+(g&&!hs.length?" so với kỳ trước":""),s:hs.length?hd:"Doanh số Facebook thấp hơn kỳ trước quá 10%",de:hs.length?"Lead Sale soát lý do hủy trong tuần này":"Lead Sale xem lại nguyên nhân giảm trong tuần này",x:1,who:/sale/i,go:"fb_sale"})}
+  /* 2. Cảnh báo sẵn có: chỉ loại chị cần biết (tiền chưa về, sản phẩm lỗ, vật tư thiếu, công nợ); bỏ số mẫu cũ (KOC, giá vốn Shopee) */
+  let AL=[];try{AL=execAlerts()}catch(e){}
+  AL.forEach(a=>{const [c,t,s,go]=a;
+    if(go==="doisoat")W.push({k:"doisoat",c:"amb",t,s,de:"kế toán đòi đơn vị vận chuyển",x:1,who:/kế toán/i,go});
+    else if(/TikTok lỗ/.test(t)){const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
+    else if(/nguyên vật liệu/.test(t))W.push({k:"nvl",c:"amb",t:t.replace("dưới mức","dưới"),s,de:"duyệt đơn mua đợt này",x:0,go})
+    else if(go==="b2b_cn"||c==="red"&&go!=="fb_sale"&&go!=="ai")W.push({k:"al-"+go,c:c==="red"?"red":"amb",t,s,de:"",x:0,go})});
+  Object.keys(dn).filter(n=>n!=="Facebook").forEach(n=>W.push({k:"giam-"+n,c:"amb",t:`${n} đang giảm ${dn[n]} so với kỳ trước`,s:"Doanh số kỳ này thấp hơn kỳ trước quá 10%",de:"xem lại sản phẩm, quảng cáo của kênh",x:0,go:/TikTok/.test(n)?"bc_tiktok":/Shopee/.test(n)?"bc_shopee":"bc_tong"}));
+  /* 3. Trợ lý AI: video đang bán mạnh gộp một dòng; gợi ý khác mỗi gợi ý một dòng */
+  try{const tx=x=>String(x||"").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&quot;/g,'"'),I=aiTop(3),cl=I.filter(i=>/nhân bản/.test(tx(i.title)));
+    if(cl.length)W.push({k:"ai-clone",c:"blu",t:cl.length>1?`${cl.length} video đang bán mạnh, nên nhân bản`:tx(cl[0].title),s:cl.map(i=>(tx(i.title).match(/"([^"]+)"/)||[,""])[1].replace(/#.*$/,"").trim()).filter(Boolean).join(" · "),de:"giao Lead Content nhân bản tuần này",x:1,who:/content/i,go:"ai"});
+    I.filter(i=>!cl.includes(i)).forEach(i=>W.push({k:"ai-"+i.key,c:i.lv==="hot"?"blu":"amb",t:tx(i.title),s:tx(i.why).slice(0,160),de:i.actTxt||"",x:1,who:/content/i,go:"ai"}))}catch(e){}
+  /* 5. Việc trễ trên 7 ngày */
+  try{const L=cvGroup(cvItems()).filter(x=>x.late&&x.lateD>7).sort((a,b)=>b.lateD-a.lateD);
+    if(L.length){const dp=[...new Set(L.map(x=>String(itemDept(x)).split(" · ")[0]))].slice(0,3);W.push({k:"tre7",c:"amb",t:`${L.length} việc trễ trên 7 ngày`,s:`Lâu nhất: ${L[0].ten}, trễ ${L[0].lateD} ngày`,de:"nhắc Lead phòng "+dp.join(", "),x:0,go:"cv_nv"})}}catch(e){}
+  void d;return W.sort((a,b)=>["red","amb","blu"].indexOf(a.c)-["red","amb","blu"].indexOf(b.c))}
+/* Đã giao: còn hiệu lực khi việc chưa xong và chưa quá hạn */
+function ccGiven(w){const d=D(),g=((d.ccGiao||{})[w.k]);if(!g)return null;const t=(d.tasks||[]).find(x=>x.id===g.tid);if(!t||t.st==="done"||t.han<d.settings.today)return null;return {who:userName(t.nguoi)||"",han:t.han}}
+function ccCard(AT){
+  const ap=AT.filter(a=>a.st[0]==="Chờ duyệt"),W=CCQ.W;CCQ.A=ap;
+  const row=(c,t,more,btn)=>`<div class="cqtit"><span class="cqtca">▸</span><i class="sdot s-${c}"></i><div class="cqtt"><b>${t}</b><div class="cqtmore">${more}</div></div>${btn}</div>`;
+  const apH=ap.length?ap.map((a,i)=>row("amb",esc(a.t),`<small>${esc(a.dep||"")}${a.who?" · "+esc(a.who):""}</small>`,`<button class="btn sm" data-cca="${i}">Xử lý</button>`)).join(""):`<p class="cqtnone"><i class="sdot s-grn"></i>Không có đơn, video hay đề xuất nào chờ chị duyệt.</p>`;
+  const wH=W.length?W.map((w,i)=>{const g=w.x?ccGiven(w):null;return row(w.c,esc(w.t),`${w.s?`<small>${esc(w.s)}</small>`:""}${w.de?`<small class="cqtde">Đề xuất: ${esc(w.de)}</small>`:""}`,g?`<span class="cqtdone">Đã giao · ${esc(g.who)} · hạn ${dd(g.han)}</span>`:`<button class="btn sm" data-ccw="${i}">${w.x?"Xử lý":"Xem"}</button>`)}).join(""):`<p class="cqtnone"><i class="sdot s-grn"></i>Không có cảnh báo.</p>`;
+  return `<section class="card flush xatt cqtbox"><div class="card-h pad"><h2>Cần chị quan tâm</h2><button class="lnk" data-cc-all>Tất cả cảnh báo →</button></div>
+   <div class="cqtfill"><div class="cqtsc"><div class="cqth">Chờ chị duyệt · ${ap.length}</div>${apH}<div class="cqth">Cảnh báo & đề xuất <span class="cqtai">máy đề xuất</span></div>${wH}</div></div></section>`}
+function ccGive(w){
+  const d=D(),U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),def=w.who?ccWho(w.who):"",today=d.settings.today;
+  const de=(w.de||"").replace(/^./,c=>c.toUpperCase());
+  openPop(`<h2 style="margin:0 0 2px">Giao xử lý</h2><p class="hint" style="margin:0">Máy đã điền sẵn theo đề xuất, chị sửa nếu cần rồi bấm Giao việc.</p>
+   <div class="cqtq"><b>${esc(w.t)}</b>${w.s?`<br>${esc(w.s)}`:""}</div>
+   <form class="frm" id="ccf"><label class="field">Việc cần làm<input id="cc-ten" value="${esc(de||w.t)}" required></label>
+   <div class="cqt2"><label class="field">Người làm<select id="cc-ng" required><option value="">Chọn người</option>${U.map(u=>`<option value="${u.id}"${u.id===def?" selected":""}>${esc(u.name)}${u.title?" · "+esc(u.title):""}</option>`).join("")}</select></label>
+   <label class="field">Hạn<select id="cc-h"><option value="0">Hôm nay</option><option value="2" selected>2 ngày (${dd(today+2)})</option><option value="6">1 tuần (${dd(today+6)})</option></select></label></div>
+   <label class="field">Dặn thêm (không bắt buộc)<textarea id="cc-g" rows="2"></textarea></label>
+   <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" id="cc-x">Hủy</button><button class="btn pri">Giao việc</button></div></form>`);
+  $("#cc-x").onclick=()=>closePop(true);
+  $("#ccf").onsubmit=e=>{e.preventDefault();const to=$("#cc-ng").value,ten=$("#cc-ten").value.trim(),han=today+(+$("#cc-h").value||0),mo=[w.t,w.s,$("#cc-g").value.trim()].filter(Boolean).join("\n"),bo=U.find(u=>u.id===to);if(!to||!ten||!bo)return;
+    const id=uid("cv"),team=TEAMS[teamOf(bo)]?teamOf(bo):"chung";
+    DB.mutate(ME.name,"giao xử lý cảnh báo: "+ten+" → "+bo.name,dt=>{const x={id,ten,moTa:mo,team,da:"",nguoi:to,phoi:[],han,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[]};
+      tkLog(x,ME.name+" giao từ cảnh báo Tổng quan vận hành · hạn "+dd(han));dt.tasks.push(x);dt.ccGiao=dt.ccGiao||{};dt.ccGiao[w.k]={tid:id,at:nowISO()};
+      notifyU(dt,[to],`📌 ${ME.name} giao xử lý: "${ten}" · hạn ${dd(han)}`,"task:"+id)});
+    toast("Đã giao cho "+bo.name);closePop(true);renderMain()}}
+function ccStatusCol(m){
+  const tb=m.querySelector(".xkenh table");if(!tb||tb.dataset.cc)return;tb.dataset.cc="1";
+  const h=tb.querySelector("thead tr");if(!h||!h.children[0])return;h.children[0].insertAdjacentHTML("afterend","<th>Tình trạng</th>");
+  tb.querySelectorAll("tbody tr").forEach(r=>{const c0=r.children[0];if(!c0)return;const p=c0.querySelector(".pill");let cell="";
+    if(p){cell=p.outerHTML;p.remove()}else if(!r.classList.contains("tot"))cell=r.classList.contains("mut")?pill("Chưa có dữ liệu","gry"):pill("Ổn","grn");
+    c0.insertAdjacentHTML("afterend",`<td>${cell}</td>`)});
+  /* Bảng vừa khung, không kéo ngang (mẫu duyệt 07/12): bỏ cột Xu hướng */
+  const ix=[...h.children].findIndex(x=>x.textContent.trim()==="Xu hướng");
+  if(ix>=0)tb.querySelectorAll("tr").forEach(r=>{const c=r.children[ix];if(c)c.remove()})}
+function ccCss(){if(document.getElementById("cqt-css"))return;const s=document.createElement("style");s.id="cqt-css";s.textContent=`
+body .xrow2.cqtrow{align-items:stretch}body .cqtbox .card-h{justify-content:space-between}body .cqtbox{display:flex;flex-direction:column;min-height:300px}
+.cqtfill{position:relative;flex:1}.cqtsc{position:absolute;inset:0;overflow-y:auto;padding:0 6px 8px 0}
+.cqth{font-size:12px;font-weight:600;color:#7a8190;text-transform:uppercase;letter-spacing:.02em;padding:8px 18px 4px}
+.cqtai{font-size:11px;font-weight:600;color:#6d5bd0;background:#f0edff;border-radius:99px;padding:1px 8px;text-transform:none;margin-left:4px}
+.cqtit{display:flex;align-items:flex-start;gap:8px;padding:7px 18px;cursor:pointer;border-top:1px solid #f1f3f6}.cqtit:hover{background:#f7f9ff}
+.cqtca{color:#98a2b3;font-size:11px;line-height:22px;transition:transform .15s}.cqtit.open .cqtca{transform:rotate(90deg)}
+.cqtit .sdot{margin-top:8px;flex:none}.cqtt{flex:1;min-width:0}.cqtt b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cqtit.open .cqtt b{white-space:normal}.cqtmore{display:none}.cqtit.open .cqtmore{display:block}.cqtmore small{display:block;color:#7a8190;font-size:12.5px}.cqtmore .cqtde{color:#2f6fde}
+.cqtit .btn{flex:none}.cqtdone{flex:none;font-size:12px;font-weight:600;color:#16a34a;background:#e7f6ec;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.cqtnone{display:flex;align-items:center;gap:8px;margin:0;padding:6px 18px;color:#7a8190;font-size:13px}
+.cqtq{background:#f6f7f9;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px}.cqt2{display:grid;grid-template-columns:1fr 1fr;gap:10px}`;document.head.appendChild(s)}
+{const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){
+  const r=_ex.apply(this,arguments);
+  try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;
+    ccCss();ccStatusCol(m);
+    if(!execFull())return r;
+    const old=m.querySelector(".xrow2 .xatt");if(!old)return r;
+    const AT=execAttention();CCQ.W=ccItems(m);
+    old.outerHTML=ccCard(AT);m.querySelector(".xrow2").classList.add("cqtrow");
+    m.querySelectorAll(".cqtit").forEach(it=>it.onclick=e=>{if(e.target.closest("button"))return;it.classList.toggle("open")});
+    m.querySelectorAll("[data-cca]").forEach(b=>b.onclick=()=>{const a=CCQ.A[+b.dataset.cca];if(typeof vcAtGo==="function")vcAtGo(a);else if(a.go){PAGE=a.go;MOD="";render()}});
+    m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x)ccGive(w);else ccTab(w.go)});
+    const al=m.querySelector("[data-cc-all]");if(al)al.onclick=()=>{const a=m.querySelector("[data-anc]");if(a)a.click()};
+  }catch(e){console.error(e)}
+  return r}}
