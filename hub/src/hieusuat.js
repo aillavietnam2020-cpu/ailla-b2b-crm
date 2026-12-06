@@ -19,9 +19,11 @@ const hsIso=(m,n)=>{if(!n)return "";const [y,mo]=m.split("-").map(Number),x=new 
 const hsVN=s=>{const m=String(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${hsPad(m[2])}-${hsPad(m[1])}`:""};
 const hsDM=s=>s?s.slice(8,10)+"/"+s.slice(5,7):"—";
 const hsToday=()=>{const t=new Date();return t.getFullYear()+"-"+hsPad(t.getMonth()+1)+"-"+hsPad(t.getDate())};
-function hsBoss(){return !!ME&&(ME.role==="admin"||(typeof cwBoss==="function"&&cwBoss()))}
-function hsPeople(){const U=(D().users||[]).filter(u=>u.active!==false&&u.role!=="admin");if(hsBoss())return U;
-  if(typeof cwMgr==="function"&&cwMgr()&&typeof teamOf==="function"){const t=teamOf(ME);return U.filter(u=>u.id===ME.id||teamOf(u)===t)}return U.filter(u=>u.id===ME.id)}
+/* ai xem được ai (chị Hoa 06/12): Lead xem nhân sự trong team, trưởng phòng xem cả phòng (Marketing = Content + Digital + KOC), CEO xem tất cả; nhân sự chỉ xem mình. Quyền giao việc toàn công ty không mở xem hết. */
+function hsPeople(){const U=(D().users||[]).filter(u=>u.active!==false&&u.role!=="admin");if(ME.role==="admin")return U;
+  const tk=u=>typeof cwTeamOfU==="function"?cwTeamOfU(u):teamOf(u),ph=k=>typeof cwPhKey==="function"?cwPhKey(k):k,me=tk(ME);
+  const ok=ME.role==="lead"?(u=>tk(u)===me):ME.role==="truongphong"?(u=>ph(tk(u))===ph(me)):(u=>false);
+  return U.filter(u=>u.id===ME.id||ok(u)).sort((a,b)=>(a.id===ME.id?-1:b.id===ME.id?1:a.name.localeCompare(b.name)))}
 function hsMonths(){const d=D(),L=d.luuTru||{},s=new Set([d.month]);(L.tasks||[]).concat(L.cards||[]).forEach(x=>{if(/^\d{4}-\d{2}$/.test(x.thang||""))s.add(x.thang)});return [...s].sort().reverse()}
 /* gom việc của một người trong một tháng về một dạng dòng */
 function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),out=[];
