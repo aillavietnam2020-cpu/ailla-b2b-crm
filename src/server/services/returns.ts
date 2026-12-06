@@ -123,7 +123,7 @@ async function loadRow(db: D1Database, auth: AuthContext, id: string): Promise<R
 export async function listReturns(
   db: D1Database,
   auth: AuthContext,
-  filters: { status?: string; customerId?: string; orderId?: string; q?: string; limit?: number; channel?: Channel },
+  filters: { status?: string; customerId?: string; orderId?: string; q?: string; limit?: number; channel?: Channel; from?: string; to?: string },
 ): Promise<ReturnListItem[]> {
   const where: string[] = ['1=1'];
   const params: unknown[] = [];
@@ -132,6 +132,11 @@ export async function listReturns(
     params.push(auth.user.id, auth.user.id);
   }
   if (filters.channel && filters.channel !== 'all') where.push(channelSql(filters.channel));
+  // Kỳ theo ô thời gian trên thanh trên cùng (chị Hoa 07/12): lọc theo ngày trả hàng.
+  if (filters.from && filters.to) {
+    where.push('substr(r.return_date, 1, 10) BETWEEN ? AND ?');
+    params.push(filters.from, filters.to);
+  }
   if (filters.status) {
     where.push('r.status = ?');
     params.push(filters.status);

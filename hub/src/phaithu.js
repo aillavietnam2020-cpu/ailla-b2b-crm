@@ -8,9 +8,16 @@ const PT={d:null,busy:false,q:"",only:"",pg:null};
 async function ptLoad(){if(PT.busy||PT.d)return;PT.busy=true;
   try{PT.d=await svApi("/api/debts/aging")}catch(e){PT.d={err:e.message||"Không tải được"}}
   PT.busy=false;if(["phai_thu","exec","bc_b2b"].includes(PAGE))renderMain()}
+/* Theo ô thời gian trên cùng (chị Hoa duyệt 07/12): kỳ đã qua thì tính nợ đến ngày cuối kỳ; bộ nhớ riêng để không đụng PT.d các trang khác dùng. */
+const PTX={};
+function ptAsOf(){const t=iso(new Date());return typeof PERIOD!=="undefined"&&PERIOD.to&&PERIOD.to<t?PERIOD.to:t}
+async function ptLoadAt(ao){if(PTX[ao])return;PTX[ao]={busy:1};
+  try{PTX[ao]=await svApi("/api/debts/aging?as_of="+ao)}catch(e){PTX[ao]={err:e.message||"Không tải được"}}
+  if(PAGE==="phai_thu")renderMain()}
 function pPhaiThu(m){
-  ptLoad();if(typeof gdCss==="function")gdCss();const T="Phải thu khách",S="Khách đang nợ bao nhiêu, nợ bao lâu, bao nhiêu ngày thu được tiền";
-  const D0=PT.d;
+  if(typeof gdCss==="function")gdCss();const ao=ptAsOf(),past=ao<iso(new Date());if(past)ptLoadAt(ao);else ptLoad();
+  const T="Phải thu khách",S="Khách đang nợ bao nhiêu, nợ bao lâu, bao nhiêu ngày thu được tiền · tính đến "+(past?vnd(ao):"hôm nay");
+  const D0=past?(PTX[ao]&&!PTX[ao].busy?PTX[ao]:null):PT.d;
   if(!D0){m.innerHTML=H(T,S)+`<p class="hint pad">Đang tải…</p>`;return}
   if(D0.err){m.innerHTML=H(T,S)+`<div class="note red">${esc(D0.err)}</div>`;return}
   const t=D0.totals,q=kfold(PT.q||"").trim(),late=t.b90p+t.old;
