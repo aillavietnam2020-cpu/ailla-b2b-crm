@@ -64,6 +64,7 @@ interface Staff {
   appt_on_time: number | null;
   quote_won: number | null;
   debt30: number;
+  pending: number;
   collected: number;
   customers: number;
   open_tasks: number;
@@ -847,9 +848,13 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
   const segTitle = d.seg.kind === 'channel' ? 'Doanh số theo kênh' : d.seg.kind === 'customer' ? 'Doanh số theo khách OEM' : 'Doanh số theo cấp khách';
   return (
     <>
-      <div className="pk-tiles">
+      <div className="pk-tiles dq-t7">
         <Tile label="Doanh số" value={short(d.revenue)}>
           <Delta now={d.revenue} prev={d.prev_revenue} />
+        </Tile>
+        {/* Doanh thu dự kiến (chị Hoa 07/12): doanh số đã xuất + đơn đã duyệt chưa xuất kho */}
+        <Tile label="Doanh thu dự kiến" value={short(d.revenue + d.pending.revenue)}>
+          <span className="pk-c muted">{d.pending.n ? `gồm ${d.pending.n} đơn chờ xuất ${short(d.pending.revenue)}` : 'không có đơn chờ xuất'}</span>
         </Tile>
         <Tile label="Số đơn" value={String(T.orders)}>
           <Delta now={T.orders} prev={T.prev_orders} />
@@ -967,6 +972,7 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                 <th>Sale</th>
                 <th>Đạt KPI</th>
                 <th>Doanh số</th>
+                <th>Doanh thu dự kiến</th>
                 <th>% mục tiêu</th>
                 <th>Tiền đã thu</th>
                 <th>Khách phụ trách</th>
@@ -997,6 +1003,10 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                     {short(s.revenue)}
                     <Delta now={s.revenue} prev={s.prev_revenue} />
                   </td>
+                  <td>
+                    {short(s.revenue + (s.pending || 0))}
+                    {s.pending ? <span className="pk-c muted">gồm {short(s.pending)} chờ xuất</span> : null}
+                  </td>
                   <td>{s.target_pct == null ? <span className="muted">chưa đặt</span> : pct(s.target_pct)}</td>
                   <td>{short(s.collected)}</td>
                   <td>{s.customers}</td>
@@ -1020,6 +1030,7 @@ function SaleView({ d, channel, from, to, setDrill }: { d: Report; channel: Chan
                 <td>Cộng</td>
                 <td />
                 <td>{short(sum((s) => s.revenue))}</td>
+                <td>{short(sum((s) => s.revenue + (s.pending || 0)))}</td>
                 <td>{sum((s) => s.target) ? pct((sum((s) => s.revenue) / sum((s) => s.target)) * 100) : '—'}</td>
                 <td>{short(sum((s) => s.collected))}</td>
                 <td>{sum((s) => s.customers)}</td>
@@ -1071,6 +1082,8 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
   const [sp, setSp] = useSearchParams();
   const kenh = sp.get('kenh');
   const channel: Channel = kenh === 'pp' || kenh === 'oem' ? kenh : 'all';
+  // Kết quả kinh doanh › Kênh phân phối / Kênh OEM: mỗi trang đúng một kênh, không chuyển sang gộp (chị Hoa 07/12).
+  const locked = sp.get('khoa') === '1' && channel !== 'all';
   const view = (sp.get('xem') as 'kd' | 'sale' | 'km') || 'kd';
   const setQ = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
@@ -1092,14 +1105,14 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
     <div className="stack">
       {manager ? (
         <>
-          <div className="dq-chips">
+          {!locked && <div className="dq-chips">
             <span className="muted">Xem kênh:</span>
             {CHANNELS.map(([k, n]) => (
               <button key={k} className={channel === k ? 'on' : ''} onClick={() => setQ('kenh', k)}>
                 {n}
               </button>
             ))}
-          </div>
+          </div>}
           {d && <ActionStrip channel={channel} mode={mode} sales={d.sales} />}
           <div className="dq-tabs">
             {(
