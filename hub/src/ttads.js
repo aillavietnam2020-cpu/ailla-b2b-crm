@@ -119,7 +119,7 @@ function ttaMoney(){
   if(!coSo)return huong||ttaNote("Chưa có giao dịch nào trong kỳ đang chọn.");
   const L=M.rows.filter(r=>!TTA.acc||r.acc===TTA.acc);
   const accs=[...new Set([...M.rows.map(r=>r.acc),...Object.keys(M.balances),...Object.keys(M.spend)])].filter(a=>a&&(M.spend[a]||(M.balances[a]||{}).balance||M.rows.some(r=>r.acc===a)));
-  const tong=(l,types)=>l.filter(r=>types.includes(r.type)).reduce((x,r)=>x+Math.abs(r.amount),0),NAP=["ADD_BALANCE","BILL_PAYMENT"];
+  const tong=(l,types)=>l.filter(r=>types.includes(r.type)).reduce((x,r)=>x+Math.abs(r.amount),0),NAP=["ADD_BALANCE","BILL_PAYMENT","INCREASE_BALANCE"];
   const chon=TTA.acc?[TTA.acc]:accs,spend=chon.reduce((x,a)=>x+(M.spend[a]||0),0);
   /* Nhiều tài khoản dùng chung một ví thì số dư chỉ cộng một lần. */
   const vi=new Map();for(const a of chon){const b=M.balances[a];if(b)vi.set(b.shared||a,b.balance)}const du=[...vi.values()].reduce((x,v)=>x+v,0);
