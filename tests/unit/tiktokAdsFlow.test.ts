@@ -31,7 +31,7 @@ const called: string[] = [];
 let broken = false;
 vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   if (url.endsWith('/oauth/register')) return json({ client_id: 'cli' });
-  if (url.endsWith('/oauth/token')) return json({ access_token: 'AT', refresh_token: 'RT', expires_in: 86400 });
+  if (url.endsWith('/oauth/token')) return json({ access_token: 'access!gia', refresh_token: 'refresh!gia', expires_in: 86400 });
   const req = JSON.parse(String(init.body));
   if (req.method === 'tools/list') return json({ jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'gmv_max_video_get', inputSchema: { a: 1 } }, { name: 'campaign_create', inputSchema: {} }] } });
   const { name, arguments: a } = req.params;
@@ -63,8 +63,8 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     await expect(finishConnect(db, 'k', 'code', '', 'u2')).rejects.toThrow('không khớp');
     await finishConnect(db, 'k', 'code', url.searchParams.get('state')!, 'u1');
     const stored = JSON.stringify(sql.prepare('SELECT v FROM app_kv').all());
-    expect(stored).not.toContain('AT');
-    expect(stored).not.toContain('RT');
+    expect(stored).not.toContain('access!gia');
+    expect(stored).not.toContain('refresh!gia');
     const info = await connectionInfo(db, 'k');
     expect(info).toMatchObject({ connected: true, need_reauth: false });
     expect(info.days_left).toBeGreaterThanOrEqual(29);

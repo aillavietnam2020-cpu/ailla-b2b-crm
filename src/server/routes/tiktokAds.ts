@@ -60,8 +60,6 @@ tiktokAdsRoutes.get('/callback', async (c) => {
   try {
     if (!code) throw new Error(c.req.query('error_description') ?? c.req.query('error') ?? 'TikTok chưa cấp quyền');
     await finishConnect(c.env.DB, c.env.INGEST_KEY, code, c.req.query('state') ?? '', c.get('auth').user.id);
-    // Lần đầu kéo lùi 30 ngày (mức tối đa TikTok cho một lượt hỏi theo ngày).
-    c.executionCtx.waitUntil(pullTiktokAds(c.env.DB, c.env.INGEST_KEY, Date.now(), 30));
   } catch (e) {
     fail = e instanceof Error ? e.message : String(e);
   }
@@ -70,7 +68,10 @@ tiktokAdsRoutes.get('/callback', async (c) => {
 
 tiktokAdsRoutes.post('/sync', async (c) => {
   guard(c);
-  return ok(c, { status: await pullTiktokAds(c.env.DB, c.env.INGEST_KEY) });
+  // Chạy trong chính lượt gọi này: chạy ngầm sau khi trả lời sẽ bị máy chủ cắt sau khoảng 30 giây.
+  // 30 ngày là mức tối đa TikTok cho một lượt hỏi theo ngày.
+  const days = Math.min(30, Math.max(1, Math.floor(Number((await body(c)).days)) || 8));
+  return ok(c, { status: await pullTiktokAds(c.env.DB, c.env.INGEST_KEY, Date.now(), days) });
 });
 
 /** Bật / tắt theo dõi một tài khoản quảng cáo. */

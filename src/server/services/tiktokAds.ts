@@ -254,7 +254,19 @@ export function parseToolResponse(text: string): Record<string, unknown> {
   return j.data ?? {};
 }
 
-export async function callTool(token: string, name: ReadTool, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+// Hạn mức số lượt hỏi mỗi giây do TikTok đặt chung cho cổng này: bị từ chối thì chờ rồi hỏi lại.
+export async function callTool(token: string, name: ReadTool, args: Record<string, unknown>, wait = 1000): Promise<Record<string, unknown>> {
+  for (let i = 1; ; i++) {
+    try {
+      return await callOnce(token, name, args);
+    } catch (e) {
+      if (i >= 5 || !/QPS limit|rate limit|too many requests/i.test(String(e))) throw e;
+      await new Promise((r) => setTimeout(r, i * wait));
+    }
+  }
+}
+
+async function callOnce(token: string, name: ReadTool, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!(READ_TOOLS as readonly string[]).includes(name)) throw new Error(`Không được phép gọi tool ${name}`);
   const res = await fetch(SERVER, {
     method: 'POST',

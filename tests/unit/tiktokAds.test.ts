@@ -43,4 +43,17 @@ describe('TikTok Ads chỉ đọc', () => {
     expect(gmv).toMatchObject({ item_key: '9:g:v', spend: 5, orders: 1, revenue: 20, impressions: 7, clicks: 1 });
     expect(toRow({ dimensions: { campaign_id: '9', stat_time_day: '2026-12-06' }, metrics: { spend: '0' } }, 'adv', 'ads', 'campaign')).toBeNull();
   });
+
+  it('bị từ chối vì hỏi dồn thì chờ rồi hỏi lại; lỗi khác báo ngay', async () => {
+    const reply = (code: number, message: string) => new Response(JSON.stringify({ result: { content: [{ type: 'text', text: JSON.stringify({ code, message, data: { ok: 1 } }) }] } }));
+    let n = 0;
+    vi.stubGlobal('fetch', async () => (++n < 3 ? reply(40100, 'reaches the QPS limit 50, current QPS is 51.') : reply(0, 'OK')));
+    expect(await callTool('t', 'bc_get', {}, 1)).toEqual({ ok: 1 });
+    expect(n).toBe(3);
+    n = 0;
+    vi.stubGlobal('fetch', async () => (++n, reply(40105, 'token sai')));
+    await expect(callTool('t', 'bc_get', {}, 1)).rejects.toThrow('token sai');
+    expect(n).toBe(1);
+    vi.unstubAllGlobals();
+  });
 });

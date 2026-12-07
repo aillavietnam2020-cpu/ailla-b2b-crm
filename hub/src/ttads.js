@@ -164,7 +164,9 @@ document.addEventListener("change",async e=>{
 /* TikTok trả về /hub/?ttads=ok (hoặc câu báo lỗi): mở trang kết nối và báo. */
 {const q=new URLSearchParams(location.search),r=q.get("ttads");
   if(r){q.delete("ttads");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);
-    setTimeout(()=>{if(typeof ME!=="undefined"&&ME){MOD="mkt";PAGE="tta_kn";render()}toast(r==="ok"?"Đã kết nối TikTok Ads, web đang kéo số":"Chưa kết nối được TikTok Ads: "+r)},3000)}}
+    setTimeout(()=>{if(typeof ME!=="undefined"&&ME){MOD="mkt";PAGE="tta_kn";render()}if(r!=="ok"){toast("Chưa kết nối được TikTok Ads: "+r);return}
+      toast("Đã kết nối TikTok Ads. Đang kéo 30 ngày, giữ nguyên trang vài phút…");
+      ttaPost("sync",{days:30}).then(x=>{toast(x.status&&!x.status.error?"Đã kéo xong số TikTok Ads":"Kéo số có lỗi, xem ở cuối trang");ttaReload()}).catch(e=>toast("Chưa kéo được số: "+e.message))},3000)}}
 {const st=document.createElement("style");st.textContent=`
 .tta-card{margin-bottom:14px;padding:0;overflow:hidden}.tta-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px}.tta-h h2{margin:0;font-size:15.5px}.tta-h .sp{flex:1}
 .tta-f{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
