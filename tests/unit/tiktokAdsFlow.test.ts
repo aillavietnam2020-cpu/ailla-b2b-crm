@@ -80,7 +80,7 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     expect(st?.stores).toHaveLength(1);
     await pullTiktokAds(db, 'k', now);
     expect(count()).toEqual(['ads/campaign:1', 'ads/video:1', 'gmvmax/campaign:1', 'gmvmax/product:1', 'gmvmax/video:1']);
-    const schema = String(sql.prepare("SELECT v FROM app_kv WHERE k = 'ttads_schema'").get().v);
+    const schema = String(sql.prepare("SELECT v FROM app_kv WHERE k = 'ttads_schema2'").get().v);
     expect(schema).toContain('gmv_max_video_get');
     expect(schema).not.toContain('campaign_create');
   });

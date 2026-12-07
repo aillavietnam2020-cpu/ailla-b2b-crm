@@ -354,12 +354,12 @@ async function saveSchema(db: D1Database, token: string) {
     const body = text.trimStart().startsWith('{') ? text : (text.split(/\r?\n/).filter((l) => l.startsWith('data:')).pop() ?? '').slice(5);
     const r = (JSON.parse(body || '{}') as { result?: { tools?: { name: string; inputSchema?: unknown }[]; nextCursor?: string } }).result;
     for (const t of r?.tools ?? []) {
-      if (/_get$/.test(t.name) && /gmv|store|transaction|balance|video|report/.test(t.name)) out.push({ name: t.name, input: t.inputSchema });
+      if (/_get$/.test(t.name) && /gmv|store|transaction|balance|video|report|campaign/.test(t.name)) out.push({ name: t.name, input: t.inputSchema });
     }
     cursor = r?.nextCursor;
     if (!cursor) break;
   }
-  if (out.length) await kvPut(db, 'ttads_schema', JSON.stringify(out).slice(0, 400_000));
+  if (out.length) await kvPut(db, 'ttads_schema2', JSON.stringify(out).slice(0, 400_000));
 }
 
 /** Tên sản phẩm, tiêu đề video và tài khoản đăng, để web không phải hiện mã số. v: [tiêu đề, tài khoản, loại tài khoản]. */
@@ -504,7 +504,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   for (const conn of [...conns].reverse()) {
     try {
       const token = await accessToken(db, secret, conn);
-      if (!(await kvGet(db, 'ttads_schema'))) await saveSchema(db, token).catch(() => undefined);
+      if (!(await kvGet(db, 'ttads_schema2'))) await saveSchema(db, token).catch(() => undefined);
 
       // Tài khoản quảng cáo: qua các Business Center được cấp quyền.
       const bcs = ((await callTool(token, 'bc_get', {})) as { list?: { bc_info?: { bc_id?: string; name?: string }; user_role?: string; ext_user_role?: { finance_role?: string } }[] }).list ?? [];
