@@ -29,6 +29,8 @@ if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"){
     o.cp_luong=MI("cp_luong","Lương theo phòng ban & kênh",u=>u.role==="admin"||can(u,"luong.quanly"));
     o.cp_thu=MI("cp_thu","Sổ thu",u=>can(u,"chiphi.xem")||can(u,"chiphi.nhap")||mg());
     o.so_cp=MI("so_cp","Sổ chi phí",u=>can(u,"chiphi.xem")||mg());
+    {const ts=u=>!!u&&(u.role==="admin"||can(u,"chiphi.xem")||(typeof mhPerm==="function"&&mhPerm("order.accounting.confirm")));/* quyền như taisan.js */
+     o.ts_so=MI("ts_so","Tài sản cố định",ts);o.ts_cc=MI("ts_cc","Công cụ dụng cụ",ts);o.ts_kh=MI("ts_kh","Khấu hao & phân bổ tháng",ts)}
     return o};
   const pick=(P,keys,names)=>keys.map((id,i)=>{const it=P[id];return it?[it[0],(names&&names[i])||it[1],it[2],it[3]]:null}).filter(Boolean);
   /* Gom theo KÊNH BÁN: một kênh = một mục, bên trong có kết quả, khách, đơn, công nợ, bảng giá (không tách B2B, đại lý, NPP thành nhiều chỗ). */
@@ -43,6 +45,8 @@ if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"){
       return [g("Tiền",["tien_lich"],["Dòng tiền"]),
         g("Thu",["doisoat","phai_thu","cp_thu"],["Đối soát tiền về","Phải thu & tuổi nợ","Sổ thu"]),
         g("Chi",["so_cp"],["Sổ chi phí"]),
+        /* 07/12: menu mới bỏ sót Tài sản & CCDC, Thảo không tìm thấy chỗ phân bổ công cụ dụng cụ */
+        g("Tài sản & CCDC",["ts_so","ts_cc","ts_kh"],["Tài sản cố định","Công cụ dụng cụ","Khấu hao & phân bổ tháng"]),
         g("Báo cáo & chứng từ",["ngan_sach","cr_bill"],["Ngân sách","Kho bill giao dịch"])].filter(x=>x[1].length)}},
     tabMod("q_mh","cart","Mua hàng","Nghiệp vụ",["mh_po","mh_no","mh_gianvl"],["Mua hàng","Công nợ nhà cung cấp","Giá nguyên vật liệu"]),
     tabMod("q_sx","fac","Sản xuất & Kho","",["sx_nc","kho_gtri","kho_nxt","kho_vo","kho_map","kho_qd"],["Phiếu sản xuất & tiến độ","Tồn kho & giá trị","Nhập – xuất – tồn","Vỏ can, chai & thùng","Đồng bộ mã Kênh phân phối","Đơn sàn & quy đổi mã"]),
