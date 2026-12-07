@@ -267,6 +267,26 @@ driveRoutes.get('/video/:id', async (c) => {
   return r;
 });
 
+/**
+ * Tên file trên Drive của các video đã gắn vào dòng video (Điều phối: tên video = đúng tên file trên Drive, CEO 07/12).
+ * ?ids=a,b,c (tối đa 50). Cùng quy tắc với /video: chỉ file đã gắn vào dòng video; file web chưa đọc được trả null.
+ */
+driveRoutes.get('/names', async (c) => {
+  const key = needKey(c.env);
+  const { me } = await who(c);
+  if (!me || me.active === false) throw forbidden('Bạn chưa có tài khoản khu chung.');
+  const ids = [...new Set(String(c.req.query('ids') ?? '').split(',').map((x) => folderIdFrom(x.trim())).filter((x): x is string => !!x))].slice(0, 50);
+  let hub = await hubPeople(c.env.DB);
+  if (ids.some((id) => !hub.vids.has(id))) hub = await hubPeople(c.env.DB, true);
+  const names: Record<string, string | null> = {};
+  await Promise.all(
+    ids.map(async (id) => {
+      names[id] = hub.vids.has(id) ? ((await meta(key, id))?.name ?? null) : null;
+    }),
+  );
+  return ok(c, { names });
+});
+
 /** Tải file gốc về máy: cùng quy tắc quyền với /list; chuyển thẳng dữ liệu từ Drive, không lưu lại trên web. */
 driveRoutes.get('/download/:id', async (c) => {
   const key = needKey(c.env);
