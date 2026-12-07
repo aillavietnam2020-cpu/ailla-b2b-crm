@@ -179,6 +179,30 @@ export function CustomerEditModal({
               <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </div>
 
+            {/* Đổi khách giữa Kênh phân phối và Kênh OEM (chị Hoa 07/12). Kênh OEM = bảng giá riêng, không cấp giá. */}
+            <div className="field">
+              <label>Loại khách</label>
+              <select
+                value={form.price_mode === 'CUSTOM' && !form.tier_id ? 'oem' : 'pp'}
+                onChange={(e) =>
+                  setForm(
+                    e.target.value === 'oem'
+                      ? { ...form, price_mode: 'CUSTOM', tier_id: '' }
+                      : { ...form, price_mode: 'TIER' },
+                  )
+                }
+                disabled={!canChangeTier}
+              >
+                <option value="pp">Kênh phân phối</option>
+                <option value="oem">Kênh OEM (gia công)</option>
+              </select>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {canChangeTier
+                  ? 'Kênh OEM: giá theo bảng giá riêng của khách, không theo cấp. Kênh phân phối: giá theo cấp giá bên dưới.'
+                  : 'Chỉ Quản lý hoặc CEO được đổi loại khách.'}
+              </span>
+            </div>
+
             <div className="field">
               <label>Cách tính giá</label>
               <select
