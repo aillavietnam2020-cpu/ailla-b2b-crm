@@ -53,8 +53,8 @@ function ttaAdvice(products,videos){
     else if(t.expect&&roi>=t.expect&&(!t.cpo||cpo<=t.cpo))A.push({o:1,m:"kg",muc:"Tăng ngân sách",key:"tang:"+p.item_group_id,ten,vi:`ROI ${ttaF(roi)}, đạt kỳ vọng ${ttaF(t.expect)}`,lam:"Tăng 20% mỗi ngày"+(t.budget?", giữ dưới "+ttaD(t.budget):"")});
     else A.push({o:2,m:"ka",muc:"Cần chỉnh",key:"chinh:"+p.item_group_id,ten,vi:`ROI ${ttaF(roi)}${t.expect?`, chưa tới kỳ vọng ${ttaF(t.expect)}`:""}${t.cpo&&cpo>t.cpo?`, chi phí mỗi đơn ${ttaPer(p.spend,p.orders)}`:""}`,lam:"Thêm video mới cho sản phẩm này, chưa tăng tiền"});
   }
-  const best=videos.filter(v=>v.orders>=3&&/^\d{5,}$/.test(v.video_id)).sort((a,b)=>b.revenue/(b.spend||1)-a.revenue/(a.spend||1))[0];
-  if(best)A.push({o:3,m:"kb",muc:"Nhân video",key:"nhan:"+best.video_id,ten:"Video …"+best.video_id.slice(-6),vi:`ROI ${ttaRoi(best.revenue,best.spend)}, cao nhất kỳ này`,lam:"Làm thêm video cùng kiểu mở đầu"});
+  const best=videos.filter(v=>v.orders>=3&&v.spend>0&&/^\d{5,}$/.test(v.video_id)).sort((a,b)=>b.revenue-a.revenue)[0];
+  if(best)A.push({o:3,m:"kb",muc:"Nhân video",key:"nhan:"+best.video_id,ten:"Video …"+best.video_id.slice(-6),vi:`Doanh thu cao nhất kỳ này: ${ttaD(best.revenue)}, ROI ${ttaRoi(best.revenue,best.spend)}`,lam:"Làm thêm video cùng kiểu mở đầu"});
   return A.sort((a,b)=>a.o-b.o);
 }
 function ttaOverview(){
@@ -169,7 +169,7 @@ document.addEventListener("change",async e=>{
       ttaPost("sync",{days:30}).then(x=>{toast(x.status&&!x.status.error?"Đã kéo xong số TikTok Ads":"Kéo số có lỗi, xem ở cuối trang");ttaReload()}).catch(e=>toast("Chưa kéo được số: "+e.message))},3000)}}
 {const st=document.createElement("style");st.textContent=`
 .tta-card{margin-bottom:14px;padding:0;overflow:hidden}.tta-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px}.tta-h h2{margin:0;font-size:15.5px}.tta-h .sp{flex:1}
-.tta-f{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tta-f{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.tta-f select{width:auto;flex:0 1 280px;min-width:0;margin:0}
 .tta-sc{overflow-x:auto}.tta-t{width:100%;border-collapse:collapse}.tta-t th{background:#f6f7fb;color:var(--muted,#6b7590);font-weight:600;font-size:12.5px;text-align:right;padding:10px 12px;vertical-align:bottom}
 .tta-t td{padding:11px 12px;border-bottom:1px solid #eef0f6;text-align:right;white-space:nowrap;font-size:13.5px}.tta-t .l{text-align:left}.tta-t td.wr{white-space:normal;min-width:220px}
 .tta-t tr[data-tta]{cursor:pointer}.tta-t tr[data-tta]:hover{background:#f8f9ff}
