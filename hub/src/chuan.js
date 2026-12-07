@@ -17,3 +17,12 @@ function czRun(root){
     const n=czSnap(px,w>=600);if(n&&n!==px)e.style.fontSize=n+"px"})}
 {let q=0;const go=()=>{q=0;czRun(document.getElementById("main"));czRun(document.getElementById("drawerIn"));czRun(document.getElementById("popIn"))};
  new MutationObserver(()=>{if(!q)q=requestAnimationFrame(go)}).observe(document.body,{childList:true,subtree:true})}
+/* Ô ngày hiện ngày/tháng/năm dù máy dùng Chrome tiếng Anh (Thảo báo 07/12). Xem chuan.css "Ô ngày". */
+{const ngVn=i=>{if(!i||i.type!=="date")return;const v=i.value||"";i.classList.add("ngvn");i.classList.toggle("ngtrong",!v);i.dataset.vn=v?v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4):"ngày/tháng/năm"};
+  const D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+  Object.defineProperty(HTMLInputElement.prototype,"value",{configurable:true,enumerable:D.enumerable,get(){return D.get.call(this)},set(x){D.set.call(this,x);if(this.type==="date")ngVn(this)}});
+  ["input","change","focusout"].forEach(ev=>document.addEventListener(ev,e=>ngVn(e.target),true));
+  document.addEventListener("click",e=>{const t=e.target;if(t&&t.type==="date"&&!t.disabled&&!t.readOnly){try{t.showPicker()}catch(_){}}},true);
+  const scan=n=>{if(n.nodeType!==1)return;if(n.matches("input[type=date]"))ngVn(n);else n.querySelectorAll("input[type=date]").forEach(ngVn)};
+  new MutationObserver(L=>L.forEach(m=>m.addedNodes.forEach(scan))).observe(document.documentElement,{childList:true,subtree:true});
+  scan(document.documentElement)}

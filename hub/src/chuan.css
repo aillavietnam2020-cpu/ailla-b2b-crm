@@ -38,3 +38,9 @@
   .crmf{height:calc(100vh / 1 - 150px)}
   .tn{height:calc(100vh / 1 - 92px)}
 }
+/* Ô ngày luôn hiện ngày/tháng/năm (07/12: máy Chrome tiếng Anh hiện tháng/ngày/năm). Chữ gốc của ô ẩn đi,
+   hiện chữ dd/mm/yyyy do chuan.js ghi vào data-vn; bấm ô thì mở lịch. Giá trị ô vẫn là yyyy-mm-dd như cũ. */
+input[type=date].ngvn{position:relative}
+input[type=date].ngvn::-webkit-datetime-edit{opacity:0}
+input[type=date].ngvn::before{content:attr(data-vn);position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;white-space:nowrap}
+input[type=date].ngvn.ngtrong::before{color:#9aa3b2}
