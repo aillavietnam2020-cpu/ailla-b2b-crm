@@ -1,0 +1,40 @@
+/* =====================================================================
+   QUY CHUẨN CỠ CHỮ CHUNG (chị Hoa duyệt 07/12/2026: "Đúng cỡ Pancake")
+   Mẫu: https://claude.ai/artifact/56d7tnw1VYwepqkLNbjHY7
+   Tên trang 18/600 · tên khung 15/600 · số nổi bật 18/600 (ô nhỏ 16)
+   chữ và số trong bảng 14/400 · tên cột 13/500 · chữ phụ 12 · menu trái 13,5
+   Nút cao 32 (13,5/500), nút trong dòng cao 28 (13). Nhãn tình trạng 12/500.
+   Chữ to riêng của từng trang được chuan.js đưa về đúng thang này.
+   Chỉ áp trên máy tính (điện thoại theo mobile.css).
+   ===================================================================== */
+@media (min-width:761px){
+  body{font-size:14px}
+  body .side .appname{font-size:16px;font-weight:600}
+  body .side .appname span{font-size:12px;font-weight:400}
+  body .side .mi{font-size:14px;font-weight:500}
+  body .side .mi.on{font-weight:600}
+  body .side .subnav .mi,body .side .subnav .mi.kid{font-size:13.5px;font-weight:400}
+  body .side .subnav .mi.par,body .side .subnav .mi.l2,body .side .subnav .mi.kid.on{font-weight:600}
+  body #main .ph h1{font-size:18px;font-weight:600;line-height:1.3}
+  body #main .ph .ph-sub{font-size:13px}
+  body #main h2{font-size:15px;font-weight:600}
+  body #main h3{font-size:14px;font-weight:600}
+  body #main th{font-size:13px;font-weight:500}
+  body #main td{font-size:14px;font-weight:400}
+  body #main td b,body #main td strong{font-weight:500}
+  body #main tr.tot td,body #main tr.tot td b{font-weight:500}
+  body #main .pill{font-size:12px;font-weight:500}
+  body #main .btn{min-height:32px;font-size:13.5px;font-weight:500}
+  body #main .btn.sm{min-height:28px;font-size:13px}
+}
+/* Thu cả web còn 80% như Pancake trên máy chị Hoa (chị chốt 07/12: "nhỏ cho cả công ty").
+   Chỉ thu menu trái, vùng trang và khung chi tiết; các ô xổ (chọn thời gian, menu dòng) gắn ở ngoài
+   để vẫn hiện đúng chỗ. Chiều cao theo màn hình (vh) bên trong vùng thu được bù lại /0,8. */
+@media (min-width:761px){
+  .side,.mainwrap,.drawer .in,.pop-in{zoom:.8}
+  .side{height:calc(100vh / .8)}
+  .drawer .in,.pop-in{max-height:calc(94vh / .8)}
+  .crmembed{height:calc(100vh / .8 - 175px)}
+  .crmf{height:calc(100vh / .8 - 150px)}
+  .tn{height:calc(100vh / .8 - 92px)}
+}
