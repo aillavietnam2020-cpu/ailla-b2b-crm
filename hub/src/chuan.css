@@ -27,14 +27,14 @@
   body #main .btn{min-height:32px;font-size:13.5px;font-weight:500}
   body #main .btn.sm{min-height:28px;font-size:13px}
 }
-/* Thu cả web còn 80% như Pancake trên máy chị Hoa (chị chốt 07/12: "nhỏ cho cả công ty").
+/* Thu cả web còn 90% (07/12: chị chốt nhỏ cho cả công ty, 80% thì chị thấy "nhỏ quá, khó nhìn" nên nới lên 90%).
    Chỉ thu menu trái, vùng trang và khung chi tiết; các ô xổ (chọn thời gian, menu dòng) gắn ở ngoài
-   để vẫn hiện đúng chỗ. Chiều cao theo màn hình (vh) bên trong vùng thu được bù lại /0,8. */
+   để vẫn hiện đúng chỗ. Chiều cao theo màn hình (vh) bên trong vùng thu được bù lại /0,9. */
 @media (min-width:761px){
-  .side,.mainwrap,.drawer .in,.pop-in{zoom:.8}
-  .side{height:calc(100vh / .8)}
-  .drawer .in,.pop-in{max-height:calc(94vh / .8)}
-  .crmembed{height:calc(100vh / .8 - 175px)}
-  .crmf{height:calc(100vh / .8 - 150px)}
-  .tn{height:calc(100vh / .8 - 92px)}
+  .side,.mainwrap,.drawer .in,.pop-in{zoom:.9}
+  .side{height:calc(100vh / .9)}
+  .drawer .in,.pop-in{max-height:calc(94vh / .9)}
+  .crmembed{height:calc(100vh / .9 - 175px)}
+  .crmf{height:calc(100vh / .9 - 150px)}
+  .tn{height:calc(100vh / .9 - 92px)}
 }
