@@ -106,22 +106,26 @@ function ttaMoney(){
   const M=TTA.money;
   if(TTA.merr)return ttaNote(esc(TTA.merr));
   if(!M)return ttaNote("Đang tải…");
-  const thieu=(M.bcs||[]).filter(b=>!b.finance);
-  const huong=thieu.length?`<section class="card"><p><b>Chưa có quyền tài chính ở Business Center: ${thieu.map(b=>esc(b.name)).join(", ")}.</b> TikTok chỉ cho xem giao dịch và số dư khi tài khoản đã cấp quyền cho web có quyền tài chính.</p><ol><li>Mở business.tiktok.com, chọn đúng Business Center</li><li>Vào Thành viên (Members), chọn tài khoản đã dùng để cấp quyền cho web</li><li>Bật vai trò tài chính: <b>Finance analyst</b> (chỉ xem)</li><li>Quay lại đây bấm <b>Kéo số ngay</b></li></ol><p style="text-align:right"><button class="btn sm pri" data-tta="sync">Kéo số ngay</button></p></section>`:"";
-  if(!M.rows.length&&!Object.keys(M.balances).length)return huong||ttaNote("Chưa có giao dịch nào trong kỳ đang chọn.");
+  const thieu=(M.bcs||[]).filter(b=>!b.finance),coSo=M.rows.length||Object.keys(M.balances).length;
+  const tenThieu=thieu.map(b=>esc(b.name)).join(", ");
+  /* Chưa xem được gì thì hướng dẫn bật quyền; đã có số thì chỉ ghi một dòng trung tâm nào còn thiếu. */
+  const huong=!thieu.length?"":coSo?`<p class="tta-note">Không xem được tiền của Business Center: ${tenThieu} (chưa bật quyền tài chính).</p>`:`<section class="card"><p><b>Chưa có quyền tài chính ở Business Center: ${tenThieu}.</b> TikTok chỉ cho xem giao dịch và số dư khi tài khoản đã cấp quyền cho web có quyền tài chính.</p><ol><li>Mở business.tiktok.com, chọn đúng Business Center</li><li>Vào Thành viên (Members), chọn tài khoản đã dùng để cấp quyền cho web</li><li>Bật vai trò tài chính: <b>Finance analyst</b> (chỉ xem)</li><li>Quay lại đây bấm <b>Kéo số ngay</b></li></ol><p style="text-align:right"><button class="btn sm pri" data-tta="sync">Kéo số ngay</button></p></section>`;
+  if(!coSo)return huong||ttaNote("Chưa có giao dịch nào trong kỳ đang chọn.");
   const L=M.rows.filter(r=>!TTA.acc||r.acc===TTA.acc);
   const accs=[...new Set([...M.rows.map(r=>r.acc),...Object.keys(M.balances),...Object.keys(M.spend)])].filter(a=>a&&(M.spend[a]||(M.balances[a]||{}).balance||M.rows.some(r=>r.acc===a)));
   const tong=(l,types)=>l.filter(r=>types.includes(r.type)).reduce((x,r)=>x+Math.abs(r.amount),0),NAP=["ADD_BALANCE","BILL_PAYMENT"];
-  const chon=TTA.acc?[TTA.acc]:accs,spend=chon.reduce((x,a)=>x+(M.spend[a]||0),0),du=chon.reduce((x,a)=>x+((M.balances[a]||{}).balance||0),0);
-  const k=`<div class="tta-ks">${ttaKpi("tien","m1","Nạp tiền và thanh toán",ttaD(tong(L,NAP)),"trong kỳ đang chọn")}${ttaKpi("phieu","m3","Hoàn tiền",ttaD(tong(L,["REFUND"])),"trong kỳ đang chọn")}${ttaKpi("loa","m2","Chi quảng cáo cùng kỳ",ttaD(spend),"trước thuế, theo chiến dịch")}${ttaKpi("pt","m4","Số dư hiện tại",ttaD(du),"cộng các tài khoản")}</div>`;
+  const chon=TTA.acc?[TTA.acc]:accs,spend=chon.reduce((x,a)=>x+(M.spend[a]||0),0);
+  /* Nhiều tài khoản dùng chung một ví thì số dư chỉ cộng một lần. */
+  const vi=new Map();for(const a of chon){const b=M.balances[a];if(b)vi.set(b.shared||a,b.balance)}const du=[...vi.values()].reduce((x,v)=>x+v,0);
+  const k=`<div class="tta-ks">${ttaKpi("tien","m1","Tiền đã nạp, thanh toán",ttaD(tong(L,NAP)),"trong kỳ đang chọn")}${ttaKpi("phieu","m3","Khuyến mãi TikTok tặng",ttaD(tong(L,["PROMOTION_ISSUED"])),"trong kỳ đang chọn")}${ttaKpi("loa","m2","Chi quảng cáo cùng kỳ",ttaD(spend),"trước thuế, theo chiến dịch")}${ttaKpi("pt","m4","Số dư hiện tại",ttaD(du),"ví dùng chung chỉ tính một lần")}</div>`;
   const f=`<div class="tta-f">${ttaSel("acc","Tất cả tài khoản quảng cáo",accs.map(a=>[a,M.names[a]||(M.balances[a]||{}).name||a]))}<span style="flex:1"></span><button class="btn" data-tta="csv">Tải giao dịch (Excel)</button></div>`;
-  const acc=ttaCard("Theo tài khoản quảng cáo",ttaTbl([["Tài khoản",1],["Nạp tiền và thanh toán"],["Hoàn tiền"],["Chi quảng cáo cùng kỳ"],["Số dư hiện tại"]],chon.map(a=>{const l=M.rows.filter(r=>r.acc===a);return `<tr><td class="l"><b>${ttaCut(M.names[a]||(M.balances[a]||{}).name||a)}</b></td><td>${ttaD(tong(l,NAP))}</td><td>${ttaD(tong(l,["REFUND"]))}</td><td>${ttaD(M.spend[a]||0)}</td><td>${M.balances[a]?ttaD(M.balances[a].balance):"–"}</td></tr>`})));
-  const tx=ttaCard("Từng giao dịch",ttaTbl([["Giờ",1],["Tài khoản",1],["Loại",1],["Số tiền"],["Mã giao dịch",1]],L.slice(0,400).map(r=>`<tr><td class="l">${esc(r.at.slice(0,16))}</td><td class="l">${ttaCut(ttaTxName(M,r))}</td><td class="l">${esc(TTA_TX[r.type]||r.type)}</td><td><b>${ttaN(r.amount)}${r.currency&&r.currency!=="VND"?" "+esc(r.currency):"đ"}</b></td><td class="l">${esc(r.id)}</td></tr>`),"Chưa có giao dịch nào trong kỳ đang chọn."),`<span class="hint">${L.length} giao dịch${L.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span>`);
-  return huong+f+k+acc+tx;
+  const acc=ttaCard("Theo tài khoản quảng cáo",ttaTbl([["Tài khoản",1],["Tiền đã nạp, thanh toán"],["Khuyến mãi"],["Chi quảng cáo cùng kỳ"],["Số dư hiện tại"]],chon.map(a=>{const l=M.rows.filter(r=>r.acc===a);return `<tr><td class="l"><b>${ttaCut(M.names[a]||(M.balances[a]||{}).name||a)}</b></td><td>${ttaD(tong(l,NAP))}</td><td>${ttaD(tong(l,["PROMOTION_ISSUED"]))}</td><td>${ttaD(M.spend[a]||0)}</td><td>${M.balances[a]?ttaD(M.balances[a].balance)+(M.balances[a].shared?' <span class="tta-g kb">ví chung</span>':""):"–"}</td></tr>`})));
+  const tx=ttaCard("Từng giao dịch",ttaTbl([["Giờ",1],["Tài khoản",1],["Loại",1],["Số tiền"],["Trong đó thuế"],["Mã giao dịch",1]],L.slice(0,400).map(r=>`<tr><td class="l">${esc(r.at.slice(0,16))}</td><td class="l">${ttaCut(ttaTxName(M,r))}</td><td class="l">${esc(TTA_TX[r.type]||r.type)}</td><td><b>${ttaN(r.amount)}${r.currency&&r.currency!=="VND"?" "+esc(r.currency):"đ"}</b></td><td>${r.tax?ttaN(r.tax):"–"}</td><td class="l">${esc(r.id)}</td></tr>`),"Chưa có giao dịch nào trong kỳ đang chọn."),`<span class="hint">${L.length} giao dịch${L.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span>`);
+  return f+k+acc+tx+huong;
 }
 function ttaCsv(){
   const M=TTA.money,NL=String.fromCharCode(10),q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const txt=String.fromCharCode(65279)+["Giờ","Tài khoản","Loại","Số tiền","Tiền tệ","Mã giao dịch"].map(q).join(",")+NL+M.rows.filter(r=>!TTA.acc||r.acc===TTA.acc).map(r=>[r.at,ttaTxName(M,r),TTA_TX[r.type]||r.type,r.amount,r.currency,r.id].map(q).join(",")).join(NL);
+  const txt=String.fromCharCode(65279)+["Giờ","Tài khoản","Loại","Số tiền","Trong đó thuế","Tiền tệ","Mã giao dịch"].map(q).join(",")+NL+M.rows.filter(r=>!TTA.acc||r.acc===TTA.acc).map(r=>[r.at,ttaTxName(M,r),TTA_TX[r.type]||r.type,r.amount,r.tax,r.currency,r.id].map(q).join(",")).join(NL);
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));a.download="giao-dich-tiktok-"+PERIOD.from+"-"+PERIOD.to+".csv";document.body.appendChild(a);a.click();a.remove();
 }
 function ttaTargets(){

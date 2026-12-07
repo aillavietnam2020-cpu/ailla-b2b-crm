@@ -409,8 +409,8 @@ async function storeVideoNames(db: D1Database, token: string, ids: { advertiser_
 }
 
 /** Giao dịch tiền của Business Center và số dư từng tài khoản quảng cáo (chỉ xem). */
-export type Tx = { id: string; at: string; level: string; acc: string; name: string; type: string; amount: number; currency: string };
-export type Money = { at: string; rows: Tx[]; balances: Record<string, { name: string; balance: number; currency: string }> };
+export type Tx = { id: string; at: string; level: string; acc: string; name: string; type: string; amount: number; tax: number; currency: string };
+export type Money = { at: string; rows: Tx[]; balances: Record<string, { name: string; balance: number; currency: string; shared: string }> };
 export const getMoney = (db: D1Database) => kvJson<Money>(db, 'ttads_money', { at: '', rows: [], balances: {} });
 const MAX_TX = 5000;
 
@@ -424,7 +424,7 @@ export function toTx(x: Record<string, unknown>, level: string): Tx | null {
   const amount = Number(x.amount ?? x.transaction_amount ?? x.total_amount);
   if (!at || !Number.isFinite(amount)) return null;
   const id = String(x.transaction_id ?? x.serial_number ?? x.id ?? `${level}:${acc}:${at}:${type}:${amount}`);
-  return { id, at, level, acc, name: String(x.account_name ?? x.advertiser_name ?? ''), type, amount, currency: String(x.currency ?? '') };
+  return { id, at, level, acc, name: String(x.account_name ?? x.advertiser_name ?? ''), type, amount, tax: Number(x.tax_amount) || 0, currency: String(x.currency ?? '') };
 }
 
 async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: number, into: Money, notes: string[]) {
@@ -456,7 +456,7 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
         if (page === 1 && list[0]) await kvPut(db, 'ttads_balance_sample', JSON.stringify(list[0]).slice(0, 3000));
         for (const x of list) {
           if (!x.advertiser_id) continue;
-          into.balances[String(x.advertiser_id)] = { name: String(x.advertiser_name ?? ''), balance: Number(x.account_balance ?? x.balance) || 0, currency: String(x.currency ?? '') };
+          into.balances[String(x.advertiser_id)] = { name: String(x.advertiser_name ?? ''), balance: Number(x.account_balance ?? x.balance) || 0, currency: String(x.currency ?? ''), shared: x.payment_portfolio_type === 'SHARED' ? String(x.payment_portfolio_name ?? x.payment_portfolio_id ?? '') : '' };
         }
         if (page >= pagesOf(d)) break;
       }
