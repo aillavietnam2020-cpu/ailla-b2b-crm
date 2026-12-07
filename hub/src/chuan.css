@@ -21,6 +21,9 @@
   body #main h3{font-size:14px;font-weight:600}
   body #main th{font-size:13px;font-weight:500}
   body #main td{font-size:14px;font-weight:400}
+  /* 07/12 tối: chị Hoa muốn các trang đều nhau, nên ô bảng trang nào cũng 14, tiêu đề cột 13, kể cả trang tự đặt riêng (CSKH, Hiệu suất, Chấm công...) */
+  body #main table td{font-size:14px!important}
+  body #main table th{font-size:13px!important}
   body #main td b,body #main td strong{font-weight:500}
   body #main tr.tot td,body #main tr.tot td b{font-weight:500}
   body #main .pill{font-size:12px;font-weight:500}

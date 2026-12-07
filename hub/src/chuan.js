@@ -4,14 +4,14 @@
    Bỏ qua: tên trang/khung (chuan.css lo), biểu đồ, ô nhập, chữ viết tắt trong vòng tròn (ảnh đại diện, biểu tượng). */
 const CZ_SKIP="svg,canvas,input,select,textarea,.ph h1,h2,h3,th";
 function czSnap(px,bold){
-  if(px<12)return 0;if(px<13)return 12;if(px<14)return 13;
+  if(px<12)return 12;if(px<13)return 12;if(px<14)return 13;
   if(px<15)return 14;if(px<18)return bold?15:px<16?14:16;return 18}
 function czRun(root){
   if(!root||innerWidth<=760)return;
   root.querySelectorAll("*:not([data-cz])").forEach(e=>{
     e.setAttribute("data-cz","");if(e.matches(CZ_SKIP)||e.closest("svg"))return;
     const c=getComputedStyle(e),px=parseFloat(c.fontSize),w=+c.fontWeight||400,p=e.parentElement&&getComputedStyle(e.parentElement);
-    if(px>=24&&(e.textContent||"").trim().length<=3)return;
+    if((px>=24||px<12)&&(e.textContent||"").trim().length<=3)return;/* số đếm nhỏ trong chấm tròn giữ nguyên */
     if(w>600)e.style.fontWeight="600";
     if(p&&parseFloat(p.fontSize)===px)return;
     const n=czSnap(px,w>=600);if(n&&n!==px)e.style.fontSize=n+"px"})}
