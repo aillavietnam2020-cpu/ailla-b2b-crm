@@ -19,6 +19,10 @@ export const READ_TOOLS = [
   'advertiser_balance_get',
   'advertiser_transaction_get',
   'bc_transaction_get',
+  'bc_invoice_get',
+  'bc_invoice_unpaid_get',
+  'bc_account_cost_get',
+  'payment_portfolio_get',
   'campaign_get',
   'gmv_max_campaign_get',
 ] as const;
@@ -229,21 +233,29 @@ async function accessToken(db: D1Database, secret: string | undefined, c: Conn):
   return c.access_token;
 }
 
-/** TẠM (08/12): dò nguồn hóa đơn còn thiếu. Gỡ ngay sau khi tìm ra. */
-export async function probe(db: D1Database, secret: string | undefined, name: string, args: Record<string, unknown>) {
-  const token = await accessToken(db, secret, (await readConns(db, secret)).slice(-1)[0]);
-  if (name !== 'names') return callTool(token, name as ReadTool, args);
-  const names: string[] = [];
+async function listTools(token: string) {
+  const out: { name: string; inputSchema?: unknown }[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < 20; i++) {
     const res = await fetch(SERVER, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: cursor ? { cursor } : {} }) });
     const text = await res.text();
     const b = text.trimStart().startsWith('{') ? text : (text.split(String.fromCharCode(10)).filter((l) => l.startsWith('data:')).pop() ?? '').slice(5);
-    const r = (JSON.parse(b || '{}') as { result?: { tools?: { name: string }[]; nextCursor?: string } }).result;
-    names.push(...(r?.tools ?? []).map((t) => t.name).filter((n) => /_get$/.test(n) && /transaction|invoice|billing|payment|portfolio|balance|cost|spend/.test(n)));
+    const r = (JSON.parse(b || '{}') as { result?: { tools?: { name: string; inputSchema?: unknown }[]; nextCursor?: string } }).result;
+    out.push(...(r?.tools ?? []));
     cursor = r?.nextCursor;
     if (!cursor) break;
   }
+  return out;
+}
+/** TẠM (08/12): dò nguồn hóa đơn còn thiếu. Gỡ ngay sau khi tìm ra. */
+export async function probe(db: D1Database, secret: string | undefined, name: string, args: Record<string, unknown>) {
+  const token = await accessToken(db, secret, (await readConns(db, secret)).slice(-1)[0]);
+  if (name === 'schema') {
+    const want = String(args.like ?? '');
+    return { tools: (await listTools(token)).filter((t) => t.name === want).map((t) => ({ name: t.name, input: t.inputSchema })) };
+  }
+  if (name !== 'names') return callTool(token, name as ReadTool, args);
+  const names = (await listTools(token)).map((t) => t.name).filter((n) => /_get$/.test(n) && /transaction|invoice|billing|payment|portfolio|balance|cost|spend/.test(n));
   return { names };
 }
 
