@@ -10,13 +10,13 @@
    ===================================================================== */
 const cmMoi=()=>{try{return ((D()||{}).settings||{}).cmUi!=="cu"}catch(e){return true}};
 const CM_SET0=(()=>{const s=PAGE_SETS.find(x=>x.n==="Content");return s?{ids:s.ids.slice(),labels:s.labels.slice(),hide:(s.hide||[]).slice()}:null})();
-const CM_SET1={ids:["cm_tq","cm_qlk","#tt","cm_kh","cm_kho","cm_cal","#fp","cm_fpkh","cm_fppa","cm_fplich","cm_fpluong","cm_fpkenh","#x","win","xuongvideo","cm_ord"],
- labels:["Tổng quan","Quản lý kênh","TikTok","Kế hoạch tháng","Kho video","Calendar","Fanpage","Kế hoạch tháng","Pillar & angle","Lịch nội dung","Luồng bài","Danh sách page","","Kho video win","Xưởng sản xuất video","Order từ Ads"],hide:[]};
+const CM_SET1={ids:["cm_tq","cm_qlk","#tt","cm_kh","cm_dp","cm_kho","cm_cal","#fp","cm_fpkh","cm_fppa","cm_fplich","cm_fpluong","cm_fpkenh","#x","win","xuongvideo","cm_ord"],
+ labels:["Tổng quan","Quản lý kênh","TikTok","Kế hoạch tháng","Điều phối","Kho video","Calendar","Fanpage","Kế hoạch tháng","Pillar & angle","Lịch nội dung","Luồng bài","Danh sách page","","Kho video win","Xưởng sản xuất video","Order từ Ads"],hide:[]};
 function cmSetApply(){const s=PAGE_SETS.find(x=>x.n==="Content");if(!s||!CM_SET0)return;const n=cmMoi()?CM_SET1:CM_SET0;s.ids=n.ids;s.labels=n.labels;s.hide=n.hide}
 const cmSeeC=u=>u.role==="admin"||u.role==="lead"||u.role==="content";
 function cmMenu(){return [MI("cm_tq","Tổng quan",tm("content",u=>u.role!=="digital"),()=>{try{return cmVids().filter(v=>v.st==="cho").length||""}catch(e){return ""}}),
  MI("cm_qlk","Quản lý kênh",tm("content",u=>cmSeeC(u)||u.role==="truongphong")),
- MI("cm_kh","Kế hoạch tháng TikTok",tm("content",u=>can(u,"kehoach.xem"))),MI("cm_kho","Kho video",tm("content",u=>cmSeeC(u)||u.role==="digital")),MI("cm_cal","Calendar",tm("content",u=>can(u,"lich.xem")||cmSeeC(u))),
+ MI("cm_kh","Kế hoạch tháng TikTok",tm("content",u=>can(u,"kehoach.xem"))),MI("cm_dp","Điều phối",tm("content",u=>cmSeeC(u)||can(u,"kehoach.xem"))),MI("cm_kho","Kho video",tm("content",u=>cmSeeC(u)||u.role==="digital")),MI("cm_cal","Calendar",tm("content",u=>can(u,"lich.xem")||cmSeeC(u))),
  MI("cm_fpkh","Kế hoạch tháng Fanpage",tm("content",cmSeeC)),MI("cm_fppa","Pillar & angle",tm("content",cmSeeC)),MI("cm_fplich","Lịch nội dung",tm("content",cmSeeC)),MI("cm_fpluong","Luồng bài",tm("content",cmSeeC)),MI("cm_fpkenh","Danh sách page",tm("content",cmSeeC)),
  ADM_ITEM("win","Kho video win"),MI("xuongvideo","Xưởng sản xuất video",tm("content")),
  MI("cm_ord","Order từ Ads",tm("content",u=>can(u,"order.xem")||cmSeeC(u)),ordCnt)]}
@@ -743,5 +743,5 @@ span.ev[class*="cm-s-"]{border-radius:5px;padding:2px 8px;font-size:12px;margin-
 .cm-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;white-space:normal}
 .subnav .kidh{font-size:12.5px;font-weight:700;color:inherit;opacity:.9;padding:8px 12px 2px 30px}
 .subnav .mi.kid[data-p="cm_tq"],.subnav .mi.kid[data-p="win"],.subnav .mi.kid[data-p="xuongvideo"],.subnav .mi.kid[data-p="cm_ord"]{font-weight:700}
-.subnav .mi.kid[data-p^="cm_fp"],.subnav .mi.kid[data-p="cm_kh"],.subnav .mi.kid[data-p="cm_kho"],.subnav .mi.kid[data-p="cm_cal"]{padding-left:42px}
+.subnav .mi.kid[data-p^="cm_fp"],.subnav .mi.kid[data-p="cm_kh"],.subnav .mi.kid[data-p="cm_dp"],.subnav .mi.kid[data-p="cm_kho"],.subnav .mi.kid[data-p="cm_cal"]{padding-left:42px}
 `;const s=document.createElement("style");s.id="cmcss";s.textContent=css;document.head.appendChild(s)})();

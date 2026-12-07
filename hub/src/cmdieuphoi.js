@@ -1,0 +1,199 @@
+/* =====================================================================
+   CONTENT › TIKTOK › ĐIỀU PHỐI (CEO duyệt demo 07/12/2026)
+   - Mỗi video một dòng, TỰ SINH theo Chỉ tiêu từng người ở Kế hoạch tháng (d.cmPlan[tháng].nsp, r.sinh = số dòng đã sinh).
+     Dòng = thẻ video (d.cards) nên Kho video, Tổng quan, Quản lý kênh đếm cùng một nguồn. Thêm / xóa dòng tự do, sửa ngay trên dòng.
+   - Nhân sự dán link Drive = gửi Lead duyệt (bvGuiDuyet: báo Lead, hiện ở Việc hôm nay). Tên video = đúng tên file trên Drive
+     (máy chủ /api/drive/names), ghi vào hookText nên Kho video hiện cùng tên.
+   - Lead Content duyệt / cần sửa (có ô góp ý) ngay trong cửa sổ xem video. Chỉ Lead duyệt, duyệt xong là Chờ đăng (CEO 03/12).
+   ===================================================================== */
+const DPX={ng:"",k:"",sp:"",st:"",late:0,open:"",gy:0,sel:new Set(),sync:0};
+const DPX_ST=[["lam","Chưa làm","#6b7280","○"],["cho","Chờ duyệt","#7c3aed","⏳"],["sua","Cần sửa","#dc2626","✎"],["cd","Chờ đăng","#0d9488","⇪"],["dang","Đã đăng","#16a34a","✓"]];
+const DPX_HT=["Quay mới","Reup","Nhân bản video win","Dựng AI (Worker)"];
+const dpxLoai=h=>({"Reup":"reup","Nhân bản video win":"nhanban"})[h]||"moi";
+const dpxHt=c=>c.cmHt||({reup:"Reup",nhanban:"Nhân bản video win",kho:"Video kho"})[loaiOf(c)]||"Quay mới";
+const dpxSku=n=>{if(!n)return "";const L=(D().products||[]).concat(D().catalog||[]),f=s=>String(s||"").trim().toLowerCase(),x=L.find(s=>f(s.n)===f(n));return x?x.k:""};
+const dpxSpN=c=>c.cmSp||cmSpN(c.sku);
+const dpxFid=l=>{const m=String(l||"").match(/\/d\/([A-Za-z0-9_-]{10,})/)||String(l||"").match(/[?&]id=([A-Za-z0-9_-]{10,})/);return m?m[1]:""};
+const dpxLead=()=>!!ME&&(ME.role==="admin"||can(ME,"viec.duyet"));
+const dpxMaker=c=>c.nguoiEdit||c.nguoi||"";
+const dpxTd=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
+const dpxHan=c=>+c.day?cmDayIso(c.thang||D().month,c.day):"";
+const dpxLate=r=>(r.st==="lam"||r.st==="sua")&&!!r.han&&r.han<dpxTd();
+const dpxStL=s=>(DPX_ST.find(x=>x[0]===s)||[])[1]||s;
+const dpxPill=(s,btn)=>{const x=DPX_ST.find(z=>z[0]===s)||DPX_ST[0];return `<${btn?`button type="button" ${btn}`:"span"} class="dpx-pl" style="color:${x[2]};background:${x[2]}1a">${x[1]}${btn?" ▾":""}</${btn?"button":"span"}>`};
+/* các dòng của tháng đang xem (nút thời gian đầu trang); nhân sự chỉ thấy dòng của mình */
+function dpxRows(){const mon=cmMon(),V=new Map(cmVids().filter(v=>v.src==="card"&&!v.arch).map(v=>[v.id,v])),all=dpxLead()||cmEd();
+ return (D().cards||[]).filter(c=>(c.thang||D().month)===mon&&chOf(c.kenh).needId&&V.has(c.id)&&(all||dpxMaker(c)===ME.id||c.nguoi===ME.id)).map(c=>{const v=V.get(c.id);
+  return {c,id:c.id,st:v.st,ng:userName(dpxMaker(c))||"",uid:dpxMaker(c),k:c.kenh,sp:dpxSpN(c),han:dpxHan(c),link:c.linkFinal||c.linkVideo||"",ten:c.tenDrive||c.hookText||(c.khoMa&&((D().kho||[]).find(k=>k.ma===c.khoMa)||{}).ten)||"",them:!!c.cmThem}})}
+/* sửa thẻ nhập nhanh link bị ghi nhầm tháng cũ (lỗi tới 07/12: lấy tháng của thẻ cũ nhất) về tháng của ngày nhập */
+function dpxFixThang(){if(!cmEd())return;const vm=t=>new Date(t+7*36e5).toISOString().slice(0,7),C=D().cards||[],bad=C.filter(c=>c.nhapTay&&+c.createdAt&&c.thang&&c.thang<vm(+c.createdAt));
+ if(bad.length)DB.mutate(ME.name,"sửa tháng video nhập nhanh bị ghi nhầm tháng cũ "+bad.map(c=>c.id).join(","),d=>(d.cards||[]).forEach(c=>{if(c.nhapTay&&+c.createdAt&&c.thang&&c.thang<vm(+c.createdAt))c.thang=vm(+c.createdAt)}));
+ /* video nhập nhanh link (nút Nhập nhanh / agent) lấp vào một dòng trống tự sinh cùng người, kênh, sản phẩm để không cộng thêm ngoài chỉ tiêu */
+ const mk=c=>c.nguoiEdit||c.nguoi||"",emp=c=>c.cmPk&&!c.cmThem&&!(c.linkVideo||c.linkFinal||c.linkDang)&&["cg","edit"].includes(c.step)&&!(c.gopy||[]).length,
+  hit=(d,c)=>(d.cards||[]).find(x=>emp(x)&&x.thang===c.thang&&x.kenh===c.kenh&&x.sku===c.sku&&mk(x)===mk(c)),nk=(D().cards||[]).filter(c=>c.nhapTay&&!c.cmKhop&&!c.cmPk&&hit(D(),c));
+ if(nk.length)DB.mutate(ME.name,"video nhập nhanh lấp dòng chỉ tiêu "+nk.map(c=>c.id).join(","),d=>(d.cards||[]).filter(c=>c.nhapTay&&!c.cmKhop&&!c.cmPk).forEach(c=>{const x=hit(d,c);if(!x)return;
+  c.cmKhop=x.id;c.cmPk=1;if(!c.maTuyen&&x.maTuyen){c.maTuyen=x.maTuyen;c.tuyen=x.tuyen}if(!c.cmHt)c.cmHt=x.cmHt;d.cards=d.cards.filter(y=>y!==x)}));
+ if(bad.length||nk.length)renderMain()}
+/* tự sinh dòng còn thiếu theo chỉ tiêu (chỉ Lead / CEO mở trang mới sinh; giảm chỉ tiêu không tự xóa dòng) */
+function dpxSinh(){const mon=cmMon(),P=(D().cmPlan||{})[mon];if(!P||!cmEd()||!(P.nsp||[]).some(r=>r.nguoi&&r.kenh&&r.sp&&(+r.sl||0)>(+r.sinh||0)))return;
+ DB.mutate(ME.name,"tự sinh dòng video theo chỉ tiêu "+cmMonL(mon),d=>{const p=cmPlanW(d,mon),nd=cmNDays(mon);
+  const td=dpxTd(),d0=td.slice(0,7)===mon?+td.slice(8,10):1;
+  p.nsp.forEach(r=>{const tot=+r.sl||0,s0=+r.sinh||0;if(!r.nguoi||!r.kenh||!r.sp||tot<=s0)return;const uid=((d.users||[]).find(u=>u.name===r.nguoi)||{}).id||"",sku=dpxSku(r.sp)||"TH",T=(d.tuyen||[]).filter(t=>t.kenh===r.kenh&&t.sku===sku&&t.tuyen);
+   for(let i=s0;i<tot;i++){const c=newCard(d,{sku,kenh:r.kenh,day:Math.min(nd,d0+Math.floor((i-s0)*(nd-d0+1)/(tot-s0)))}),t=T.length?T[i%T.length]:null;
+    Object.assign(c,{thang:mon,nguoi:uid,nguoiEdit:uid,goiy:uid,step:uid?"edit":"cg",loai:dpxLoai(r.ht),cmHt:r.ht||"Quay mới",cmSp:sku==="TH"?r.sp:"",maTuyen:t?t.ma:"",tuyen:t?t.tuyen:"",cmPk:1});d.cards.push(c)}
+   r.sinh=tot})});
+ renderMain()}
+/* tên file trên Drive cho các thẻ / video kho có link (mỗi lượt 50 file) */
+async function dpxNames(ids,all){const d=D(),C=(d.cards||[]).filter(c=>(all||ids.includes(c.id))&&dpxFid(c.linkFinal||c.linkVideo)),K=all?(d.kho||[]).filter(k=>dpxFid(k.link)):[];
+ const F=[...new Set(C.map(c=>dpxFid(c.linkFinal||c.linkVideo)).concat(K.map(k=>dpxFid(k.link))))],N={};
+ for(let i=0;i<F.length;i+=50){try{const r=await svApi("/api/drive/names?ids="+F.slice(i,i+50).join(","));Object.assign(N,(r&&r.names)||{})}catch(e){if(!all)return 0;toast(e.message||"Không đọc được Drive");break}}
+ let ok=0,miss=0;DB.mutate(ME.name,all?"đồng bộ tên video theo tên file Drive":"lấy tên video từ Drive "+ids.join(","),dt=>{
+  (dt.cards||[]).forEach(c=>{const f=dpxFid(c.linkFinal||c.linkVideo);if(!f||!(f in N))return;if(N[f]){if(c.hookText!==N[f]||c.tenDrive!==N[f]){c.hookText=N[f];c.tenDrive=N[f];ok++}}else miss++});
+  if(all)(dt.kho||[]).forEach(k=>{const f=dpxFid(k.link);if(!f||!(f in N))return;if(N[f]){if(k.ten!==N[f]){k.ten=N[f];ok++}}else miss++})});
+ renderMain();return [ok,miss]}
+function dpxSetLink(id,l){l=String(l||"").trim();const c=D().cards.find(x=>x.id===id);if(!c)return;
+ if(l&&!dpxFid(l)){toast("Dán link file video trên Google Drive (có /file/d/…)");renderMain();return}
+ DB.mutate(ME.name,(l?"dán link video ":"xóa link video ")+id,d=>{const x=d.cards.find(y=>y.id===id);if(!x)return;x.linkVideo=l;if(x.linkFinal)x.linkFinal=l;if(!l){x.tenDrive="";bvRutDuyet(d,x);return}if(!x.cmLam)x.cmLam=dpxTd();bvGuiDuyet(d,x)});
+ renderMain();if(l){toast("Đã gửi Lead duyệt "+id+", đang lấy tên file trên Drive");dpxNames([id]).then(r=>{if(r&&!r[0]&&r[1])toast("Web chưa đọc được file này trên Drive: kiểm tra thư mục đã chia sẻ cho web chưa")})}}
+function dpxGui(id){const c=D().cards.find(x=>x.id===id);if(!c)return;if(!(c.linkVideo||c.linkFinal)){toast("Dán link video Drive trước rồi mới gửi duyệt");return}
+ DB.mutate(ME.name,"gửi duyệt "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x)bvGuiDuyet(d,x)});toast("Đã gửi Lead duyệt "+id);renderMain()}
+function dpxDuyet(ids){if(!dpxLead()){toast("Chỉ Lead Content duyệt video");return}let n=0;
+ DB.mutate(ME.name,"Lead duyệt video "+ids.join(","),d=>ids.forEach(id=>{const x=d.cards.find(y=>y.id===id);if(!x||!["dvd","dceo"].includes(x.step))return;const mk=x.nguoiEdit||x.nguoiKB||x.giao||x.nguoi;
+  x.step="dang";x.duyet="Đã duyệt";x.ceo="PASS";if(!x.nguoiLam&&mk&&mixOf(x)!=="ton")x.nguoiLam=mk;const o=((d.kenhPT||{})[x.kenh]||{}).chinh;if(o)x.nguoi=o;
+  x.history=(x.history||[]).concat({t:new Date().toLocaleString("vi-VN"),who:ME.name,to:"dang"});if(typeof notifyU==="function")notifyU(d,[mk],ME.name+" đã duyệt video "+(x.tenDrive||x.id),x.id);n++}));
+ DPX.sel.clear();toast(n?`Đã duyệt ${n} video, chuyển Chờ đăng`:"Video không còn ở bước chờ duyệt");renderMain();dpxModal()}
+function dpxSua(id,note){note=String(note||"").trim();if(!note){toast("Viết góp ý cần sửa gì trước đã");return}const c=D().cards.find(x=>x.id===id);if(!c)return;const mk=dpxMaker(c);
+ if(["dang"].includes(c.step))DB.mutate(ME.name,"trả lại cần sửa "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x){x.step="dvd";x.duyet="";x.ceo="CẦN KIỂM TRA"}});
+ sendBack(ME,id,note);DB.mutate(ME.name,"báo cần sửa "+id,d=>{if(typeof notifyU==="function")notifyU(d,[mk],ME.name+" góp ý cần sửa video "+(c.tenDrive||id)+": "+note,id)});
+ DPX.gy=0;toast("Đã gửi góp ý, trả lại cho "+(userName(mk)||"người làm"));renderMain();dpxModal()}
+function dpxSet(id,f,v){const c=D().cards.find(x=>x.id===id);if(!c)return;
+ if(f==="tuyen"&&v==="__new"){v=(prompt("Tên tuyến mới")||"").trim();if(!v){renderMain();return}}
+ DB.mutate(ME.name,"sửa dòng video "+id,d=>{const x=d.cards.find(y=>y.id===id);if(!x)return;
+  if(f==="ng"){const u=(d.users||[]).find(z=>z.name===v);if(!u)return;x.nguoiEdit=u.id;if(!["dang","xong"].includes(x.step))x.nguoi=u.id;x.goiy=u.id;if(x.step==="cg")x.step="edit"}
+  else if(f==="k")x.kenh=v;
+  else if(f==="sp"){const k=dpxSku(v);x.sku=k||"TH";x.cmSp=k?"":v}
+  else if(f==="tuyen"){const t=(d.tuyen||[]).find(y=>y.kenh===x.kenh&&y.sku===x.sku&&y.tuyen===v);x.tuyen=v;x.maTuyen=t?t.ma:""}
+  else if(f==="ht"){x.cmHt=v;x.loai=dpxLoai(v)}
+  else if(f==="lam")x.cmLam=v;
+  else if(f==="han"){x.day=v?+v.slice(8,10):0}});
+ renderMain()}
+function dpxAdd(){const mon=cmMon(),K=cmTT(),me=ME.id,ng=DPX.ng&&cmEd()?(D().users||[]).find(u=>u.name===DPX.ng):null,uid=ng?ng.id:me,sp=DPX.sp||"",k=DPX.k||K[0];
+ let id="";DB.mutate(ME.name,"thêm dòng video ở Điều phối",d=>{const sku=dpxSku(sp)||(d.products||[])[0]&&d.products[0].k||"TH",c=newCard(d,{sku,kenh:k,day:0});
+  Object.assign(c,{thang:mon,nguoi:uid,nguoiEdit:uid,goiy:uid,step:"edit",loai:"moi",cmHt:"Quay mới",cmSp:"",cmThem:1});d.cards.push(c);id=c.id});
+ DPX.st="";DPX.late=0;toast("Đã thêm dòng "+id+" (ngoài chỉ tiêu)");renderMain();const t=document.querySelector(".dpx-tw");if(t)t.scrollTop=0}
+function dpxDel(id){const c=D().cards.find(x=>x.id===id);if(!c)return;if(["dang","xong"].includes(c.step)){toast("Video đã duyệt / đã đăng thì không xóa ở đây");return}
+ if(!confirm("Xóa dòng video "+id+"? Số đếm tự trừ."))return;DB.mutate(ME.name,"xóa dòng video "+id,d=>{d.cards=d.cards.filter(x=>x.id!==id)});toast("Đã xóa dòng "+id);renderMain()}
+
+PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=dpxLead()||cmEd(),R0=dpxRows(),mon=cmMon();
+ const f0=r=>(!DPX.ng||r.ng===DPX.ng)&&(!DPX.k||r.k===DPX.k)&&(!DPX.sp||r.sp===DPX.sp),base=R0.filter(f0),L=base.filter(r=>(!DPX.st||r.st===DPX.st)&&(!DPX.late||dpxLate(r)));
+ const P=(D().cmPlan||{})[mon],chi=P?cmSum((P.nsp||[]).filter(r=>(!DPX.ng||r.nguoi===DPX.ng)&&(!DPX.k||r.kenh===DPX.k)&&(!DPX.sp||r.sp===DPX.sp))):0,them=base.filter(r=>r.them).length,lt=base.filter(dpxLate).length,cnt=s=>base.filter(r=>r.st===s).length;
+ const kk=(key,t,n,c,ic,sub)=>`<button type="button" class="dpx-k${(key==="late"?DPX.late:!DPX.late&&DPX.st===key)?" on":""}" data-dpk="${key}"><div class="l"><span class="ic" style="color:${c};background:${c}1f">${ic}</span>${t}</div><div class="n"${key==="late"&&n?' style="color:#dc2626"':""}>${n}${sub?`<small>${sub}</small>`:""}</div></button>`;
+ const strip=`<div class="dpx-strip">${kk("","Tổng số video",base.length,"#5b4bd5","▦",`chỉ tiêu ${chi}${them?` · thêm ${them}`:""}`)}${DPX_ST.map(([s,t,c,ic])=>kk(s,t,cnt(s),c,ic,s==="dang"&&base.length?Math.round(cnt(s)/base.length*100)+"%":"")).join("")}${kk("late","Trễ hạn",lt,"#dc2626","!","")}</div>`;
+ /* việc chờ Lead duyệt */
+ const CH=R0.filter(r=>r.st==="cho").sort((a,b)=>(a.han||"9").localeCompare(b.han||"9"));[...DPX.sel].forEach(id=>{if(!CH.some(r=>r.id===id))DPX.sel.delete(id)});
+ const duyet=dpxLead()&&CH.length?`<section class="card dpx-dy"><div class="dpx-gh"><b>Việc chờ Lead duyệt · ${CH.length} video</b><small class="hint">bấm tên video để xem ngay</small><span class="sp"></span>${DPX.sel.size?`<button type="button" class="btn sm dpx-ok" id="dpxall">✓ Duyệt ${DPX.sel.size} video đã chọn</button>`:`<small class="hint">tích chọn để duyệt nhiều video một lần</small>`}</div>
+  <div class="dpx-dyw"><table class="dpx-t dpx-dl"><thead><tr><th><input type="checkbox" id="dpxca" ${DPX.sel.size&&DPX.sel.size===CH.length?"checked":""}></th><th>Tên video</th><th>Người làm</th><th>Kênh</th><th>Sản phẩm</th><th>Tuyến</th><th>Hạn đăng</th><th></th></tr></thead><tbody>
+  ${CH.map(r=>`<tr class="clk" data-dpo="${r.id}"><td><input type="checkbox" data-dps="${r.id}" ${DPX.sel.has(r.id)?"checked":""}></td><td><span class="dpx-ten dr" title="${esc(r.ten||r.id)}">${esc(r.ten||r.id)}</span> <span class="dpx-xem">▶ xem</span></td><td>${esc(r.ng||"—")}</td><td>${esc(cmKn(r.k))}</td><td>${esc(r.sp)}</td><td>${esc(r.c.tuyen||"—")}</td><td class="${r.han&&r.han<dpxTd()?"t-red":""}">${cmDM(r.han)}</td><td><button type="button" class="btn sm dpx-ok" data-dpa="duyet" data-id="${r.id}">Duyệt</button> <button type="button" class="btn sm dpx-no" data-dpa="sua" data-id="${r.id}">Cần sửa</button></td></tr>`).join("")}</tbody></table></div></section>`:"";
+ /* theo người */
+ const NG=[...new Set(R0.map(r=>r.ng).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ const ppl=`<table class="dpx-t dpx-pt"><thead><tr><th>Người làm</th><th class="n">Tổng</th>${DPX_ST.map(s=>`<th class="n">${s[1]}</th>`).join("")}<th class="n">Trễ</th><th>Hoàn thành</th></tr></thead><tbody>${NG.map(n=>{const Y=R0.filter(r=>r.ng===n&&(!DPX.k||r.k===DPX.k)&&(!DPX.sp||r.sp===DPX.sp)),x=Y.filter(r=>r.st==="dang").length,p=Y.length?Math.round(x/Y.length*100):0,l=Y.filter(dpxLate).length;
+  return `<tr class="clk${DPX.ng===n?" sel":""}" data-dpn="${esc(n)}"><td><b>${esc(n)}</b></td><td class="n"><b>${Y.length}</b></td>${DPX_ST.map(([s])=>{const c=Y.filter(r=>r.st===s).length;return `<td class="n${c?"":" z"}">${c||"–"}</td>`}).join("")}<td class="n${l?" t-red":" z"}">${l||"–"}</td><td><span class="dpx-bar"><i style="width:${p}%"></i></span>${p}%</td></tr>`}).join("")||`<tr><td colspan="9" class="hint">Chưa có dòng video nào. Giao chỉ tiêu ở Kế hoạch tháng là dòng tự sinh.</td></tr>`}</tbody></table>`;
+ /* bảng video */
+ const NS=cmNS().filter(n=>n!=="Agency"),K=cmTT(),SP=[...new Set(((P||{}).nsp||[]).map(r=>r.sp).concat((D().products||[]).map(p=>p.n)).filter(Boolean))];
+ const sel=(f,id,L,v,dis)=>`<select class="dpx-s dpx-c${f}" data-dpf="${f}" data-id="${id}"${dis?" disabled":""}>${L.map(o=>{const [val,lb]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}"${val===v?" selected":""}>${esc(lb)}</option>`}).join("")}</select>`;
+ const flt=(key,lb,L)=>`<select class="btn sm dpx-f${DPX[key]?" on":""}" data-dpflt="${key}"><option value="">${lb}: tất cả ▾</option>${L.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}"${DPX[key]===v?" selected":""}>${lb}: ${esc(t)}</option>`}).join("")}</select>`;
+ const srt=L.slice().sort((a,b)=>(b.them-a.them)||a.ng.localeCompare(b.ng)||a.k.localeCompare(b.k)||a.sp.localeCompare(b.sp)||(a.han||"9").localeCompare(b.han||"9"));
+ const rows=srt.map((r,i)=>{const c=r.c,mine=r.uid===ME.id,ed=lead||mine,T=[...new Set((D().tuyen||[]).filter(t=>t.kenh===c.kenh&&t.sku===c.sku&&t.tuyen).map(t=>t.tuyen).concat(c.tuyen?[c.tuyen]:[]))];
+  return `<tr data-dpr="${r.id}"><td class="n hint clk" data-dpo="${r.id}" title="${r.id}">${i+1}</td><td class="clk" data-dpo="${r.id}">${r.ten?`<span class="dpx-ten dr" title="${esc(r.ten)}">${esc(r.ten)}</span>`:`<span class="dpx-ten no">chưa có video</span>`}</td>
+  <td>${lead?sel("ng",r.id,(r.ng&&!NS.includes(r.ng)?[r.ng]:[]).concat(r.ng?[]:[["","— chọn —"]]).concat(NS),r.ng):esc(r.ng||"—")}</td><td>${sel("k",r.id,K.map(k=>[k,cmKn(k)]),c.kenh,!lead)}</td><td>${sel("sp",r.id,SP.includes(r.sp)?SP:[r.sp].concat(SP),r.sp,!lead)}</td>
+  <td>${sel("tuyen",r.id,(c.tuyen?[]:[["","— chọn —"]]).concat(T).concat(ed?[["__new","+ Tuyến mới…"]]:[]),c.tuyen||"",!ed)}</td><td>${sel("ht",r.id,DPX_HT.includes(dpxHt(c))?DPX_HT:[dpxHt(c)].concat(DPX_HT),dpxHt(c),!ed)}</td>
+  <td>${ed&&["lam","sua","cho"].includes(r.st)?`<input type="url" class="dpx-lk" data-dpl="${r.id}" value="${esc(r.link)}" placeholder="Dán link Drive">`:r.link?cmLink(r.link):'<span class="hint">—</span>'}</td>
+  <td>${ed?`<input type="date" class="dpx-d" data-dpf="lam" data-id="${r.id}" value="${esc(c.cmLam||"")}">`:cmDM(c.cmLam)}</td><td>${lead?`<input type="date" class="dpx-d${dpxLate(r)?" late":""}" data-dpf="han" data-id="${r.id}" value="${esc(r.han)}">`:`<span class="${dpxLate(r)?"t-red":""}">${cmDM(r.han)}</span>`}</td>
+  <td><span class="dpx-stw">${dpxPill(r.st,`data-dpm="${r.id}"`)}<span class="dpx-mn" hidden>${dpxActs(r).map(([a,t,off])=>`<div data-dpa="${a}" data-id="${r.id}" class="${off?"off":""}">${t}${off?` <small>(${off})</small>`:""}</div>`).join("")}<div data-dpo="${r.id}">Xem chi tiết…</div></span></span>${r.st==="sua"&&(c.gopy||[]).length?`<span class="dpx-gyn" title="${esc(c.gopy[c.gopy.length-1].note)}">💬</span>`:""}${r.them?`<span class="dpx-tag">thêm</span>`:""}</td>
+  <td>${(lead||(r.them&&mine))&&!["cd","dang"].includes(r.st)?`<button type="button" class="dpx-x" data-dpdel="${r.id}" title="Xóa dòng">×</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="12" class="hint" style="text-align:center;padding:16px">Không có video nào theo bộ lọc này.</td></tr>`;
+ return cmH("TikTok · Điều phối "+cmMonL(mon),"Mỗi video một dòng, tự sinh theo Chỉ tiêu từng người ở Kế hoạch tháng. Dán link Drive là gửi Lead duyệt.")+duyet
+  +`<section class="card"><div class="dpx-gh"><b>Tổng quan</b><small class="hint">bấm một ô hoặc một người để lọc bảng bên dưới</small></div>${strip}</section>`
+  +`<section class="card"><div class="dpx-gh"><b>${lead?"Theo người làm":"Của tôi"}</b></div><div class="dpx-ptw">${ppl}</div></section>`
+  +`<section class="card"><div class="dpx-gh"><b>Danh sách video</b><small class="hint">sửa thẳng trên dòng · dán link Drive là web tự lấy đúng tên file và gửi Lead duyệt · bấm tên video để xem nhanh</small></div>
+  <div class="dpx-tools">${lead?flt("ng","Người làm",NG):""}${flt("k","Kênh",K.map(k=>[k,cmKn(k)]))}${flt("sp","Sản phẩm",[...new Set(R0.map(r=>r.sp))].filter(Boolean))}${flt("st","Trạng thái",DPX_ST.map(x=>[x[0],x[1]]))}<span class="sp"></span>${lead?`<button type="button" class="btn sm" id="dpxsync"${DPX.sync?" disabled":""}>${DPX.sync?"Đang đọc Drive…":"Đồng bộ tên từ Drive"}</button>`:""}<small class="hint">${L.length} dòng</small><button type="button" class="btn sm pri" id="dpxadd">+ Thêm dòng</button></div>
+  <div class="cm-tw tall dpx-tw"><table class="dpx-t dpx-vt"><thead><tr><th class="n">#</th><th>Tên video</th><th>Người làm</th><th>Kênh</th><th>Sản phẩm</th><th>Tuyến</th><th>Dạng</th><th>Link Drive</th><th>Ngày làm</th><th>Hạn đăng</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`});
+/* việc bấm được ở ô trạng thái: [mã, chữ, lý do chưa bấm được] */
+function dpxActs(r){const A=[],lead=dpxLead(),c=r.c;
+ if(r.st==="lam"||(r.st==="sua"&&!lead))A.push(["gui",r.st==="sua"?"Gửi duyệt lại":"Gửi Lead duyệt",!r.link&&"dán link video trước"]);
+ if(lead&&(r.st==="cho"||(r.st==="sua"&&r.link))){A.push(["duyet","✓ Duyệt"]);A.push(["sua","✎ Cần sửa"])}
+ if(r.st==="cho"&&!lead&&r.uid===ME.id)A.push(["rut","Rút lại để sửa"]);
+ if(r.st==="cd")A.push(["dang","Đã đăng: dán link bài TikTok"]);
+ if(r.st==="cd"&&lead)A.push(["sua","✎ Trả lại cần sửa"]);
+ if(r.st==="dang"&&c.linkDang)A.push(["xem","Mở bài đăng ↗"]);
+ return A}
+function dpxAct(a,id){const r=dpxRows().find(x=>x.id===id);if(!r)return;
+ if(a==="gui")return dpxGui(id);
+ if(a==="duyet")return dpxDuyet([id]);
+ if(a==="sua"){DPX.open=id;DPX.gy=1;dpxModal();return}
+ if(a==="rut"){DB.mutate(ME.name,"rút lại "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x)bvRutDuyet(d,x)});toast("Đã rút lại "+id);renderMain();dpxModal();return}
+ if(a==="dang"){const l=(prompt("Dán link bài đã đăng trên TikTok")||"").trim();if(l){cmSetLink(id,l);dpxModal()}return}
+ if(a==="xem"){window.open(r.c.linkDang,"_blank","noopener");return}}
+/* cửa sổ xem nhanh: video phát ngay + tên, người làm, caption, kênh, tuyến, sản phẩm, góp ý */
+function dpxModal(){document.getElementById("dpxmd")?.remove();const r=DPX.open&&dpxRows().find(x=>x.id===DPX.open);if(!r){DPX.open="";DPX.gy=0;return}
+ const c=r.c,f=dpxFid(r.link),lead=dpxLead(),ed=lead||r.uid===ME.id,A=dpxActs(r).filter(a=>!a[2]&&a[0]!=="xem"),pr=(l,h)=>`<span>${l}</span><div>${h}</div>`;
+ const md=document.createElement("div");md.id="dpxmd";md.className="dpx-mbg";
+ md.innerHTML=`<div class="dpx-mbox"><div class="dpx-mh"><b>${esc(r.ten||"Video chưa có file")}</b><span class="sp"></span>${dpxPill(r.st)}<button type="button" class="btn sm" data-dpmx="1">✕</button></div>
+ <div class="dpx-mb"><div class="dpx-vw">${f?`<video src="/api/drive/video/${esc(f)}" controls autoplay playsinline preload="metadata" onerror="this.hidden=true;this.nextElementSibling.hidden=false"></video><p class="hint" hidden>Web chưa phát được video này.</p><a class="hint" href="https://drive.google.com/file/d/${esc(f)}/view" target="_blank" rel="noopener">mở trên Drive ↗</a>`:`<div class="dpx-nov">Chưa có video<br><small>dán link Drive ở bảng là xem được tại đây</small></div>`}</div>
+ <div class="dpx-kv">${pr("Tên video",r.ten?`<span class="dpx-ten dr" style="max-width:none">${esc(r.ten)}</span> <small class="hint">· đúng tên file trên Drive</small>`:'<span class="hint">chưa có, dán link Drive là tự có tên</span>')}${pr("Người làm",esc(r.ng||"—"))}${pr("Kênh đăng",esc(cmKn(r.k)))}${pr("Sản phẩm",esc(r.sp||"—"))}${pr("Tuyến",esc(c.tuyen||"—"))}${pr("Dạng video",esc(dpxHt(c)))}
+ ${pr("Ngày làm · Hạn",`${cmDM(c.cmLam)} · hạn đăng ${cmDM(r.han)}`)}${pr("Caption",ed?`<textarea id="dpxcap" rows="3" placeholder="Viết caption đăng TikTok">${esc(c.caption||"")}</textarea>`:`<div>${esc(c.caption||"—")}</div>`)}
+ <div class="dpx-gy"><b>Góp ý</b>${(c.gopy||[]).map(g=>`<div class="dpx-gyi"><b>${esc(g.who||"")}</b> <small class="hint">${esc(g.t||"")}</small><div>${esc(g.note||"")}</div></div>`).join("")||'<div class="hint">Chưa có góp ý.</div>'}
+ ${DPX.gy&&lead?`<div class="dpx-gyw"><b>Cần sửa gì?</b><textarea id="dpxgy" rows="3" placeholder="Ví dụ: hook 3 giây đầu yếu, quay cận chai rõ hơn, chữ to lên…"></textarea><div class="dpx-row"><span class="sp"></span><button type="button" class="btn sm" data-dpgy="0">Hủy</button><button type="button" class="btn sm dpx-red" data-dpgy="1">Gửi góp ý cần sửa</button></div></div>`:""}</div></div></div>
+ <div class="dpx-mf">${(DPX.gy?[]:A).map(([a,t])=>`<button type="button" class="btn ${a==="duyet"?"dpx-ok":a==="sua"?"dpx-no":a==="gui"?"pri":""}" data-dpa="${a}" data-id="${r.id}">${t}</button>`).join("")}<button type="button" class="btn" data-dpmx="1">Đóng</button></div></div>`;
+ document.body.appendChild(md);
+ const close=()=>{const t=md.querySelector("#dpxcap");if(t&&t.value!==(c.caption||""))DB.mutate(ME.name,"sửa caption "+r.id,d=>{const x=d.cards.find(y=>y.id===r.id);if(x)x.caption=t.value});DPX.open="";DPX.gy=0;md.remove();renderMain()};
+ md.onclick=e=>{if(e.target===md)close()};md.querySelectorAll("[data-dpmx]").forEach(b=>b.onclick=close);
+ const cap=md.querySelector("#dpxcap");if(cap)cap.onchange=()=>{DB.mutate(ME.name,"sửa caption "+r.id,d=>{const x=d.cards.find(y=>y.id===r.id);if(x)x.caption=cap.value});toast("Đã lưu caption")};
+ md.querySelectorAll("[data-dpa]").forEach(b=>b.onclick=()=>dpxAct(b.dataset.dpa,b.dataset.id));
+ md.querySelectorAll("[data-dpgy]").forEach(b=>b.onclick=()=>{if(b.dataset.dpgy==="1")dpxSua(r.id,md.querySelector("#dpxgy").value);else{DPX.gy=0;dpxModal()}});
+ const g=md.querySelector("#dpxgy");if(g){g.scrollIntoView({block:"center"});g.focus()}}
+CM_B.cm_dp=m=>{
+ m.querySelectorAll("[data-dpk]").forEach(b=>b.onclick=()=>{const k=b.dataset.dpk;if(k==="late"){DPX.late=DPX.late?0:1;DPX.st=""}else{DPX.st=DPX.st===k?"":k;DPX.late=0}renderMain()});
+ m.querySelectorAll("[data-dpn]").forEach(b=>b.onclick=()=>{DPX.ng=DPX.ng===b.dataset.dpn?"":b.dataset.dpn;renderMain()});
+ m.querySelectorAll("[data-dpflt]").forEach(s=>s.onchange=()=>{DPX[s.dataset.dpflt]=s.value;if(s.dataset.dpflt==="st")DPX.late=0;renderMain()});
+ m.querySelectorAll("[data-dpo]").forEach(x=>x.onclick=e=>{if(e.target.closest("input,button,select,a"))return;DPX.open=x.dataset.dpo;DPX.gy=0;dpxModal()});
+ m.querySelectorAll("[data-dps]").forEach(x=>{x.onclick=e=>e.stopPropagation();x.onchange=()=>{x.checked?DPX.sel.add(x.dataset.dps):DPX.sel.delete(x.dataset.dps);renderMain()}});
+ const ca=m.querySelector("#dpxca");if(ca)ca.onchange=()=>{dpxRows().filter(r=>r.st==="cho").forEach(r=>ca.checked?DPX.sel.add(r.id):DPX.sel.delete(r.id));renderMain()};
+ const da=m.querySelector("#dpxall");if(da)da.onclick=()=>dpxDuyet([...DPX.sel]);
+ m.querySelectorAll("[data-dpf]").forEach(el=>el.onchange=()=>dpxSet(el.dataset.id,el.dataset.dpf,el.value));
+ m.querySelectorAll("[data-dpl]").forEach(el=>el.onchange=()=>dpxSetLink(el.dataset.dpl,el.value));
+ m.querySelectorAll("[data-dpm]").forEach(b=>b.onclick=e=>{e.stopPropagation();const mn=b.nextElementSibling,o=!mn.hidden;m.querySelectorAll(".dpx-mn").forEach(x=>x.hidden=true);mn.hidden=o});
+ m.querySelectorAll(".dpx-mn [data-dpa]").forEach(x=>x.onclick=e=>{e.stopPropagation();if(x.classList.contains("off"))return;x.parentNode.hidden=true;dpxAct(x.dataset.dpa,x.dataset.id)});
+ m.querySelectorAll(".dpx-mn [data-dpo]").forEach(x=>x.onclick=e=>{e.stopPropagation();x.parentNode.hidden=true;DPX.open=x.dataset.dpo;DPX.gy=0;dpxModal()});
+ m.querySelectorAll("tr[data-dpo] [data-dpa]").forEach(b=>b.onclick=e=>{e.stopPropagation();dpxAct(b.dataset.dpa,b.dataset.id)});
+ m.querySelectorAll("[data-dpdel]").forEach(b=>b.onclick=()=>dpxDel(b.dataset.dpdel));
+ const ad=m.querySelector("#dpxadd");if(ad)ad.onclick=dpxAdd;
+ const sy=m.querySelector("#dpxsync");if(sy)sy.onclick=async()=>{DPX.sync=1;renderMain();const r=await dpxNames([],true);DPX.sync=0;renderMain();if(r)toast(`Đã sửa ${r[0]} tên video theo Drive`+(r[1]?` · ${r[1]} file web chưa đọc được (thư mục chưa chia sẻ cho web)`:""))}};
+document.addEventListener("click",e=>{if(!e.target.closest||e.target.closest(".dpx-stw"))return;document.querySelectorAll(".dpx-mn").forEach(x=>x.hidden=true)});
+(function(){const s=document.createElement("style");s.textContent=`
+.dpx-gh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.dpx-gh b{font-size:15px}
+.dpx-strip{display:flex;gap:8px;flex-wrap:wrap}.dpx-k{flex:1;min-width:110px;border:1px solid var(--line,#e5e7eb);border-radius:9px;padding:6px 10px;cursor:pointer;background:#fff;text-align:left;font:inherit}.dpx-k:first-child{flex:1.5}
+.dpx-k:hover{border-color:#a5b4fc}.dpx-k.on{border-color:#5b4bd5;box-shadow:0 0 0 2px #5b4bd533}.dpx-k .l{display:flex;align-items:center;gap:6px;color:#6b7280;font-size:12.5px;white-space:nowrap}
+.dpx-k .ic{display:inline-flex;width:20px;height:20px;border-radius:6px;align-items:center;justify-content:center;font-size:11px}.dpx-k .n{font-size:20px;font-weight:700;line-height:1.3}.dpx-k small{color:#9ca3af;font-size:11.5px;margin-left:4px;font-weight:400;white-space:nowrap}
+.dpx-t{border-collapse:collapse}.dpx-t td.auto-wrap{min-width:0;white-space:nowrap}.dpx-t td,.dpx-t th{padding:5px 8px;white-space:nowrap;height:auto!important;font-size:13px}.dpx-t th{font-size:12.5px;color:#6b7280;font-weight:600}.dpx-t td.n,.dpx-t th.n{text-align:right}.dpx-t .z{color:#c7cad1}.dpx-t tr.clk,.dpx-t td.clk{cursor:pointer}.dpx-t tr.clk:hover td{background:#f8f7ff}.dpx-t tr.sel td{background:#f1efff}
+.dpx-pt{width:auto;min-width:760px}.dpx-pt td,.dpx-pt th{padding:5px 14px}.dpx-bar{display:inline-block;width:90px;height:6px;border-radius:4px;background:#eef0f4;vertical-align:middle;margin-right:6px;overflow:hidden}.dpx-bar i{display:block;height:100%;background:#16a34a}
+.dpx-dy{border-color:#c4b5fd;background:#faf8ff}.dpx-dy .dpx-gh b{color:#6d28d9}.dpx-dyw{max-height:200px;overflow:auto}.dpx-dl{width:auto}.dpx-dl td,.dpx-dl th{padding:3px 10px}.dpx-dl .btn{padding:1px 9px;font-size:12px}.dpx-xem{color:#5b4bd5;font-size:12px}
+.dpx-ok{background:#16a34a!important;border-color:#16a34a!important;color:#fff!important}.dpx-no{color:#b91c1c!important;border-color:#fca5a5!important;background:#fff!important}.dpx-red{background:#dc2626!important;border-color:#dc2626!important;color:#fff!important}
+.dpx-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.dpx-tools .sp{flex:1}.dpx-f{width:auto!important;flex:none}.dpx-f.on{border-color:#5b4bd5;color:#5b4bd5;background:#f5f3ff}
+.dpx-vt{width:100%}.dpx-vt td{padding:3px 5px}
+.dpx-s,.dpx-lk,.dpx-d{font:inherit;font-size:13px;border:1px solid transparent;background:transparent;border-radius:6px;padding:3px 4px;height:auto;min-height:0;appearance:none;-webkit-appearance:none;box-shadow:none}
+.dpx-s{cursor:pointer}.dpx-s:disabled{cursor:default;color:inherit;opacity:1}.dpx-s:not(:disabled):hover,.dpx-lk:hover,.dpx-d:hover{border-color:#d1d5db;background:#fff}.dpx-s:focus,.dpx-lk:focus,.dpx-d:focus{border-color:#5b4bd5;background:#fff;outline:0}
+.dpx-cng{width:106px}.dpx-ck{width:116px}.dpx-csp{width:122px}.dpx-ctuyen{width:118px}.dpx-cht{width:96px}.dpx-lk{width:92px}.dpx-lk:placeholder-shown{border:1px dashed #e5e7eb}.dpx-d{width:94px}.dpx-d.late{color:#dc2626;font-weight:600}
+.dpx-ten{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.dpx-ten.no{color:#9ca3af;font-style:italic}
+.dpx-ten.dr:before{content:"";display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%234285f4' d='M5 21l4-6h14l-4 6z'/%3E%3Cpath fill='%230f9d58' d='M1 15 8 3l4 6.8L5 21z'/%3E%3Cpath fill='%23f4b400' d='M16 3H8l7 12h8z'/%3E%3C/svg%3E") no-repeat center/contain}
+.dpx-pl{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;border:0;font-family:inherit}button.dpx-pl{cursor:pointer}
+.dpx-stw{position:relative;display:inline-block}.dpx-mn{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px #0002;min-width:200px;padding:4px;z-index:30}.dpx-mn[hidden]{display:none}
+.dpx-mn div{padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}.dpx-mn div:hover{background:#f3f4f6}.dpx-mn div.off{color:#c0c4cc;cursor:default}.dpx-mn div.off:hover{background:none}
+.dpx-gyn{margin-left:4px;font-size:12px;cursor:help}.dpx-tag{font-size:11px;color:#b45309;background:#fef3c7;border-radius:10px;padding:0 6px;margin-left:4px}.dpx-x{border:0;background:none;color:#9ca3af;cursor:pointer;font-size:15px}.dpx-x:hover{color:#dc2626}
+.dpx-mbg{position:fixed;inset:0;background:#0006;z-index:300;display:flex;align-items:center;justify-content:center}.dpx-mbox{background:#fff;border-radius:12px;width:860px;max-width:94vw;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px #0004}
+.dpx-mh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #eef0f4}.dpx-mh b{font-size:15px}.dpx-mh .sp,.dpx-row .sp{flex:1}
+.dpx-mb{padding:12px 16px;display:flex;gap:16px;align-items:flex-start;overflow:auto}.dpx-mf{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid #eef0f4}
+.dpx-vw{flex:none;width:250px}.dpx-vw video{width:250px;aspect-ratio:9/16;background:#000;border-radius:10px;display:block}.dpx-nov{width:250px;aspect-ratio:9/16;background:#f3f4f6;color:#6b7280;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px}
+.dpx-kv{flex:1;display:grid;grid-template-columns:110px 1fr;gap:7px 12px;font-size:13.5px}.dpx-kv>span{color:#6b7280}.dpx-kv textarea{width:100%;font:inherit;font-size:13px}
+.dpx-gy{grid-column:1/-1;border-top:1px solid #eef0f4;padding-top:8px;margin-top:4px}.dpx-gyi{background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:13px}.dpx-gyi b{color:#b91c1c}
+.dpx-gyw{background:#fff7f7;border:1px solid #fca5a5;border-radius:8px;padding:8px 10px;margin-top:6px}.dpx-gyw b{color:#b91c1c;font-size:13px}.dpx-gyw textarea{width:100%;margin-top:4px}.dpx-row{display:flex;gap:6px;margin-top:6px}
+`;document.head.appendChild(s)})();

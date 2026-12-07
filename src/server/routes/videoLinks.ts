@@ -174,7 +174,7 @@ videoLinkRoutes.post('/', async (c) => {
       let x = cards.find((y) => y.id === p.to);
       if (!x && p.st === 'new' && p.kenhSel) {
         const seq = Math.max(Number((d as { cardSeq?: number }).cardSeq) || 0, ...cards.map((y) => Number(String(y.id ?? '').replace(/\D/g, '')) || 0)) + 1;
-        const thang = cards.find((y) => y.thang)?.thang ?? vn.slice(0, 7);
+        const thang = vn.slice(0, 7); // tháng của ngày nhập (07/12: trước lấy tháng của thẻ cũ nhất nên video tháng 12 bị ghi tháng 11)
         x = { id: 'TT-' + String(seq).padStart(4, '0'), thang, day: 0, sku: p.sku, kenh: p.kenhSel, mix: 'oneshot', loai: 'moi', nguon: 'Quay mới', oneShot: true, dangVideo: 'One shot', hookText: '', yTuong: '', noiDung: '', caption: '', linkVideo: '', linkFinal: '', linkDang: '', tiktokId: '', ceo: 'CẦN KIỂM TRA', nguoi: p.nguoi, giao: p.nguoi, step: 'cg', nhapTay: true, phatSinh: true, view: 0, don: 0, gmv: 0, click: 0, history: [], createdAt: Date.now() } as Card;
         cards.push(x);
         d.cards = cards;
