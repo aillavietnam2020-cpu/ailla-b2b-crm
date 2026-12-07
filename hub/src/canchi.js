@@ -14,10 +14,13 @@ function ccTab(pg){
   if(!pg)return;
   if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
   let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
-  if(!mo&&!PAGES[pg])return;/* trang không nằm trong menu (vd. việc toàn công ty) vẫn mở ở tab mới */
-  try{localStorage.setItem(SKEY+"_p",pg);localStorage.setItem(SKEY+"_m",mo?mo.k:"")}catch(e){}
-  window.open(mo&&mo.tabLink||location.pathname,"_blank","noopener");
-  try{localStorage.setItem(SKEY+"_p",PAGE);localStorage.setItem(SKEY+"_m",MOD)}catch(e){}}
+  if(!mo&&!PAGES[pg])return;
+  /* 08/12: tab mới lúc mở luôn xóa trang nhớ trong localStorage và về Tổng quan, nên nút Xem không ra gì.
+     Mở bằng "#go=<trang>" (server.js đọc khi khởi động); trang của tab riêng (Kho – Sản xuất…) mở trong đúng tab đó.
+     Trang không nằm trong menu (việc toàn công ty) thì cho vào NAV_AN_MO để không bị đẩy về trang đầu. */
+  if(!mo&&typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add(pg);
+  window.open((mo&&mo.tabLink||location.pathname)+"#go="+encodeURIComponent(pg),"_blank","noopener")}
+if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cv_nv");
 /* Người làm mặc định: Lead (Trưởng nhóm) có chức danh / phòng khớp */
 function ccWho(re){
   const d=D(),U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),dn=u=>((d.departments||[]).find(p=>p.k===u.phongBan)||{}).n||"";
@@ -35,7 +38,8 @@ function ccItems(m){
   let AL=[];try{AL=execAlerts()}catch(e){}
   AL.forEach(a=>{const [c,t,s,go]=a;
     if(go==="doisoat")W.push({k:"doisoat",c:"amb",t,s,de:"kế toán đòi đơn vị vận chuyển",x:1,who:/kế toán/i,go});
-    else if(/TikTok lỗ/.test(t)){const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
+    else if(/TikTok lỗ/.test(t)){/* số lỗ từng sản phẩm là bảng tháng cũ (KDX.tts.ky): khác tháng đang xem thì không hiện, tránh báo sai */
+      const ky=((typeof KDX!=="undefined"&&KDX.tts&&KDX.tts.ky)||"").match(/(\d{2})\/(\d{4})/);if(!ky||ky[2]+"-"+ky[1]!==PERIOD.to.slice(0,7))return;const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
     else if(/nguyên vật liệu/.test(t))W.push({k:"nvl",c:"amb",t:t.replace("dưới mức","dưới"),s,de:"duyệt đơn mua đợt này",x:0,go})
     else if(go==="b2b_cn"||c==="red"&&go!=="fb_sale"&&go!=="ai")W.push({k:"al-"+go,c:c==="red"?"red":"amb",t,s,de:"",x:0,go})});
   Object.keys(dn).filter(n=>n!=="Facebook").forEach(n=>W.push({k:"giam-"+n,c:"amb",t:`${n} đang giảm ${dn[n]} so với kỳ trước`,s:"Doanh số kỳ này thấp hơn kỳ trước quá 10%",de:"xem lại sản phẩm, quảng cáo của kênh",x:0,go:/TikTok/.test(n)?"bc_tiktok":/Shopee/.test(n)?"bc_shopee":"bc_tong"}));
@@ -55,7 +59,7 @@ function ccCard(AT){
   const apH=ap.length?ap.map((a,i)=>row("amb",esc(a.t),`<small>${esc(a.dep||"")}${a.who?" · "+esc(a.who):""}</small>`,`<button class="btn sm" data-cca="${i}">Xử lý</button>`)).join(""):`<p class="cqtnone"><i class="sdot s-grn"></i>Không có đơn, video hay đề xuất nào chờ chị duyệt.</p>`;
   const wH=W.length?W.map((w,i)=>{const g=w.x?ccGiven(w):null;return row(w.c,esc(w.t),`${w.s?`<small>${esc(w.s)}</small>`:""}${w.de?`<small class="cqtde">Đề xuất: ${esc(w.de)}</small>`:""}`,g?`<span class="cqtdone">Đã giao · ${esc(g.who)} · hạn ${dd(g.han)}</span>`:`<button class="btn sm" data-ccw="${i}">${w.x?"Xử lý":"Xem"}</button>`)}).join(""):`<p class="cqtnone"><i class="sdot s-grn"></i>Không có cảnh báo.</p>`;
   return `<section class="card flush xatt cqtbox"><div class="card-h pad"><h2>Cần chị quan tâm</h2><button class="lnk" data-cc-all>Tất cả cảnh báo →</button></div>
-   <div class="cqtfill"><div class="cqtsc">${ap.length?`<div class="cqth">Chờ chị duyệt · ${ap.length}</div>${apH}<div class="cqth">Cảnh báo & đề xuất</div>`:""}${wH}</div></div></section>`}
+   <div class="cqtfill"><div class="cqtsc">${ap.length?`<div class="cqth">Chờ chị duyệt · ${ap.length}</div>${apH}<div class="cqth">Cảnh báo & đề xuất</div>`:""}${wH}${(CCQ.H||[]).length?`<p class="cqtnone">Đã ẩn ${CCQ.H.length} dòng chị đã xem · <button class="lnk" data-cc-show>Hiện lại</button></p>`:""}</div></div></section>`}
 function ccGive(w){
   const d=D(),U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),def=w.who?ccWho(w.who):"",today=d.settings.today;
   const de=(w.de||"").replace(/^./,c=>c.toUpperCase());
@@ -101,10 +105,13 @@ body .xrow2.cqtrow{align-items:stretch}body .cqtbox .card-h{justify-content:spac
     if(!execFull())return r;
     const old=m.querySelector(".xrow2 .xatt");if(!old)return r;
     const AT=execAttention();CCQ.W=ccItems(m);
+    /* 08/12 chị Hoa: bấm Xem xong thì dòng ẩn; số trong dòng đổi (vd. 133 → 140 mã) hoặc 3 ngày sau vẫn thế thì hiện lại */
+    {const X=D().ccXem||{},td=D().settings.today;CCQ.H=CCQ.W.filter(w=>{const v=X[w.k];return !w.x&&v&&v.t===w.t&&td-v.ngay<3});CCQ.W=CCQ.W.filter(w=>!CCQ.H.includes(w))}
     old.outerHTML=ccCard(AT);m.querySelector(".xrow2").classList.add("cqtrow");
     m.querySelectorAll(".cqtit").forEach(it=>it.onclick=e=>{if(e.target.closest("button"))return;it.classList.toggle("open")});
-    m.querySelectorAll("[data-cca]").forEach(b=>b.onclick=()=>{const a=CCQ.A[+b.dataset.cca];if(typeof vcAtGo==="function")vcAtGo(a);else if(a.go){PAGE=a.go;MOD="";render()}});
-    m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x)ccGive(w);else ccTab(w.go)});
+    m.querySelectorAll("[data-cca]").forEach(b=>b.onclick=()=>{const a=CCQ.A[+b.dataset.cca];if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);else if(a.go){PAGE=a.go;MOD="";render()}});
+    m.querySelectorAll("[data-ccw]").forEach(b=>b.onclick=()=>{const w=CCQ.W[+b.dataset.ccw];if(w.x){ccGive(w);return}ccTab(w.go);DB.mutate(ME.name,"đã xem cảnh báo: "+w.t,dt=>{dt.ccXem=dt.ccXem||{};dt.ccXem[w.k]={t:w.t,ngay:dt.settings.today}});renderMain()});
+    const sh=m.querySelector("[data-cc-show]");if(sh)sh.onclick=()=>{const ks=(CCQ.H||[]).map(w=>w.k);DB.mutate(ME.name,"hiện lại cảnh báo đã xem",dt=>{ks.forEach(k=>{if(dt.ccXem)delete dt.ccXem[k]})});renderMain()};
     const al=m.querySelector("[data-cc-all]");if(al)al.onclick=()=>{const a=m.querySelector("[data-anc]");if(a)a.click()};
   }catch(e){console.error(e)}
   return r}}
@@ -142,9 +149,16 @@ body .xkstrip.cqtks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));g
 .cqtk>b{display:block;font-size:20px;font-weight:600;margin:2px 0;white-space:nowrap}.cqtk>small{display:block;font-size:12px;color:#7a8190;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cqti{display:inline-flex;width:16px;height:16px;border-radius:50%;border:1px solid #c8ccd4;color:#8a909c;font-size:10.5px;font-weight:500;align-items:center;justify-content:center;cursor:pointer;position:relative;vertical-align:middle;margin-left:4px}
 .cqtip{display:none;position:absolute;left:0;top:22px;width:380px;background:#1f2329;color:#fff;font-size:12.5px;font-weight:400;line-height:1.5;padding:8px 10px;border-radius:7px;z-index:20;white-space:normal}.cqti.on .cqtip,.cqti:hover .cqtip{display:block}
-body .xkenh td b{font-weight:500}body .xkenh tr.tot td{font-weight:500}body .xkenh tr.tot td b{font-weight:500}
+body .xkenh td b{font-weight:400}body .xkenh tr.tot td{font-weight:500}body .xkenh tr.tot td b{font-weight:500}
 body .xkenh .xchi{width:18px;height:18px;border-radius:5px;font-size:10px}body .xkenh .xchi .ic{width:12px;height:12px}
 body .xkenh .pill{font-size:12px;font-weight:500;padding:0 8px;line-height:20px}
+/* 08/12 chị Hoa "size chữ số lệch lạc": một thang cỡ chữ cho cả trang Tổng quan.
+   Tiêu đề khung 15/600 · chữ và số trong bảng, khối 14/400 (dòng tổng 500) · chữ phụ 12.5 · nhãn tình trạng 12/500 · nút, liên kết 13 */
+body .mtq h2{font-size:15px;font-weight:600}body .mtq .card-h .hint{font-size:12.5px;font-weight:400}
+body .mtq td,body .mtq td b{font-weight:400}body .mtq tr.co td,body .mtq tr.co td b{font-weight:500}
+body .mtq .pill,body .xkenh .pill{font-size:12px;font-weight:500}body .xkenh .xc,body .xkenh td b.t-red{font-weight:400}
+body .xblk .xdl{grid-template-columns:max-content minmax(0,1fr)}body .xblk dt{font-size:13px}body .xblk dd{font-size:14px}body .xblk dd{font-weight:400}body .xblk .xal1{font-size:12.5px}
+body .xblk .card-h .lnk,body .cqtbox .card-h .lnk{font-size:13px}
 @media(max-width:1100px){body .xkstrip.cqtks{grid-template-columns:repeat(3,minmax(0,1fr))}}`;document.head.appendChild(s)}
 {const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){
   const r=_ex.apply(this,arguments);

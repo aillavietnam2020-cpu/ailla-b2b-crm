@@ -9,6 +9,7 @@
    - Nhãn trên màn hình theo vai trò, không ghi tên người (chị Hoa 02/11).
    ===================================================================== */
 const TM={teams:null,err:"",pb:"",folder:"",busy:false,q:"",find:null,findKey:"",tab:"thumuc",sub:"",inq:"",kf:"",menu:"",mv:null,mto:null,mq:"",mvBusy:false,file:null,fl:{},ov:null,ovErr:"",view:(()=>{try{return localStorage.getItem("tmView")||"bang"}catch(e){return "bang"}})(),open:new Set(),tt:"",cfg:null,cfgErr:"",saving:false,sync:null};
+/* nút ghim */if(typeof document!=="undefined"){const st=document.createElement("style");st.textContent=".tm-pin{border:0;background:none;cursor:pointer;font-size:13px;opacity:.35;padding:2px 4px;filter:grayscale(1)}.tm-pin:hover,.tm-pin.on{opacity:1;filter:none}";document.head.appendChild(st)}
 ICONS.folder='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 const TM_KIND={sheet:["Bảng tính","XLS","grn"],doc:["Tài liệu","DOC","blu"],slide:["Trình chiếu","PPT","amb"],pdf:["PDF","PDF","gry"],vid:["Video","MP4","pnk"],img:["Ảnh","IMG","amb"],link:["Lối tắt","↗","gry"],other:["Khác","FILE","gry"]};
 const tmOn=()=>typeof PAGE!=="undefined"&&(PAGE==="thumuc"||PAGE==="thumuc_gan"||PAGE==="cv_pb");
@@ -239,12 +240,15 @@ function tmRows(L,q,subs,pb){
   if(!L.length&&!subs.length)return `<div class="tm-empty">Không có file nào${q?" khớp":""}.</div>`;
   return `<div class="tm-tw"><table class="tm-t"><colgroup><col style="width:38%"><col style="width:24%"><col style="width:12%"><col style="width:15%"><col style="width:92px"><col style="width:46px"></colgroup>
   <thead><tr><th>Tên</th><th>Nằm ở đâu</th><th>Sửa lúc</th><th>Người sửa</th><th></th><th></th></tr></thead><tbody>
-  ${subs.map(s=>`<tr class="fold" data-tmsub="${esc(s.n)}" title="${esc(s.n)}"><td><div class="tm-fn"><span class="tm-ffi"><i style="background:${tmSubCol(pb,s.n)}"></i>${tmFolderSvg}</span><div class="tx"><b>${esc(s.n)}</b><small>Thư mục · ${s.c} file</small></div></div></td><td class="hint">—</td><td>${tmTime(s.last)}</td><td class="hint">—</td><td class="hint">›</td><td>${tmCanMove(pb)&&s.id?tmDots({id:s.id,pb,name:s.n,sub:"",folder:1,c:s.c}):""}</td></tr>`).join("")}
-  ${L.map(f=>`<tr data-tmfile="${esc(f.id)}" title="${esc(f.name)}"><td><div class="tm-fn">${tmIc(f.kind)}<div class="tx"><b>${tmHl(f.name,q)}</b><small>${esc((TM_KIND[f.kind]||TM_KIND.other)[0])}${f.size?" · "+tmSize(f.size):""}</small></div></div></td><td>${tmLoc(f)}</td><td>${tmTime(f.modified)}</td><td>${esc(f.by||"—")}</td><td><a class="tm-xem" href="${esc(f.link)}" target="_blank" rel="noopener" title="Mở trên Google Drive">Xem ↗</a>${tmDl(f)}</td><td>${tmCanMove(f.pb)?tmDots({id:f.id,pb:f.pb,name:f.name,sub:f.sub||"",copy:!f.dl&&f.kind!=="link"?TM_COPY[f.kind]:""}):""}</td></tr>`).join("")}</tbody></table></div>`;
+  ${subs.map(s=>`<tr class="fold" data-tmsub="${esc(s.n)}" title="${esc(s.n)}"><td><div class="tm-fn"><span class="tm-ffi"><i style="background:${tmSubCol(pb,s.n)}"></i>${tmFolderSvg}</span><div class="tx"><b>${esc(s.n)}</b><small>Thư mục · ${s.c} file</small></div></div></td><td class="hint">—</td><td>${tmTime(s.last)}</td><td class="hint">${s.id?tmPinB({id:s.id,name:s.n,pb,fold:1}):""} ›</td><td>${tmCanMove(pb)&&s.id?tmDots({id:s.id,pb,name:s.n,sub:"",folder:1,c:s.c}):""}</td></tr>`).join("")}
+  ${L.map(f=>`<tr data-tmfile="${esc(f.id)}" title="${esc(f.name)}"><td><div class="tm-fn">${tmIc(f.kind)}<div class="tx"><b>${tmHl(f.name,q)}</b><small>${esc((TM_KIND[f.kind]||TM_KIND.other)[0])}${f.size?" · "+tmSize(f.size):""}</small></div></div></td><td>${tmLoc(f)}</td><td>${tmTime(f.modified)}</td><td>${esc(f.by||"—")}</td><td><a class="tm-xem" href="${esc(f.link)}" target="_blank" rel="noopener" title="Mở trên Google Drive">Xem ↗</a>${tmDl(f)}${tmPinB({id:f.id,name:f.name,pb:f.pb,link:f.link})}</td><td>${tmCanMove(f.pb)?tmDots({id:f.id,pb:f.pb,name:f.name,sub:f.sub||"",copy:!f.dl&&f.kind!=="link"?TM_COPY[f.kind]:""}):""}</td></tr>`).join("")}</tbody></table></div>`;
 }
 /* Nút ⋯ cuối dòng: Chuyển · Tạo bản sao. Không có Xóa: Google không cho tài khoản của web xóa file người khác tạo (chị Hoa chọn bỏ, 16/11).
    Tạo bản sao chỉ cho Google Tài liệu / Trang tính / Trình chiếu: mở trang "Tạo bản sao" của Google, làm bằng tài khoản người bấm. */
 const TM_COPY={doc:"document",sheet:"spreadsheets",slide:"presentation"};
+/* Ghim thư mục / file (chị Hoa 07/12): hiện ở Công việc › Tài liệu ghim, mỗi người một danh sách riêng */
+function tmPinB(o){if(typeof cwDocPins!=="function")return "";const on=cwDocPins().some(x=>x.id===o.id);
+  return `<button type="button" class="tm-pin${on?" on":""}" data-tmpin="${esc(o.id)}" data-tmpinn="${esc(o.name)}" data-tmpinpb="${esc(o.pb||"")}" data-tmpinl="${esc(o.link||"")}"${o.fold?' data-tmpinf="1"':""} title="${on?"Bỏ ghim":"Ghim vào Công việc › Tài liệu ghim"}">📌</button>`}
 function tmDots(o){
   const a=`data-tmmv="${esc(o.id)}" data-tmmvpb="${esc(o.pb)}" data-tmmvn="${esc(o.name)}" data-tmmvs="${esc(o.sub)}"${o.folder?' data-tmmvf="1"':""}`;
   const open=TM.menu===o.id;
@@ -402,6 +406,8 @@ function tmBind(m){
   m.querySelectorAll("[data-tmhome]").forEach(b=>b.onclick=()=>{TM.pb="";TM.sub="";TM.file=null;TM.inq="";TM.kf="";go()});
   m.querySelectorAll("[data-tmsub]").forEach(b=>b.onclick=e=>{if(e.target.closest("[data-tmmv],[data-tmdots],.tm-menu,.tm-mbk"))return;TM.sub=b.dataset.tmsub;TM.kf="";TM.file=null;renderMain()});
   m.querySelectorAll("[data-tmkf]").forEach(b=>b.onclick=()=>{TM.kf=b.dataset.tmkf;renderMain()});
+  m.querySelectorAll("[data-tmpin]").forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();const d=b.dataset,fold=!!d.tmpinf;
+    cwDocPin(d.tmpin,{id:d.tmpin,name:d.tmpinn,fold,link:fold?"https://drive.google.com/drive/folders/"+encodeURIComponent(d.tmpin):d.tmpinl,pbn:typeof tmName==="function"?tmName(d.tmpinpb):""})});
   m.querySelectorAll("[data-tmmv]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=b.dataset;TM.mv={id:d.tmmv,pb:d.tmmvpb,name:d.tmmvn,sub:d.tmmvs||"",folder:!!d.tmmvf};TM.menu="";TM.mto=null;TM.mq="";renderMain();const i=document.querySelector("#tm-mq");if(i)i.focus()});
   m.querySelectorAll("[data-tmto]").forEach(b=>b.onclick=()=>{TM.mto={pb:b.dataset.tmto,sub:b.dataset.tmtos};renderMain()});
   const mk=m.querySelector("#tm-mask");if(mk)mk.onclick=e=>{if(e.target===mk&&!TM.mvBusy){TM.mv=null;renderMain()}};
