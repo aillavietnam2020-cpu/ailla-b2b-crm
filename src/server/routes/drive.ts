@@ -113,7 +113,12 @@ const shape = (f: DriveFile, extra?: Record<string, unknown>) => {
     modified: f.modifiedTime ?? null,
     by: f.lastModifyingUser?.displayName ?? '',
     size: f.size ? Number(f.size) : null,
-    link: f.webViewLink ?? `https://drive.google.com/open?id=${f.shortcutDetails?.targetId ?? f.id}`,
+    link: f.mimeType === 'application/vnd.google-apps.shortcut' && f.shortcutDetails?.targetId
+      ? // Lối tắt mở thẳng thư mục / file gốc (Uyên báo 07/12: bấm lối tắt Trinzuize ra "Không có bản xem trước")
+        f.shortcutDetails.targetMimeType === 'application/vnd.google-apps.folder'
+        ? `https://drive.google.com/drive/folders/${f.shortcutDetails.targetId}`
+        : `https://drive.google.com/open?id=${f.shortcutDetails.targetId}`
+      : (f.webViewLink ?? `https://drive.google.com/open?id=${f.id}`),
     thumb: f.hasThumbnail ? `/api/drive/thumb/${encodeURIComponent(f.id)}` : null,
     // Tải bản gốc qua web (chỉ file thường: ảnh, video, PDF, Excel…; Google Docs / Sheets mở trên Drive).
     dl: f.mimeType.startsWith('application/vnd.google-apps') ? null : `/api/drive/download/${encodeURIComponent(f.id)}`,
