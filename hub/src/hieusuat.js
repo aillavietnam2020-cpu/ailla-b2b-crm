@@ -35,7 +35,7 @@ function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),o
   C.forEach(c=>{if(typeof cmIsFpCard==="function"&&cmIsFpCard(c))return;if(c.fpId||!chOf(c.kenh).needId||c.repostOf||c.agency)return;
     if(typeof mixOf==="function"&&mixOf(c)==="ton")return;if((typeof mkOf==="function"?mkOf(c):c.nguoiEdit)!==uid)return;
     const h=c.history||[],at=to=>{const x=h.find(e=>to.includes(e.to));return x?hsVN(x.t||x.at):""},duyet=at(["dceo","dang","xong"]);
-    let st;if(duyet){if(!duyet.startsWith(M))return;st=c.step==="xong"?"dang":c.step==="dceo"?"cho":"duyet"}
+    let st;if(duyet&&["dceo","dang","xong"].includes(c.step)){if(!duyet.startsWith(M))return;st=c.step==="xong"?"dang":c.step==="dceo"?"cho":"duyet"}
     else{if(!cur||!["kb","edit","quay","dkb","dvd","worker"].includes(c.step))return;st=c.step==="dvd"?"cho":(c.gopy||[]).length?"sua":"lam"}
     const dang=c.step==="xong"?at(["xong"]):"";
     out.push({lo:"vid",ten:(c.maVideo||c.id)+" · "+String(c.hookText||c.yTuong||"Video").slice(0,70)+" · "+sk(c.sku).n,ai:chOf(c.kenh).short,ngay:duyet||at(["dvd"])||"",han:"",xong:duyet,dang,st,don:+c.don||0,gmv:+c.gmv||0,open:()=>openCard(c.id)})});

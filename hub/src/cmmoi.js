@@ -33,6 +33,8 @@ const cmNDays=k=>{const [y,m]=k.split("-").map(Number);return new Date(y,m,0).ge
 const cmIn=s=>!!s&&typeof inP==="function"&&inP(s);
 const cmIsoVN=s=>{const m=String(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:""};
 const cmDayIso=(th,n)=>+n&&th?th+"-"+String(+n).padStart(2,"0"):"";
+/* ngày đăng: ngayDang chỉ là số ngày; thẻ kế hoạch tháng trước mà bấm đăng sang tháng sau thì lấy ngày có số đó gần nhất, không sau lúc bấm Đã đăng (rà 07/12: 15 video đăng 01–07/12 bị hiện 01–07/11) */
+const cmDangIso=(th,n,x)=>{const a=cmDayIso(th,n);if(!a||!x||a.slice(0,7)===x.slice(0,7))return a||x||"";const b=cmDayIso(x.slice(0,7),n);return b<=x?b:cmDayIso(cmPrev(x.slice(0,7)),n)};
 const cmDM=s=>s?s.slice(8,10)+"/"+s.slice(5,7):"—";
 const cmUrl=u=>/^https?:/i.test(u)?u:"https://"+u;
 const cmLink=u=>u?`<a href="${esc(cmUrl(String(u).trim()))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Mở ↗</a>`:"—";
@@ -75,7 +77,7 @@ function cmVids(){const d=D();if(CM_VC&&CM_VC.u===d.updatedAt&&CM_VC.n===(d.card
   const duyet=k?cmIsoVN((k.leadOk&&k.leadOk.at)||k.duyetAt)||k.ngaySX||"":at(["dceo","dang","xong"]);
   const ord=!!c.order;
   out.push({src:"card",id:c.id,ma:c.maVideo||c.id,arch,rp:!!c.repostOf||(typeof mixOf==="function"&&mixOf(c)==="ton"),ten:c.hookText||c.yTuong||c.tuyen||c.id,noTen:!(c.hookText||c.yTuong||c.tuyen),sp:c.sku||"",tuyen:c.tuyen||"",nguoi:c.agency?"Agency":typeof mkOf==="function"?(userName(mkOf(c))||c.nguoiEditTen||""):(userName(c.nguoiEdit||c.nguoiKB||c.nguoi)||c.nguoiEditTen||""),
-   kenh:c.kenh||"",st,nop:(k&&k.ngaySX)||at(["dvd"]),duyet:st==="lam"||st==="cho"||st==="sua"?"":duyet,lich:st==="cd"&&+c.day&&!arch?cmDayIso(th,c.day):"",dang:st==="dang"?(cmDayIso(th,c.ngayDang)||at(["xong"])):"",
+   kenh:c.kenh||"",st,nop:(k&&k.ngaySX)||at(["dvd"]),duyet:st==="lam"||st==="cho"||st==="sua"?"":duyet,lich:st==="cd"&&+c.day&&!arch?cmDayIso(th,c.day):"",dang:st==="dang"?cmDangIso(th,c.ngayDang,at(["xong"])):"",
    drive:c.linkFinal||c.linkVideo||(k&&k.link)||"",link:c.linkDang||"",tid:c.tiktokId||"",view:+c.view||0,don:+c.don||0,gmv:+c.gmv||0,
    nguon:ord?"Order từ Ads":(k&&k.agency)||c.nguoiDung==="Agency"?"Agency":"Inhouse",dung:ord?"Ads Facebook":chOf(c.kenh).needId?"TikTok":"Page",order:c.order||"",kb:c.noiDung||"",cap:c.caption||"",ceo:c.step==="dceo"})};
  ((d.luuTru||{}).cards||[]).forEach(c=>card(c,true));
