@@ -20,29 +20,34 @@ const AUTHORIZE = 'https://business-api.tiktok.com/portal/mcp-tt4b-authorize';
 const DAY_MS = 86_400_000;
 
 type Conn = {
+  id: string;
   client_id: string;
   access_token: string;
   access_exp: number;
   refresh_token: string;
   refresh_exp: number;
   connected_at: string;
+  advertisers: string[];
 };
-type Pending = { client_id: string; state: string; verifier: string; redirect_uri: string; user_id: string; at: number };
+type Pending = { replace: string; client_id: string; state: string; verifier: string; redirect_uri: string; user_id: string; at: number };
 export type TtStatus = {
   last_try?: string;
   last_ok?: string;
   error?: string;
-  advertisers?: { id: string; name: string; currency: string }[];
-  stores?: number;
+  advertisers?: { id: string; name: string; currency: string; conn: string }[];
+  stores?: { id: string; name: string; advertiser_id: string }[];
   rows?: number;
 };
 export type Row = {
   day: string;
   advertiser_id: string;
   source: 'ads' | 'gmvmax';
-  level: 'campaign' | 'video';
+  level: 'campaign' | 'video' | 'product';
   item_key: string;
   campaign_id: string;
+  item_group_id: string;
+  video_id: string;
+  store_id: string;
   name: string;
   spend: number;
   impressions: number;
@@ -52,10 +57,18 @@ export type Row = {
 };
 
 // ---------- app_kv ----------
+export async function kvJson<T>(db: D1Database, k: string, fallback: T): Promise<T> {
+  try {
+    const v = await kvGet(db, k);
+    return v ? (JSON.parse(v) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 async function kvGet(db: D1Database, k: string): Promise<string> {
   return (await db.prepare('SELECT v FROM app_kv WHERE k = ?').bind(k).first<{ v: string }>())?.v ?? '';
 }
-async function kvPut(db: D1Database, k: string, v: string) {
+export async function kvPut(db: D1Database, k: string, v: string) {
   await db
     .prepare('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at')
     .bind(k, v, new Date().toISOString())
@@ -115,9 +128,9 @@ async function registerClient(db: D1Database, redirectUri: string): Promise<stri
 }
 
 /** Bắt đầu kết nối: trả địa chỉ trang cho phép của TikTok để người dùng tự đăng nhập. */
-export async function startConnect(db: D1Database, secret: string | undefined, redirectUri: string, userId: string): Promise<string> {
+export async function startConnect(db: D1Database, secret: string | undefined, redirectUri: string, userId: string, replace = ''): Promise<string> {
   const client_id = await registerClient(db, redirectUri);
-  const p: Pending = { client_id, state: random(), verifier: random(), redirect_uri: redirectUri, user_id: userId, at: Date.now() };
+  const p: Pending = { replace, client_id, state: random(), verifier: random(), redirect_uri: redirectUri, user_id: userId, at: Date.now() };
   await writeSealed(db, secret, 'ttads_pending', p);
   const q = new URLSearchParams({
     response_type: 'code',
@@ -170,41 +183,52 @@ export async function finishConnect(db: D1Database, secret: string | undefined, 
     redirect_uri: p.redirect_uri,
     client_id: p.client_id,
   });
+  const conns = await readConns(db, secret);
+  const old = conns.find((c) => c.id === p.replace);
   const conn: Conn = {
+    id: old?.id ?? random().slice(0, 10),
     client_id: p.client_id,
     access_token: t.access_token!,
     access_exp: Date.now() + (t.expires_in ?? 86_400) * 1000,
     refresh_token: t.refresh_token ?? '',
     refresh_exp: refreshExp(t, Date.now() + 30 * DAY_MS),
     connected_at: new Date().toISOString(),
+    advertisers: old?.advertisers ?? [],
   };
-  await writeSealed(db, secret, 'ttads_conn', conn);
+  await writeConns(db, secret, old ? conns.map((c) => (c.id === old.id ? conn : c)) : [...conns, conn]);
   await db.prepare("DELETE FROM app_kv WHERE k = 'ttads_pending'").run();
-  await kvPut(db, 'ttads_status', '{}');
+  await kvPut(db, 'ttads_status', JSON.stringify({ ...(await getStatus(db)), error: '' }));
 }
 
-async function accessToken(db: D1Database, secret: string | undefined): Promise<string> {
-  const c = await readSealed<Conn>(db, secret, 'ttads_conn');
-  if (!c) throw new Error('Chưa kết nối TikTok Ads');
+const readConns = async (db: D1Database, secret: string | undefined) => (await readSealed<Conn[]>(db, secret, 'ttads_conns')) ?? [];
+const writeConns = (db: D1Database, secret: string | undefined, list: Conn[]) => writeSealed(db, secret, 'ttads_conns', list);
+
+/** Trả mã truy cập còn hạn của một kết nối, làm mới khi sắp hết (và lưu lại ngay). */
+async function accessToken(db: D1Database, secret: string | undefined, c: Conn): Promise<string> {
   if (c.access_exp - Date.now() > 10 * 60_000) return c.access_token;
   const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: c.refresh_token, client_id: c.client_id });
-  const next: Conn = {
-    ...c,
+  Object.assign(c, {
     access_token: t.access_token!,
     access_exp: Date.now() + (t.expires_in ?? 86_400) * 1000,
     refresh_token: t.refresh_token ?? c.refresh_token,
     refresh_exp: refreshExp(t, c.refresh_exp),
-  };
-  await writeSealed(db, secret, 'ttads_conn', next);
-  return next.access_token;
+  });
+  await writeConns(db, secret, (await readConns(db, secret)).map((x) => (x.id === c.id ? c : x)));
+  return c.access_token;
 }
 
 /** Cho web hiển thị: không bao giờ trả mã truy cập ra ngoài. */
 export async function connectionInfo(db: D1Database, secret: string | undefined) {
-  const c = await readSealed<Conn>(db, secret, 'ttads_conn');
   const status = await getStatus(db);
-  const days_left = c ? Math.floor((c.refresh_exp - Date.now()) / DAY_MS) : 0;
-  return { connected: !!c, days_left, connected_at: c?.connected_at ?? '', need_reauth: !!c && (days_left < 5 || !!status.error), status };
+  const conns = (await readConns(db, secret)).map((c) => ({
+    id: c.id,
+    connected_at: c.connected_at,
+    days_left: Math.floor((c.refresh_exp - Date.now()) / DAY_MS),
+    advertisers: c.advertisers,
+  }));
+  const days_left = conns.length ? Math.min(...conns.map((c) => c.days_left)) : 0;
+  const off = await kvJson<string[]>(db, 'ttads_off', []);
+  return { connected: conns.length > 0, conns, days_left, need_reauth: conns.length > 0 && (days_left < 5 || !!status.error), status, off };
 }
 
 // ---------- Gọi tool (chỉ đọc) ----------
@@ -260,12 +284,18 @@ async function allPages(token: string, name: ReadTool, args: Record<string, unkn
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Một dòng báo cáo TikTok thành một dòng lưu ở web. */
-export function toRow(it: Item, advertiser_id: string, source: Row['source'], level: Row['level']): Row | null {
+export function toRow(it: Item, advertiser_id: string, source: Row['source'], level: Row['level'], store_id = ''): Row | null {
   const d = it.dimensions ?? {};
   const m = it.metrics ?? {};
   const day = String(d.stat_time_day ?? '').slice(0, 10);
   const campaign_id = String(d.campaign_id ?? m.campaign_id ?? '');
-  const item_key = level === 'campaign' ? campaign_id : source === 'ads' ? String(d.ad_id ?? '') : `${campaign_id}:${d.item_group_id ?? ''}:${d.item_id ?? ''}`;
+  const item_group_id = String(d.item_group_id ?? '');
+  const video_id = String(d.item_id ?? '');
+  const item_key =
+    level === 'campaign' ? campaign_id
+    : source === 'ads' ? String(d.ad_id ?? '')
+    : level === 'product' ? `${campaign_id}:${item_group_id}`
+    : `${campaign_id}:${item_group_id}:${video_id}`;
   if (!day || !item_key) return null;
   const row: Row = {
     day,
@@ -274,6 +304,9 @@ export function toRow(it: Item, advertiser_id: string, source: Row['source'], le
     level,
     item_key,
     campaign_id,
+    item_group_id,
+    video_id,
+    store_id,
     name: String((level === 'campaign' ? m.campaign_name : m.ad_name) ?? ''),
     spend: num(source === 'ads' ? m.spend : m.cost),
     impressions: num(source === 'ads' ? m.impressions : m.product_impressions),
@@ -287,125 +320,163 @@ export function toRow(it: Item, advertiser_id: string, source: Row['source'], le
 
 const SALE_METRICS = ['onsite_shopping', 'total_onsite_shopping_value', 'complete_payment', 'total_complete_payment_rate'];
 
-/** Kéo 8 ngày đã qua (TikTok có thể sửa số ngày cũ) rồi ghi đè phần đã lưu của đúng khoảng đó. */
-export async function pullTiktokAds(db: D1Database, secret: string | undefined, now = Date.now()): Promise<TtStatus | null> {
-  if (!(await kvGet(db, 'ttads_conn'))) return null;
+/** Ghi lại mô tả tham số các tool đọc, để chỉnh phần tên video, tên sản phẩm, giao dịch theo đúng thực tế. */
+async function saveSchema(db: D1Database, token: string) {
+  const out: unknown[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(SERVER, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: cursor ? { cursor } : {} }),
+    });
+    const text = await res.text();
+    const body = text.trimStart().startsWith('{') ? text : (text.split(/\r?\n/).filter((l) => l.startsWith('data:')).pop() ?? '').slice(5);
+    const r = (JSON.parse(body || '{}') as { result?: { tools?: { name: string; inputSchema?: unknown }[]; nextCursor?: string } }).result;
+    for (const t of r?.tools ?? []) {
+      if (/_get$/.test(t.name) && /gmv|store|transaction|balance|video|report/.test(t.name)) out.push({ name: t.name, input: t.inputSchema });
+    }
+    cursor = r?.nextCursor;
+    if (!cursor) break;
+  }
+  if (out.length) await kvPut(db, 'ttads_schema', JSON.stringify(out).slice(0, 400_000));
+}
+
+/** Kéo các ngày đã qua (TikTok có thể sửa số ngày cũ) rồi ghi đè phần đã lưu của đúng khoảng đó. */
+export async function pullTiktokAds(db: D1Database, secret: string | undefined, now = Date.now(), days = 8): Promise<TtStatus | null> {
+  const conns = await readConns(db, secret);
+  if (!conns.length) return null;
   const vnDay = (back: number) => new Date(now + 7 * 3_600_000 - back * DAY_MS).toISOString().slice(0, 10);
-  const start_date = vnDay(8);
+  const start_date = vnDay(days);
   const end_date = vnDay(1);
-  const status: TtStatus = { ...(await getStatus(db)), last_try: new Date(now).toISOString() };
+  const prev = await getStatus(db);
+  const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
+  const status: TtStatus = { last_try: new Date(now).toISOString(), last_ok: prev.last_ok, advertisers: [], stores: [] };
   const errors: string[] = [];
   const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
   let rows = 0;
-  let stores = 0;
+  const done = new Set<string>();
 
   const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
     const at = new Date().toISOString();
     const ins = db.prepare(
-      'INSERT OR REPLACE INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, name, spend, impressions, clicks, orders, revenue, pulled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, item_group_id, video_id, store_id, name, spend, impressions, clicks, orders, revenue, pulled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     const stmts = [
       db.prepare('DELETE FROM ttads_daily WHERE advertiser_id = ? AND source = ? AND level = ? AND day BETWEEN ? AND ?').bind(advertiser_id, source, level, start_date, end_date),
-      ...list.map((r) => ins.bind(r.day, r.advertiser_id, r.source, r.level, r.item_key, r.campaign_id, r.name, r.spend, r.impressions, r.clicks, r.orders, r.revenue, at)),
+      ...list.map((r) => ins.bind(r.day, r.advertiser_id, r.source, r.level, r.item_key, r.campaign_id, r.item_group_id, r.video_id, r.store_id, r.name, r.spend, r.impressions, r.clicks, r.orders, r.revenue, at)),
     ];
     // Một batch là một giao dịch: xóa và ghi lại cùng thành công hoặc cùng không.
     await db.batch(stmts);
     rows += list.length;
   };
 
-  try {
-    const token = await accessToken(db, secret);
+  // Kết nối mới nhất làm trước, để một tài khoản có ở hai lần cấp quyền thì dùng quyền mới.
+  for (const conn of [...conns].reverse()) {
+    try {
+      const token = await accessToken(db, secret, conn);
+      if (!(await kvGet(db, 'ttads_schema'))) await saveSchema(db, token).catch(() => undefined);
 
-    // Tài khoản quảng cáo: qua các Business Center được cấp quyền.
-    const bcs = ((await callTool(token, 'bc_get', {})) as { list?: { bc_info?: { bc_id?: string } }[] }).list ?? [];
-    const ids = new Set<string>();
-    for (const bc of bcs) {
-      const bc_id = bc.bc_info?.bc_id;
-      if (!bc_id) continue;
-      const d = (await callTool(token, 'bc_asset_get', { bc_id, asset_type: 'ADVERTISER', page: 1, page_size: 50 })) as { list?: { asset_id?: string }[] };
-      for (const a of d.list ?? []) if (a.asset_id) ids.add(String(a.asset_id));
-    }
-    if (!ids.size) throw new Error('Không thấy tài khoản quảng cáo nào trong Business Center của người vừa cho phép');
-    const info = ((await callTool(token, 'advertiser_info_get', { advertiser_ids: [...ids] })) as { list?: { advertiser_id?: string; name?: string; currency?: string }[] }).list ?? [];
-    status.advertisers = [...ids].map((id) => {
-      const a = info.find((x) => String(x.advertiser_id) === id);
-      return { id, name: a?.name ?? id, currency: a?.currency ?? '' };
-    });
-
-    for (const { id: advertiser_id, name } of status.advertisers) {
-      // 1) Quảng cáo thường: theo chiến dịch và theo từng quảng cáo (video).
-      for (const [level, data_level, idDim, nameMetrics] of [
-        ['campaign', 'AUCTION_CAMPAIGN', 'campaign_id', ['campaign_name']],
-        ['video', 'AUCTION_AD', 'ad_id', ['ad_name', 'campaign_id']],
-      ] as const) {
-        const args = (metrics: string[]) => ({ advertiser_id, report_type: 'BASIC', data_level, dimensions: [idDim, 'stat_time_day'], start_date, end_date, metrics });
-        const base = [...nameMetrics, 'spend', 'impressions', 'clicks'];
-        try {
-          let list: Item[];
-          try {
-            list = await allPages(token, 'report_integrated_get', args([...base, ...SALE_METRICS]));
-          } catch (e) {
-            // Tài khoản không có số bán hàng thì vẫn lấy được tiền chi, hiển thị, bấm.
-            errors.push(`${name}: chưa lấy được đơn/doanh thu quảng cáo thường (${msg(e)})`);
-            list = await allPages(token, 'report_integrated_get', args(base));
-          }
-          await save(advertiser_id, 'ads', level, list.map((x) => toRow(x, advertiser_id, 'ads', level)).filter((x): x is Row => !!x));
-        } catch (e) {
-          errors.push(`${name}: ${msg(e)}`);
-        }
+      // Tài khoản quảng cáo: qua các Business Center được cấp quyền.
+      const bcs = ((await callTool(token, 'bc_get', {})) as { list?: { bc_info?: { bc_id?: string } }[] }).list ?? [];
+      const ids = new Set<string>();
+      for (const bc of bcs) {
+        const bc_id = bc.bc_info?.bc_id;
+        if (!bc_id) continue;
+        const d = (await callTool(token, 'bc_asset_get', { bc_id, asset_type: 'ADVERTISER', page: 1, page_size: 50 })) as { list?: { asset_id?: string }[] };
+        for (const a of d.list ?? []) if (a.asset_id) ids.add(String(a.asset_id));
       }
+      if (!ids.size) throw new Error('Không thấy tài khoản quảng cáo nào trong Business Center của người vừa cho phép');
+      conn.advertisers = [...ids];
+      const info = ((await callTool(token, 'advertiser_info_get', { advertiser_ids: [...ids] })) as { list?: { advertiser_id?: string; name?: string; currency?: string }[] }).list ?? [];
 
-      // 2) GMV Max: mỗi cửa hàng một lượt hỏi.
-      try {
-        const s = (await callTool(token, 'gmv_max_store_list_get', { advertiser_id })) as {
-          store_list?: { store_id?: string; is_gmv_max_available?: boolean }[];
-        };
-        const storeIds = (s.store_list ?? []).filter((x) => x.store_id && x.is_gmv_max_available !== false).map((x) => String(x.store_id));
-        if (!storeIds.length) continue;
-        stores += storeIds.length;
-        const campaigns: Row[] = [];
-        const videos: Row[] = [];
-        for (const store_id of storeIds) {
-          const q = (dimensions: string[], metrics: string[], filtering: Record<string, unknown>) =>
-            allPages(token, 'gmv_max_report_get', { advertiser_id, store_ids: [store_id], start_date, end_date, dimensions, metrics, filtering });
-          const campMetrics = ['campaign_name', 'cost', 'orders', 'gross_revenue'];
-          const product = await q(['campaign_id', 'stat_time_day'], campMetrics, { gmv_max_promotion_types: ['PRODUCT'] });
-          const live = await q(['campaign_id', 'stat_time_day'], campMetrics, { gmv_max_promotion_types: ['LIVE'] }).catch((e) => {
-            errors.push(`${name}: GMV Max livestream (${msg(e)})`);
-            return [] as Item[];
-          });
-          for (const x of [...product, ...live]) {
-            const r = toRow(x, advertiser_id, 'gmvmax', 'campaign');
-            if (r) campaigns.push(r);
+      for (const advertiser_id of ids) {
+        if (done.has(advertiser_id)) continue;
+        done.add(advertiser_id);
+        const a = info.find((x) => String(x.advertiser_id) === advertiser_id);
+        const name = a?.name ?? advertiser_id;
+        status.advertisers!.push({ id: advertiser_id, name, currency: a?.currency ?? '', conn: conn.id });
+        if (off.has(advertiser_id)) continue;
+
+        // 1) Quảng cáo thường: theo chiến dịch và theo từng quảng cáo.
+        for (const [level, data_level, idDim, nameMetrics] of [
+          ['campaign', 'AUCTION_CAMPAIGN', 'campaign_id', ['campaign_name']],
+          ['video', 'AUCTION_AD', 'ad_id', ['ad_name', 'campaign_id']],
+        ] as const) {
+          const args = (metrics: string[]) => ({ advertiser_id, report_type: 'BASIC', data_level, dimensions: [idDim, 'stat_time_day'], start_date, end_date, metrics });
+          const base = [...nameMetrics, 'spend', 'impressions', 'clicks'];
+          try {
+            let list: Item[];
+            try {
+              list = await allPages(token, 'report_integrated_get', args([...base, ...SALE_METRICS]));
+            } catch (e) {
+              // Tài khoản không có số bán hàng thì vẫn lấy được tiền chi, hiển thị, bấm.
+              errors.push(`${name}: chưa lấy được đơn/doanh thu quảng cáo thường (${msg(e)})`);
+              list = await allPages(token, 'report_integrated_get', args(base));
+            }
+            await save(advertiser_id, 'ads', level, list.map((x) => toRow(x, advertiser_id, 'ads', level)).filter((x): x is Row => !!x));
+          } catch (e) {
+            errors.push(`${name}: ${msg(e)}`);
           }
-          // Video: TikTok bắt hỏi theo từng chiến dịch kèm mã sản phẩm của chiến dịch đó.
-          const spent = new Set(product.filter((x) => num(x.metrics?.cost) > 0).map((x) => String(x.dimensions?.campaign_id)));
-          for (const campaign_id of spent) {
-            const groups = await q(['item_group_id'], ['cost'], { campaign_ids: [campaign_id] });
-            const item_group_ids = groups.map((g) => g.dimensions?.item_group_id).filter(Boolean);
-            if (!item_group_ids.length) continue;
-            const list = await q(['campaign_id', 'item_group_id', 'item_id', 'stat_time_day'], ['cost', 'orders', 'gross_revenue', 'product_impressions', 'product_clicks'], {
-              campaign_ids: [campaign_id],
-              item_group_ids,
+        }
+
+        // 2) GMV Max: mỗi cửa hàng một lượt hỏi.
+        try {
+          const s = (await callTool(token, 'gmv_max_store_list_get', { advertiser_id })) as {
+            store_list?: { store_id?: string; store_name?: string; is_gmv_max_available?: boolean }[];
+          };
+          const shops = (s.store_list ?? []).filter((x) => x.store_id && x.is_gmv_max_available !== false);
+          if (!shops.length) continue;
+          const campaigns: Row[] = [];
+          const products: Row[] = [];
+          const videos: Row[] = [];
+          for (const shop of shops) {
+            const store_id = String(shop.store_id);
+            if (!status.stores!.some((x) => x.id === store_id)) status.stores!.push({ id: store_id, name: shop.store_name ?? store_id, advertiser_id });
+            const q = (dimensions: string[], metrics: string[], filtering: Record<string, unknown>) =>
+              allPages(token, 'gmv_max_report_get', { advertiser_id, store_ids: [store_id], start_date, end_date, dimensions, metrics, filtering });
+            const push = (to: Row[], list: Item[], level: Row['level']) => {
+              for (const x of list) {
+                const r = toRow(x, advertiser_id, 'gmvmax', level, store_id);
+                if (r) to.push(r);
+              }
+            };
+            const campMetrics = ['campaign_name', 'cost', 'orders', 'gross_revenue'];
+            const product = await q(['campaign_id', 'stat_time_day'], campMetrics, { gmv_max_promotion_types: ['PRODUCT'] });
+            const live = await q(['campaign_id', 'stat_time_day'], campMetrics, { gmv_max_promotion_types: ['LIVE'] }).catch((e) => {
+              errors.push(`${name}: GMV Max livestream (${msg(e)})`);
+              return [] as Item[];
             });
-            for (const x of list) {
-              const r = toRow(x, advertiser_id, 'gmvmax', 'video');
-              if (r) videos.push(r);
+            push(campaigns, [...product, ...live], 'campaign');
+            // Sản phẩm và video: TikTok bắt hỏi theo từng chiến dịch.
+            const spent = new Set(product.filter((x) => num(x.metrics?.cost) > 0).map((x) => String(x.dimensions?.campaign_id)));
+            for (const campaign_id of spent) {
+              const groups = await q(['campaign_id', 'item_group_id', 'stat_time_day'], ['cost', 'orders', 'gross_revenue'], { campaign_ids: [campaign_id] });
+              push(products, groups, 'product');
+              const item_group_ids = [...new Set(groups.map((g) => g.dimensions?.item_group_id).filter(Boolean))];
+              if (!item_group_ids.length) continue;
+              const list = await q(['campaign_id', 'item_group_id', 'item_id', 'stat_time_day'], ['cost', 'orders', 'gross_revenue', 'product_impressions', 'product_clicks'], {
+                campaign_ids: [campaign_id],
+                item_group_ids,
+              });
+              push(videos, list, 'video');
             }
           }
+          await save(advertiser_id, 'gmvmax', 'campaign', campaigns);
+          await save(advertiser_id, 'gmvmax', 'product', products);
+          await save(advertiser_id, 'gmvmax', 'video', videos);
+        } catch (e) {
+          errors.push(`${name}: GMV Max (${msg(e)})`);
         }
-        await save(advertiser_id, 'gmvmax', 'campaign', campaigns);
-        await save(advertiser_id, 'gmvmax', 'video', videos);
-      } catch (e) {
-        errors.push(`${name}: GMV Max (${msg(e)})`);
       }
+      // Ghi lại danh sách tài khoản của kết nối này (mã truy cập đã được lưu khi làm mới).
+      await writeConns(db, secret, (await readConns(db, secret)).map((x) => (x.id === conn.id ? { ...x, advertisers: conn.advertisers } : x)));
+    } catch (e) {
+      errors.push(msg(e));
     }
-  } catch (e) {
-    errors.push(msg(e));
   }
 
   status.rows = rows;
-  status.stores = stores;
   status.error = errors.join(' · ').slice(0, 600);
   if (!errors.length) status.last_ok = status.last_try;
   await kvPut(db, 'ttads_status', JSON.stringify(status));
