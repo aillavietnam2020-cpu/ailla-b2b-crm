@@ -54,10 +54,9 @@ function adfOverview(){
   /* Chỉ tính ngày đã trọn: ngày đang chạy (hôm nay, hoặc ngày máy mới kéo dở) không đưa vào số, bảng, biểu đồ. Kỳ chỉ có ngày đang chạy thì mới hiện và ghi rõ. */
   const all=D.keys.filter(k=>k>=PERIOD.from&&k<=PERIOD.to),td=iso(new Date()),pulled=iso(new Date(D.at)),cut=pulled<td?pulled:td,whole=all.filter(k=>k<cut),running=!whole.length,days=running?all:whole;
   if(!days.length)return `<div class="note">Chưa có số quảng cáo tự động trong kỳ ${esc(pLabel())}. Số có từ ${vnd(D.keys[0])} đến ${vnd(D.last)}: chọn "Tháng này" hoặc "7 ngày qua" ở thanh trên.</div>`;
-  const {C,unmatched,unOrders}=adfAgg(D,days),L=C.filter(x=>x.spend||x.rev),T=adqSum(L);
+  const {C}=adfAgg(D,days),L=C.filter(x=>x.spend||x.rev),T=adqSum(L);
   const PV=adfPrev(D,days),okPV=!!(PV&&PV.ok),aggL=ks=>adfAgg(D,ks).C.filter(x=>x.spend||x.rev),PC=okPV?aggL(PV.cur):null,PP=okPV?aggL(PV.prev):null;
   const dm=k=>vnd(k).slice(0,5),pc1=v=>(v*100).toFixed(1).replace(".",",")+"%",dong=v=>nf(Math.round(v))+"đ";
-  const pvTxt=!PV?"Chưa có ngày trọn nào trong kỳ để so với kỳ trước.":!PV.ok?`Chưa đủ số kỳ trước (${dm(PV.pf)} – ${dm(PV.pt)}) để so.`:`▲▼ là so ${dm(PV.cur[0])} – ${dm(PV.cur[PV.cur.length-1])} với kỳ trước ${dm(PV.pf)} – ${dm(PV.pt)}.`;
   const two=f=>okPV?[adqSum(PC.filter(f)),adqSum(PP.filter(f))]:null;
   const chgOf=(p,k,inv)=>p&&p[0][k]&&p[1][k]?exChg(p[0][k],p[1][k],inv):"";
   /* 1) dải số */
@@ -115,10 +114,9 @@ function adfOverview(){
   /* kết luận một dòng */
   const H0=ins&&ins.head,tg0=isMo?tgOf(""):0,head=isMo&&H0&&tg0?`<div class="adq-vd ${H0.lv}"><b>${H0.t}</b><span>Đã được ${tr(T.rev)} / ${tr(tg0)} (${Math.round(T.rev/tg0*100)}%) sau ${done}/${N} ngày${left?` · cần ${tr(Math.max(0,tg0-T.rev)/left)} mỗi ngày còn lại`:""}</span></div>`:"";
   const at=new Date(D.at);
-  return ADF_CSS+ADQ_CSS+`<div class="adq">`+adfPartial(D,PERIOD.from,PERIOD.to)+head+strip
+  return ADF_CSS+ADQ_CSS+`<div class="adq">`+adfPartial(D,PERIOD.from,PERIOD.to)+(Date.now()-at>26*36e5?`<div class="adq-vd r"><b>Số chưa cập nhật</b><span>Lần lấy số Facebook và Pancake gần nhất là ${at.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})} ${at.toLocaleDateString("vi-VN")}; bình thường 8h sáng nào cũng lấy, có thể việc lấy số đã bị đứt.</span></div>`:"")+head+strip
     +`<div class="adq-how">Doanh số = doanh thu Pancake của các đơn đã xác nhận thuộc chiến dịch Facebook, tính theo ngày xác nhận; số đơn đã trừ đơn hủy · % CP sau thuế = chi QC cộng 10% thuế chia doanh số</div>`
     +tPeople+(isMo?adpOtherCard(D,mo,days):"")+tIns+tProd
-    +`<div class="note">${pvTxt} Doanh số chưa gắn chiến dịch: ${money(unmatched)} (${nf(unOrders)} đơn). Tự lấy từ Facebook và Pancake mỗi sáng 8h (lần cuối ${at.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})} ${at.toLocaleDateString("vi-VN")}), số có tới ngày ${vnd(D.last)}. Xem từng ngày ở <a href="#" data-go="fb_ads">Báo cáo theo ngày</a>.</div>`
     +adfPlanModal(mo)+`</div>`;
 }
 /* cửa sổ chi tiết của một ý nhận định / đề xuất */
