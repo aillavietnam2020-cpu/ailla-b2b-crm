@@ -1,4 +1,4 @@
-import { getNames, getStatus, kvJson } from './tiktokAds';
+import { getMoney, getNames, getStatus, kvJson } from './tiktokAds';
 
 /** Số TikTok Ads đã lưu, gộp theo kỳ đang chọn, cho các trang Vận hành TikTok Shop. */
 export type Agg = {
@@ -92,5 +92,22 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
     products: rows.filter((x) => x.level === 'product'),
     targets,
     done: Object.fromEntries(Object.entries(done).filter(([, v]) => now - Date.parse(v.at) < 7 * 86_400_000)),
+  };
+}
+
+/** Trang Giao dịch thanh toán (chỉ CEO): giao dịch trong kỳ, số dư, chi quảng cáo từng tài khoản cùng kỳ. */
+export async function tiktokMoneyData(db: D1Database, from: string, to: string) {
+  const status = await getStatus(db);
+  const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
+  const money = await getMoney(db);
+  const spend: Record<string, number> = {};
+  for (const c of dedupeCampaigns(await sumRange(db, from, to, off))) spend[c.advertiser_id] = (spend[c.advertiser_id] ?? 0) + c.spend;
+  return {
+    at: money.at,
+    rows: money.rows.filter((r) => r.at.slice(0, 10) >= from && r.at.slice(0, 10) <= to),
+    balances: money.balances,
+    spend,
+    names: Object.fromEntries((status.advertisers ?? []).map((a) => [a.id, a.name])),
+    bcs: status.bcs ?? [],
   };
 }

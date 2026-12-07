@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callTool, parseToolResponse, pkceChallenge, READ_TOOLS, toRow, type ReadTool } from '../../src/server/services/tiktokAds';
+import { toTx, callTool, parseToolResponse, pkceChallenge, READ_TOOLS, toRow, type ReadTool } from '../../src/server/services/tiktokAds';
 
 const rpc = (data: unknown, code = 0) => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ code, message: code ? 'loi' : 'OK', data }) }] } });
 
@@ -55,5 +55,10 @@ describe('TikTok Ads chỉ đọc', () => {
     await expect(callTool('t', 'bc_get', {}, 1)).rejects.toThrow('token sai');
     expect(n).toBe(1);
     vi.unstubAllGlobals();
+  });
+
+  it('đọc giao dịch; thiếu giờ hoặc số tiền thì bỏ', () => {
+    expect(toTx({ transaction_id: 'T1', create_time: '2026-12-03 10:00:00', account_id: 9, account_name: 'A', transaction_type: 'ADD_BALANCE', amount: '500000', currency: 'VND' }, 'ADVERTISER')).toMatchObject({ id: 'T1', acc: '9', amount: 500000, type: 'ADD_BALANCE' });
+    expect(toTx({ amount: 1 }, 'BC')).toBeNull();
   });
 });

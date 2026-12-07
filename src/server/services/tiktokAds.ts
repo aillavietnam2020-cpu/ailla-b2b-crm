@@ -43,6 +43,8 @@ export type TtStatus = {
   stores?: { id: string; name: string; advertiser_id: string }[];
   rows?: number;
   note?: string;
+  /** Business Center được cấp quyền và vai trò của người cấp (finance rỗng = không xem được tiền). */
+  bcs?: { id: string; name: string; role: string; finance: string }[];
 };
 export type Row = {
   day: string;
@@ -474,7 +476,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   const end_date = vnDay(1);
   const prev = await getStatus(db);
   const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
-  const status: TtStatus = { last_try: new Date(now).toISOString(), last_ok: prev.last_ok, advertisers: [], stores: [] };
+  const status: TtStatus = { last_try: new Date(now).toISOString(), last_ok: prev.last_ok, advertisers: [], stores: [], bcs: [] };
   const errors: string[] = [];
   const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
   let rows = 0;
@@ -505,7 +507,11 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
       if (!(await kvGet(db, 'ttads_schema'))) await saveSchema(db, token).catch(() => undefined);
 
       // Tài khoản quảng cáo: qua các Business Center được cấp quyền.
-      const bcs = ((await callTool(token, 'bc_get', {})) as { list?: { bc_info?: { bc_id?: string } }[] }).list ?? [];
+      const bcs = ((await callTool(token, 'bc_get', {})) as { list?: { bc_info?: { bc_id?: string; name?: string }; user_role?: string; ext_user_role?: { finance_role?: string } }[] }).list ?? [];
+      for (const b of bcs) {
+        const id = b.bc_info?.bc_id;
+        if (id && !status.bcs!.some((x) => x.id === id)) status.bcs!.push({ id, name: b.bc_info?.name ?? id, role: b.user_role ?? '', finance: b.ext_user_role?.finance_role ?? '' });
+      }
       const ids = new Set<string>();
       for (const bc of bcs) {
         const bc_id = bc.bc_info?.bc_id;
@@ -515,7 +521,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
       }
       if (!ids.size) throw new Error('Không thấy tài khoản quảng cáo nào trong Business Center của người vừa cho phép');
       conn.advertisers = [...ids];
-      await pullMoney(db, token, bcs.flatMap((b) => (b.bc_info?.bc_id ? [b.bc_info.bc_id] : [])), now, money, notes);
+      await pullMoney(db, token, bcs.flatMap((b) => (b.bc_info?.bc_id && b.ext_user_role?.finance_role ? [b.bc_info.bc_id] : [])), now, money, notes);
       const info = ((await callTool(token, 'advertiser_info_get', { advertiser_ids: [...ids] })) as { list?: { advertiser_id?: string; name?: string; currency?: string }[] }).list ?? [];
 
       for (const advertiser_id of ids) {

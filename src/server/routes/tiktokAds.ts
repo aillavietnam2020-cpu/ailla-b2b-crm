@@ -4,7 +4,7 @@ import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
 import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
-import { tiktokAdsData, type Target } from '../services/tiktokAdsData';
+import { tiktokAdsData, tiktokMoneyData, type Target } from '../services/tiktokAdsData';
 
 /**
  * Vận hành TikTok Shop › TikTok Ads (CEO duyệt 07/12). CEO xem hết và thao tác; Lead Content chỉ xem Video cắn GMV;
@@ -40,6 +40,15 @@ tiktokAdsRoutes.get('/data', async (c) => {
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
   return ok(c, await tiktokAdsData(c.env.DB, from, to, !ceo));
+});
+
+tiktokAdsRoutes.get('/money', async (c) => {
+  guard(c);
+  const from = c.req.query('from') ?? '';
+  const to = c.req.query('to') ?? '';
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
+  return ok(c, await tiktokMoneyData(c.env.DB, from, to));
 });
 
 tiktokAdsRoutes.post('/connect', async (c) => {

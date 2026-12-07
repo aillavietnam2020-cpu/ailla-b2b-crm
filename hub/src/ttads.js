@@ -17,7 +17,7 @@ async function ttaLoad(){
     svApi("/api/hub/tiktok-ads/status").then(r=>{const ch=JSON.stringify(r)!==JSON.stringify(TTA.s);TTA.s=r;if(ch)ttaRedraw()}).catch(()=>{}).then(()=>{TTA.at=Date.now();TTA.busy.s=false});
   }
 }
-const ttaReload=()=>{TTA.key="";TTA.at=0;ttaLoad()};
+const ttaReload=()=>{TTA.key="";TTA.mkey="";TTA.at=0;ttaLoad();ttaRedraw()};
 
 const ttaN=x=>Math.round(x||0).toLocaleString("vi-VN"),ttaD=x=>ttaN(x)+"đ",ttaF=x=>x.toFixed(2).replace(".",",");
 const ttaRoi=(r,c)=>c?ttaF(r/c):"–",ttaPct=(a,b)=>b?ttaF(a/b*100)+"%":"–",ttaPer=(c,o)=>o?ttaD(c/o):"–";
@@ -93,6 +93,37 @@ function ttaVideos(){
   L.sort((a,b)=>b.revenue-a.revenue);
   return ttaWarn()+ttaFilters()+ttaCard("Video cắn GMV",ttaTbl([["Video",1],["GMV"],["Đơn"],["ROI"],["Chi quảng cáo"],["Chi phí mỗi đơn"],["CPM"],["Hiển thị"],["Tỉ lệ bấm"],["Tỉ lệ chốt"]],L.slice(0,200).map(v=>`<tr><td class="l">${ttaVCell(v.video_id,ttaCut(ttaPName(v.item_group_id),"s"))}</td><td><b>${ttaD(v.revenue)}</b></td><td>${ttaN(v.orders)}</td><td><b>${ttaRoi(v.revenue,v.spend)}</b></td><td>${ttaD(v.spend)}</td><td>${ttaPer(v.spend,v.orders)}</td><td>${ttaCpm(v)}</td><td>${v.impressions?ttaN(v.impressions):"–"}</td><td>${ttaPct(v.clicks,v.impressions)}</td><td>${ttaPct(v.orders,v.clicks)}</td></tr>`)),right);
 }
+const TTA_TX={ADD_BALANCE:"Nạp tiền",BILL_PAYMENT:"Thanh toán hóa đơn",INCREASE_BALANCE:"Cộng số dư",DECREASE_BALANCE:"Trừ số dư",REFUND:"Hoàn tiền",CANCELLATION:"Hủy",PROMOTION_ISSUED:"Tặng khuyến mãi",PROMOTION_EXPIRED:"Khuyến mãi hết hạn",CARD_VERIFICATION:"Xác minh thẻ",CARD_VERIFICATION_REFUND:"Hoàn tiền xác minh thẻ",ORDER_CREATION_PAYMENT:"Thanh toán đơn quảng cáo",ORDER_EDIT_PAYMENT:"Thanh toán sửa đơn",RETURN_OF_REMAINING_BUDGET:"Trả lại ngân sách còn dư"};
+const ttaTxName=(M,r)=>r.name||M.names[r.acc]||(r.level==="BC"?"Business Center":r.acc);
+function ttaLoadMoney(){
+  const key=PERIOD.from+"|"+PERIOD.to;
+  if(TTA.busy.m||TTA.mkey===key)return;
+  TTA.busy.m=true;
+  svApi(`/api/hub/tiktok-ads/money?from=${PERIOD.from}&to=${PERIOD.to}`).then(r=>{TTA.money=r;TTA.merr=""}).catch(e=>{TTA.money=null;TTA.merr=e.message}).then(()=>{TTA.mkey=key;TTA.busy.m=false;ttaRedraw()});
+}
+function ttaMoney(){
+  ttaLoadMoney();
+  const M=TTA.money;
+  if(TTA.merr)return ttaNote(esc(TTA.merr));
+  if(!M)return ttaNote("Đang tải…");
+  const thieu=(M.bcs||[]).filter(b=>!b.finance);
+  const huong=thieu.length?`<section class="card"><p><b>Chưa có quyền tài chính ở Business Center: ${thieu.map(b=>esc(b.name)).join(", ")}.</b> TikTok chỉ cho xem giao dịch và số dư khi tài khoản đã cấp quyền cho web có quyền tài chính.</p><ol><li>Mở business.tiktok.com, chọn đúng Business Center</li><li>Vào Thành viên (Members), chọn tài khoản đã dùng để cấp quyền cho web</li><li>Bật vai trò tài chính: <b>Finance analyst</b> (chỉ xem)</li><li>Quay lại đây bấm <b>Kéo số ngay</b></li></ol><p style="text-align:right"><button class="btn sm pri" data-tta="sync">Kéo số ngay</button></p></section>`:"";
+  if(!M.rows.length&&!Object.keys(M.balances).length)return huong||ttaNote("Chưa có giao dịch nào trong kỳ đang chọn.");
+  const L=M.rows.filter(r=>!TTA.acc||r.acc===TTA.acc);
+  const accs=[...new Set([...M.rows.map(r=>r.acc),...Object.keys(M.balances),...Object.keys(M.spend)])].filter(a=>a&&(M.spend[a]||(M.balances[a]||{}).balance||M.rows.some(r=>r.acc===a)));
+  const tong=(l,types)=>l.filter(r=>types.includes(r.type)).reduce((x,r)=>x+Math.abs(r.amount),0),NAP=["ADD_BALANCE","BILL_PAYMENT"];
+  const chon=TTA.acc?[TTA.acc]:accs,spend=chon.reduce((x,a)=>x+(M.spend[a]||0),0),du=chon.reduce((x,a)=>x+((M.balances[a]||{}).balance||0),0);
+  const k=`<div class="tta-ks">${ttaKpi("tien","m1","Nạp tiền và thanh toán",ttaD(tong(L,NAP)),"trong kỳ đang chọn")}${ttaKpi("phieu","m3","Hoàn tiền",ttaD(tong(L,["REFUND"])),"trong kỳ đang chọn")}${ttaKpi("loa","m2","Chi quảng cáo cùng kỳ",ttaD(spend),"trước thuế, theo chiến dịch")}${ttaKpi("pt","m4","Số dư hiện tại",ttaD(du),"cộng các tài khoản")}</div>`;
+  const f=`<div class="tta-f">${ttaSel("acc","Tất cả tài khoản quảng cáo",accs.map(a=>[a,M.names[a]||(M.balances[a]||{}).name||a]))}<span style="flex:1"></span><button class="btn" data-tta="csv">Tải giao dịch (Excel)</button></div>`;
+  const acc=ttaCard("Theo tài khoản quảng cáo",ttaTbl([["Tài khoản",1],["Nạp tiền và thanh toán"],["Hoàn tiền"],["Chi quảng cáo cùng kỳ"],["Số dư hiện tại"]],chon.map(a=>{const l=M.rows.filter(r=>r.acc===a);return `<tr><td class="l"><b>${ttaCut(M.names[a]||(M.balances[a]||{}).name||a)}</b></td><td>${ttaD(tong(l,NAP))}</td><td>${ttaD(tong(l,["REFUND"]))}</td><td>${ttaD(M.spend[a]||0)}</td><td>${M.balances[a]?ttaD(M.balances[a].balance):"–"}</td></tr>`})));
+  const tx=ttaCard("Từng giao dịch",ttaTbl([["Giờ",1],["Tài khoản",1],["Loại",1],["Số tiền"],["Mã giao dịch",1]],L.slice(0,400).map(r=>`<tr><td class="l">${esc(r.at.slice(0,16))}</td><td class="l">${ttaCut(ttaTxName(M,r))}</td><td class="l">${esc(TTA_TX[r.type]||r.type)}</td><td><b>${ttaN(r.amount)}${r.currency&&r.currency!=="VND"?" "+esc(r.currency):"đ"}</b></td><td class="l">${esc(r.id)}</td></tr>`),"Chưa có giao dịch nào trong kỳ đang chọn."),`<span class="hint">${L.length} giao dịch${L.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span>`);
+  return huong+f+k+acc+tx;
+}
+function ttaCsv(){
+  const M=TTA.money,NL=String.fromCharCode(10),q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const txt=String.fromCharCode(65279)+["Giờ","Tài khoản","Loại","Số tiền","Tiền tệ","Mã giao dịch"].map(q).join(",")+NL+M.rows.filter(r=>!TTA.acc||r.acc===TTA.acc).map(r=>[r.at,ttaTxName(M,r),TTA_TX[r.type]||r.type,r.amount,r.currency,r.id].map(q).join(",")).join(NL);
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));a.download="giao-dich-tiktok-"+PERIOD.from+"-"+PERIOD.to+".csv";document.body.appendChild(a);a.click();a.remove();
+}
 function ttaTargets(){
   if(!TTA.draft){
     const T=(TTA.data.targets||[]).map(t=>({...t})),seen=new Set(T.map(t=>t.gid));
@@ -115,7 +146,7 @@ function ttaConns(){
 const TTA_PAGES={
   tta_tq:["Tổng quan TikTok Ads",ttaOverview],
   tta_vd:["Video cắn GMV",ttaVideos],
-  tta_gd:["Giao dịch thanh toán TikTok",()=>ttaNote("Chưa kéo được giao dịch. Phần này làm sau lần kết nối đầu tiên, khi web biết TikTok trả về những gì.")],
+  tta_gd:["Giao dịch thanh toán TikTok",ttaMoney],
   tta_mt:["Mục tiêu chi phí",ttaTargets],
   tta_kn:["Shop và tài khoản quảng cáo",ttaConns]};
 for(const id of TTA_IDS)PAGES[id]=m=>{
@@ -126,7 +157,7 @@ for(const id of TTA_IDS)PAGES[id]=m=>{
   const body=id==="tta_gd"||id==="tta_kn"?view():TTA.err?ttaNote(esc(TTA.err)):!TTA.data?ttaNote("Đang tải…"):(!TTA.data.last_try&&id!=="tta_mt"?ttaNote("Chưa có số TikTok Ads."+(ttaCeo(ME)?" "+ttaAddBtn():"")):view());
   m.innerHTML=H(title,sub)+body;
 };
-window.NO_PP=window.NO_PP||new Set();["tta_gd","tta_kn"].forEach(k=>window.NO_PP.add(k));
+window.NO_PP=window.NO_PP||new Set();["tta_kn"].forEach(k=>window.NO_PP.add(k));
 PAGE_SETS.push({n:"Vận hành TikTok Shop",ids:TTA_IDS,labels:["Tổng quan Ads","Video cắn GMV","Giao dịch thanh toán","Mục tiêu chi phí","Shop & tài khoản QC"],acc:true,noBar:true});
 {const mk=MODULES.find(x=>x.k==="mkt");
   if(mk){const g0=mk.groups;mk.groups=function(){
@@ -157,6 +188,7 @@ document.addEventListener("click",async e=>{
     else if(a==="sync"){b.disabled=true;toast("Đang kéo số, chờ một lát…");const r=await ttaPost("sync");toast(r.status&&!r.status.error?`Đã kéo ${r.status.rows} dòng số`:"Kéo số có lỗi, xem ở cuối trang");ttaReload()}
     else if(a==="go"){PAGE=id;render()}
     else if(a==="top10")crmModal("Top 10 sản phẩm bán chạy",ttaTop(ttaGroup(ttaFilter(TTA.data.products),"item_group_id"),10),true);
+    else if(a==="csv")ttaCsv();
     else if(a==="copy"){await navigator.clipboard.writeText(id);toast("Đã copy link video")}
     else if(a==="type"){TTA.type=id;renderMain()}
     else if(a==="camp"){TTA.camp=id;PAGE="tta_vd";render()}
