@@ -42,6 +42,8 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   if (name === 'advertiser_info_get') return tool({ list: [{ advertiser_id: '111', name: 'AILLA', currency: 'VND' }] });
   if (name === 'gmv_max_store_list_get') return tool({ store_list: [{ store_id: 's1', is_gmv_max_available: true }] });
   const day = '2026-12-06 00:00:00';
+  if (name === 'campaign_get') return tool({ list: [{ campaign_id: 'x1', operation_status: 'DISABLE', secondary_status: 'CAMPAIGN_STATUS_DISABLE' }] });
+  if (name === 'gmv_max_campaign_get') return tool({ list: [{ campaign_id: 'c9', operation_status: 'ENABLE', secondary_status: 'CAMPAIGN_STATUS_ENABLE' }] });
   if (name === 'store_product_get') return tool({ store_products: [{ item_group_id: 'g', title: 'Tinh dầu giặt' }] });
   if (name === 'gmv_max_identity_get') return tool({ identity_list: [{ identity_type: 'TTS_TT', identity_id: 'i1', product_gmv_max_available: true }] });
   if (name === 'gmv_max_video_get') return tool({ item_list: [{ item_id: 'v1', text: 'Mở đầu', identity_info: { identity_type: 'TTS_TT', user_name: 'shop.ailla' } }] });
@@ -102,6 +104,7 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     expect(lead.productNames).toEqual({ g: 'Tinh dầu giặt' });
     const ceo = (await tiktokAdsData(db, '2026-12-01', '2026-12-06', false, now)) as { campaigns: Agg[]; prev: Agg[] | null };
     expect(ceo.campaigns).toHaveLength(2);
+    expect((ceo as unknown as { campStatus: unknown }).campStatus).toEqual({ x1: ['DISABLE', 'CAMPAIGN_STATUS_DISABLE'], c9: ['ENABLE', 'CAMPAIGN_STATUS_ENABLE'] });
     // Hiển thị, bấm của chiến dịch GMV Max cộng từ video.
     expect(ceo.campaigns.find((c) => c.source === 'gmvmax')).toMatchObject({ impressions: 200, clicks: 4 });
     expect(ceo.prev).toBeNull();

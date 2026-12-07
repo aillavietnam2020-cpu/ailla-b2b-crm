@@ -1,4 +1,4 @@
-import { getMoney, getNames, getStatus, kvJson } from './tiktokAds';
+import { getMoney, getNames, getStatus, kvJson, type CampStatus } from './tiktokAds';
 
 /** Số TikTok Ads đã lưu, gộp theo kỳ đang chọn, cho các trang Vận hành TikTok Shop. */
 export type Agg = {
@@ -88,6 +88,7 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
   return {
     ...base,
     campaigns,
+    campStatus: await kvJson<CampStatus>(db, 'ttads_camps', {}),
     prev,
     products: rows.filter((x) => x.level === 'product'),
     targets,
