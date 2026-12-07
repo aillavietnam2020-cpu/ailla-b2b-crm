@@ -148,7 +148,17 @@ def pos_day(cfg, d, link_names, src_names, user_names):
                         "orders": m_["orders"], "revenue": m_["revenue"]})
     except BaseException:
         fbp = None
-    return camps, list(links.values()), fbp
+    # 08/12: chiến dịch × mã hàng, mọi nguồn đơn, để Tổng quan Digital tách sản phẩm theo dung tích (tên hàng ghi dung tích).
+    cpp = []
+    try:
+        for row, m_ in pos_split(cfg, d, ["Order.p_utm_campaign", "Variation.product_id"]):
+            pr = row.get("product") if isinstance(row.get("product"), dict) else {}
+            v = row.get("Order.p_utm_campaign")
+            cpp.append({"campaign_id": str(v) if v else "", "code": str(pr.get("custom_id") or ""), "name": pr.get("name") or "",
+                        "orders": m_["orders"], "revenue": m_["revenue"], "canceled": m_["canceled"]})
+    except BaseException:
+        cpp = None
+    return camps, list(links.values()), fbp, cpp
 
 
 def fb_rows(fb, account, since, until):
@@ -244,6 +254,29 @@ def acc_info(fb, errors):
     return out
 
 
+SNAP_DIR = Path("/root/.openclaw/workspace-lead-digital-ailla/data/digital-snapshot")
+
+
+def snapshot(out, info, bills, errors):
+    """14/11: lưu số liệu 8 ngày gần nhất (Facebook theo chiến dịch + POSCake) vào thư mục của agent Lead Digital,
+    để báo cáo Digital 8h20 đọc thẳng file này thay vì tự gọi lại từng API (trước bị dừng giữa chừng, thiếu tài khoản)."""
+    try:
+        SNAP_DIR.mkdir(parents=True, exist_ok=True)
+        keep = {d: {k: x for k, x in v.items() if k != "cpp"} for d, v in list(out.items())[-8:]}
+        tot = {d: {"fb_spend": round(sum(r.get("spend", 0) for r in v["fb"])),
+                   "pos_revenue": round(sum(r.get("revenue", 0) for r in v["pos"])),
+                   "pos_orders": round(sum(r.get("orders", 0) for r in v["pos"]))} for d, v in keep.items()}
+        data = {"tao_luc": datetime.now(VN).isoformat(timespec="seconds"), "tai_khoan_quet": ACCOUNTS + ACCOUNTS_OPT,
+                "loi": list(errors), "tong_theo_ngay": tot, "ngay": keep, "acc_info": info, "billing": bills}
+        txt = json.dumps(data, ensure_ascii=False)
+        (SNAP_DIR / (str(datetime.now(VN).date()) + ".json")).write_text(txt, encoding="utf-8")
+        (SNAP_DIR / "moi-nhat.json").write_text(txt, encoding="utf-8")
+        for old in sorted(SNAP_DIR.glob("20*.json"))[:-14]:
+            old.unlink()
+    except Exception as e:
+        errors.append(f"snapshot: {e}"[:160])
+
+
 def main():
     dry = "--dry" in sys.argv
     today = datetime.now(VN).date()
@@ -283,12 +316,15 @@ def main():
     user_names = pos_user_names(cfg)
     for d in days:
         try:
-            out[str(d)]["pos"], out[str(d)]["link"], fbp_ = pos_day(cfg, d, link_names, src_names, user_names)
+            out[str(d)]["pos"], out[str(d)]["link"], fbp_, cpp_ = pos_day(cfg, d, link_names, src_names, user_names)
             if fbp_ is not None:
                 out[str(d)]["fbp"] = fbp_
+            if cpp_ is not None:
+                out[str(d)]["cpp"] = cpp_
         except Exception as e:
             errors.append(f"Pancake {d}: {type(e).__name__} {str(e)[:120]}")
         time.sleep(0.3)
+    snapshot(out, info, bills, errors)
     if dry:
         camps = {}
         fbname = {}
