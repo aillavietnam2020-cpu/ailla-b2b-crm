@@ -138,14 +138,15 @@ const tkGiver=()=>tkAll()||tkLead(ME);
 const tkSameTeam=(boss,u)=>!!boss&&!!u&&(boss.id===u.id||cvTeamSee(teamOf(boss),teamOf(u)));
 const tkAssignable=users=>tkAll()?users:users.filter(u=>tkSameTeam(ME,u));
 /* Ô Người làm hiện như Hồ sơ nhân sự (chị Hoa 07/12): họ tên đầy đủ · vị trí, gom theo phòng ban, thứ tự như danh sách nhân sự.
-   Tài khoản không gắn hồ sơ (tài khoản chung, tên tắt) và người đã nghỉ không hiện, trừ người đang được giao việc này. */
+   CEO lên đầu; tài khoản chưa gắn hồ sơ để nhóm cuối; tài khoản thử và người đã nghỉ không hiện, trừ người đang được giao việc này. */
 function tkNgOpts(d,us,cur){
   const ok=new Set(us.map(u=>u.id)),pbN=k=>(d.departments.find(p=>p.k===k)||{n:k||"Khác"}).n,G=new Map(),seen=new Set();
   (d.staff||[]).filter(x=>x.tt!=="Đã nghỉ").forEach(x=>{const u=d.users.find(v=>v.maNS===x.ma&&ok.has(v.id));if(!u||seen.has(u.id))return;seen.add(u.id);
     const g=pbN(x.pb);if(!G.has(g))G.set(g,[]);G.get(g).push([u.id,x.ten+(x.viTri?" · "+x.viTri:"")])});
-  const ex=us.filter(u=>!seen.has(u.id)&&(u.id===cur||u.id===ME.id&&!seen.size)).map(u=>[u.id,u.name]);
+  const test=typeof CV_TEST!=="undefined"?CV_TEST:[],ceo=us.filter(u=>!seen.has(u.id)&&u.role==="ceo"||u.id==="u_chi").map(u=>(seen.add(u.id),[u.id,u.name+" · CEO"]));
+  const ex=us.filter(u=>!seen.has(u.id)&&(!test.includes(u.id)||u.id===cur)).map(u=>[u.id,u.name]);
   const o=([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`;
-  return o(["","— chưa giao"])+[...G].map(([g,a])=>`<optgroup label="${esc(g)}">${a.map(o).join("")}</optgroup>`).join("")+(ex.length?`<optgroup label="Khác">${ex.map(o).join("")}</optgroup>`:"");
+  return o(["","— chưa giao"])+(ceo.length?`<optgroup label="Ban điều hành">${ceo.map(o).join("")}</optgroup>`:"")+[...G].map(([g,a])=>`<optgroup label="${esc(g)}">${a.map(o).join("")}</optgroup>`).join("")+(ex.length?`<optgroup label="Chưa có hồ sơ nhân sự">${ex.map(o).join("")}</optgroup>`:"");
 }
 /* gõ tên để lọc ô Người làm, bỏ dấu; tự chọn người đầu tiên khớp */
 function tkNgFind(){const q=$("#t-ngq"),s=$("#t-ng");if(!q||!s)return;
