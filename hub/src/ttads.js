@@ -1,5 +1,5 @@
 /* Kết nối TikTok Ads (CEO duyệt 07/12): nút ở trang Sao lưu dữ liệu / Cài đặt, dòng nhắc ở Tổng quan Digital.
-   Chỉ CEO và Lead Ads thấy (máy chủ quyết). Trang hiện số quảng cáo làm riêng sau khi duyệt demo. */
+   Chỉ CEO thấy (máy chủ quyết). Trang hiện số quảng cáo làm riêng sau khi duyệt demo. */
 const TTA={s:null,at:0,busy:false,msg:""};
 async function ttaLoad(force){
   if(TTA.busy||(!force&&Date.now()-TTA.at<60000))return;
