@@ -21,9 +21,9 @@ const dpxHan=c=>+c.day?cmDayIso(c.thang||D().month,c.day):"";
 const dpxLate=r=>(r.st==="lam"||r.st==="sua")&&!!r.han&&r.han<dpxTd();
 const dpxStL=s=>(DPX_ST.find(x=>x[0]===s)||[])[1]||s;
 const dpxPill=(s,btn)=>{const x=DPX_ST.find(z=>z[0]===s)||DPX_ST[0];return `<${btn?`button type="button" ${btn}`:"span"} class="dpx-pl" style="color:${x[2]};background:${x[2]}1a">${x[1]}${btn?" ▾":""}</${btn?"button":"span"}>`};
-/* các dòng của tháng đang xem (nút thời gian đầu trang); nhân sự chỉ thấy dòng của mình */
+/* các dòng của tháng đang xem (nút thời gian đầu trang) + video tháng trước chưa xong hoặc đăng trong tháng này, để khớp Kho video / Tổng quan; nhân sự chỉ thấy dòng của mình */
 function dpxRows(){const mon=cmMon(),V=new Map(cmVids().filter(v=>v.src==="card"&&!v.arch).map(v=>[v.id,v])),all=dpxLead()||cmEd();
- return (D().cards||[]).filter(c=>(c.thang||D().month)===mon&&chOf(c.kenh).needId&&V.has(c.id)&&(all||dpxMaker(c)===ME.id||c.nguoi===ME.id)).map(c=>{const v=V.get(c.id);
+ return (D().cards||[]).filter(c=>{const th=c.thang||D().month,v=V.get(c.id);return !!v&&chOf(c.kenh).needId&&(th===mon||th<mon&&(v.st!=="dang"||String(v.dang).startsWith(mon)))}).filter(c=>(all||dpxMaker(c)===ME.id||c.nguoi===ME.id)).map(c=>{const v=V.get(c.id);
   return {c,id:c.id,st:v.st,ng:userName(dpxMaker(c))||"",uid:dpxMaker(c),k:c.kenh,sp:dpxSpN(c),han:dpxHan(c),link:c.linkFinal||c.linkVideo||"",ten:c.tenDrive||c.hookText||(c.khoMa&&((D().kho||[]).find(k=>k.ma===c.khoMa)||{}).ten)||"",them:!!c.cmThem}})}
 /* sửa thẻ nhập nhanh link bị ghi nhầm tháng cũ (lỗi tới 07/12: lấy tháng của thẻ cũ nhất) về tháng của ngày nhập */
 function dpxFixThang(){if(!cmEd())return;const vm=t=>new Date(t+7*36e5).toISOString().slice(0,7),C=D().cards||[],bad=C.filter(c=>c.nhapTay&&+c.createdAt&&c.thang&&c.thang<vm(+c.createdAt));
