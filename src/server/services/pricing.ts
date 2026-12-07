@@ -236,7 +236,7 @@ export async function listPriceTable(
   if (options?.q) {
     const words = options.q
       .trim()
-      .split(/s+/)
+      .split(/\s+/) // tách theo khoảng trắng (trước đây thiếu \ nên tách theo chữ "s", gõ nhiều chữ là không ra mã bán — 07/12)
       .filter((w) => w.length >= 2)
       .slice(0, 6);
     const hay = "(p.sku || ' ' || p.name || ' ' || COALESCE(g.name, ''))";
