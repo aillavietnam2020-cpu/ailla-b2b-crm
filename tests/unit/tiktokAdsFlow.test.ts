@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { Hono } from 'hono';
+import type { AppEnv } from '../../src/server/env';
+import { agentTiktokRoutes } from '../../src/server/routes/agentTiktok';
 import { connectionInfo, finishConnect, kvPut, pullTiktokAds, startConnect } from '../../src/server/services/tiktokAds';
 import { dedupeCampaigns, prevRange, tiktokAdsData, tiktokMoneyData, type Agg } from '../../src/server/services/tiktokAdsData';
 
@@ -131,6 +134,27 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     const st = await pullTiktokAds(db, 'k', now);
     expect(st?.advertisers).toHaveLength(1);
     expect(st?.rows).toBe(5);
+  });
+
+  it('đường cho agent: đủ hai phạm vi mới đọc được; không lộ mã truy cập, giao dịch', async () => {
+    const call = async (scopes: string[]) => {
+      const app = new Hono<AppEnv>();
+      app.use('*', async (c, next) => {
+        c.set('auth', { permissions: ['agent.read', ...scopes.map((s) => 'agent.scope.' + s)] } as never);
+        await next();
+      });
+      app.route('/', agentTiktokRoutes);
+      return app.request('/ads?from=2026-12-01&to=2026-12-06', {}, { DB: db, INGEST_KEY: 'k' } as never);
+    };
+    expect((await call(['doc_tiktok', 'mkt_content'])).status).not.toBe(200);
+    const res = await call(['doc_tiktok', 'mkt_digital']);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).not.toMatch(/access!gia|refresh!gia|balance/);
+    const d = JSON.parse(text).data;
+    expect(d.campaigns.find((x: { campaign_id: string }) => x.campaign_id === 'c9')).toMatchObject({ status: 'Đang chạy', type: 'GMV Max', revenue: 30 });
+    expect(d.videos[0]).toMatchObject({ posted_by: 'shop.ailla', owner: 'Shop', product: 'Tinh dầu giặt', revenue: 30 });
+    expect(d.token_days_left).toBeGreaterThan(0);
   });
 
   it('nạp tiền vào ví: ghi cho tài khoản duy nhất dùng ví đó', async () => {
