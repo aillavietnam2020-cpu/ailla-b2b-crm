@@ -40,7 +40,12 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   const { name, arguments: a } = req.params;
   called.push(name);
   if (broken) return tool({}, 40105);
-  if (name === 'bc_get') return tool({ list: [{ bc_info: { bc_id: 'b1' } }] });
+  if (name === 'bc_get') return tool({ list: [{ bc_info: { bc_id: 'b1' }, ext_user_role: { finance_role: 'ANALYST' } }] });
+  // Giao dịch ví TikTok trả giờ UTC; tiền bị trừ trả số âm, mỗi ngày một dòng.
+  if (name === 'bc_account_transaction_get')
+    return tool({ list: a.transaction_level === 'PAYMENT_PORTFOLIO' ? [{ transaction_id: 't1', create_time: '2026-12-06 20:00:00', transaction_type: 'ADD_BALANCE', amount: 11000000, payment_portfolio_name: 'Ví A' }] : [] });
+  if (name === 'advertiser_transaction_get') return tool({ list: [{ advertiser_id: '111', advertiser_name: 'AILLA', amount: -500, currency: 'VND', date: '2026-12-06 00:00:00' }] });
+  if (name === 'advertiser_balance_get') return tool({ list: [] });
   if (name === 'bc_asset_get') return tool({ list: [{ asset_id: '111' }] });
   if (name === 'advertiser_info_get') return tool({ list: [{ advertiser_id: '111', name: 'AILLA', currency: 'VND' }] });
   if (name === 'gmv_max_store_list_get') return tool({ store_list: [{ store_id: 's1', is_gmv_max_available: true }] });
@@ -84,6 +89,9 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     expect(st).toMatchObject({ error: '', rows: 5 });
     expect(st?.stores).toHaveLength(1);
     await pullTiktokAds(db, 'k', now);
+    const money = await tiktokMoneyData(db, '2026-12-06', '2026-12-07');
+    expect(money.rows.map((r) => r.at)).toEqual(['2026-12-07 03:00:00']);
+    expect(money.costs).toEqual([{ date: '2026-12-06', acc: '111', name: 'AILLA', amount: 500, currency: 'VND' }]);
     expect(count()).toEqual(['ads/campaign:1', 'ads/video:1', 'gmvmax/campaign:1', 'gmvmax/product:1', 'gmvmax/video:1']);
     const schema = String(sql.prepare("SELECT v FROM app_kv WHERE k = 'ttads_schema2'").get().v);
     expect(schema).toContain('gmv_max_video_get');

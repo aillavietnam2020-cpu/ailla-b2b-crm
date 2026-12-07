@@ -96,13 +96,10 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
   };
 }
 
-/** Trang Giao dịch thanh toán (chỉ CEO): giao dịch trong kỳ, số dư, chi quảng cáo từng tài khoản cùng kỳ. */
+/** Trang Giao dịch thanh toán (chỉ CEO): giao dịch cộng, tiền bị trừ trong kỳ và số dư từng tài khoản. */
 export async function tiktokMoneyData(db: D1Database, from: string, to: string) {
   const status = await getStatus(db);
-  const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
   const money = await getMoney(db);
-  const spend: Record<string, number> = {};
-  for (const c of dedupeCampaigns(await sumRange(db, from, to, off))) spend[c.advertiser_id] = (spend[c.advertiser_id] ?? 0) + c.spend;
   // Nạp tiền vào ví thanh toán không ghi tài khoản: ví chỉ có một tài khoản dùng thì ghi cho tài khoản đó.
   const owner = (wallet: string) => {
     const ids = Object.entries(money.balances).filter(([, b]) => b.shared === wallet).map(([id]) => id);
@@ -115,9 +112,6 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
       .map((r) => (!r.acc && owner(r.name) ? { ...r, acc: owner(r.name), name: '' } : r)),
     costs: (money.costs ?? []).filter((c) => c.date >= from && c.date <= to),
     balances: money.balances,
-    spend,
-    // Ngày đầu tiên web có số chi quảng cáo: kỳ dài hơn thì trang phải nói rõ là chi chưa đủ.
-    spendFrom: (await db.prepare('SELECT MIN(day) AS d FROM ttads_daily').first<{ d: string | null }>())?.d ?? '',
     names: Object.fromEntries((status.advertisers ?? []).map((a) => [a.id, a.name])),
     bcs: status.bcs ?? [],
   };
