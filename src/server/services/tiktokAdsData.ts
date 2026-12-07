@@ -115,6 +115,8 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
       .map((r) => (!r.acc && owner(r.name) ? { ...r, acc: owner(r.name), name: '' } : r)),
     balances: money.balances,
     spend,
+    // Ngày đầu tiên web có số chi quảng cáo: kỳ dài hơn thì trang phải nói rõ là chi chưa đủ.
+    spendFrom: (await db.prepare('SELECT MIN(day) AS d FROM ttads_daily').first<{ d: string | null }>())?.d ?? '',
     names: Object.fromEntries((status.advertisers ?? []).map((a) => [a.id, a.name])),
     bcs: status.bcs ?? [],
   };
