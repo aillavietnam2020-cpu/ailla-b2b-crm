@@ -17,6 +17,8 @@ export const READ_TOOLS = [
   'gmv_max_video_get',
   'bc_account_transaction_get',
   'advertiser_balance_get',
+  'campaign_get',
+  'gmv_max_campaign_get',
 ] as const;
 export type ReadTool = (typeof READ_TOOLS)[number];
 
@@ -467,6 +469,16 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
   into.rows = [...byId.values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, MAX_TX);
 }
 
+/** Trạng thái chiến dịch hiện tại: id chiến dịch -> [bật/tắt, trạng thái chạy]. */
+export type CampStatus = Record<string, [string, string]>;
+async function campaignStatuses(token: string, name: 'campaign_get' | 'gmv_max_campaign_get', args: Record<string, unknown>, into: CampStatus) {
+  for (let page = 1; page <= 20; page++) {
+    const d = (await callTool(token, name, { ...args, page, page_size: 100 })) as { list?: Record<string, unknown>[]; page_info?: { total_page?: number } };
+    for (const x of d.list ?? []) if (x.campaign_id) into[String(x.campaign_id)] = [String(x.operation_status ?? ''), String(x.secondary_status ?? x.primary_status ?? '')];
+    if (page >= (d.page_info?.total_page ?? 1)) break;
+  }
+}
+
 /** Kéo các ngày đã qua (TikTok có thể sửa số ngày cũ) rồi ghi đè phần đã lưu của đúng khoảng đó. */
 export async function pullTiktokAds(db: D1Database, secret: string | undefined, now = Date.now(), days = 8): Promise<TtStatus | null> {
   const conns = await readConns(db, secret);
@@ -485,6 +497,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   // Lấy tên chưa được thì số vẫn đúng: ghi riêng, không bật cảnh báo đỏ.
   const notes: string[] = [];
   const money = await getMoney(db);
+  const camps = await kvJson<CampStatus>(db, 'ttads_camps', {});
 
   const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
     const at = new Date().toISOString();
@@ -554,6 +567,8 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
           }
         }
 
+        await campaignStatuses(token, 'campaign_get', { advertiser_id }, camps).catch((e) => notes.push(`trạng thái chiến dịch ${name}: ${msg(e)}`));
+
         // 2) GMV Max: mỗi cửa hàng một lượt hỏi.
         try {
           const s = (await callTool(token, 'gmv_max_store_list_get', { advertiser_id })) as {
@@ -561,6 +576,9 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
           };
           const shops = (s.store_list ?? []).filter((x) => x.store_id && x.is_gmv_max_available !== false);
           if (!shops.length) continue;
+          await campaignStatuses(token, 'gmv_max_campaign_get', { advertiser_id, filtering: { gmv_max_promotion_types: ['PRODUCT_GMV_MAX', 'LIVE_GMV_MAX'] } }, camps).catch((e) =>
+            notes.push(`trạng thái GMV Max ${name}: ${msg(e)}`),
+          );
           const campaigns: Row[] = [];
           const products: Row[] = [];
           const videos: Row[] = [];
@@ -622,6 +640,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
 
   names.v = Object.fromEntries(Object.entries(names.v).slice(-MAX_VIDEOS));
   await kvPut(db, 'ttads_names', JSON.stringify(names));
+  await kvPut(db, 'ttads_camps', JSON.stringify(camps));
   await kvPut(db, 'ttads_money', JSON.stringify({ ...money, at: new Date(now).toISOString() }));
   status.note = notes.join(' · ').slice(0, 600);
   status.rows = rows;
