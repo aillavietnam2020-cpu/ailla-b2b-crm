@@ -288,7 +288,7 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
   // Mã đã có mã bán thì thêm thẳng; chưa có thì web tự tạo mã bán (Trưởng phòng tạo là dùng luôn, sale tạo thì chờ duyệt mã) rồi thêm.
   // Giá chưa có trong bảng giá thì người lập nhập giá tay.
   const khoItems = useApi<SupplyItem[]>(
-    customerId && debouncedQuery.trim() ? `/api/supplies?all=1${customPricing ? '' : '&hh=1'}&q=${encodeURIComponent(debouncedQuery.trim())}` : null,
+    customerId && debouncedQuery.trim() ? `/api/supplies?all=1${customPricing ? '&vt=1' : '&hh=1'}&q=${encodeURIComponent(debouncedQuery.trim())}` : null,
   );
   const shownIds = new Set(suggestions.map((p) => p.id));
   const khoExtra = (khoItems.data ?? []).filter((it) => !it.product_id || !shownIds.has(it.product_id));

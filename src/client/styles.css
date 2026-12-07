@@ -2427,3 +2427,7 @@ table.data.wide.debt-table tbody tr:hover td { background: #f5f8ff; }
 /* Bỏ đường kẻ dọc sau cột tên (chị Hoa 07/12) */
 .table-wrap table.data.wide.debt-table th:first-child, .table-wrap table.data.wide.debt-table td:first-child,
 .table-wrap table.data.wide.cust-table th:first-child, .table-wrap table.data.wide.cust-table td:first-child { box-shadow: none; }
+
+/* Phiếu gửi khách: tài khoản MB công ty + mã QR bên phải (07/12) */
+.print-bank-qr { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.print-qr { width: 110px; height: 110px; flex: 0 0 110px; }

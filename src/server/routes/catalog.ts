@@ -53,7 +53,15 @@ catalogRoutes.get('/supplies', async (c) => {
   const gift = c.req.query('gift') === '1';
   // Chỉ thành phẩm (gồm mẫu thử) và bán thành phẩm; tem, vỏ, nắp... không hiện (chị Hoa 14/11). hh=1: thêm hàng hóa / quà (đơn khách thường, 05/11).
   const where = all
-    ? ['i.active = 1', c.req.query('hh') === '1' ? "i.cls IN ('TP', 'BTP', 'HH')" : "i.cls IN ('TP', 'BTP')"]
+    ? [
+        'i.active = 1',
+        // vt=1: đơn khách gia công (Kênh OEM) bán cả vỏ thùng, vỏ can, tem… (Thảo báo 07/12) nên thêm vật tư (NVL) và hàng hóa.
+        c.req.query('vt') === '1'
+          ? "i.cls IN ('TP', 'BTP', 'HH', 'NVL')"
+          : c.req.query('hh') === '1'
+            ? "i.cls IN ('TP', 'BTP', 'HH')"
+            : "i.cls IN ('TP', 'BTP')",
+      ]
     : gift
       ? ["i.active = 1", "i.cls = 'HH'", "NOT EXISTS (SELECT 1 FROM kho_map km WHERE km.misa_code = i.code)"]
       : ["i.active = 1", "i.cls NOT IN ('TP', 'COMBO', 'BTP')"];
