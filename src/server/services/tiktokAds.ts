@@ -434,7 +434,8 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
   const filtering = { start_time: `${day(90)} 00:00:00`, end_time: `${day(0)} 23:59:59` };
   const byId = new Map(into.rows.map((r) => [r.id, r]));
   for (const bc_id of bc_ids) {
-    for (const transaction_level of ['ADVERTISER', 'BC']) {
+    // Tài khoản dùng ví thanh toán (Payment Portfolio) thì hóa đơn ghi ở mức ví, không ở tài khoản.
+    for (const transaction_level of ['ADVERTISER', 'BC', 'PAYMENT_PORTFOLIO']) {
       try {
         for (let page = 1; page <= 40; page++) {
           const d = await callTool(token, 'bc_account_transaction_get', { bc_id, transaction_level, filtering, page, page_size: 50 });
