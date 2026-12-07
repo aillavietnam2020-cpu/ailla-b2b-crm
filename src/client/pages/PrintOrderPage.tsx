@@ -139,7 +139,18 @@ export function PrintOrderPage() {
   const total = useActual ? subtotal - (o.discount_amount ?? 0) - (o.bonus_deduction ?? 0) + (o.shipping_fee ?? 0) : o.total_amount;
   const paid = (o as OrderDetail & { received_amount?: number }).received_amount ?? 0;
   const dueNow = total - (o.cod_amount ?? 0) - paid;
-  const activeBanks = (banks.data ?? []).filter((b) => b.active === 1);
+  // Phiếu gửi khách chỉ hiện tài khoản MB của công ty + mã QR, không hiện STK cá nhân (chị Hoa 07/12).
+  const companyBank = (banks.data ?? []).find(
+    (b) => b.active === 1 && /^mb/i.test(b.bank) && /c[oô]ng ty|cty/i.test(b.account_name ?? ''),
+  );
+  // Mã QR VietQR: MB Bank mã 970422, điền sẵn số tiền còn phải trả và nội dung = số đơn.
+  const qrUrl = companyBank
+    ? `https://img.vietqr.io/image/970422-${companyBank.account_no}-qr_only.png?${new URLSearchParams({
+        ...(dueNow > 0 ? { amount: String(Math.round(dueNow)) } : {}),
+        addInfo: o.order_no,
+        accountName: companyBank.account_name ?? '',
+      }).toString()}`
+    : null;
   // Công nợ khách: lấy công nợ dự kiến hiện tại, bỏ phần của chính đơn này (nếu đã tính) để ra "công nợ trước đơn".
   const debt = c?.debt;
   const orderCounted = o.approval_status === 'APPROVED' && ['DA_XUAT_KHO', 'DA_GIAO'].includes(o.delivery_status);
@@ -378,17 +389,19 @@ export function PrintOrderPage() {
                 thực giao.
               </p>
             )}
-            {activeBanks.length > 0 && (
-              <div className="print-bank">
-                <strong>Thông tin chuyển khoản:</strong>
-                {activeBanks.map((b) => (
-                  <div key={b.id}>
-                    {b.bank} · STK <strong>{b.account_no}</strong> · {b.account_name}
-                  </div>
-                ))}
+            {companyBank && (
+              <div className="print-bank print-bank-qr">
                 <div>
-                  Nội dung chuyển khoản: <strong>{o.order_no}</strong>
+                  <strong>Thông tin chuyển khoản:</strong>
+                  <div>
+                    Ngân hàng MB Bank · STK <strong>{companyBank.account_no}</strong>
+                  </div>
+                  <div>Chủ tài khoản: {companyBank.account_name}</div>
+                  <div>
+                    Nội dung chuyển khoản: <strong>{o.order_no}</strong>
+                  </div>
                 </div>
+                {qrUrl && <img className="print-qr" src={qrUrl} alt="Mã QR chuyển khoản" />}
               </div>
             )}
           </>
