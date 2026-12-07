@@ -295,6 +295,12 @@ export function NewOrderPage({ mode = 'sales' }: { mode?: 'sales' | 'admin' }) {
   const addKhoItem = async (it: SupplyItem) => {
     try {
       if (it.product_id && it.sku) {
+        // Có mã bán (mã Kênh phân phối) thì lên đơn bằng mã bán: tên + giá theo cấp của khách; chỉ khi chưa có mã bán mới dùng mã kho MISA (chị Hoa 07/12).
+        const sale = (catalog.data?.products ?? []).find((p) => p.id === it.product_id);
+        if (sale && !customPricing) {
+          addLine({ id: sale.id, sku: sale.sku, name: sale.name, unit: sale.unit, pack_size: sale.pack_size, price: priceForTier(sale) });
+          return;
+        }
         addLine({ id: it.product_id, sku: it.sku, name: it.name, unit: it.unit, pack_size: null, price: null }, true);
         return;
       }
