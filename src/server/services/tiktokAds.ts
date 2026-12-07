@@ -16,6 +16,7 @@ export const READ_TOOLS = [
   'gmv_max_identity_get',
   'gmv_max_video_get',
   'bc_account_transaction_get',
+  'advertiser_transaction_get',
   'advertiser_balance_get',
   'campaign_get',
   'gmv_max_campaign_get',
@@ -412,7 +413,9 @@ async function storeVideoNames(db: D1Database, token: string, ids: { advertiser_
 
 /** Giao dịch tiền của Business Center và số dư từng tài khoản quảng cáo (chỉ xem). */
 export type Tx = { id: string; at: string; level: string; acc: string; name: string; type: string; amount: number; tax: number; currency: string };
-export type Money = { at: string; rows: Tx[]; balances: Record<string, { name: string; balance: number; currency: string; shared: string }> };
+/** Tiền TikTok trừ cho quảng cáo, mỗi tài khoản một dòng mỗi ngày (mục Costs trên TikTok). */
+export type Cost = { date: string; acc: string; name: string; amount: number; currency: string };
+export type Money = { at: string; rows: Tx[]; costs?: Cost[]; balances: Record<string, { name: string; balance: number; currency: string; shared: string }> };
 export const getMoney = (db: D1Database) => kvJson<Money>(db, 'ttads_money', { at: '', rows: [], balances: {} });
 const MAX_TX = 5000;
 
@@ -420,7 +423,9 @@ const listOf = (d: Record<string, unknown>) => (Object.values(d).find(Array.isAr
 const pagesOf = (d: Record<string, unknown>) => (d.page_info as { total_page?: number } | undefined)?.total_page ?? 1;
 
 export function toTx(x: Record<string, unknown>, level: string): Tx | null {
-  const at = String(x.create_time ?? x.transaction_time ?? x.date ?? '');
+  let at = String(x.create_time ?? x.transaction_time ?? x.date ?? '');
+  // Mức ví TikTok trả giờ UTC (mức tài khoản đã là giờ Việt Nam): cộng 7 giờ cho khớp trang TikTok.
+  if (level === 'PAYMENT_PORTFOLIO' && at.length === 19) at = new Date(Date.parse(`${at.replace(' ', 'T')}Z`) + 7 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
   const type = String(x.transaction_type ?? x.transfer_type ?? '');
   const acc = String(x.account_id ?? x.advertiser_id ?? '');
   const amount = Number(x.amount ?? x.transaction_amount ?? x.total_amount);
@@ -433,6 +438,7 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
   const day = (back: number) => new Date(now + 7 * 3_600_000 - back * DAY_MS).toISOString().slice(0, 10);
   const filtering = { start_time: `${day(90)} 00:00:00`, end_time: `${day(0)} 23:59:59` };
   const byId = new Map(into.rows.map((r) => [r.id, r]));
+  const costs = new Map((into.costs ?? []).map((c) => [`${c.date}:${c.acc}`, c]));
   for (const bc_id of bc_ids) {
     // Tài khoản dùng ví thanh toán (Payment Portfolio) thì hóa đơn ghi ở mức ví, không ở tài khoản.
     for (const transaction_level of ['ADVERTISER', 'BC', 'PAYMENT_PORTFOLIO']) {
@@ -455,6 +461,26 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
       }
     }
     try {
+      const got = new Map<string, Cost>();
+      for (let page = 1; page <= 40; page++) {
+        const d = await callTool(token, 'advertiser_transaction_get', { bc_id, filtering: { transfer_type: 'TRANS_TYPE_COST', start_date: day(90), end_date: day(0) }, page, page_size: 50 });
+        const list = listOf(d);
+        if (page === 1 && list[0]) await kvPut(db, 'ttads_cost_sample', JSON.stringify(list.slice(0, 5)).slice(0, 3000));
+        for (const x of list) {
+          const date = String(x.date ?? '').slice(0, 10);
+          const acc = String(x.advertiser_id ?? '');
+          const amount = Math.abs(Number(x.amount));
+          if (!date || !acc || !amount) continue;
+          const key = `${date}:${acc}`;
+          got.set(key, { date, acc, name: String(x.advertiser_name ?? ''), amount: amount + (got.get(key)?.amount ?? 0), currency: String(x.currency ?? '') });
+        }
+        if (page >= pagesOf(d)) break;
+      }
+      for (const [key, c] of got) costs.set(key, c);
+    } catch (e) {
+      notes.push(`tiền bị trừ: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    try {
       for (let page = 1; page <= 10; page++) {
         const d = await callTool(token, 'advertiser_balance_get', { bc_id, page, page_size: 50 });
         const list = listOf(d);
@@ -470,6 +496,7 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
     }
   }
   into.rows = [...byId.values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, MAX_TX);
+  into.costs = [...costs.values()].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, MAX_TX);
 }
 
 /** Trạng thái chiến dịch hiện tại: id chiến dịch -> [bật/tắt, trạng thái chạy]. */

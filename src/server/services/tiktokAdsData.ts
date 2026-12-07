@@ -113,6 +113,7 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
     rows: money.rows
       .filter((r) => r.at.slice(0, 10) >= from && r.at.slice(0, 10) <= to)
       .map((r) => (!r.acc && owner(r.name) ? { ...r, acc: owner(r.name), name: '' } : r)),
+    costs: (money.costs ?? []).filter((c) => c.date >= from && c.date <= to),
     balances: money.balances,
     spend,
     // Ngày đầu tiên web có số chi quảng cáo: kỳ dài hơn thì trang phải nói rõ là chi chưa đủ.
