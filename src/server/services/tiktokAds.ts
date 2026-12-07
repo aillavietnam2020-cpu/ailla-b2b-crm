@@ -15,6 +15,8 @@ export const READ_TOOLS = [
   'store_product_get',
   'gmv_max_identity_get',
   'gmv_max_video_get',
+  'bc_account_transaction_get',
+  'advertiser_balance_get',
 ] as const;
 export type ReadTool = (typeof READ_TOOLS)[number];
 
@@ -404,6 +406,65 @@ async function storeVideoNames(db: D1Database, token: string, ids: { advertiser_
   }
 }
 
+/** Giao dịch tiền của Business Center và số dư từng tài khoản quảng cáo (chỉ xem). */
+export type Tx = { id: string; at: string; level: string; acc: string; name: string; type: string; amount: number; currency: string };
+export type Money = { at: string; rows: Tx[]; balances: Record<string, { name: string; balance: number; currency: string }> };
+export const getMoney = (db: D1Database) => kvJson<Money>(db, 'ttads_money', { at: '', rows: [], balances: {} });
+const MAX_TX = 5000;
+
+const listOf = (d: Record<string, unknown>) => (Object.values(d).find(Array.isArray) ?? []) as Record<string, unknown>[];
+const pagesOf = (d: Record<string, unknown>) => (d.page_info as { total_page?: number } | undefined)?.total_page ?? 1;
+
+export function toTx(x: Record<string, unknown>, level: string): Tx | null {
+  const at = String(x.create_time ?? x.transaction_time ?? x.date ?? '');
+  const type = String(x.transaction_type ?? x.transfer_type ?? '');
+  const acc = String(x.account_id ?? x.advertiser_id ?? '');
+  const amount = Number(x.amount ?? x.transaction_amount ?? x.total_amount);
+  if (!at || !Number.isFinite(amount)) return null;
+  const id = String(x.transaction_id ?? x.serial_number ?? x.id ?? `${level}:${acc}:${at}:${type}:${amount}`);
+  return { id, at, level, acc, name: String(x.account_name ?? x.advertiser_name ?? ''), type, amount, currency: String(x.currency ?? '') };
+}
+
+async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: number, into: Money, notes: string[]) {
+  const day = (back: number) => new Date(now + 7 * 3_600_000 - back * DAY_MS).toISOString().slice(0, 10);
+  const filtering = { start_time: `${day(90)} 00:00:00`, end_time: `${day(0)} 23:59:59` };
+  const byId = new Map(into.rows.map((r) => [r.id, r]));
+  for (const bc_id of bc_ids) {
+    for (const transaction_level of ['ADVERTISER', 'BC']) {
+      try {
+        for (let page = 1; page <= 40; page++) {
+          const d = await callTool(token, 'bc_account_transaction_get', { bc_id, transaction_level, filtering, page, page_size: 50 });
+          const list = listOf(d);
+          // Giữ một mẫu để chỉnh cách đọc theo đúng thực tế.
+          if (page === 1 && list[0]) await kvPut(db, `ttads_tx_sample_${transaction_level}`, JSON.stringify(list[0]).slice(0, 3000));
+          for (const x of list) {
+            const t = toTx(x, transaction_level);
+            if (t) byId.set(t.id, t);
+          }
+          if (page >= pagesOf(d)) break;
+        }
+      } catch (e) {
+        notes.push(`giao dịch ${transaction_level}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    try {
+      for (let page = 1; page <= 10; page++) {
+        const d = await callTool(token, 'advertiser_balance_get', { bc_id, page, page_size: 50 });
+        const list = listOf(d);
+        if (page === 1 && list[0]) await kvPut(db, 'ttads_balance_sample', JSON.stringify(list[0]).slice(0, 3000));
+        for (const x of list) {
+          if (!x.advertiser_id) continue;
+          into.balances[String(x.advertiser_id)] = { name: String(x.advertiser_name ?? ''), balance: Number(x.account_balance ?? x.balance) || 0, currency: String(x.currency ?? '') };
+        }
+        if (page >= pagesOf(d)) break;
+      }
+    } catch (e) {
+      notes.push(`số dư: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  into.rows = [...byId.values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, MAX_TX);
+}
+
 /** Kéo các ngày đã qua (TikTok có thể sửa số ngày cũ) rồi ghi đè phần đã lưu của đúng khoảng đó. */
 export async function pullTiktokAds(db: D1Database, secret: string | undefined, now = Date.now(), days = 8): Promise<TtStatus | null> {
   const conns = await readConns(db, secret);
@@ -421,6 +482,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   const names = await getNames(db);
   // Lấy tên chưa được thì số vẫn đúng: ghi riêng, không bật cảnh báo đỏ.
   const notes: string[] = [];
+  const money = await getMoney(db);
 
   const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
     const at = new Date().toISOString();
@@ -453,6 +515,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
       }
       if (!ids.size) throw new Error('Không thấy tài khoản quảng cáo nào trong Business Center của người vừa cho phép');
       conn.advertisers = [...ids];
+      await pullMoney(db, token, bcs.flatMap((b) => (b.bc_info?.bc_id ? [b.bc_info.bc_id] : [])), now, money, notes);
       const info = ((await callTool(token, 'advertiser_info_get', { advertiser_ids: [...ids] })) as { list?: { advertiser_id?: string; name?: string; currency?: string }[] }).list ?? [];
 
       for (const advertiser_id of ids) {
@@ -553,6 +616,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
 
   names.v = Object.fromEntries(Object.entries(names.v).slice(-MAX_VIDEOS));
   await kvPut(db, 'ttads_names', JSON.stringify(names));
+  await kvPut(db, 'ttads_money', JSON.stringify({ ...money, at: new Date(now).toISOString() }));
   status.note = notes.join(' · ').slice(0, 600);
   status.rows = rows;
   status.error = errors.join(' · ').slice(0, 600);
