@@ -162,6 +162,21 @@ function ttaCsv(){
   const txt=String.fromCharCode(65279)+["Giờ","Tài khoản","Loại","Số tiền","Trong đó thuế","Tiền tệ","Mã giao dịch"].map(q).join(",")+NL+cong.concat(tru).map(r=>[r.at,ttaTxName(M,r),TTA_TX[r.type]||r.type,TTA_TRU.includes(r.type)?-Math.abs(r.amount):r.amount,r.tax,r.currency,r.id].map(q).join(",")).join(NL);
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));a.download="giao-dich-tiktok-"+PERIOD.from+"-"+PERIOD.to+".csv";document.body.appendChild(a);a.click();a.remove();
 }
+/* Mục tiêu hiện như chữ thường trong bảng; bấm vào mới thành ô nhập. Enter hoặc bấm ra ngoài là lưu, Esc là hủy. */
+const ttaTV=(t,f)=>!t[f]?"":f==="floor"||f==="expect"?String(t[f]).replace(".",","):ttaN(t[f]);
+const ttaInp=(i,f,v,cls,ph)=>`<input class="tta-in ${cls||""}" data-ttat="${i}|${f}" value="${esc(v).replace(/"/g,"&quot;")}" placeholder="${ph||""}">`;
+const ttaCell=(i,f)=>{const v=ttaTV(TTA.draft[i],f);return `<button class="tta-o ${v?"":"trong"}" data-tta="o" data-id="${i}|${f}" title="Bấm để sửa">${v||"—"}</button>`};
+/* Tên sản phẩm hiện thành chữ; bấm ✎ mới mở ô đổi tên và dán link. Dòng tự thêm thì mở sẵn để nhập mã. */
+function ttaSpCell(i){
+  const t=TTA.draft[i],goc=(TTA.data.productNames||{})[t.gid]||"";
+  if(TTA.edit===i||!t.gid)return `${ttaInp(i,"name",t.name,"x",esc(goc||"đặt tên sản phẩm"))} ${ttaInp(i,"link",t.link,"x","dán link nếu có")}${t.gid?"":" "+ttaInp(i,"gid",t.gid,"w","mã sản phẩm")}`;
+  return `<b>${ttaCut(t.name||goc||"Sản phẩm …"+String(t.gid).slice(-6),"t")}</b>${/^https?:\/\//.test(t.link)?` <a href="${esc(t.link).replace(/"/g,"&quot;")}" target="_blank" rel="noopener" title="Mở link sản phẩm">↗</a>`:""} <button class="tta-cp" data-tta="spname" data-id="${i}" title="Đổi tên, thêm link" aria-label="Đổi tên, thêm link">✎</button>`;
+}
+function ttaSaveT(){
+  const list=TTA.draft.filter(t=>t.name||t.link||t.floor||t.expect||t.budget||t.cpo).map(t=>({...t}));
+  /* Lưu lần lượt để lần sau không bị lần trước ghi đè. */
+  TTA.savep=(TTA.savep||Promise.resolve()).then(()=>ttaPost("targets",{targets:list},"PUT")).then(r=>{TTA.data.targets=r.targets;TTA.data.productNames={...TTA.data.productNames,...Object.fromEntries(r.targets.filter(t=>t.gid&&t.name).map(t=>[t.gid,t.name]))};toast("Đã lưu mục tiêu")}).catch(e=>toast("Chưa lưu được: "+e.message));
+}
 function ttaTargets(){
   if(!TTA.draft){
     const T=(TTA.data.targets||[]).map(t=>({...t})),seen=new Set(T.map(t=>t.gid));
@@ -169,19 +184,11 @@ function ttaTargets(){
     TTA.draft=T;
   }
   const got=Object.fromEntries(ttaGroup(TTA.data.products,"item_group_id").map(p=>[p.item_group_id,p]));
-  const num=v=>v?String(v).replace(".",","):"",money=v=>v?ttaN(v):"";
-  const inp=(i,f,v,cls,ph)=>`<input class="tta-in ${cls||""}" data-ttat="${i}|${f}" value="${esc(v)}" placeholder="${ph||""}">`;
   /* Chọn shop thì ẩn sản phẩm của shop khác; dòng chưa có số ở đâu vẫn hiện. Lưu vẫn giữ đủ mọi dòng. */
   const cua={};for(const p of TTA.data.products)(cua[p.item_group_id]=cua[p.item_group_id]||new Set()).add(p.store_id);
   const thay=t=>!TTA.shop||!cua[t.gid]||cua[t.gid].has(TTA.shop);
-  /* Tên sản phẩm hiện thành chữ; bấm ✎ mới mở ô đổi tên và dán link. Dòng tự thêm thì mở sẵn để nhập mã. */
-  const spCell=(t,i)=>{
-    const goc=(TTA.data.productNames||{})[t.gid]||"";
-    if(TTA.edit===i||!t.gid)return `${inp(i,"name",t.name,"x",esc(goc||"đặt tên sản phẩm"))} ${inp(i,"link",t.link,"x","dán link nếu có")}${t.gid?"":" "+inp(i,"gid",t.gid,"w","mã sản phẩm")}`;
-    return `<b>${ttaCut(t.name||goc||"Sản phẩm …"+String(t.gid).slice(-6),"t")}</b>${/^https?:\/\//.test(t.link)?` <a href="${esc(t.link).replace(/"/g,"&quot;")}" target="_blank" rel="noopener" title="Mở link sản phẩm">↗</a>`:""} <button class="tta-cp" data-tta="spname" data-id="${i}" title="Đổi tên, thêm link" aria-label="Đổi tên, thêm link">✎</button>`;
-  };
-  const rows=TTA.draft.map((t,i)=>{if(!thay(t))return "";const p=got[t.gid];return `<tr><td class="l">${spCell(t,i)}</td><td><b>${p?ttaRoi(p.revenue,p.spend):"–"}</b></td><td>${inp(i,"floor",num(t.floor))}</td><td>${inp(i,"expect",num(t.expect))}</td><td>${inp(i,"budget",money(t.budget),"w")}</td><td>${inp(i,"cpo",money(t.cpo),"w")}</td></tr>`}).filter(Boolean);
-  return `<div class="tta-f">${ttaShopSel(TTA.data.stores)}<span style="flex:1"></span><button class="btn" data-tta="addsp">+ Thêm sản phẩm</button><button class="btn pri" data-tta="savet">Lưu mục tiêu</button></div>`+ttaCard("Mục tiêu chi phí từng sản phẩm",ttaTbl([["Sản phẩm",1],["ROI đang đạt"],["Trần ROI"],["ROI kỳ vọng"],["Ngân sách/ngày (đ)"],["Chi phí/đơn tối đa (đ)"]],rows,"Chưa có sản phẩm nào. Kết nối TikTok để web tự lấy, hoặc bấm + Thêm sản phẩm.","tta-mt")+'<p class="tta-note">Dưới Trần ROI: cảnh báo. Đạt ROI kỳ vọng: đề xuất tăng ngân sách.</p>');
+  const rows=TTA.draft.map((t,i)=>{if(!thay(t))return "";const p=got[t.gid];return `<tr><td class="l">${ttaSpCell(i)}</td><td><b>${p?ttaRoi(p.revenue,p.spend):"–"}</b></td><td>${ttaCell(i,"floor")}</td><td>${ttaCell(i,"expect")}</td><td>${ttaCell(i,"budget")}</td><td>${ttaCell(i,"cpo")}</td></tr>`}).filter(Boolean);
+  return `<div class="tta-f">${ttaShopSel(TTA.data.stores)}<span style="flex:1"></span><button class="btn" data-tta="addsp">+ Thêm sản phẩm</button></div>`+ttaCard("Mục tiêu chi phí từng sản phẩm",ttaTbl([["Sản phẩm",1],["ROI đang đạt"],["Trần ROI"],["ROI kỳ vọng"],["Ngân sách/ngày (đ)"],["Chi phí/đơn tối đa (đ)"]],rows,"Chưa có sản phẩm nào. Kết nối TikTok để web tự lấy, hoặc bấm + Thêm sản phẩm.","tta-mt")+'<p class="tta-note">Dưới Trần ROI: cảnh báo. Đạt ROI kỳ vọng: đề xuất tăng ngân sách. Bấm vào ô để nhập, Enter là lưu, Esc là hủy.</p>');
 }
 function ttaConns(){
   const s=TTA.s;if(!s)return ttaNote("Đang tải…");
@@ -248,14 +255,14 @@ document.addEventListener("click",async e=>{
     else if(a==="copy"){await navigator.clipboard.writeText(id);toast("Đã copy link video")}
     else if(a==="type"){TTA.type=id;renderMain()}
     else if(a==="gd"){TTA.gd=id;renderMain()}
-    else if(a==="spname"){TTA.edit=+id;renderMain()}
+    else if(a==="spname"){TTA.edit=+id;const td=b.closest("td");td.innerHTML=ttaSpCell(+id);td.querySelector("input").focus()}
+    else if(a==="o"){const [i,f]=id.split("|"),td=b.parentNode;td.innerHTML=ttaInp(+i,f,ttaTV(TTA.draft[+i],f),f==="budget"||f==="cpo"?"w":"");const el=td.querySelector("input");el.focus();el.select()}
     else if(a==="vthem"){TTA.vthem=!TTA.vthem;renderMain()}
     else if(a==="show"){const r=await ttaPost("track",{advertiser_id:id,on:true});TTA.s.off=r.off;TTA.key="";TTA.mkey="";toast("Đã hiện lại, số có từ lần kéo tới");renderMain()}
     else if(a==="time"){e.stopPropagation();drpOpen(b,{from:PERIOD.from,to:PERIOD.to,preset:PERIOD.k},PP_PRESETS.map(k=>[k,presetRange(k).label,()=>presetRange(k)]),r=>setPeriod(r.preset&&PP_PRESETS.includes(r.preset)?presetRange(r.preset):{k:"c",from:r.from,to:r.to,label:"Tùy chọn"}))}
     else if(a==="more")ttaRowMenu(b,id);
     else if(a==="mark"){await ttaPost("done",{key:id,st:b.dataset.st});const d=TTA.data.done||(TTA.data.done={});if(b.dataset.st)d[id]={st:b.dataset.st,at:new Date().toISOString()};else delete d[id];renderMain()}
     else if(a==="addsp"){TTA.draft.push({gid:"",name:"",link:"",floor:0,expect:0,budget:0,cpo:0});renderMain()}
-    else if(a==="savet"){const r=await ttaPost("targets",{targets:TTA.draft.filter(t=>t.name||t.link||t.floor||t.expect||t.budget||t.cpo)},"PUT");TTA.data.targets=r.targets;TTA.data.productNames={...TTA.data.productNames,...Object.fromEntries(r.targets.filter(t=>t.gid&&t.name).map(t=>[t.gid,t.name]))};TTA.draft=null;TTA.edit=null;toast("Đã lưu mục tiêu");renderMain()}
   }catch(err){b.disabled=false;toast(err.message)}
 });
 /* Giữ chữ đang gõ trong ô mục tiêu: web có vẽ lại thì không mất. */
@@ -265,6 +272,21 @@ document.addEventListener("input",e=>{
   if(f==="budget"||f==="cpo"){o[f]=+t.value.replace(/\D/g,"")||0;t.value=o[f]?ttaN(o[f]):""}
   else if(f==="floor"||f==="expect")o[f]=parseFloat(t.value.replace(",","."))||0;
   else o[f]=t.value.trim();
+});
+/* Chỉ thay đúng ô vừa sửa, không vẽ lại cả trang: bấm sang ô khác không bị trượt. */
+const ttaSua=e=>{const t=e.target,k=t&&t.dataset&&t.dataset.ttat;if(!k||!TTA.draft)return null;const [i,f]=k.split("|"),td=t.closest("td");return td&&!(e.relatedTarget&&td.contains(e.relatedTarget))?{i:+i,f,td}:null};
+document.addEventListener("focusin",e=>{const x=ttaSua(e);if(x)TTA.before=JSON.stringify(TTA.draft[x.i])});
+document.addEventListener("focusout",e=>{
+  const x=ttaSua(e);if(!x)return;
+  const doi=TTA.before!==JSON.stringify(TTA.draft[x.i]);
+  if(["name","link","gid"].includes(x.f)){TTA.edit=null;x.td.innerHTML=ttaSpCell(x.i)}else x.td.innerHTML=ttaCell(x.i,x.f);
+  if(doi)ttaSaveT();
+});
+document.addEventListener("keydown",e=>{
+  const t=e.target,k=t&&t.dataset&&t.dataset.ttat;if(!k||!TTA.draft||(e.key!=="Enter"&&e.key!=="Escape"))return;
+  e.preventDefault();
+  if(e.key==="Escape"&&TTA.before)TTA.draft[+k.split("|")[0]]=JSON.parse(TTA.before);
+  t.blur();
 });
 document.addEventListener("change",async e=>{
   const x=e.target&&e.target.dataset;if(!x)return;
@@ -287,7 +309,7 @@ document.addEventListener("change",async e=>{
 .tta-5 .tta-t th,.tta-5 .tta-t td{padding-left:6px;padding-right:6px;font-size:12.5px}.tta-5 .tta-cut.s{max-width:180px}.tta-5 td.l+td.l+td.l .tta-cut.s{max-width:108px}.tta-5 .tta-g{padding:2px 8px;font-size:11.5px}
 .tta-t label.tta-ck{display:inline-flex;gap:6px;align-items:center;margin:0}.tta-t label.tta-ck input{width:auto;margin:0}
 .tta-vd .tta-t th,.tta-vd .tta-t td{padding:7px 6px;font-size:13px;white-space:nowrap}.tta-vd .tta-cut.v{max-width:200px}.tta-vd .tta-cut.w{max-width:100px}.tta-vd .tta-cut.p{max-width:140px}.tta-vd .tta-g{padding:1px 7px;font-size:11px}.tta-vd .tta-vl{font-weight:600;text-decoration:none}.tta-vd .tta-cp{text-decoration:none;font-size:14px}
-.tta-mt .tta-t th,.tta-mt .tta-t td{padding:5px 8px;white-space:nowrap;font-size:13px}.tta-mt .tta-t th:first-child,.tta-mt .tta-t td:first-child{width:100%;padding-left:16px}.tta-mt .tta-cut.t{max-width:440px}.tta-mt .tta-t input.tta-in{margin:0;padding:3px 8px;height:30px;width:72px}.tta-mt .tta-t input.tta-in.w{width:116px}.tta-mt .tta-t input.tta-in.x{width:200px}.tta-mt .tta-cp{text-decoration:none;font-size:14px}
+.tta-mt .tta-t th,.tta-mt .tta-t td{padding:5px 8px;white-space:nowrap;font-size:13px}.tta-mt .tta-t th:first-child,.tta-mt .tta-t td:first-child{width:100%;padding-left:16px}.tta-mt .tta-cut.t{max-width:440px}.tta-mt .tta-t input.tta-in{margin:0;padding:3px 8px;height:30px;width:72px}.tta-mt .tta-t input.tta-in.w{width:116px}.tta-mt .tta-t input.tta-in.x{width:200px}.tta-mt .tta-cp{text-decoration:none;font-size:14px}.tta-t button.tta-o{border:0;border-bottom:1px dotted transparent;border-radius:6px;background:none;box-shadow:none;font:inherit;font-weight:700;color:inherit;cursor:text;min-width:72px;height:30px;padding:0 8px;text-align:right}.tta-t button.tta-o.trong{color:#a9b0c4;font-weight:400}.tta-t button.tta-o:hover,.tta-t button.tta-o:focus-visible{background:#eef0ff;border-bottom-color:#7b83d9}
 .tta-h .btn svg{width:14px;height:14px;vertical-align:-2px}
 .tta-t input.tta-in{width:64px;text-align:right}.tta-t input.tta-in.w{width:112px}.tta-t input.tta-in.x{width:160px;text-align:left}
 .tta-nm{display:flex;gap:10px;align-items:center}.tta-n{width:22px;height:22px;border-radius:6px;font-size:12px;background:#eef0ff;color:#4b54d1;display:grid;place-items:center;font-weight:700;flex:none}
