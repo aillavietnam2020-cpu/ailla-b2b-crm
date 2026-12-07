@@ -43,7 +43,8 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   if (name === 'gmv_max_store_list_get') return tool({ store_list: [{ store_id: 's1', is_gmv_max_available: true }] });
   const day = '2026-12-06 00:00:00';
   if (name === 'store_product_get') return tool({ store_products: [{ item_group_id: 'g', title: 'Tinh dầu giặt' }] });
-  if (a.dimensions?.[0] === 'item_id') return tool({ list: [{ dimensions: { item_id: 'v1' }, metrics: { title: 'Mở đầu', tt_account_name: 'shop.ailla', tt_account_authorization_type: 'TTS_TT' } }] });
+  if (name === 'gmv_max_identity_get') return tool({ identity_list: [{ identity_type: 'TTS_TT', identity_id: 'i1', product_gmv_max_available: true }] });
+  if (name === 'gmv_max_video_get') return tool({ item_list: [{ item_id: 'v1', text: 'Mở đầu', identity_info: { identity_type: 'TTS_TT', user_name: 'shop.ailla' } }] });
   if (name === 'report_integrated_get')
     return tool({ list: [{ dimensions: { [a.dimensions[0]]: 'x1', stat_time_day: day }, metrics: { campaign_name: 'C', ad_name: 'V', spend: '10', impressions: '5', clicks: '1' } }] });
   if (a.filtering.gmv_max_promotion_types?.[0] === 'LIVE') return tool({ list: [] });

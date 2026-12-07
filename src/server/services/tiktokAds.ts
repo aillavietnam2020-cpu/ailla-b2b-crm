@@ -13,6 +13,8 @@ export const READ_TOOLS = [
   'gmv_max_store_list_get',
   'gmv_max_report_get',
   'store_product_get',
+  'gmv_max_identity_get',
+  'gmv_max_video_get',
 ] as const;
 export type ReadTool = (typeof READ_TOOLS)[number];
 
@@ -374,6 +376,34 @@ async function storeProductNames(token: string, bc_id: string, store_id: string,
   }
 }
 
+/** Thông tin các video đang chạy được của shop (video shop và video đã được cấp quyền), xếp theo GMV. */
+async function storeVideoNames(db: D1Database, token: string, ids: { advertiser_id: string; store_id: string; store_authorized_bc_id: string }, want: Set<string>, into: Names['v']) {
+  const found = (await callTool(token, 'gmv_max_identity_get', ids)) as Record<string, unknown>;
+  const identity_list = ((Object.values(found).find(Array.isArray) ?? []) as Record<string, unknown>[])
+    .filter((x) => x.product_gmv_max_available !== false && x.identity_type !== 'AUTH_CODE')
+    .slice(0, 20)
+    .map((x) => Object.fromEntries(['identity_type', 'identity_id', 'identity_authorized_bc_id', 'identity_authorized_shop_id'].filter((k) => x[k]).map((k) => [k, x[k]])));
+  const left = new Set(want);
+  for (let page = 1; page <= 40 && left.size; page++) {
+    const d = await callTool(token, 'gmv_max_video_get', { ...ids, need_auth_code_video: true, ...(identity_list.length ? { identity_list } : {}), page, page_size: 50 });
+    const list = (Object.values(d).find(Array.isArray) ?? []) as Record<string, unknown>[];
+    // Giữ một mẫu để chỉnh cách đọc nếu TikTok đổi tên trường.
+    if (page === 1 && list[0]) await kvPut(db, 'ttads_video_sample', JSON.stringify(list[0]).slice(0, 4000));
+    for (const x of list) {
+      const id = String(x.item_id ?? '');
+      if (!left.delete(id)) continue;
+      const who = (x.identity_info ?? x.identity ?? x) as Record<string, unknown>;
+      delete into[id]; // ghi lại ở cuối để bản mới nhất được giữ khi phải cắt bớt
+      into[id] = [
+        String(x.text ?? x.title ?? '').slice(0, 100),
+        String(who.user_name ?? who.username ?? who.display_name ?? '').slice(0, 60),
+        String(who.identity_type ?? x.identity_type ?? '').slice(0, 30),
+      ];
+    }
+    if (page >= ((d.page_info as { total_page?: number } | undefined)?.total_page ?? 1)) break;
+  }
+}
+
 /** Kéo các ngày đã qua (TikTok có thể sửa số ngày cũ) rồi ghi đè phần đã lưu của đúng khoảng đó. */
 export async function pullTiktokAds(db: D1Database, secret: string | undefined, now = Date.now(), days = 8): Promise<TtStatus | null> {
   const conns = await readConns(db, secret);
@@ -497,20 +527,15 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
                 item_group_ids,
               });
               push(videos, list, 'video');
-              try {
-                const attrs = await q(['item_id'], ['title', 'tt_account_name', 'tt_account_authorization_type'], { campaign_ids: [campaign_id], item_group_ids });
-                const used = new Set(list.filter((x) => num(x.metrics?.cost) > 0 || num(x.metrics?.orders) > 0).map((x) => x.dimensions?.item_id));
-                for (const x of attrs) {
-                  const id = String(x.dimensions?.item_id ?? '');
-                  const m = x.metrics ?? {};
-                  if (!used.has(id) || !(m.title || m.tt_account_name)) continue;
-                  delete names.v[id]; // ghi lại ở cuối để bản mới nhất được giữ khi phải cắt bớt
-                  names.v[id] = [String(m.title ?? '').slice(0, 100), String(m.tt_account_name ?? '').slice(0, 60), String(m.tt_account_authorization_type ?? '').slice(0, 30)];
-                }
-              } catch (e) {
-                if (!notes.some((n) => n.startsWith('thông tin video'))) notes.push(`thông tin video: ${msg(e)}`);
-              }
             }
+          }
+          for (const shop of shops) {
+            const store_id = String(shop.store_id);
+            const want = new Set(videos.filter((v) => v.store_id === store_id && (v.spend > 0 || v.orders > 0) && v.video_id !== '-1').map((v) => v.video_id));
+            if (!want.size) continue;
+            await storeVideoNames(db, token, { advertiser_id, store_id, store_authorized_bc_id: String(shop.store_authorized_bc_id ?? bcs[0]?.bc_info?.bc_id ?? '') }, want, names.v).catch((e) =>
+              notes.push(`thông tin video: ${msg(e)}`),
+            );
           }
           await save(advertiser_id, 'gmvmax', 'campaign', campaigns);
           await save(advertiser_id, 'gmvmax', 'product', products);
