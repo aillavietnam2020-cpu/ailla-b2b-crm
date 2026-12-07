@@ -122,3 +122,27 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
     bcs: status.bcs ?? [],
   };
 }
+
+/** Tiền quảng cáo TikTok theo từng ngày (mọi tài khoản đang theo dõi, đã bỏ trùng GMV Max), cho sổ chi phí và lãi lỗ dùng chung.
+ *  first/last: khoảng ngày đã có số; ngày trong khoảng mà không có dòng nào là ngày không chi. */
+export async function tiktokAdsDaily(db: D1Database, from: string, to: string) {
+  const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
+  const r = await db
+    .prepare(
+      `SELECT day, advertiser_id, source, campaign_id, SUM(spend) AS spend, SUM(orders) AS orders, SUM(revenue) AS revenue
+       FROM ttads_daily WHERE level = 'campaign' AND day BETWEEN ? AND ? GROUP BY day, advertiser_id, source, item_key`,
+    )
+    .bind(from, to)
+    .all<{ day: string; advertiser_id: string; source: string; campaign_id: string; spend: number; orders: number; revenue: number }>();
+  const byDay: Record<string, typeof rows> = {};
+  const rows = (r.results ?? []).filter((x) => !off.has(x.advertiser_id));
+  for (const x of rows) (byDay[x.day] ??= []).push(x);
+  const days: Record<string, { chi: number; don: number; gmv: number }> = {};
+  for (const [d, list] of Object.entries(byDay)) {
+    const gmv = new Set(list.filter((x) => x.source === 'gmvmax').map((x) => x.campaign_id));
+    const keep = list.filter((x) => x.source === 'gmvmax' || !gmv.has(x.campaign_id));
+    days[d] = { chi: Math.round(keep.reduce((a, x) => a + (x.spend || 0), 0)), don: keep.reduce((a, x) => a + (x.orders || 0), 0), gmv: Math.round(keep.reduce((a, x) => a + (x.revenue || 0), 0)) };
+  }
+  const span = await db.prepare('SELECT MIN(day) AS first, MAX(day) AS last FROM ttads_daily').first<{ first: string | null; last: string | null }>();
+  return { days, first: span?.first ?? null, last: span?.last ?? null };
+}
