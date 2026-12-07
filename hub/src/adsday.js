@@ -275,6 +275,7 @@ if(!window.__adpBound){window.__adpBound=1;
     /* trang Hiệu quả Ads cũng giữ mục tiêu doanh số (adsTargets): ghi cùng một số để hai nơi không lệch */
     DB.mutate(ME.name,`đặt mục tiêu tháng ${M.mo}`,d=>{d.adsPlan=d.adsPlan||{};d.adsPlan[M.mo]=P;d.adsTargets=d.adsTargets||{};const t=d.adsTargets[M.mo]=d.adsTargets[M.mo]||{};PL.forEach(w=>{if(P[w].rev)t[w]=P[w].rev;else delete t[w]})});toast("Đã lưu mục tiêu tháng");ADP.modal=null;renderMain()}})}
 function adfInsights(D){
+  adfInsights.items=[];adfInsights.head=null;/* Tổng quan Digital (CEO 07/12) đọc lại các ý dạng danh sách */
   const OW=["Việt Anh","Thảo","Duẩn"],cur=PERIOD.to.slice(0,7),mo=D.keys.some(k=>k.slice(0,7)===cur)&&cur<=D.last.slice(0,7)?cur:D.last.slice(0,7);
   const N=new Date(+mo.slice(0,4),+mo.slice(5,7),0).getDate(),isLast=mo===D.last.slice(0,7);
   const keys=D.keys.filter(k=>k.slice(0,7)===mo&&k<=D.last),lastDay=keys.length?+keys[keys.length-1].slice(8):0,done=isLast?lastDay-1:N;
@@ -285,7 +286,7 @@ function adfInsights(D){
   const timePct=done/N,fmt=v=>money(Math.round(v)),pc1=v=>(v*100).toFixed(0)+"%",day=k=>+k.slice(8)+"/"+(+k.slice(5,7));
   const rows=OW.concat(["Tổng"]).map(w=>{const tg=w==="Tổng"?((adfPlan(mo)||{})["Tổng"]||{}).rev||OW.reduce((a,x)=>a+adfTarget(x,mo),0):adfTarget(w,mo),f=w==="Tổng"?(p=>p.rev):(p=>p.by[w].rev),rev=sm(keys,f),revFull=sm(full,f),pace=av(win,f),fc=revFull+pace*left,need=left?Math.max(0,tg-rev)/left:0;return {w,tg,rev,pace,fc,need,pct:tg?rev/tg:0,fpct:tg?fc/tg:0}});
   const T=rows[rows.length-1],items=[];
-  const it=(lv,t,b,todo)=>`<div class="adf-it ${lv}"><b>${t}</b><div>${b}</div>${todo?`<div class="adf-todo"><b>Việc cần làm:</b> ${todo}</div>`:""}</div>`;
+  const it=(lv,t,b,todo)=>{adfInsights.items.push({lv,t,b,todo});return `<div class="adf-it ${lv}"><b>${t}</b><div>${b}</div>${todo?`<div class="adf-todo"><b>Việc cần làm:</b> ${todo}</div>`:""}</div>`};
   /* Đầu tháng chưa đủ ngày để nhận định: vẫn hiện nút nhập mục tiêu và tiến độ từng người so mục tiêu (chị Hoa 02/12). */
   if(early){const mm=mo.slice(5)+"/"+mo.slice(0,4),has=adfHasPlan(mo),pt=lastDay/N;
     return `<section class="card adf-ins"><div class="card-h"><h2>Tiến độ mục tiêu tháng ${mm}</h2>${adfCanPlan()?`<button class="btn pri" data-adp-act="open" data-adpmo="${mo}" style="margin-left:auto">Nhập mục tiêu tháng</button>`:""}<span class="hint">số tới ngày ${day(keys[keys.length-1])} · đã qua ${pc1(pt)} thời gian</span></div>
@@ -334,6 +335,7 @@ function adfInsights(D){
   /* kết luận một dòng */
   const lv=T.fpct>=1?"g":T.fpct>=0.85?"a":"r",head=T.fpct>=1?`Đang đi đúng nhịp: dự báo cả tháng đạt ${pc1(T.fpct)} mục tiêu`:T.fpct>=0.85?`Còn kịp nhưng phải tăng nhịp: dự báo đạt ${pc1(T.fpct)} mục tiêu`:`Đang chậm so mục tiêu: dự báo chỉ đạt ${pc1(T.fpct)}`;
   const mon=mo.slice(5)+"/"+mo.slice(0,4);
+  adfInsights.head={lv,t:head,b:`Đã được ${fmt(T.rev)} / ${fmt(T.tg)} (${pc1(T.pct)}) sau ${done}/${N} ngày${left?` · cần ${fmt(T.need)} mỗi ngày còn lại`:""}`};
   return `<section class="card adf-ins"><div class="card-h"><h2>Nhận định tháng ${mon}</h2>${adfCanPlan()?`<button class="btn" data-adp-act="open" data-adpmo="${mo}" style="margin-left:auto">Nhập mục tiêu tháng</button>`:""}<span class="hint">tự tính từ số liệu · số tới ngày ${day(keys[keys.length-1])}${isLast?" (ngày cuối chưa trọn nên chưa tính vào nhịp)":""}</span></div>
   <div class="adf-it ${lv} adf-head"><b>${head}</b><div>Doanh số Pancake gắn được vào chiến dịch <b>${fmt(T.rev)}</b> trên mục tiêu <b>${fmt(T.tg)}</b> (${pc1(T.pct)}), trong khi đã qua <b>${pc1(timePct)}</b> thời gian (${done}/${N} ngày). Giữ nhịp 7 ngày qua (${fmt(T.pace)}/ngày) thì cả tháng về khoảng <b>${fmt(T.fc)}</b>; để đủ mục tiêu cần <b>${fmt(T.need)}/ngày</b> trong ${left} ngày còn lại.</div></div>
   <div class="tbl"><table><thead><tr><th>Tiến độ tháng ${mon}</th><th class="n">Doanh số</th><th class="n">Mục tiêu</th><th class="n">% đạt</th><th class="n">Nhịp 7 ngày qua (mỗi ngày)</th><th class="n">Cần mỗi ngày</th><th class="n">Dự báo cả tháng</th><th class="n">% mục tiêu (dự báo)</th></tr></thead><tbody>${rows.map(r=>`<tr${r.w==="Tổng"?' class="tot"':""}><td><b>${esc(r.w)}</b></td><td class="n">${fmt(r.rev)}</td><td class="n">${r.tg?fmt(r.tg):"—"}</td><td class="n">${r.tg?pc1(r.pct):"—"}</td><td class="n">${fmt(r.pace)}</td><td class="n">${r.tg?fmt(r.need):"—"}</td><td class="n">${fmt(r.fc)}</td><td class="n"><b>${r.tg?pc1(r.fpct):"—"}</b></td></tr>`).join("")}</tbody></table></div>
