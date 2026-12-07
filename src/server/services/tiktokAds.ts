@@ -17,12 +17,6 @@ export const READ_TOOLS = [
   'gmv_max_video_get',
   'bc_account_transaction_get',
   'advertiser_balance_get',
-  'advertiser_transaction_get',
-  'bc_transaction_get',
-  'bc_invoice_get',
-  'bc_invoice_unpaid_get',
-  'bc_account_cost_get',
-  'payment_portfolio_get',
   'campaign_get',
   'gmv_max_campaign_get',
 ] as const;
@@ -233,32 +227,6 @@ async function accessToken(db: D1Database, secret: string | undefined, c: Conn):
   return c.access_token;
 }
 
-async function listTools(token: string) {
-  const out: { name: string; inputSchema?: unknown }[] = [];
-  let cursor: string | undefined;
-  for (let i = 0; i < 20; i++) {
-    const res = await fetch(SERVER, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: cursor ? { cursor } : {} }) });
-    const text = await res.text();
-    const b = text.trimStart().startsWith('{') ? text : (text.split(String.fromCharCode(10)).filter((l) => l.startsWith('data:')).pop() ?? '').slice(5);
-    const r = (JSON.parse(b || '{}') as { result?: { tools?: { name: string; inputSchema?: unknown }[]; nextCursor?: string } }).result;
-    out.push(...(r?.tools ?? []));
-    cursor = r?.nextCursor;
-    if (!cursor) break;
-  }
-  return out;
-}
-/** TẠM (08/12): dò nguồn hóa đơn còn thiếu. Gỡ ngay sau khi tìm ra. */
-export async function probe(db: D1Database, secret: string | undefined, name: string, args: Record<string, unknown>) {
-  const token = await accessToken(db, secret, (await readConns(db, secret)).slice(-1)[0]);
-  if (name === 'schema') {
-    const want = String(args.like ?? '');
-    return { tools: (await listTools(token)).filter((t) => t.name === want).map((t) => ({ name: t.name, input: t.inputSchema })) };
-  }
-  if (name !== 'names') return callTool(token, name as ReadTool, args);
-  const names = (await listTools(token)).map((t) => t.name).filter((n) => /_get$/.test(n) && /transaction|invoice|billing|payment|portfolio|balance|cost|spend/.test(n));
-  return { names };
-}
-
 /** Cho web hiển thị: không bao giờ trả mã truy cập ra ngoài. */
 export async function connectionInfo(db: D1Database, secret: string | undefined) {
   const status = await getStatus(db);
@@ -458,7 +426,7 @@ export function toTx(x: Record<string, unknown>, level: string): Tx | null {
   const amount = Number(x.amount ?? x.transaction_amount ?? x.total_amount);
   if (!at || !Number.isFinite(amount)) return null;
   const id = String(x.transaction_id ?? x.serial_number ?? x.id ?? `${level}:${acc}:${at}:${type}:${amount}`);
-  return { id, at, level, acc, name: String(x.account_name ?? x.advertiser_name ?? ''), type, amount, tax: Number(x.tax_amount) || 0, currency: String(x.currency ?? '') };
+  return { id, at, level, acc, name: String(x.account_name || x.advertiser_name || x.payment_portfolio_name || ''), type, amount, tax: Number(x.tax_amount) || 0, currency: String(x.currency ?? '') };
 }
 
 async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: number, into: Money, notes: string[]) {
@@ -470,7 +438,9 @@ async function pullMoney(db: D1Database, token: string, bc_ids: string[], now: n
     for (const transaction_level of ['ADVERTISER', 'BC', 'PAYMENT_PORTFOLIO']) {
       try {
         for (let page = 1; page <= 40; page++) {
-          const d = await callTool(token, 'bc_account_transaction_get', { bc_id, transaction_level, filtering, page, page_size: 50 });
+          // Mức ví: kèm bộ lọc thời gian thì TikTok trả rỗng; bỏ lọc thì nó tự lấy 90 ngày gần nhất.
+          const when = transaction_level === 'PAYMENT_PORTFOLIO' ? {} : { filtering };
+          const d = await callTool(token, 'bc_account_transaction_get', { bc_id, transaction_level, ...when, page, page_size: 50 });
           const list = listOf(d);
           // Giữ một mẫu để chỉnh cách đọc theo đúng thực tế.
           if (page === 1 && list[0]) await kvPut(db, `ttads_tx_sample_${transaction_level}`, JSON.stringify(list[0]).slice(0, 3000));

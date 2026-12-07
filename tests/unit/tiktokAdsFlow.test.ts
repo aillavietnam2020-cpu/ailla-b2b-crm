@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { connectionInfo, finishConnect, kvPut, pullTiktokAds, startConnect } from '../../src/server/services/tiktokAds';
-import { dedupeCampaigns, prevRange, tiktokAdsData, type Agg } from '../../src/server/services/tiktokAdsData';
+import { dedupeCampaigns, prevRange, tiktokAdsData, tiktokMoneyData, type Agg } from '../../src/server/services/tiktokAdsData';
 
 // Chạy nguyên luồng với TikTok giả và SQLite thật (đúng file tạo bảng), vì máy này không chạy được D1 giả lập.
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
@@ -131,6 +131,14 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     const st = await pullTiktokAds(db, 'k', now);
     expect(st?.advertisers).toHaveLength(1);
     expect(st?.rows).toBe(5);
+  });
+
+  it('nạp tiền vào ví: ghi cho tài khoản duy nhất dùng ví đó', async () => {
+    const tx = (id: string, name: string) => ({ id, at: '2026-12-06 14:32:58', level: 'PAYMENT_PORTFOLIO', acc: '', name, type: 'ADD_BALANCE', amount: 11000000, tax: 1000000, currency: 'VND' });
+    const bal = (shared: string) => ({ name: 'x', balance: 1, currency: 'VND', shared });
+    await kvPut(db, 'ttads_money', JSON.stringify({ at: 'x', rows: [tx('1', 'Ví A'), tx('2', 'Ví B')], balances: { '111': bal('Ví A'), '222': bal('Ví B'), '333': bal('Ví B') } }));
+    const m = await tiktokMoneyData(db, '2026-12-01', '2026-12-07');
+    expect(m.rows.map((r) => [r.acc, r.name])).toEqual([['111', ''], ['', 'Ví B']]);
   });
 
   it('chiến dịch GMV Max không bị tính hai lần; kỳ trước dài bằng kỳ đang xem', () => {

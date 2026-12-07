@@ -103,9 +103,16 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
   const money = await getMoney(db);
   const spend: Record<string, number> = {};
   for (const c of dedupeCampaigns(await sumRange(db, from, to, off))) spend[c.advertiser_id] = (spend[c.advertiser_id] ?? 0) + c.spend;
+  // Nạp tiền vào ví thanh toán không ghi tài khoản: ví chỉ có một tài khoản dùng thì ghi cho tài khoản đó.
+  const owner = (wallet: string) => {
+    const ids = Object.entries(money.balances).filter(([, b]) => b.shared === wallet).map(([id]) => id);
+    return wallet && ids.length === 1 ? ids[0] : '';
+  };
   return {
     at: money.at,
-    rows: money.rows.filter((r) => r.at.slice(0, 10) >= from && r.at.slice(0, 10) <= to),
+    rows: money.rows
+      .filter((r) => r.at.slice(0, 10) >= from && r.at.slice(0, 10) <= to)
+      .map((r) => (!r.acc && owner(r.name) ? { ...r, acc: owner(r.name), name: '' } : r)),
     balances: money.balances,
     spend,
     names: Object.fromEntries((status.advertisers ?? []).map((a) => [a.id, a.name])),
