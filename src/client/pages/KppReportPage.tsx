@@ -113,7 +113,6 @@ type BoardCol = Array<{ id: string; kind: 'lead' | 'customer'; code: string; nam
 type Channel = 'all' | 'pp' | 'oem';
 
 const CHANNELS: Array<[Channel, string]> = [
-  ['all', 'Tất cả'],
   ['pp', 'Kênh phân phối'],
   ['oem', 'Kênh OEM'],
 ];
@@ -1133,9 +1132,10 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
   const navigate = useNavigate();
   const [sp, setSp] = useSearchParams();
   const kenh = sp.get('kenh');
-  const channel: Channel = kenh === 'pp' || kenh === 'oem' ? kenh : 'all';
+  // Bỏ nút "Tất cả": quản lý xem từng kênh, mặc định Kênh phân phối (chị Hoa 07/12).
+  const channel: Channel = kenh === 'oem' ? 'oem' : 'pp';
   // Kết quả kinh doanh › Kênh phân phối / Kênh OEM: mỗi trang đúng một kênh, không chuyển sang gộp (chị Hoa 07/12).
-  const locked = sp.get('khoa') === '1' && channel !== 'all';
+  const locked = sp.get('khoa') === '1';
   const view = (sp.get('xem') as 'kd' | 'sale' | 'km') || 'kd';
   const setQ = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
