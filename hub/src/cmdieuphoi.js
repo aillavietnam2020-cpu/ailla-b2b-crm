@@ -33,8 +33,8 @@ function dpxFixThang(){if(!cmEd())return;const vm=t=>new Date(t+7*36e5).toISOStr
  /* video đã gửi duyệt trong tháng (nhập nhanh link, thẻ cũ…) lấp vào một dòng trống tự sinh cùng người, kênh, sản phẩm để không cộng thêm ngoài chỉ tiêu */
  const mk=c=>c.nguoiEdit||c.nguoi||"",emp=c=>c.cmPk&&!c.cmThem&&!(c.linkVideo||c.linkFinal||c.linkDang)&&["cg","edit"].includes(c.step)&&!(c.gopy||[]).length,
   cand=c=>!c.cmKhop&&!c.cmPk&&!c.cmThem&&!c.fpId&&chOf(c.kenh).needId&&!dpxTon(c)&&!!dpxNop(c),
-  /* người làm không phải lúc nào cũng đúng kênh / sản phẩm đã phân bổ (CEO 07/12): ưu tiên dòng cùng kênh + sản phẩm, rồi cùng sản phẩm, cùng kênh, cuối cùng dòng trống bất kỳ của người đó */
-  hit=(d,c)=>{const E=(d.cards||[]).filter(x=>emp(x)&&x.thang===dpxNop(c).slice(0,7)&&mk(x)===mk(c));return E.find(x=>x.kenh===c.kenh&&x.sku===c.sku)||E.find(x=>x.sku===c.sku)||E.find(x=>x.kenh===c.kenh)||E[0]},nk=(D().cards||[]).filter(c=>cand(c)&&hit(D(),c));
+  /* chỉ lấp dòng cùng người + cùng sản phẩm (ưu tiên cùng kênh); khác sản phẩm thì để riêng là làm vượt, để đếm theo sản phẩm thấy đúng thiếu / thừa (CEO 07/12) */
+  hit=(d,c)=>{const E=(d.cards||[]).filter(x=>emp(x)&&x.thang===dpxNop(c).slice(0,7)&&mk(x)===mk(c)&&x.sku===c.sku);return E.find(x=>x.kenh===c.kenh)||E[0]},nk=(D().cards||[]).filter(c=>cand(c)&&hit(D(),c));
  if(nk.length)DB.mutate(ME.name,"video đã làm trong tháng lấp dòng chỉ tiêu "+nk.map(c=>c.id).join(","),d=>(d.cards||[]).filter(cand).forEach(c=>{const x=hit(d,c);if(!x)return;
   c.cmKhop=x.id;c.cmPk=1;if(!c.maTuyen&&x.maTuyen){c.maTuyen=x.maTuyen;c.tuyen=x.tuyen}if(!c.cmHt)c.cmHt=x.cmHt;d.cards=d.cards.filter(y=>y!==x)}));
  if(bad.length||nk.length)renderMain()}
