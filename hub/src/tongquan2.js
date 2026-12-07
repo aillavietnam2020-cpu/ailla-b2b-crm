@@ -87,6 +87,8 @@ function tq2Page(m){
   let K=null,D2=null;try{if(typeof KP!=="undefined"&&KP.d)K=kpCalc(KP.d)}catch(e){}try{D2=typeof kpDebt==="function"?kpDebt():null}catch(e){}
   const d=D(),cards=(d.cards||[]),cnt=st=>cards.filter(c=>st.includes(c.step)).length,muc=+((d.kpiTargets||{}).videoTT)||0;
   const C={xong:cnt(["xong"]),dang:cnt(["dang"]),lam:cnt(["kb","dkb","quay","edit","worker","dvd","dceo"]),cg:cnt(["cg"]),late:cards.filter(c=>{try{return isLate(c)}catch(e){return false}}).length,muc,gmv:cards.filter(c=>c.step==="xong").reduce((a,c)=>a+(+c.gmv||0),0)};
+  /* cùng cách đếm với Content › Tổng quan (cmVids + ô thời gian đầu trang): đã đăng = đăng trong kỳ, còn lại là tình trạng hiện tại (rà 07/12) */
+  try{if(typeof cmVids==="function"){const VV=cmVids(),N2=cmCnt(VV);C.xong=N2.air;C.dang=N2.cd;C.lam=N2.lam+N2.cho+N2.sua;C.gmv=VV.filter(v=>v.src==="card"&&cmIn(v.dang)).reduce((a,v)=>a+(+v.gmv||0),0)}}catch(e){}
   let stk=[],sx=null,need=[];try{stk=typeof execStock==="function"?execStock()||[]:[]}catch(e){}try{sx=typeof SX==="function"?SX():null}catch(e){}try{need=typeof mhNeedBuy==="function"?mhNeedBuy():[]}catch(e){}
   const V=tq2Viec(),HL=tq2Health(N),W=tq2Warn(N,V,D2,C,stk,HL);
   const chot=N.ym<plYmAdd(iso(new Date()).slice(0,7),-1)||(N.ym===plYmAdd(iso(new Date()).slice(0,7),-1)&&+iso(new Date()).slice(8,10)>=10);

@@ -804,8 +804,10 @@ function cvAutoMk(raw){
   const P=cvItems().filter(x=>x.src==="card"&&byId[x.id]&&byId[x.id].step!=="cg").map(x=>{const c=byId[x.id];return Object.assign({},x,{nguoi:cvMaker(c),han:cvWorkHan(c)||x.han})});
   const map={},out=[];
   const LP=raw?P:cvFilterNoSt(P,true);
-  LP.forEach(x=>{const c=byId[x.id],k=["mk",x.nguoi,c.kenh,c.sku,c.fpId?"fp":x.mix,x.han].join("|");let g=map[k];
+  /* dòng tự sinh theo chỉ tiêu ở Điều phối (cmPk) gộp một việc cho cả tháng theo người × kênh × sản phẩm, hạn = hạn của video cuối cùng trong tháng (07/12) */
+  LP.forEach(x=>{const c=byId[x.id],pk=!!c.cmPk&&!c.fpId,k=["mk",x.nguoi,c.kenh,c.sku,c.fpId?"fp":pk?"pk":x.mix,pk?(c.thang||""):x.han].join("|");let g=map[k];
     if(!g){g=map[k]={key:k,kind:"mk",nguoi:x.nguoi,kenh:c.kenh,sku:c.sku,fp:!!c.fpId,han:x.han,ids:[],cats:{},late:false,lateD:0};out.push(g)}
+    else if(pk&&+x.han>+(g.han||0))g.han=x.han;
     g.ids.push(c.id);g.cats[x.cat]=(g.cats[x.cat]||0)+1;if(x.late){g.late=true;g.lateD=Math.max(g.lateD,x.lateD||0)}});
   return out.filter(g=>{g.n=g.ids.length;g.done=(g.cats.duyet||0)+(g.cats.dang||0);return g.n-g.done>0}).map(g=>{
     const cs=Object.entries(g.cats).filter(([k])=>!["duyet","dang"].includes(k)).sort((a,b)=>b[1]-a[1]),top=cs.length?cs[0][0]:"chua";

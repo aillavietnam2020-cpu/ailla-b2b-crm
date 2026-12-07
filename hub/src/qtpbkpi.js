@@ -22,11 +22,13 @@ function qkDay(s){if(!s)return "";s=String(s);let m=s.match(/(\d{4})-(\d{2})-(\d
 function qkTime(s){if(!s)return 0;s=String(s);const d=qkDay(s);if(!d)return 0;const t=s.match(/(\d{1,2}):(\d{2})/);return new Date(d+"T"+(t?t[1].padStart(2,"0")+":"+t[2]:"00:00")+":00").getTime()}
 /* Ngày công tạm tính: các ngày trong tháng trừ Chủ nhật (chưa trừ ngày nghỉ theo Chấm công). */
 function qkCong(uptoToday){const t=qkNow(),y=t.getFullYear(),m=t.getMonth(),last=uptoToday?t.getDate():new Date(y,m+1,0).getDate();let n=0;for(let d=1;d<=last;d++)if(new Date(y,m,d).getDay()!==0)n++;return n}
-const qkFirst=(c,steps)=>{const h=(c.history||[]).find(x=>steps.includes(x.to));return h?qkDay(h.t):""};
+const qkFirst=(c,steps)=>{const h=(c.history||[]).find(x=>steps.includes(x.to));return h?qkDay(h.t||h.at):""};
 /* Web tự đếm: Edit video = video người đó edit đã nộp duyệt; Viết kịch bản = kịch bản gửi duyệt; Viết hook = task Viết hook đã xong. */
 function qkCount(uid,from,to){
   const inR=d=>!!d&&d>=from&&d<=to,o={edit:0,kb:0,hook:0};
-  (D().cards||[]).forEach(c=>{if(c.nguoiEdit===uid&&inR(qkFirst(c,["dvd","dceo"])))o.edit++;if(c.nguoiKB===uid&&inR(qkFirst(c,["dkb"])))o.kb++});
+  /* video nhập nhanh link không có bước "gửi duyệt" trong lịch sử: lấy ngày nhập (rà 07/12) */
+  const nop=c=>qkFirst(c,["dvd","dceo"])||(c.nhapTay&&+c.createdAt?new Date(+c.createdAt+7*36e5).toISOString().slice(0,10):"");
+  (D().cards||[]).forEach(c=>{if(c.nguoiEdit===uid&&inR(nop(c)))o.edit++;if(c.nguoiKB===uid&&inR(qkFirst(c,["dkb"])))o.kb++});
   (D().tasks||[]).forEach(t=>{if(t.nguoi===uid&&t.loai==="Viết hook"&&t.st==="done"&&inR(qkDay(t.nopAt||t.stAt)))o.hook+=Math.max(1,(t.hookCards||[]).length)});
   return o;
 }
