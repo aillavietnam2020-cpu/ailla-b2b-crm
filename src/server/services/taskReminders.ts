@@ -42,6 +42,10 @@ export async function reminderConfig(db: D1Database): Promise<{ on: boolean; hou
   }
 }
 
+/** Việc CEO tự giao cho mình mà chưa bấm "Đang làm": không nhắc (chị Hoa 07/12). */
+export const ceoSelfIdle = (t: Task, admins: string[]) =>
+  !!t.tao && t.tao === t.nguoi && admins.includes(t.nguoi) && ['cg', 'todo', 'nhan'].includes(t.st || 'todo');
+
 /** Nội dung tin nhắc buổi sáng cho một người (null = không có gì để nhắc). Hàm thuần để kiểm thử. */
 export function buildDigest(d: { users?: HubUser[]; tasks?: Task[] }, uid: string, today: number, monthKey: string): string | null {
   const users = (d.users ?? []).filter((u) => u.active !== false);
@@ -51,7 +55,7 @@ export function buildDigest(d: { users?: HubUser[]; tasks?: Task[] }, uid: strin
   const admins = users.filter((u) => u.role === 'admin').map((u) => u.id);
   const ceo = me.role === 'admin';
   const dd = (n: number) => (n >= 1 && n <= 31 ? `${String(n).padStart(2, '0')}/${monthKey.slice(5)}` : `ngày ${n}`);
-  const open = (d.tasks ?? []).filter((t) => t.st !== 'done');
+  const open = (d.tasks ?? []).filter((t) => t.st !== 'done' && !ceoSelfIdle(t, admins));
   const mine = (t: Task) => t.nguoi === uid || (t.phoi ?? []).includes(uid);
   const late = (t: Task) => t.st !== 'review' && !!t.han && t.han < today;
   const cut = (L: string[], n = 6) => (L.length > n ? L.slice(0, n).concat(`… và ${L.length - n} việc nữa`) : L);
@@ -170,7 +174,7 @@ export async function taskReminders(
       }
     };
 
-    const open = (d.tasks ?? []).filter((t) => t.st !== 'done');
+    const open = (d.tasks ?? []).filter((t) => t.st !== 'done' && !ceoSelfIdle(t, admins));
     const lateBy = new Map<string, number>();
     let lateN = 0;
     let reviewN = 0;

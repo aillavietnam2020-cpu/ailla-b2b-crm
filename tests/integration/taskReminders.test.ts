@@ -150,3 +150,12 @@ describe('Trợ lý công việc nhắn vào Tin nhắn mỗi sáng', () => {
     expect(r9.messaged).toBe(2);
   });
 });
+
+describe('Việc CEO tự giao chưa bấm Đang làm', () => {
+  it('không nhắc; bấm Đang làm rồi thì vẫn nhắc', () => {
+    const users = [{ id: 'u_chi', name: 'CEO', role: 'admin' }];
+    const t = (st: string) => ({ id: 'T1', ten: 'Việc tự giao', nguoi: 'u_chi', tao: 'u_chi', han: 18, st });
+    expect(buildDigest({ users, tasks: [t('todo')] } as never, 'u_chi', 20, '2026-10')).toBeNull();
+    expect(buildDigest({ users, tasks: [t('doing')] } as never, 'u_chi', 20, '2026-10')).toContain('Việc tự giao');
+  });
+});
