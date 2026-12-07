@@ -64,7 +64,10 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
     productNames: Object.fromEntries(targets.filter((t) => t.gid && t.name).map((t) => [t.gid, t.name])),
   };
   if (videoOnly) return base;
-  const [pf, pt] = prevRange(from, to);
+  // Kỳ đang chạy dở (vd "Tháng này") chỉ có số đến hôm qua: kỳ trước lấy đúng bằng số ngày đã có.
+  const yesterday = new Date(now + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
+  const end = to < yesterday ? to : yesterday > from ? yesterday : from;
+  const [pf, pt] = prevRange(from, end);
   const first = (await db.prepare('SELECT MIN(day) AS d FROM ttads_daily').first<{ d: string | null }>())?.d ?? '';
   // Chỉ so kỳ trước khi web có đủ số của cả kỳ đó.
   const prev = first && first <= pf ? dedupeCampaigns(await sumRange(db, pf, pt, off)) : null;

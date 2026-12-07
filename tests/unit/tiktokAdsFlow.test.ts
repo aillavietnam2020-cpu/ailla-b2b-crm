@@ -98,6 +98,11 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     const ceo = (await tiktokAdsData(db, '2026-12-01', '2026-12-06', false, now)) as { campaigns: Agg[]; prev: Agg[] | null };
     expect(ceo.campaigns).toHaveLength(2);
     expect(ceo.prev).toBeNull();
+    // "Tháng này" mới qua 1 ngày (06/12): kỳ trước là đúng 1 ngày 05/12, không phải cả 31 ngày.
+    sql.exec("INSERT INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, spend, pulled_at) VALUES ('2026-12-05', '111', 'ads', 'campaign', 'cu', 'cu', 3, 'x')");
+    const month = (await tiktokAdsData(db, '2026-12-06', '2026-12-31', false, now)) as { prev: Agg[] | null };
+    expect(month.prev?.map((x) => x.campaign_id)).toEqual(['cu']);
+    sql.exec("DELETE FROM ttads_daily WHERE item_key = 'cu'");
     await kvPut(db, 'ttads_off', JSON.stringify(['111']));
     expect((await tiktokAdsData(db, '2026-12-01', '2026-12-06', true, now)).videos).toHaveLength(0);
     await kvPut(db, 'ttads_off', '[]');
