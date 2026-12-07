@@ -239,11 +239,14 @@ function scViecHtml(all,title){const L=scViec(all);if(!L.length)return "";const 
    Quảng cáo, lương, vận chuyển còn được tính vào Tổng quan và Phân bổ theo kênh (scAuto); trả nhà cung cấp vào giá vốn nên không tính.
    Lương chỉ hiện khi kỳ lương đã chốt (bảng nháp chưa phải tiền đã chi, chị Hoa 27/10). */
 const SC_NGUON={tay:"Chi phí đã nhập",ncc:"Mua hàng (giá vốn)",vc:"Phiếu chi vận chuyển",ads:"Báo cáo quảng cáo",luong:"Bảng lương"};
-/* Quảng cáo TikTok chỉ lấy từ báo cáo TikTok đã tải (TSB.sum từng tháng), không lấy số tạm tính từ Poscake:
-   tiền quảng cáo trong sổ chi phải là tiền thật. Tháng chưa tải báo cáo thì báo thiếu ở Nhật ký chi. */
+/* Quảng cáo TikTok là tiền thật theo ngày chi (chị Hoa chốt 08/12): số TikTok Ads web tự kéo mỗi sáng, ngày chưa có thì theo file
+   Campaign overview đã tải; cộng 10% thuế. Không lấy số tạm tính từ Poscake. Tháng không có ngày nào thì báo thiếu ở Nhật ký chi. */
 function scTTAds(){const R={v:0,L:[]};
   try{const S=(typeof TSB!=="undefined"&&TSB.sum)||{};
     tqMonths(PERIOD.from,PERIOD.to).forEach(k=>{const s=S[k],mEnd=k+"-"+String(ttKyDays(k)).padStart(2,"0"),a=PERIOD.from>k+"-01"?PERIOD.from:k+"-01",b=PERIOD.to<mEnd?PERIOD.to:mEnd;
+      const A=((typeof TSB!=="undefined"&&TSB.all)||{}).days||{};let chi=0,has=false;
+      Object.entries(A).forEach(([d,x])=>{if(d>=a&&d<=b&&x.ads){has=true;chi+=+x.ads.chi||0}});
+      if(has){const v=Math.round(chi*(1+TT_ADS_VAT));R.v+=v;R.L.push({k,v,den:""});return}
       if(!s||!s.dt||!(+s.ads)){R.L.push({k,v:null});return}
       const cov=s.den||mEnd;let r=1;
       if(!(a===k+"-01"&&b>=cov)){if(s.days){let x=0;Object.entries(s.days).forEach(([d,y])=>{if(d>=a&&d<=b&&d<=cov)x+=+y[0]||0});r=x/s.dt}else{const nd=Math.max(0,(pdate(b<cov?b:cov)-pdate(a))/864e5+1);r=nd/+cov.slice(8,10)}}
@@ -304,7 +307,7 @@ function scAdsDetail(id){
   const inP=k=>k>=PERIOD.from&&k<=PERIOD.to,days={},who={};let ten="",ghi="";
   if(id==="ads-fb"){ten="Quảng cáo Facebook";ghi="Tiền chạy theo chiến dịch Facebook, đã cộng 10% thuế, gộp theo người chạy.";
     for(const nv in DAYD.ads||{})for(const k in DAYD.ads[nv])if(inP(k)){const v=(+DAYD.ads[nv][k][0]||0)*(1+FB_ADS_TAX);if(!v)continue;(days[k]=days[k]||{})[nv]=v;who[nv]=(who[nv]||0)+v}}
-  else if(id==="ads-tt"){const T=scTTAds();openDrawerHTML(`<h2>Quảng cáo TikTok GMV Max</h2><p class="hint">${pLabel()} · lấy từ báo cáo TikTok đã tải (theo tháng), đã gồm thuế.</p><div class="tbl"><table><thead><tr><th>Tháng</th><th class="n">Tiền quảng cáo</th></tr></thead><tbody>${T.L.map(x=>`<tr><td>${x.k.slice(5)}/${x.k.slice(0,4)}${x.den?` <span class="hint">· báo cáo đến ${scDd(x.den)}</span>`:""}</td><td class="n">${x.v==null?'<span class="hint">chưa tải báo cáo</span>':scNf(x.v)}</td></tr>`).join("")}<tr class="tot"><td>Cộng</td><td class="n">${scNf(T.v)}</td></tr></tbody></table></div>`);return}
+  else if(id==="ads-tt"){const T=scTTAds();openDrawerHTML(`<h2>Quảng cáo TikTok GMV Max</h2><p class="hint">${pLabel()} · theo ngày chi: số TikTok Ads web tự kéo mỗi sáng (ngày trước khi nối theo file đã tải), đã gồm thuế.</p><div class="tbl"><table><thead><tr><th>Tháng</th><th class="n">Tiền quảng cáo</th></tr></thead><tbody>${T.L.map(x=>`<tr><td>${x.k.slice(5)}/${x.k.slice(0,4)}${x.den?` <span class="hint">· báo cáo đến ${scDd(x.den)}</span>`:""}</td><td class="n">${x.v==null?'<span class="hint">chưa tải báo cáo</span>':scNf(x.v)}</td></tr>`).join("")}<tr class="tot"><td>Cộng</td><td class="n">${scNf(T.v)}</td></tr></tbody></table></div>`);return}
   else{openDrawerHTML(`<h2>Quảng cáo Shopee</h2><p class="hint">Shopee chỉ có số cả tháng trong báo cáo lãi lỗ Shopee, chưa có số theo ngày.</p>`);return}
   const ks=Object.keys(days).sort(),ws=Object.keys(who).sort((a,b)=>who[b]-who[a]),many=ws.length>1,dsum=k=>Object.values(days[k]).reduce((a,b)=>a+b,0),tot=ks.reduce((t,k)=>t+dsum(k),0);
   openDrawerHTML(`<h2>${ten}</h2><p class="hint">${pLabel()} · ${ghi}</p>

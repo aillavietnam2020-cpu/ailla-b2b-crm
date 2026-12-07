@@ -4,7 +4,7 @@ import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
 import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
-import { tiktokAdsData, tiktokMoneyData, type Target } from '../services/tiktokAdsData';
+import { tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Target } from '../services/tiktokAdsData';
 
 /**
  * Vận hành TikTok Shop › TikTok Ads (CEO duyệt 07/12). CEO xem hết và thao tác; Lead Content chỉ xem Video cắn GMV;
@@ -40,6 +40,15 @@ tiktokAdsRoutes.get('/data', async (c) => {
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
   return ok(c, await tiktokAdsData(c.env.DB, from, to, !ceo));
+});
+
+/** Tiền quảng cáo theo ngày (chỉ tổng tiền, không chi tiết chiến dịch): sổ chi phí, lãi lỗ, tổng quan dùng chung. */
+tiktokAdsRoutes.get('/daily', async (c) => {
+  const from = c.req.query('from') ?? '';
+  const to = c.req.query('to') ?? '';
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
+  return ok(c, await tiktokAdsDaily(c.env.DB, from, to));
 });
 
 tiktokAdsRoutes.get('/money', async (c) => {
@@ -79,8 +88,12 @@ tiktokAdsRoutes.post('/sync', async (c) => {
   guard(c);
   // Chạy trong chính lượt gọi này: chạy ngầm sau khi trả lời sẽ bị máy chủ cắt sau khoảng 30 giây.
   // 30 ngày là mức tối đa TikTok cho một lượt hỏi theo ngày.
-  const days = Math.min(30, Math.max(1, Math.floor(Number((await body(c)).days)) || 8));
-  return ok(c, { status: await pullTiktokAds(c.env.DB, c.env.INGEST_KEY, Date.now(), days) });
+  const b = await body(c);
+  const days = Math.min(30, Math.max(1, Math.floor(Number(b.days)) || 8));
+  // Lấy bù ngày cũ: `to` = ngày cuối cần lấy (giờ VN). Sau lượt bù nên kéo lại một lượt thường để "lần kéo cuối" về hiện tại.
+  const to = String(b.to ?? '');
+  const now = /^\d{4}-\d{2}-\d{2}$/.test(to) ? Date.parse(`${to}T00:00:00Z`) + 86_400_000 - 6 * 3_600_000 : Date.now();
+  return ok(c, { status: await pullTiktokAds(c.env.DB, c.env.INGEST_KEY, now, days) });
 });
 
 /** Bật / tắt theo dõi một tài khoản quảng cáo. */
