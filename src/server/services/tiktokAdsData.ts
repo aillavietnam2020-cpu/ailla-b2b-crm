@@ -1,4 +1,9 @@
-import { getMoney, getNames, getStatus, kvJson, type CampStatus } from './tiktokAds';
+import { getMoney, getNames, getStatus, kvJson, shopsWithAccounts, type CampStatus, type TtStatus } from './tiktokAds';
+
+/** Shop để chọn trên web: bỏ tài khoản đã tắt theo dõi, shop không còn tài khoản nào thì ẩn. */
+async function shownShops(db: D1Database, status: TtStatus, off: Set<string>) {
+  return (await shopsWithAccounts(db, status)).map((s) => ({ ...s, accs: s.accs.filter((x) => !off.has(x)) })).filter((s) => s.accs.length);
+}
 
 /** Số TikTok Ads đã lưu, gộp theo kỳ đang chọn, cho các trang Vận hành TikTok Shop. */
 export type Agg = {
@@ -68,7 +73,7 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
   const base = {
     last_try: status.last_try ?? '',
     advertisers: (status.advertisers ?? []).filter((a) => !off.has(a.id)),
-    stores: status.stores ?? [],
+    stores: await shownShops(db, status, off),
     videos,
     videoInfo: Object.fromEntries(videos.flatMap((v) => (names.v[v.video_id] ? [[v.video_id, names.v[v.video_id]]] : []))),
     // Tên chiến dịch và tên sản phẩm để ghi cạnh video.
@@ -100,6 +105,7 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
 export async function tiktokMoneyData(db: D1Database, from: string, to: string) {
   const status = await getStatus(db);
   const money = await getMoney(db);
+  const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
   // Nạp tiền vào ví thanh toán không ghi tài khoản: ví chỉ có một tài khoản dùng thì ghi cho tài khoản đó.
   const owner = (wallet: string) => {
     const ids = Object.entries(money.balances).filter(([, b]) => b.shared === wallet).map(([id]) => id);
@@ -114,6 +120,7 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
     balances: money.balances,
     names: Object.fromEntries((status.advertisers ?? []).map((a) => [a.id, a.name])),
     bcs: status.bcs ?? [],
+    stores: await shownShops(db, status, off),
   };
 }
 

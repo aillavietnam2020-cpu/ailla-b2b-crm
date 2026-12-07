@@ -88,6 +88,7 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     const st = await pullTiktokAds(db, 'k', now);
     expect(st).toMatchObject({ error: '', rows: 5 });
     expect(st?.stores).toHaveLength(1);
+    expect((await connectionInfo(db, 'k')).status.stores).toMatchObject([{ id: 's1', accs: ['111'] }]);
     await pullTiktokAds(db, 'k', now);
     const money = await tiktokMoneyData(db, '2026-12-06', '2026-12-07');
     expect(money.rows.map((r) => r.at)).toEqual(['2026-12-07 03:00:00']);

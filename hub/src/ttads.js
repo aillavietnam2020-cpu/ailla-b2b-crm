@@ -1,7 +1,7 @@
 /* Marketing › Vận hành TikTok Shop › TikTok Ads (CEO duyệt demo 07/12).
    CEO xem và thao tác cả 5 trang; Lead Content chỉ xem Video cắn GMV; đội Digital không thấy. Máy chủ chặn quyền, đây chỉ ẩn menu.
    Số kéo 7 giờ sáng, lọc theo ô thời gian thanh trên. Chi quảng cáo sau thuế = trước thuế × 1,1 (như quảng cáo Facebook). */
-const TTA={s:null,at:0,data:null,key:"",busy:{},err:"",shop:"",acc:"",type:"gmvmax",draft:null};
+const TTA={s:null,at:0,data:null,key:"",busy:{},err:"",shop:"",acc:"",type:"gmvmax",draft:null,gd:"cong"};
 const TTA_VAT=1.1,TTA_IDS=["tta_tq","tta_vd","tta_gd","tta_mt","tta_kn"];
 const ttaCeo=u=>!!u&&u.role==="admin";
 const ttaLead=u=>!!u&&((u.role==="lead"&&["CM","MKT",""].includes(u.phongBan||""))||(u.role==="truongphong"&&u.phongBan==="CM"));
@@ -23,7 +23,10 @@ const ttaN=x=>Math.round(x||0).toLocaleString("vi-VN"),ttaD=x=>ttaN(x)+"đ",ttaF
 const ttaRoi=(r,c)=>c?ttaF(r/c):"–",ttaPct=(a,b)=>b?ttaF(a/b*100)+"%":"–",ttaPer=(c,o)=>o?ttaD(c/o):"–";
 const ttaSum=L=>L.reduce((t,x)=>({spend:t.spend+x.spend,revenue:t.revenue+x.revenue,orders:t.orders+x.orders,impressions:t.impressions+x.impressions,clicks:t.clicks+x.clicks}),{spend:0,revenue:0,orders:0,impressions:0,clicks:0});
 const ttaGroup=(L,key)=>{const M=new Map();for(const x of L){const k=x[key];if(!M.has(k))M.set(k,[]);M.get(k).push(x)}return [...M].map(([k,v])=>({...v[0],...ttaSum(v),k})).sort((a,b)=>b.spend-a.spend)};
-const ttaFilter=L=>L.filter(x=>(!TTA.acc||x.advertiser_id===TTA.acc)&&(!TTA.shop||x.store_id===TTA.shop));
+/* Mọi trang xem theo shop. Quảng cáo thường và giao dịch tiền không ghi shop nên tính theo tài khoản đang gắn với shop. */
+const ttaAccs=stores=>new Set((stores||[]).filter(s=>!TTA.shop||s.id===TTA.shop).flatMap(s=>s.accs||[s.advertiser_id]));
+const ttaShopSel=stores=>ttaSel("shop","Tất cả shop",(stores||[]).map(s=>[s.id,s.name]));
+const ttaFilter=L=>{const a=ttaAccs(TTA.data.stores);return L.filter(x=>(!TTA.acc||x.advertiser_id===TTA.acc)&&(!TTA.shop||x.store_id===TTA.shop||(!x.store_id&&a.has(x.advertiser_id))))};
 const ttaTbl=(head,rows,empty,cls,foot)=>`<div class="tta-sc ${cls||""}"><table class="tta-t"><thead><tr>${head.map(h=>`<th class="${h[1]?"l":""}">${h[0]}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td class="l" colspan="${head.length}">${empty||"Chưa có số trong kỳ đang chọn."}</td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:""}</table></div>`;
 const TTA_IC={tien:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.5-3-1.5M12 6v2M12 16v2"/>',
   loa:'<path d="M3 10v4h4l8 4V6l-8 4H3zM18 9a4 4 0 010 6"/>',phieu:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"/>',pt:'<path d="M5 19L19 5"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
@@ -31,7 +34,7 @@ const TTA_IC={tien:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.
 const ttaKpi=(ic,mau,label,val,duoi)=>`<div class="tta-k"><span class="tta-i ${mau}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${TTA_IC[ic]}</svg></span><div class="tta-b"><div class="tta-l">${label}</div><div class="tta-v">${val}</div><div class="tta-s">${duoi}</div></div></div>`;
 const ttaSel=(k,all,list)=>`<select data-ttaf="${k}"><option value="">${all}</option>${list.map(([v,t])=>`<option value="${esc(v)}" ${TTA[k]===v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
 const ttaAddBtn=()=>ttaCeo(ME)?'<button class="btn" data-tta="add">+ Thêm shop / tài khoản</button>':"";
-const ttaFilters=them=>`<div class="tta-f">${ttaSel("shop","Tất cả shop",(TTA.data.stores||[]).map(s=>[s.id,s.name]))}${ttaSel("acc","Tất cả tài khoản quảng cáo",(TTA.data.advertisers||[]).map(a=>[a.id,a.name]))}<span style="flex:1"></span>${them||""}${ttaAddBtn()}</div>`;
+const ttaFilters=them=>`<div class="tta-f">${ttaShopSel(TTA.data.stores)}${ttaSel("acc","Tất cả tài khoản quảng cáo",(TTA.data.advertisers||[]).filter(a=>ttaAccs(TTA.data.stores).has(a.id)).map(a=>[a.id,a.name]))}<span style="flex:1"></span>${them||""}${ttaAddBtn()}</div>`;
 const ttaTime=s=>s?new Date(s).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}):"";
 const ttaPName=gid=>(TTA.data.productNames||{})[gid]||"Sản phẩm …"+String(gid).slice(-6);
 const ttaCut=(t,cls)=>`<span class="tta-cut ${cls||""}" title="${esc(t)}">${esc(t)}</span>`;
@@ -104,7 +107,7 @@ const TTA_TX={ADD_BALANCE:"Add balance (nạp tiền)",BILL_PAYMENT:"Bill paymen
 const TTA_TRU=["COST","DECREASE_BALANCE","REFUND","CANCELLATION","PROMOTION_EXPIRED","CARD_VERIFICATION"];
 /* Giao dịch cộng và trừ; tiền quảng cáo bị trừ TikTok ghi theo ngày cho từng tài khoản (mục Costs). */
 function ttaTx(M){
-  const L=M.rows.concat((M.costs||[]).map(c=>({at:c.date,acc:c.acc,name:c.name,type:"COST",amount:c.amount,tax:0,currency:c.currency,id:""}))).filter(r=>!TTA.acc||r.acc===TTA.acc);
+  const a=ttaAccs(M.stores),L=M.rows.concat((M.costs||[]).map(c=>({at:c.date,acc:c.acc,name:c.name,type:"COST",amount:c.amount,tax:0,currency:c.currency,id:""}))).filter(r=>(!TTA.acc||r.acc===TTA.acc)&&(!TTA.shop||a.has(r.acc)));
   L.sort((a,b)=>a.at<b.at?1:-1);
   return {cong:L.filter(r=>!TTA_TRU.includes(r.type)),tru:L.filter(r=>TTA_TRU.includes(r.type))};
 }
@@ -126,22 +129,24 @@ function ttaMoney(){
   const huong=!thieu.length?"":coSo?`<p class="tta-note">Không xem được tiền của Business Center: ${tenThieu} (chưa bật quyền tài chính).</p>`:`<section class="card"><p><b>Chưa có quyền tài chính ở Business Center: ${tenThieu}.</b> TikTok chỉ cho xem giao dịch và số dư khi tài khoản đã cấp quyền cho web có quyền tài chính.</p><ol><li>Mở business.tiktok.com, chọn đúng Business Center</li><li>Vào Thành viên (Members), chọn tài khoản đã dùng để cấp quyền cho web</li><li>Bật vai trò tài chính: <b>Finance analyst</b> (chỉ xem)</li><li>Quay lại đây bấm <b>Kéo số ngay</b></li></ol><p style="text-align:right"><button class="btn sm pri" data-tta="sync">Kéo số ngay</button></p></section>`;
   if(!coSo)return huong||ttaNote("Chưa có giao dịch nào trong kỳ đang chọn.");
   const {cong,tru}=ttaTx(M),costs=M.costs||[];
-  const accs=[...new Set([...M.rows.map(r=>r.acc),...costs.map(c=>c.acc),...Object.keys(M.balances)])].filter(a=>a&&((M.balances[a]||{}).balance||M.rows.some(r=>r.acc===a)||costs.some(c=>c.acc===a)));
+  /* Chỉ liệt kê tài khoản đang gắn shop, và tài khoản khác nếu trong kỳ thật sự có tiền ra vào. */
+  const gan=ttaAccs(M.stores),accs=[...new Set([...gan,...M.rows.map(r=>r.acc),...costs.map(c=>c.acc)])].filter(a=>a&&(TTA.shop?gan.has(a):gan.has(a)||M.rows.some(r=>r.acc===a)||costs.some(c=>c.acc===a)));
   const cx=l=>l.reduce((x,r)=>x+Math.abs(r.amount),0),tong=(l,types)=>cx(l.filter(r=>types.includes(r.type))),NAP=["ADD_BALANCE","BILL_PAYMENT","INCREASE_BALANCE"];
   const chon=TTA.acc?[TTA.acc]:accs,L=cong.concat(tru);
   /* Nhiều tài khoản dùng chung một ví thì số dư chỉ cộng một lần. */
   const vi=new Map();for(const a of chon){const b=M.balances[a];if(b)vi.set(b.shared||a,b.balance)}const du=[...vi.values()].reduce((x,v)=>x+v,0);
   const k=`<div class="tta-ks">${ttaKpi("tien","m1","Tiền đã nạp, thanh toán",ttaD(tong(L,NAP)),"trong kỳ đang chọn")}${ttaKpi("phieu","m3","Khuyến mãi TikTok tặng",ttaD(tong(L,["PROMOTION_ISSUED"])),"trong kỳ đang chọn")}${ttaKpi("loa","m2","TikTok đã trừ tiền quảng cáo",ttaD(tong(L,["COST"])),"trong kỳ đang chọn")}${ttaKpi("pt","m4","Số dư hiện tại",ttaD(du),"ví dùng chung chỉ tính một lần")}</div>`;
-  const f=`<div class="tta-f">${ttaSel("acc","Tất cả tài khoản quảng cáo",accs.map(a=>[a,M.names[a]||(M.balances[a]||{}).name||a]))}<span style="flex:1"></span><button class="btn" data-tta="csv">Tải giao dịch (Excel)</button></div>`;
+  const f=`<div class="tta-f">${ttaShopSel(M.stores)}${ttaSel("acc","Tất cả tài khoản quảng cáo",accs.map(a=>[a,M.names[a]||(M.balances[a]||{}).name||a]))}<span style="flex:1"></span><button class="btn" data-tta="csv">Tải giao dịch (Excel)</button></div>`;
   const acc=ttaCard("Theo tài khoản quảng cáo",ttaTbl([["Tài khoản",1],["Tiền đã nạp, thanh toán"],["Khuyến mãi"],["TikTok đã trừ"],["Số dư hiện tại"]],chon.map(a=>{const l=L.filter(r=>r.acc===a);return `<tr><td class="l"><b>${ttaCut(M.names[a]||(M.balances[a]||{}).name||a)}</b></td><td>${ttaD(tong(l,NAP))}</td><td>${ttaD(tong(l,["PROMOTION_ISSUED"]))}</td><td>${ttaD(tong(l,["COST"]))}</td><td>${M.balances[a]?ttaD(M.balances[a].balance)+(M.balances[a].shared&&Object.values(M.balances).filter(b=>b.shared===M.balances[a].shared).length>1?' <span class="tta-g kb">ví chung</span>':""):"–"}</td></tr>`})));
   const tien=(r,dau)=>`<b>${dau}${ttaN(Math.abs(r.amount))}${r.currency&&r.currency!=="VND"?" "+esc(r.currency):"đ"}</b>`;
-  const bang=(ten,tab,l,dau)=>{
-    const thue=dau==="+",head=[[thue?"Giờ":"Ngày",1],["Loại giao dịch",1],["Tài khoản",1],["Số tiền"]].concat(thue?[["Trong đó thuế"],["Mã giao dịch",1]]:[]);
-    const rows=l.slice(0,400).map(r=>`<tr><td class="l">${esc(r.at.slice(0,16))}</td><td class="l">${esc(TTA_TX[r.type]||r.type)}</td><td class="l">${ttaCut(ttaTxName(M,r))}</td><td>${tien(r,dau)}</td>${thue?`<td>${r.tax?ttaN(r.tax):"–"}</td><td class="l">${esc(r.id)}</td>`:""}</tr>`);
-    const chan=l.length?`<td class="l" colspan="3">Tổng ${l.length} giao dịch</td><td>${dau}${ttaD(cx(l))}</td>${thue?`<td>${ttaN(l.reduce((x,r)=>x+(r.tax||0),0))}</td><td></td>`:""}`:"";
-    return ttaCard(ten,ttaTbl(head,rows,"Chưa có giao dịch nào trong kỳ đang chọn.","tta-10",chan),`<span class="hint">mục ${tab} trên TikTok${l.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span>`);
-  };
-  return f+k+acc+bang("Giao dịch cộng","Transactions",cong,"+")+bang("Giao dịch trừ","Costs",tru,"−")+huong;
+  /* Hai thẻ như trang TikTok: bấm thẻ nào xem giao dịch thẻ đó; nút thời gian đổi chung ô thời gian trên cùng. */
+  const thue=TTA.gd!=="tru",l=thue?cong:tru,dau=thue?"+":"−";
+  const head=[[thue?"Giờ":"Ngày",1],["Loại giao dịch",1],["Tài khoản",1],["Số tiền"]].concat(thue?[["Trong đó thuế"],["Mã giao dịch",1]]:[]);
+  const rows=l.slice(0,400).map(r=>`<tr><td class="l">${esc(r.at.slice(0,16))}</td><td class="l">${esc(TTA_TX[r.type]||r.type)}</td><td class="l">${ttaCut(ttaTxName(M,r))}</td><td>${tien(r,dau)}</td>${thue?`<td>${r.tax?ttaN(r.tax):"–"}</td><td class="l">${esc(r.id)}</td>`:""}</tr>`);
+  const chan=l.length?`<td class="l" colspan="3">Tổng ${l.length} giao dịch</td><td>${dau}${ttaD(cx(l))}</td>${thue?`<td>${ttaN(l.reduce((x,r)=>x+(r.tax||0),0))}</td><td></td>`:""}`:"";
+  const the=(k,ten,so)=>`<button class="btn ${(k==="cong")===thue?"pri":""}" data-tta="gd" data-id="${k}">${ten} · ${so}</button>`;
+  const tx=`<section class="card flush tta-card"><div class="tta-h">${the("cong","Giao dịch cộng","+"+ttaD(cx(cong)))}${the("tru","Giao dịch trừ","−"+ttaD(cx(tru)))}<span class="sp"></span><span class="hint">mục ${thue?"Transactions":"Costs"} trên TikTok${l.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span><button class="btn sm" data-tta="time">${ico("cal")} ${esc(pLabel())} ▾</button></div>${ttaTbl(head,rows,"Chưa có giao dịch nào trong kỳ đang chọn.","tta-10",chan)}</section>`;
+  return f+k+tx+acc+huong;
 }
 function ttaCsv(){
   const M=TTA.money,NL=String.fromCharCode(10),q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',{cong,tru}=ttaTx(M);
@@ -157,15 +162,24 @@ function ttaTargets(){
   const got=Object.fromEntries(ttaGroup(TTA.data.products,"item_group_id").map(p=>[p.item_group_id,p]));
   const num=v=>v?String(v).replace(".",","):"",money=v=>v?ttaN(v):"";
   const inp=(i,f,v,cls,ph)=>`<input class="tta-in ${cls||""}" data-ttat="${i}|${f}" value="${esc(v)}" placeholder="${ph||""}">`;
-  return ttaCard("Mục tiêu chi phí từng sản phẩm",ttaTbl([["Sản phẩm",1],["Link sản phẩm",1],["Mã trên TikTok",1],["Trần ROI"],["ROI kỳ vọng"],["Ngân sách tối đa mỗi ngày (VNĐ)"],["Chi phí mỗi đơn tối đa (VNĐ)"],["ROI đang đạt"]],TTA.draft.map((t,i)=>{const p=got[t.gid];return `<tr><td class="l">${inp(i,"name",t.name,"x",esc((TTA.data.productNames||{})[t.gid]||"đặt tên sản phẩm"))}</td><td class="l">${inp(i,"link",t.link,"x","dán link nếu có")}</td><td class="l">${t.gid?"…"+esc(t.gid.slice(-6)):inp(i,"gid",t.gid,"x","mã sản phẩm")}</td><td>${inp(i,"floor",num(t.floor))}</td><td>${inp(i,"expect",num(t.expect))}</td><td>${inp(i,"budget",money(t.budget),"w")}</td><td>${inp(i,"cpo",money(t.cpo),"w")}</td><td><b>${p?ttaRoi(p.revenue,p.spend):"–"}</b></td></tr>`}),"Chưa có sản phẩm nào. Kết nối TikTok để web tự lấy, hoặc bấm + Thêm sản phẩm."),'<span class="hint">Dưới Trần ROI: cảnh báo · Đạt ROI kỳ vọng: đề xuất tăng ngân sách</span><button class="btn sm" data-tta="addsp">+ Thêm sản phẩm</button><button class="btn sm pri" data-tta="savet">Lưu mục tiêu</button>');
+  /* Chọn shop thì ẩn sản phẩm của shop khác; dòng chưa có số ở đâu vẫn hiện. Lưu vẫn giữ đủ mọi dòng. */
+  const cua={};for(const p of TTA.data.products)(cua[p.item_group_id]=cua[p.item_group_id]||new Set()).add(p.store_id);
+  const thay=t=>!TTA.shop||!cua[t.gid]||cua[t.gid].has(TTA.shop);
+  return `<div class="tta-f">${ttaShopSel(TTA.data.stores)}</div>`+ttaCard("Mục tiêu chi phí từng sản phẩm",ttaTbl([["Sản phẩm",1],["Link sản phẩm",1],["Mã trên TikTok",1],["Trần ROI"],["ROI kỳ vọng"],["Ngân sách tối đa mỗi ngày (VNĐ)"],["Chi phí mỗi đơn tối đa (VNĐ)"],["ROI đang đạt"]],TTA.draft.map((t,i)=>{if(!thay(t))return "";const p=got[t.gid];return `<tr><td class="l">${inp(i,"name",t.name,"x",esc((TTA.data.productNames||{})[t.gid]||"đặt tên sản phẩm"))}</td><td class="l">${inp(i,"link",t.link,"x","dán link nếu có")}</td><td class="l">${t.gid?"…"+esc(t.gid.slice(-6)):inp(i,"gid",t.gid,"x","mã sản phẩm")}</td><td>${inp(i,"floor",num(t.floor))}</td><td>${inp(i,"expect",num(t.expect))}</td><td>${inp(i,"budget",money(t.budget),"w")}</td><td>${inp(i,"cpo",money(t.cpo),"w")}</td><td><b>${p?ttaRoi(p.revenue,p.spend):"–"}</b></td></tr>`}).filter(Boolean),"Chưa có sản phẩm nào. Kết nối TikTok để web tự lấy, hoặc bấm + Thêm sản phẩm."),'<span class="hint">Dưới Trần ROI: cảnh báo · Đạt ROI kỳ vọng: đề xuất tăng ngân sách</span><button class="btn sm" data-tta="addsp">+ Thêm sản phẩm</button><button class="btn sm pri" data-tta="savet">Lưu mục tiêu</button>');
 }
 function ttaConns(){
   const s=TTA.s;if(!s)return ttaNote("Đang tải…");
-  const st=s.status||{},adv=st.advertisers||[],off=new Set(s.off||[]);
-  const rows=adv.map(a=>{const c=s.conns.find(x=>x.id===a.conn)||{days_left:0,id:""},shops=(st.stores||[]).filter(x=>x.advertiser_id===a.id).map(x=>esc(x.name)).join(", ");
-    return `<tr><td class="l"><b>${esc(a.name)}</b></td><td class="l">${esc(a.currency||"–")}</td><td class="l">${shops||"–"}</td><td>${Math.max(0,c.days_left)} ngày</td><td class="l">${ttaTime(st.last_try)}</td><td class="l"><label><input type="checkbox" data-ttatr="${esc(a.id)}" ${off.has(a.id)?"":"checked"}> Theo dõi</label></td><td class="l"><button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`});
+  const st=s.status||{},adv=st.advertisers||[],off=new Set(s.off||[]),stores=st.stores||[];
+  /* Chỉ hiện shop và tài khoản quảng cáo đang gắn với shop đó. */
+  const gan=new Set(),rows=[];
+  for(const shop of stores)for(const id of shop.accs||[shop.advertiser_id]){
+    gan.add(id);if(TTA.shop&&shop.id!==TTA.shop)continue;
+    const a=adv.find(x=>x.id===id)||{id,name:id},c=s.conns.find(x=>x.id===a.conn)||{days_left:0,id:""};
+    rows.push(`<tr><td class="l"><b>${esc(shop.name)}</b></td><td class="l">${esc(a.name)}</td><td class="l">${esc(a.currency||"–")}</td><td>${Math.max(0,c.days_left)} ngày</td><td class="l">${ttaTime(st.last_try)}</td><td class="l"><label class="tta-ck"><input type="checkbox" data-ttatr="${esc(id)}" ${off.has(id)?"":"checked"}> Theo dõi</label></td><td class="l"><button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
+  }
+  const an=adv.filter(a=>!gan.has(a.id)).length;
   const cho=s.conns.filter(c=>!adv.some(a=>a.conn===c.id)).map(c=>`<tr><td class="l" colspan="6">Đã cấp quyền ${ttaTime(c.connected_at)}, chưa lấy được tài khoản. Bấm Kéo số ngay.</td><td class="l"><button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
-  return ttaWarn()+ttaCard("Shop và tài khoản quảng cáo đã kết nối",ttaTbl([["Tài khoản quảng cáo",1],["Tiền tệ",1],["Shop",1],["Quyền còn"],["Kéo số gần nhất",1],["Theo dõi",1],["",1]],rows.concat(cho),"Chưa kết nối. Bấm + Thêm shop / tài khoản."),(s.connected?'<button class="btn sm" data-tta="sync">Kéo số ngay</button>':"")+'<button class="btn sm pri" data-tta="add">+ Thêm shop / tài khoản</button>')+(st.error?ttaNote(`<b class="tta-dn">Lần kéo gần nhất có lỗi:</b> ${esc(st.error)}`):"")+'<p class="hint">Web chỉ đọc số, không tạo, sửa hay dừng quảng cáo. Quyền TikTok hết hạn sau 30 ngày.</p>';
+  return ttaWarn()+`<div class="tta-f">${ttaShopSel(stores)}</div>`+ttaCard("Shop và tài khoản quảng cáo đang gắn",ttaTbl([["Shop",1],["Tài khoản quảng cáo",1],["Tiền tệ",1],["Quyền còn"],["Kéo số gần nhất",1],["Theo dõi",1],["",1]],rows.concat(cho),"Chưa kết nối. Bấm + Thêm shop / tài khoản."),(s.connected?'<button class="btn sm" data-tta="sync">Kéo số ngay</button>':"")+'<button class="btn sm pri" data-tta="add">+ Thêm shop / tài khoản</button>').replace("</section>",an?`<p class="tta-note">${an} tài khoản quảng cáo không gắn shop nào nên không hiện.</p></section>`:"</section>")+(st.error?ttaNote(`<b class="tta-dn">Lần kéo gần nhất có lỗi:</b> ${esc(st.error)}`):"")+'<p class="hint">Web chỉ đọc số, không tạo, sửa hay dừng quảng cáo. Quyền TikTok hết hạn sau 30 ngày.</p>';
 }
 const TTA_PAGES={
   tta_tq:["Tổng quan TikTok Ads",ttaOverview],
@@ -215,6 +229,7 @@ document.addEventListener("click",async e=>{
     else if(a==="csv")ttaCsv();
     else if(a==="copy"){await navigator.clipboard.writeText(id);toast("Đã copy link video")}
     else if(a==="type"){TTA.type=id;renderMain()}
+    else if(a==="gd"){TTA.gd=id;renderMain()}
     else if(a==="time"){e.stopPropagation();drpOpen(b,{from:PERIOD.from,to:PERIOD.to,preset:PERIOD.k},PP_PRESETS.map(k=>[k,presetRange(k).label,()=>presetRange(k)]),r=>setPeriod(r.preset&&PP_PRESETS.includes(r.preset)?presetRange(r.preset):{k:"c",from:r.from,to:r.to,label:"Tùy chọn"}))}
     else if(a==="more")ttaRowMenu(b,id);
     else if(a==="mark"){await ttaPost("done",{key:id,st:b.dataset.st});const d=TTA.data.done||(TTA.data.done={});if(b.dataset.st)d[id]={st:b.dataset.st,at:new Date().toISOString()};else delete d[id];renderMain()}
@@ -232,8 +247,8 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",async e=>{
   const x=e.target&&e.target.dataset;if(!x)return;
-  if(x.ttaf){TTA[x.ttaf]=e.target.value;renderMain()}
-  else if(x.ttatr){try{const r=await ttaPost("track",{advertiser_id:x.ttatr,on:e.target.checked});TTA.s.off=r.off;TTA.key="";toast(e.target.checked?"Đã bật theo dõi, số có từ lần kéo tới":"Đã tắt theo dõi")}catch(err){toast(err.message)}}
+  if(x.ttaf){TTA[x.ttaf]=e.target.value;if(x.ttaf==="shop")TTA.acc="";renderMain()}
+  else if(x.ttatr){try{const r=await ttaPost("track",{advertiser_id:x.ttatr,on:e.target.checked});TTA.s.off=r.off;TTA.key="";TTA.mkey="";TTA.shop="";TTA.acc="";toast(e.target.checked?"Đã bật theo dõi, số có từ lần kéo tới":"Đã tắt theo dõi")}catch(err){toast(err.message)}}
 });
 /* TikTok trả về /hub/?ttads=ok (hoặc câu báo lỗi): mở trang kết nối và báo. */
 {const q=new URLSearchParams(location.search),r=q.get("ttads");
@@ -249,6 +264,7 @@ document.addEventListener("change",async e=>{
 .tta-sc.tta-10{max-height:372px;overflow:auto}.tta-10 th{position:sticky;top:0;z-index:1}.tta-t tfoot td{position:sticky;bottom:0;background:#eef0ff;font-weight:700;border:0;padding-top:9px;padding-bottom:9px}
 .tta-sc.tta-5{max-height:226px;overflow:auto}.tta-5 th{position:sticky;top:0;z-index:1}.tta-5 td{height:37px;padding-top:0;padding-bottom:0}
 .tta-5 .tta-t th,.tta-5 .tta-t td{padding-left:6px;padding-right:6px;font-size:12.5px}.tta-5 .tta-cut.s{max-width:180px}.tta-5 td.l+td.l+td.l .tta-cut.s{max-width:108px}.tta-5 .tta-g{padding:2px 8px;font-size:11.5px}
+.tta-t label.tta-ck{display:inline-flex;gap:6px;align-items:center;margin:0}.tta-t label.tta-ck input{width:auto;margin:0}
 .tta-h .btn svg{width:14px;height:14px;vertical-align:-2px}
 .tta-t input.tta-in{width:64px;text-align:right}.tta-t input.tta-in.w{width:112px}.tta-t input.tta-in.x{width:160px;text-align:left}
 .tta-nm{display:flex;gap:10px;align-items:center}.tta-n{width:22px;height:22px;border-radius:6px;font-size:12px;background:#eef0ff;color:#4b54d1;display:grid;place-items:center;font-weight:700;flex:none}

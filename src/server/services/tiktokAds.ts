@@ -229,6 +229,12 @@ async function accessToken(db: D1Database, secret: string | undefined, c: Conn):
 }
 
 /** Cho web hiển thị: không bao giờ trả mã truy cập ra ngoài. */
+/** Shop kèm các tài khoản quảng cáo đang gắn: tài khoản TikTok báo và tài khoản đã thật sự chạy cho shop đó. */
+export async function shopsWithAccounts(db: D1Database, status: TtStatus) {
+  const r = await db.prepare("SELECT DISTINCT store_id, advertiser_id FROM ttads_daily WHERE level = 'campaign' AND store_id <> ''").all<{ store_id: string; advertiser_id: string }>();
+  return (status.stores ?? []).map((s) => ({ ...s, accs: [...new Set([s.advertiser_id, ...(r.results ?? []).filter((x) => x.store_id === s.id).map((x) => x.advertiser_id)])] }));
+}
+
 export async function connectionInfo(db: D1Database, secret: string | undefined) {
   const status = await getStatus(db);
   const conns = (await readConns(db, secret)).map((c) => ({
@@ -239,7 +245,7 @@ export async function connectionInfo(db: D1Database, secret: string | undefined)
   }));
   const days_left = conns.length ? Math.min(...conns.map((c) => c.days_left)) : 0;
   const off = await kvJson<string[]>(db, 'ttads_off', []);
-  return { connected: conns.length > 0, conns, days_left, need_reauth: conns.length > 0 && (days_left < 5 || !!status.error), status, off };
+  return { connected: conns.length > 0, conns, days_left, need_reauth: conns.length > 0 && (days_left < 5 || !!status.error), status: { ...status, stores: await shopsWithAccounts(db, status) }, off };
 }
 
 // ---------- Gọi tool (chỉ đọc) ----------
