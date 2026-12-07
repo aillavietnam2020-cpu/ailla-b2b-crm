@@ -190,7 +190,7 @@ function fbvOps(m){
   const bad=L.lines.filter(x=>/Lỗ|Dưới/.test(x.dg)),good=L.lines.filter(x=>x.pri==="Đẩy mạnh");
   const P=AL.P,kpiN=typeof FBS_KPI!=="undefined"?FBS_KPI:[],K=P?P.list.filter(x=>kpiN.includes(x.n)).sort((a,b)=>b.dt-a.dt):[],O=P?P.list.filter(x=>!kpiN.includes(x.n)):[],oS=f=>O.reduce((a,x)=>a+(+x[f]||0),0);
   const hd=P?P.list.reduce((a,x)=>a+(x.hd||0),0):0,mgr=P?P.list.find(x=>/quản lý/.test(x.n)):null,src=AL.src,sT=src.reduce((a,x)=>a+x.rev,0),lw=AL.last2;
-  const cards=`<h3 style="margin:4px 0 8px">Hiệu quả từng team</h3><div class="tb-teams">
+  const cards=`<h3 style="margin:4px 0 8px">Hiệu quả từng team</h3><div class="tb-teams tb-2">
    ${card("📣","rgba(24,119,242,.12)","Digital (quảng cáo)",bad.length||X.qcRaw/(X.dk||dt)>adsMax?"Theo dõi":"Tốt",
      row("Chi quảng cáo (trước thuế)",tr(X.qcRaw)+" · "+tbP(X.qcRaw,X.dk||dt))+row("ROAS chuyển đổi · tin nhắn",tbX(rw)+" · "+(ri!=null&&ri<FBBC_ROAS_HV?`<span class="t-red">${tbX(ri)}</span>`:tbX(ri)))
      +L.lines.filter(x=>x.spend).slice(0,3).map(x=>row("ROAS "+esc(x.n),x.roas<FBBC_ROAS_HV?`<span class="t-red">${tbX(x.roas)}</span>`:tbX(x.roas))).join("")+(L.unk.qcT?row("Chiến dịch chưa gán mã",tr(L.unk.qcT)):""),

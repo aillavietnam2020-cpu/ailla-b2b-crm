@@ -166,7 +166,7 @@ function spbOpsPage(m){
   const card=(ic,bg,n,st,rows,als)=>`<div class="tb-team"><h3><span class="tb-ico" style="background:${bg}">${ic}</span>${n}<span style="margin-left:auto">${tbPill(st)}</span></h3>${rows}${als||""}</div>`;
   const has=byShop.filter(s=>s.has),lw=last2?last2[1]:null,pw=last2?last2[0]:null,hhMax=has.reduce((a,s)=>Math.max(a,s.hhRate),0),kd=has.filter(s=>s.koc>0);
   const day=sp.filter(p=>p.pri==="Đẩy mạnh").slice(0,2).map(p=>p.n.slice(0,28)).join(", ");
-  const cards=`<h3 style="margin:4px 0 8px">Hiệu quả từng mảng</h3><div class="tb-teams">
+  const cards=`<h3 style="margin:4px 0 8px">Hiệu quả từng mảng</h3><div class="tb-teams tb-2">
    ${card("📣","rgba(224,49,49,.1)","Quảng cáo Shopee",Mo.roi==null?"Theo dõi":Mo.roi>=4?"Tốt":Mo.roi>=2.5?"Theo dõi":"Kém",
      row("Chi quảng cáo",tr(ads))+has.map(s=>row("ROI "+esc(L(s.shop)),tbX(s.roi))).join("")+row("Chi / đơn",don?nf(Math.round(ads/don))+"đ":"—")+(lw?row(`Tuần ${lw.a}–${lw.b}`,tr(lw.ads)+(lw.ads?" · ROI "+tbX(lw.dt/lw.ads):"")):""),
      Mo.roi>=4&&dt&&ads/dt<spbAdsMax()-0.1?al("b","Còn dư địa tăng quảng cáo",day?"Dồn cho "+day+".":""):Mo.roi!=null&&Mo.roi<2.5?al("r","ROI thấp","Rà lại sản phẩm đang chạy, cắt sản phẩm mức Giảm / Dừng."):"")}
