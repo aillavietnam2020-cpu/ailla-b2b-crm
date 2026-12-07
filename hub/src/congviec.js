@@ -950,7 +950,8 @@ function cvRemindList(){
     if(!g.day)push("s",g.key,mine,`${g.ten}`,(g.ids||[])[0]);
     else if(g.day===td)push("d",g.key,mine.concat(leads(g)),`Hôm nay cần đăng: ${g.ten} · ${who}`,(g.ids||[])[0]);
     else if(g.day<td)push("l",g.key,mine.concat(leads(g)),`⚠ Đăng trễ ${td-g.day} ngày: ${g.ten} · ${who}`,(g.ids||[])[0])});
-  (d.tasks||[]).forEach(t=>{if(t.st==="done"||!t.han)return;const mine=[t.nguoi].concat(t.phoi||[]).filter(x=>x&&cvActive(x)),who=userName(t.nguoi)||"chưa giao";
+  /* Việc CEO tự giao cho mình mà chưa bấm "Đang làm" thì không nhắc (chị Hoa 07/12) */
+  (d.tasks||[]).forEach(t=>{if(t.st==="done"||!t.han)return;if(t.tao&&t.tao===t.nguoi&&ceo.includes(t.nguoi)&&["cg","todo","nhan"].includes(t.st||"todo"))return;const mine=[t.nguoi].concat(t.phoi||[]).filter(x=>x&&cvActive(x)),who=userName(t.nguoi)||"chưa giao";
     if(t.han>=td&&t.han-td<=2&&["todo","nhan"].includes(t.st))push("n","tk|"+t.id,mine,`Bạn chưa bấm "Đang làm": ${t.ten} · hạn ${dd(t.han)}`,"task:"+t.id);
     if(t.han===td)push("d","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`Đến hạn hôm nay: ${t.ten} · ${who}`,"task:"+t.id);
     if(t.han<td)push("l","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`⚠ Trễ ${td-t.han} ngày: ${t.ten} · ${who}`,"task:"+t.id)});
