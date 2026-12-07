@@ -36,7 +36,7 @@
         MODULES.splice(0,MODULES.length,one,...MODULES.filter(m=>m!==mo&&(m.adm||m.hide)))}
     }else{
       const kq={k:"kq",ic:"chart",n:"Kết quả kinh doanh",zone:"",sub:"",groups:kqG};
-      const L=[get("exec"),get("cv"),get("agt"),kq,link("kd",{ic:"users",groups:crmG}),link("mkt"),link("sx"),link("hr")].filter(Boolean);
+      const L=[get("exec"),get("cv"),get("agt"),kq,link("kd",{ic:"users",groups:crmG}),(()=>{const x=link("mkt");if(x)delete x.tabLink;return x})()/* Marketing mở ngay trong tab đang dùng (chị Hoa 07/12) */,link("sx"),link("hr")].filter(Boolean);
       MODULES.splice(0,MODULES.length,...L,...rest);
     }
   }
