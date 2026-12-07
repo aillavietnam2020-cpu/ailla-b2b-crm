@@ -24,7 +24,16 @@ const dpxPill=(s,btn)=>{const x=DPX_ST.find(z=>z[0]===s)||DPX_ST[0];return `<${b
 /* các dòng của tháng đang xem (nút thời gian đầu trang); nhân sự chỉ thấy dòng của mình */
 function dpxRows(){const mon=cmMon(),V=new Map(cmVids().filter(v=>v.src==="card"&&!v.arch).map(v=>[v.id,v])),all=dpxLead()||cmEd();
  return (D().cards||[]).filter(c=>(c.thang||D().month)===mon&&chOf(c.kenh).needId&&V.has(c.id)&&(all||dpxMaker(c)===ME.id||c.nguoi===ME.id)).map(c=>{const v=V.get(c.id);
-  return {c,id:c.id,st:v.st,ng:userName(dpxMaker(c))||"",uid:dpxMaker(c),k:c.kenh,sp:dpxSpN(c),han:dpxHan(c),link:c.linkFinal||c.linkVideo||"",ten:c.tenDrive||(dpxFid(c.linkFinal||c.linkVideo)?c.hookText||"":""),them:!!c.cmThem}})}
+  return {c,id:c.id,st:v.st,ng:userName(dpxMaker(c))||"",uid:dpxMaker(c),k:c.kenh,sp:dpxSpN(c),han:dpxHan(c),link:c.linkFinal||c.linkVideo||"",ten:c.tenDrive||c.hookText||(c.khoMa&&((D().kho||[]).find(k=>k.ma===c.khoMa)||{}).ten)||"",them:!!c.cmThem}})}
+/* sửa thẻ nhập nhanh link bị ghi nhầm tháng cũ (lỗi tới 07/12: lấy tháng của thẻ cũ nhất) về tháng của ngày nhập */
+function dpxFixThang(){if(!cmEd())return;const vm=t=>new Date(t+7*36e5).toISOString().slice(0,7),C=D().cards||[],bad=C.filter(c=>c.nhapTay&&+c.createdAt&&c.thang&&c.thang<vm(+c.createdAt));
+ if(bad.length)DB.mutate(ME.name,"sửa tháng video nhập nhanh bị ghi nhầm tháng cũ "+bad.map(c=>c.id).join(","),d=>(d.cards||[]).forEach(c=>{if(c.nhapTay&&+c.createdAt&&c.thang&&c.thang<vm(+c.createdAt))c.thang=vm(+c.createdAt)}));
+ /* video nhập nhanh link (nút Nhập nhanh / agent) lấp vào một dòng trống tự sinh cùng người, kênh, sản phẩm để không cộng thêm ngoài chỉ tiêu */
+ const mk=c=>c.nguoiEdit||c.nguoi||"",emp=c=>c.cmPk&&!c.cmThem&&!(c.linkVideo||c.linkFinal||c.linkDang)&&["cg","edit"].includes(c.step)&&!(c.gopy||[]).length,
+  hit=(d,c)=>(d.cards||[]).find(x=>emp(x)&&x.thang===c.thang&&x.kenh===c.kenh&&x.sku===c.sku&&mk(x)===mk(c)),nk=(D().cards||[]).filter(c=>c.nhapTay&&!c.cmKhop&&!c.cmPk&&hit(D(),c));
+ if(nk.length)DB.mutate(ME.name,"video nhập nhanh lấp dòng chỉ tiêu "+nk.map(c=>c.id).join(","),d=>(d.cards||[]).filter(c=>c.nhapTay&&!c.cmKhop&&!c.cmPk).forEach(c=>{const x=hit(d,c);if(!x)return;
+  c.cmKhop=x.id;c.cmPk=1;if(!c.maTuyen&&x.maTuyen){c.maTuyen=x.maTuyen;c.tuyen=x.tuyen}if(!c.cmHt)c.cmHt=x.cmHt;d.cards=d.cards.filter(y=>y!==x)}));
+ if(bad.length||nk.length)renderMain()}
 /* tự sinh dòng còn thiếu theo chỉ tiêu (chỉ Lead / CEO mở trang mới sinh; giảm chỉ tiêu không tự xóa dòng) */
 function dpxSinh(){const mon=cmMon(),P=(D().cmPlan||{})[mon];if(!P||!cmEd()||!(P.nsp||[]).some(r=>r.nguoi&&r.kenh&&r.sp&&(+r.sl||0)>(+r.sinh||0)))return;
  DB.mutate(ME.name,"tự sinh dòng video theo chỉ tiêu "+cmMonL(mon),d=>{const p=cmPlanW(d,mon),nd=cmNDays(mon);
@@ -75,7 +84,7 @@ function dpxAdd(){const mon=cmMon(),K=cmTT(),me=ME.id,ng=DPX.ng&&cmEd()?(D().use
 function dpxDel(id){const c=D().cards.find(x=>x.id===id);if(!c)return;if(["dang","xong"].includes(c.step)){toast("Video đã duyệt / đã đăng thì không xóa ở đây");return}
  if(!confirm("Xóa dòng video "+id+"? Số đếm tự trừ."))return;DB.mutate(ME.name,"xóa dòng video "+id,d=>{d.cards=d.cards.filter(x=>x.id!==id)});toast("Đã xóa dòng "+id);renderMain()}
 
-PAGES.cm_dp=cmPage(()=>{setTimeout(dpxSinh,0);const lead=dpxLead()||cmEd(),R0=dpxRows(),mon=cmMon();
+PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=dpxLead()||cmEd(),R0=dpxRows(),mon=cmMon();
  const f0=r=>(!DPX.ng||r.ng===DPX.ng)&&(!DPX.k||r.k===DPX.k)&&(!DPX.sp||r.sp===DPX.sp),base=R0.filter(f0),L=base.filter(r=>(!DPX.st||r.st===DPX.st)&&(!DPX.late||dpxLate(r)));
  const P=(D().cmPlan||{})[mon],chi=P?cmSum((P.nsp||[]).filter(r=>(!DPX.ng||r.nguoi===DPX.ng)&&(!DPX.k||r.kenh===DPX.k)&&(!DPX.sp||r.sp===DPX.sp))):0,them=base.filter(r=>r.them).length,lt=base.filter(dpxLate).length,cnt=s=>base.filter(r=>r.st===s).length;
  const kk=(key,t,n,c,ic,sub)=>`<button type="button" class="dpx-k${(key==="late"?DPX.late:!DPX.late&&DPX.st===key)?" on":""}" data-dpk="${key}"><div class="l"><span class="ic" style="color:${c};background:${c}1f">${ic}</span>${t}</div><div class="n"${key==="late"&&n?' style="color:#dc2626"':""}>${n}${sub?`<small>${sub}</small>`:""}</div></button>`;
