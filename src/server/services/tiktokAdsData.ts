@@ -1,4 +1,4 @@
-import { getStatus, kvJson } from './tiktokAds';
+import { getNames, getStatus, kvJson } from './tiktokAds';
 
 /** Số TikTok Ads đã lưu, gộp theo kỳ đang chọn, cho các trang Vận hành TikTok Shop. */
 export type Agg = {
@@ -53,15 +53,28 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
   const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
   const rows = await sumRange(db, from, to, off);
   const targets = await kvJson<Target[]>(db, 'ttads_targets', []);
-  const campaigns = dedupeCampaigns(rows);
+  const names = await getNames(db);
+  const videos = rows.filter((x) => x.level === 'video' && x.source === 'gmvmax');
+  // TikTok chỉ cho lượt hiển thị và lượt bấm ở mức video: chiến dịch GMV Max cộng lại từ các video của nó.
+  const traffic = new Map<string, [number, number]>();
+  for (const v of videos) {
+    const t = traffic.get(`${v.advertiser_id}:${v.campaign_id}`) ?? [0, 0];
+    traffic.set(`${v.advertiser_id}:${v.campaign_id}`, [t[0] + v.impressions, t[1] + v.clicks]);
+  }
+  const campaigns = dedupeCampaigns(rows).map((c) => {
+    const t = c.source === 'gmvmax' && !c.impressions ? traffic.get(`${c.advertiser_id}:${c.campaign_id}`) : undefined;
+    return t ? { ...c, impressions: t[0], clicks: t[1] } : c;
+  });
   const base = {
     last_try: status.last_try ?? '',
     advertisers: (status.advertisers ?? []).filter((a) => !off.has(a.id)),
     stores: status.stores ?? [],
-    videos: rows.filter((x) => x.level === 'video' && x.source === 'gmvmax'),
+    videos,
+    videoInfo: Object.fromEntries(videos.flatMap((v) => (names.v[v.video_id] ? [[v.video_id, names.v[v.video_id]]] : []))),
     // Tên chiến dịch và tên sản phẩm để ghi cạnh video.
     campaignNames: Object.fromEntries(campaigns.map((c) => [c.campaign_id, c.name])),
-    productNames: Object.fromEntries(targets.filter((t) => t.gid && t.name).map((t) => [t.gid, t.name])),
+    // Tên tự đặt ở Mục tiêu chi phí được ưu tiên hơn tên trên TikTok Shop.
+    productNames: { ...names.p, ...Object.fromEntries(targets.filter((t) => t.gid && t.name).map((t) => [t.gid, t.name])) },
   };
   if (videoOnly) return base;
   // Kỳ đang chạy dở (vd "Tháng này") chỉ có số đến hôm qua: kỳ trước lấy đúng bằng số ngày đã có.

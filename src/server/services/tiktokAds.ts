@@ -12,6 +12,7 @@ export const READ_TOOLS = [
   'report_integrated_get',
   'gmv_max_store_list_get',
   'gmv_max_report_get',
+  'store_product_get',
 ] as const;
 export type ReadTool = (typeof READ_TOOLS)[number];
 
@@ -37,6 +38,7 @@ export type TtStatus = {
   advertisers?: { id: string; name: string; currency: string; conn: string }[];
   stores?: { id: string; name: string; advertiser_id: string }[];
   rows?: number;
+  note?: string;
 };
 export type Row = {
   day: string;
@@ -354,6 +356,24 @@ async function saveSchema(db: D1Database, token: string) {
   if (out.length) await kvPut(db, 'ttads_schema', JSON.stringify(out).slice(0, 400_000));
 }
 
+/** Tên sản phẩm, tiêu đề video và tài khoản đăng, để web không phải hiện mã số. v: [tiêu đề, tài khoản, loại tài khoản]. */
+export type Names = { p: Record<string, string>; v: Record<string, [string, string, string]> };
+export const getNames = (db: D1Database) => kvJson<Names>(db, 'ttads_names', { p: {}, v: {} });
+// Một ô trong app_kv chỉ chứa được khoảng 2MB: giữ các video mới cập nhật nhất.
+const MAX_VIDEOS = 6000;
+
+async function storeProductNames(token: string, bc_id: string, store_id: string, into: Record<string, string>) {
+  for (let page = 1; page <= 20; page++) {
+    const d = await callTool(token, 'store_product_get', { bc_id, store_id, page, page_size: 100 });
+    const list = (Object.values(d).find(Array.isArray) ?? []) as Record<string, unknown>[];
+    for (const x of list) {
+      const name = String(x.title ?? x.product_name ?? x.name ?? '');
+      if (x.item_group_id && name) into[String(x.item_group_id)] = name.slice(0, 120);
+    }
+    if (page >= ((d.page_info as { total_page?: number } | undefined)?.total_page ?? 1)) break;
+  }
+}
+
 /** Kéo các ngày đã qua (TikTok có thể sửa số ngày cũ) rồi ghi đè phần đã lưu của đúng khoảng đó. */
 export async function pullTiktokAds(db: D1Database, secret: string | undefined, now = Date.now(), days = 8): Promise<TtStatus | null> {
   const conns = await readConns(db, secret);
@@ -368,6 +388,9 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
   let rows = 0;
   const done = new Set<string>();
+  const names = await getNames(db);
+  // Lấy tên chưa được thì số vẫn đúng: ghi riêng, không bật cảnh báo đỏ.
+  const notes: string[] = [];
 
   const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
     const at = new Date().toISOString();
@@ -435,7 +458,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
         // 2) GMV Max: mỗi cửa hàng một lượt hỏi.
         try {
           const s = (await callTool(token, 'gmv_max_store_list_get', { advertiser_id })) as {
-            store_list?: { store_id?: string; store_name?: string; is_gmv_max_available?: boolean }[];
+            store_list?: { store_id?: string; store_name?: string; is_gmv_max_available?: boolean; store_authorized_bc_id?: string }[];
           };
           const shops = (s.store_list ?? []).filter((x) => x.store_id && x.is_gmv_max_available !== false);
           if (!shops.length) continue;
@@ -445,6 +468,8 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
           for (const shop of shops) {
             const store_id = String(shop.store_id);
             if (!status.stores!.some((x) => x.id === store_id)) status.stores!.push({ id: store_id, name: shop.store_name ?? store_id, advertiser_id });
+            const bc_id = String(shop.store_authorized_bc_id ?? bcs[0]?.bc_info?.bc_id ?? '');
+            await storeProductNames(token, bc_id, store_id, names.p).catch((e) => notes.push(`tên sản phẩm ${store_id}: ${msg(e)}`));
             const q = (dimensions: string[], metrics: string[], filtering: Record<string, unknown>) =>
               allPages(token, 'gmv_max_report_get', { advertiser_id, store_ids: [store_id], start_date, end_date, dimensions, metrics, filtering });
             const push = (to: Row[], list: Item[], level: Row['level']) => {
@@ -472,6 +497,19 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
                 item_group_ids,
               });
               push(videos, list, 'video');
+              try {
+                const attrs = await q(['item_id'], ['title', 'tt_account_name', 'tt_account_authorization_type'], { campaign_ids: [campaign_id], item_group_ids });
+                const used = new Set(list.filter((x) => num(x.metrics?.cost) > 0 || num(x.metrics?.orders) > 0).map((x) => x.dimensions?.item_id));
+                for (const x of attrs) {
+                  const id = String(x.dimensions?.item_id ?? '');
+                  const m = x.metrics ?? {};
+                  if (!used.has(id) || !(m.title || m.tt_account_name)) continue;
+                  delete names.v[id]; // ghi lại ở cuối để bản mới nhất được giữ khi phải cắt bớt
+                  names.v[id] = [String(m.title ?? '').slice(0, 100), String(m.tt_account_name ?? '').slice(0, 60), String(m.tt_account_authorization_type ?? '').slice(0, 30)];
+                }
+              } catch (e) {
+                if (!notes.some((n) => n.startsWith('thông tin video'))) notes.push(`thông tin video: ${msg(e)}`);
+              }
             }
           }
           await save(advertiser_id, 'gmvmax', 'campaign', campaigns);
@@ -488,6 +526,9 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
     }
   }
 
+  names.v = Object.fromEntries(Object.entries(names.v).slice(-MAX_VIDEOS));
+  await kvPut(db, 'ttads_names', JSON.stringify(names));
+  status.note = notes.join(' · ').slice(0, 600);
   status.rows = rows;
   status.error = errors.join(' · ').slice(0, 600);
   if (!errors.length) status.last_ok = status.last_try;

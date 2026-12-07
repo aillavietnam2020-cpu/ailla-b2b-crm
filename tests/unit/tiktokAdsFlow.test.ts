@@ -42,10 +42,12 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   if (name === 'advertiser_info_get') return tool({ list: [{ advertiser_id: '111', name: 'AILLA', currency: 'VND' }] });
   if (name === 'gmv_max_store_list_get') return tool({ store_list: [{ store_id: 's1', is_gmv_max_available: true }] });
   const day = '2026-12-06 00:00:00';
+  if (name === 'store_product_get') return tool({ store_products: [{ item_group_id: 'g', title: 'Tinh dầu giặt' }] });
+  if (a.dimensions?.[0] === 'item_id') return tool({ list: [{ dimensions: { item_id: 'v1' }, metrics: { title: 'Mở đầu', tt_account_name: 'shop.ailla', tt_account_authorization_type: 'TTS_TT' } }] });
   if (name === 'report_integrated_get')
     return tool({ list: [{ dimensions: { [a.dimensions[0]]: 'x1', stat_time_day: day }, metrics: { campaign_name: 'C', ad_name: 'V', spend: '10', impressions: '5', clicks: '1' } }] });
   if (a.filtering.gmv_max_promotion_types?.[0] === 'LIVE') return tool({ list: [] });
-  return tool({ list: [{ dimensions: { campaign_id: 'c9', item_group_id: 'g', item_id: 'v1', stat_time_day: day }, metrics: { campaign_name: 'G', cost: '7', orders: '1', gross_revenue: '30' } }] });
+  return tool({ list: [{ dimensions: { campaign_id: 'c9', item_group_id: 'g', item_id: 'v1', stat_time_day: day }, metrics: { campaign_name: 'G', cost: '7', orders: '1', gross_revenue: '30', product_impressions: '200', product_clicks: '4' } }] });
 });
 afterAll(() => vi.unstubAllGlobals());
 
@@ -95,8 +97,12 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     const lead = await tiktokAdsData(db, '2026-12-01', '2026-12-06', true, now);
     expect(Object.keys(lead)).not.toContain('campaigns');
     expect(lead.videos).toHaveLength(1);
+    expect(lead.videoInfo).toEqual({ v1: ['Mở đầu', 'shop.ailla', 'TTS_TT'] });
+    expect(lead.productNames).toEqual({ g: 'Tinh dầu giặt' });
     const ceo = (await tiktokAdsData(db, '2026-12-01', '2026-12-06', false, now)) as { campaigns: Agg[]; prev: Agg[] | null };
     expect(ceo.campaigns).toHaveLength(2);
+    // Hiển thị, bấm của chiến dịch GMV Max cộng từ video.
+    expect(ceo.campaigns.find((c) => c.source === 'gmvmax')).toMatchObject({ impressions: 200, clicks: 4 });
     expect(ceo.prev).toBeNull();
     // "Tháng này" mới qua 1 ngày (06/12): kỳ trước là đúng 1 ngày 05/12, không phải cả 31 ngày.
     sql.exec("INSERT INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, spend, pulled_at) VALUES ('2026-12-05', '111', 'ads', 'campaign', 'cu', 'cu', 3, 'x')");
