@@ -10,8 +10,8 @@
    Tên toàn cục bắt đầu bằng "mtq" / "MTQ".
    ===================================================================== */
 const MTQ={kpp:{},fbw:0};
-/* trang báo cáo từng phòng → mã phòng */
-const MTQ_PG={adshieuqua:"dg",cm_tq:"ct",fb_sale:"sl"};
+/* trang báo cáo từng phòng → mã phòng. 08/12 chị Hoa: bỏ ở Tổng quan Content (trùng ô Mục tiêu tháng của trang, mục tiêu Content không chỉ là số video) */
+const MTQ_PG={adshieuqua:"dg",fb_sale:"sl"};
 const mtqYm=()=>PERIOD.to.slice(0,7);
 function mtqFrac(ym){const [y,m]=ym.split("-").map(Number),nd=new Date(y,m,0).getDate(),t=iso(new Date());if(t.slice(0,7)>ym)return 1;if(t.slice(0,7)<ym)return 0;return +t.slice(8,10)/nd}
 function mtqDays(ym){const [y,m]=ym.split("-").map(Number),e=iso(new Date(y,m,0)),t=iso(new Date());return fbdRange(ym+"-01",e<t?e:t)}
