@@ -1653,7 +1653,6 @@ async function wkTask(kind,c,extra){try{await svApi("/api/hub/worker-tasks",{met
 /* CEO duyệt xong (sang Chờ đăng) → Worker lưu thành phẩm lên Drive */
 const _mvWk=moveCard;
 moveCard=function(u,id,to,inp){const c=D().cards.find(x=>x.id===id),from=c&&c.step;const e=_mvWk(u,id,to,inp);
-  if(!e&&c&&from==="dvd"&&to==="dceo"){const t=D().tuyen.find(x=>x.ma===c.maTuyen);svApi("/api/hub/worker-tasks",{method:"POST",body:JSON.stringify({kind:"card_notify",ref:c.id,payload:{to:["chi"],text:`🎬 Video chờ duyệt V2: ${esc(sk(c.sku).n)}${t?" · "+t.tuyen:""} · ${chOf(c.kenh).short} (${c.id}). ${u.name} đã duyệt.`}})}).catch(()=>{})}
   if(!e&&c&&c.wJob&&!c.wDone&&from==="dceo"&&to==="dang"){wkTask("card_ok",c).then(er=>{if(er)toast("Chưa báo được Worker lưu Drive: "+er)});DB.mutate(u.name,"Worker lưu Drive "+id,dt=>{const x=dt.cards.find(y=>y.id===id);if(x){x.wDetail="Đã duyệt, Worker đang lưu thành phẩm lên Drive"}})}
   return e};
 /* Góp ý sửa video Worker dựng → Worker dựng lại */
