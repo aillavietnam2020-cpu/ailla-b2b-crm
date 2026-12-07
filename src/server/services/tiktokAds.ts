@@ -17,6 +17,8 @@ export const READ_TOOLS = [
   'gmv_max_video_get',
   'bc_account_transaction_get',
   'advertiser_balance_get',
+  'advertiser_transaction_get',
+  'bc_transaction_get',
   'campaign_get',
   'gmv_max_campaign_get',
 ] as const;
@@ -225,6 +227,24 @@ async function accessToken(db: D1Database, secret: string | undefined, c: Conn):
   });
   await writeConns(db, secret, (await readConns(db, secret)).map((x) => (x.id === c.id ? c : x)));
   return c.access_token;
+}
+
+/** TẠM (08/12): dò nguồn hóa đơn còn thiếu. Gỡ ngay sau khi tìm ra. */
+export async function probe(db: D1Database, secret: string | undefined, name: string, args: Record<string, unknown>) {
+  const token = await accessToken(db, secret, (await readConns(db, secret)).slice(-1)[0]);
+  if (name !== 'names') return callTool(token, name as ReadTool, args);
+  const names: string[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(SERVER, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: cursor ? { cursor } : {} }) });
+    const text = await res.text();
+    const b = text.trimStart().startsWith('{') ? text : (text.split(String.fromCharCode(10)).filter((l) => l.startsWith('data:')).pop() ?? '').slice(5);
+    const r = (JSON.parse(b || '{}') as { result?: { tools?: { name: string }[]; nextCursor?: string } }).result;
+    names.push(...(r?.tools ?? []).map((t) => t.name).filter((n) => /_get$/.test(n) && /transaction|invoice|billing|payment|portfolio|balance|cost|spend/.test(n)));
+    cursor = r?.nextCursor;
+    if (!cursor) break;
+  }
+  return { names };
 }
 
 /** Cho web hiển thị: không bao giờ trả mã truy cập ra ngoài. */

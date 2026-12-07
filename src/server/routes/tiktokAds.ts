@@ -3,7 +3,7 @@ import type { AppEnv } from '../env';
 import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
-import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
+import { connectionInfo, finishConnect, kvJson, kvPut, probe, pullTiktokAds, startConnect } from '../services/tiktokAds';
 import { tiktokAdsData, tiktokMoneyData, type Target } from '../services/tiktokAdsData';
 
 /**
@@ -49,6 +49,16 @@ tiktokAdsRoutes.get('/money', async (c) => {
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
   return ok(c, await tiktokMoneyData(c.env.DB, from, to));
+});
+
+tiktokAdsRoutes.post('/probe', async (c) => {
+  guard(c);
+  const b = await body(c);
+  try {
+    return ok(c, await probe(c.env.DB, c.env.INGEST_KEY, String(b.name ?? ''), (b.args ?? {}) as Record<string, unknown>));
+  } catch (e) {
+    return ok(c, { error: e instanceof Error ? e.message : String(e) });
+  }
 });
 
 tiktokAdsRoutes.post('/connect', async (c) => {
