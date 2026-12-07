@@ -4,16 +4,25 @@
    Bỏ qua: tên trang/khung (chuan.css lo), biểu đồ, ô nhập, chữ viết tắt trong vòng tròn (ảnh đại diện, biểu tượng). */
 const CZ_SKIP="svg,canvas,input,select,textarea,.ph h1,h2,h3,th";
 function czSnap(px,bold){
-  if(px<12)return 0;if(px<13)return 12;if(px<14)return 13;
+  if(px<12)return 12;if(px<13)return 12;if(px<14)return 13;
   if(px<15)return 14;if(px<18)return bold?15:px<16?14:16;return 18}
 function czRun(root){
   if(!root||innerWidth<=760)return;
   root.querySelectorAll("*:not([data-cz])").forEach(e=>{
     e.setAttribute("data-cz","");if(e.matches(CZ_SKIP)||e.closest("svg"))return;
     const c=getComputedStyle(e),px=parseFloat(c.fontSize),w=+c.fontWeight||400,p=e.parentElement&&getComputedStyle(e.parentElement);
-    if(px>=24&&(e.textContent||"").trim().length<=3)return;
+    if((px>=24||px<12)&&(e.textContent||"").trim().length<=3)return;/* số đếm nhỏ trong chấm tròn giữ nguyên */
     if(w>600)e.style.fontWeight="600";
     if(p&&parseFloat(p.fontSize)===px)return;
     const n=czSnap(px,w>=600);if(n&&n!==px)e.style.fontSize=n+"px"})}
 {let q=0;const go=()=>{q=0;czRun(document.getElementById("main"));czRun(document.getElementById("drawerIn"));czRun(document.getElementById("popIn"))};
  new MutationObserver(()=>{if(!q)q=requestAnimationFrame(go)}).observe(document.body,{childList:true,subtree:true})}
+/* Ô ngày hiện ngày/tháng/năm dù máy dùng Chrome tiếng Anh (Thảo báo 07/12). Xem chuan.css "Ô ngày". */
+{const ngVn=i=>{if(!i||i.type!=="date")return;const v=i.value||"";i.classList.add("ngvn");i.classList.toggle("ngtrong",!v);i.dataset.vn=v?v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4):"ngày/tháng/năm"};
+  const D=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+  Object.defineProperty(HTMLInputElement.prototype,"value",{configurable:true,enumerable:D.enumerable,get(){return D.get.call(this)},set(x){D.set.call(this,x);if(this.type==="date")ngVn(this)}});
+  ["input","change","focusout"].forEach(ev=>document.addEventListener(ev,e=>ngVn(e.target),true));
+  document.addEventListener("click",e=>{const t=e.target;if(t&&t.type==="date"&&!t.disabled&&!t.readOnly){try{t.showPicker()}catch(_){}}},true);
+  const scan=n=>{if(n.nodeType!==1)return;if(n.matches("input[type=date]"))ngVn(n);else n.querySelectorAll("input[type=date]").forEach(ngVn)};
+  new MutationObserver(L=>L.forEach(m=>m.addedNodes.forEach(scan))).observe(document.documentElement,{childList:true,subtree:true});
+  scan(document.documentElement)}

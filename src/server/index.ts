@@ -17,6 +17,7 @@ import { pushCron } from './services/pushDispatch';
 import { taskRecurring } from './services/taskRecurring';
 import { publishDue } from './services/fpPublish';
 import { syncAllChannels } from './services/poscake';
+import { pullTiktokAds } from './services/tiktokAds';
 import { syncFbMoney } from './services/fbCost';
 import { syncComboTasks } from './routes/sanpham';
 import { syncReturns } from './services/returnScan';
@@ -147,6 +148,12 @@ export default {
           }
         } catch (error) {
           console.error('[cron] poscake loi', error);
+        }
+        // Số TikTok Ads (chỉ đọc): 7 giờ sáng, kéo lại 8 ngày đã qua. Chưa kết nối thì bỏ qua.
+        try {
+          if ((new Date().getUTCHours() + 7) % 24 === 7) console.info('[cron] tiktok ads', JSON.stringify(await pullTiktokAds(env.DB, env.INGEST_KEY)));
+        } catch (error) {
+          console.error('[cron] tiktok ads loi', error);
         }
         // Thư mục làm việc: cấp / gỡ quyền Drive theo danh sách nhân viên ở trang quản trị (mỗi giờ).
         try {

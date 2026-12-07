@@ -46,6 +46,7 @@ import { videoLinkRoutes } from './routes/videoLinks';
 import { driveRoutes } from './routes/drive';
 import { fpAgentRoutes, hubWorkerRoutes, workerRoutes } from './routes/worker';
 import { fpPublishRoutes } from './routes/fpPublish';
+import { tiktokAdsRoutes } from './routes/tiktokAds';
 import { sttRoutes, sttWorkerRoutes } from './routes/stt';
 import { khoRoutes } from './routes/kho';
 import { phacheRoutes } from './routes/phache';
@@ -179,6 +180,7 @@ export function createApp() {
   app.route('/api/dashboards', dashboardRoutes);
   app.route('/api/hub/worker-tasks', hubWorkerRoutes);
   app.route('/api/hub/fp-publish', fpPublishRoutes);
+  app.route('/api/hub/tiktok-ads', tiktokAdsRoutes);
   app.route('/api/hub/qtpb/bang', qtpbBangRoutes);
   app.route('/api/hub/qtpb/flow', qtpbFlowRoutes);
   app.route('/api/hub/qtpb', qtpbRoutes);

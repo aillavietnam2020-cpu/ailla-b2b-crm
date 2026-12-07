@@ -1,0 +1,120 @@
+import { Hono, type Context } from 'hono';
+import type { AppEnv } from '../env';
+import { badRequest, forbidden, ok } from '../lib/http';
+import { hubPeople } from '../lib/hubBell';
+import { requirePermission } from '../middleware/rbac';
+import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
+import { tiktokAdsData, type Target } from '../services/tiktokAdsData';
+
+/**
+ * Vận hành TikTok Shop › TikTok Ads (CEO duyệt 07/12). CEO xem hết và thao tác; Lead Content chỉ xem Video cắn GMV;
+ * đội Digital không phụ trách nên không thấy. Không đường nào trả mã truy cập ra trình duyệt.
+ */
+export const tiktokAdsRoutes = new Hono<AppEnv>();
+tiktokAdsRoutes.use('*', requirePermission('hub.access'));
+
+// Agent đi bằng giấy ủy quyền không được đụng vào phần quảng cáo này.
+const isCeo = (c: Context<AppEnv>) => c.get('auth').user.role === 'CEO' && !c.get('auth').delegation;
+const guard = (c: Context<AppEnv>) => {
+  if (!isCeo(c)) throw forbidden('Chỉ CEO được thao tác phần TikTok Ads');
+};
+async function isContentLead(c: Context<AppEnv>) {
+  if (c.get('auth').delegation) return false;
+  const p = (await hubPeople(c.env.DB)).get(c.get('auth').user.id);
+  if (!p) return false;
+  return (p.role === 'lead' && ['CM', 'MKT', ''].includes(p.pb)) || (p.role === 'truongphong' && p.pb === 'CM');
+}
+const redirectUri = (c: Context<AppEnv>) => `${new URL(c.req.url).origin}/api/hub/tiktok-ads/callback`;
+const body = async (c: Context<AppEnv>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+
+tiktokAdsRoutes.get('/status', async (c) => {
+  if (!isCeo(c)) return ok(c, { can: false });
+  return ok(c, { can: true, ...(await connectionInfo(c.env.DB, c.env.INGEST_KEY)) });
+});
+
+tiktokAdsRoutes.get('/data', async (c) => {
+  const ceo = isCeo(c);
+  if (!ceo && !(await isContentLead(c))) throw forbidden('Bạn không xem được phần TikTok Ads');
+  const from = c.req.query('from') ?? '';
+  const to = c.req.query('to') ?? '';
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
+  return ok(c, await tiktokAdsData(c.env.DB, from, to, !ceo));
+});
+
+tiktokAdsRoutes.post('/connect', async (c) => {
+  guard(c);
+  const replace = String((await body(c)).replace ?? '');
+  try {
+    return ok(c, { url: await startConnect(c.env.DB, c.env.INGEST_KEY, redirectUri(c), c.get('auth').user.id, replace) });
+  } catch (e) {
+    return ok(c, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+/** TikTok trả người dùng về đây sau khi bấm cho phép. */
+tiktokAdsRoutes.get('/callback', async (c) => {
+  guard(c);
+  const code = c.req.query('code') ?? '';
+  let fail = '';
+  try {
+    if (!code) throw new Error(c.req.query('error_description') ?? c.req.query('error') ?? 'TikTok chưa cấp quyền');
+    await finishConnect(c.env.DB, c.env.INGEST_KEY, code, c.req.query('state') ?? '', c.get('auth').user.id);
+  } catch (e) {
+    fail = e instanceof Error ? e.message : String(e);
+  }
+  return c.redirect(`/hub/?ttads=${encodeURIComponent(fail || 'ok')}`);
+});
+
+tiktokAdsRoutes.post('/sync', async (c) => {
+  guard(c);
+  // Chạy trong chính lượt gọi này: chạy ngầm sau khi trả lời sẽ bị máy chủ cắt sau khoảng 30 giây.
+  // 30 ngày là mức tối đa TikTok cho một lượt hỏi theo ngày.
+  const days = Math.min(30, Math.max(1, Math.floor(Number((await body(c)).days)) || 8));
+  return ok(c, { status: await pullTiktokAds(c.env.DB, c.env.INGEST_KEY, Date.now(), days) });
+});
+
+/** Bật / tắt theo dõi một tài khoản quảng cáo. */
+tiktokAdsRoutes.post('/track', async (c) => {
+  guard(c);
+  const b = await body(c);
+  const id = String(b.advertiser_id ?? '');
+  if (!/^\d{5,30}$/.test(id)) throw badRequest('BAD_ID', 'Mã tài khoản không hợp lệ');
+  const off = new Set(await kvJson<string[]>(c.env.DB, 'ttads_off', []));
+  if (b.on) off.delete(id);
+  else off.add(id);
+  await kvPut(c.env.DB, 'ttads_off', JSON.stringify([...off]));
+  return ok(c, { off: [...off] });
+});
+
+tiktokAdsRoutes.put('/targets', async (c) => {
+  guard(c);
+  const list = (await body(c)).targets;
+  if (!Array.isArray(list) || list.length > 500) throw badRequest('BAD_LIST', 'Danh sách mục tiêu không hợp lệ');
+  const n = (v: unknown) => Math.max(0, Number(v) || 0);
+  const targets: Target[] = list.map((x: Record<string, unknown>) => ({
+    gid: String(x.gid ?? '').slice(0, 40),
+    name: String(x.name ?? '').slice(0, 120),
+    link: String(x.link ?? '').slice(0, 500),
+    floor: n(x.floor),
+    expect: n(x.expect),
+    budget: n(x.budget),
+    cpo: n(x.cpo),
+  }));
+  await kvPut(c.env.DB, 'ttads_targets', JSON.stringify(targets));
+  return ok(c, { targets });
+});
+
+/** Đánh dấu đề xuất: "Đã làm" / "Bỏ qua"; st rỗng là hoàn tác. */
+tiktokAdsRoutes.post('/done', async (c) => {
+  guard(c);
+  const b = await body(c);
+  const key = String(b.key ?? '').slice(0, 80);
+  const st = String(b.st ?? '');
+  if (!key || !['', 'Đã làm', 'Bỏ qua'].includes(st)) throw badRequest('BAD_MARK', 'Đánh dấu không hợp lệ');
+  const done = await kvJson<Record<string, { st: string; at: string }>>(c.env.DB, 'ttads_done', {});
+  if (st) done[key] = { st, at: new Date().toISOString() };
+  else delete done[key];
+  await kvPut(c.env.DB, 'ttads_done', JSON.stringify(done));
+  return ok(c, { ok: true });
+});
