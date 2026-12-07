@@ -62,7 +62,7 @@ const cmSpN=sku=>sku?sk(sku).n:"";
 /* =====================================================================
    VIDEO: gộp thẻ video (tháng này + lưu trữ) và video kho chưa đăng thành một danh sách
    ===================================================================== */
-const CM_ST=[["lam","Đang làm","gry"],["cho","Chờ duyệt","amb"],["sua","Cần sửa","red"],["pb","Chờ phân bổ","vio"],["cd","Chờ đăng","blu"],["lich","Đã lên lịch","blu"],["dang","Đã đăng","grn"]];
+const CM_ST=[["lam","Đang làm","gry"],["cho","Chờ duyệt","amb"],["sua","Cần sửa","red"],["pb","Chờ phân bổ","vio"],["cd","Chờ đăng","blu"],["dang","Đã đăng","grn"]];
 const cmStT=k=>(CM_ST.find(x=>x[0]===k)||[])[1]||"";
 const cmStP=k=>pill(cmStT(k),(CM_ST.find(x=>x[0]===k)||[])[2]||"gry");
 /* Lead duyệt xong, thẻ chờ CEO duyệt V2: vẫn đếm vào Chờ duyệt nhưng ghi rõ đang chờ CEO */
@@ -71,11 +71,11 @@ let CM_VC=null;
 function cmVids(){const d=D();if(CM_VC&&CM_VC.u===d.updatedAt&&CM_VC.n===(d.cards||[]).length)return CM_VC.L;
  const out=[],kb={};(d.kho||[]).forEach(k=>kb[k.ma]=k);
  const card=(c,arch)=>{if(cmIsFpCard(c))return;const h=c.history||[],at=to=>{const x=h.find(e=>to.includes(e.to));return x?cmIsoVN(x.t||x.at):""},k=c.khoMa&&kb[c.khoMa],th=c.thang||d.month;
-  const st=c.step==="xong"?"dang":c.step==="dang"?(+c.day?"lich":"cd"):["dvd","dceo"].includes(c.step)?"cho":(c.gopy||[]).length?"sua":"lam";
+  const st=c.step==="xong"?"dang":c.step==="dang"?"cd":["dvd","dceo"].includes(c.step)?"cho":(c.gopy||[]).length?"sua":"lam";
   const duyet=k?cmIsoVN((k.leadOk&&k.leadOk.at)||k.duyetAt)||k.ngaySX||"":at(["dceo","dang","xong"]);
   const ord=!!c.order;
   out.push({src:"card",id:c.id,ma:c.maVideo||c.id,arch,rp:!!c.repostOf||(typeof mixOf==="function"&&mixOf(c)==="ton"),ten:c.hookText||c.yTuong||c.tuyen||c.id,noTen:!(c.hookText||c.yTuong||c.tuyen),sp:c.sku||"",tuyen:c.tuyen||"",nguoi:c.agency?"Agency":typeof mkOf==="function"?(userName(mkOf(c))||c.nguoiEditTen||""):(userName(c.nguoiEdit||c.nguoiKB||c.nguoi)||c.nguoiEditTen||""),
-   kenh:c.kenh||"",st,nop:(k&&k.ngaySX)||at(["dvd"]),duyet:st==="lam"||st==="cho"||st==="sua"?"":duyet,lich:st==="lich"&&!arch?cmDayIso(th,c.day):"",dang:st==="dang"?(cmDayIso(th,c.ngayDang)||at(["xong"])):"",
+   kenh:c.kenh||"",st,nop:(k&&k.ngaySX)||at(["dvd"]),duyet:st==="lam"||st==="cho"||st==="sua"?"":duyet,lich:st==="cd"&&+c.day&&!arch?cmDayIso(th,c.day):"",dang:st==="dang"?(cmDayIso(th,c.ngayDang)||at(["xong"])):"",
    drive:c.linkFinal||c.linkVideo||(k&&k.link)||"",link:c.linkDang||"",tid:c.tiktokId||"",view:+c.view||0,don:+c.don||0,gmv:+c.gmv||0,
    nguon:ord?"Order từ Ads":(k&&k.agency)||c.nguoiDung==="Agency"?"Agency":"Inhouse",dung:ord?"Ads Facebook":chOf(c.kenh).needId?"TikTok":"Page",order:c.order||"",kb:c.noiDung||"",cap:c.caption||"",ceo:c.step==="dceo"})};
  ((d.luuTru||{}).cards||[]).forEach(c=>card(c,true));
@@ -284,7 +284,7 @@ CM_B.cm_tq=m=>{const cu=m.querySelector("#cmcu");if(cu)cu.onclick=()=>{if(confir
  m.querySelectorAll("[data-pp]").forEach(r=>r.onclick=()=>{CMS.open=CMS.open===r.dataset.pp?"":r.dataset.pp;renderMain()});
  m.querySelectorAll("[data-da]").forEach(r=>r.onclick=e=>{if(e.target.closest("a,button"))return;const i=+r.dataset.da;CMS.da=CMS.da===i?null:i;renderMain()});
  m.querySelectorAll("[data-cvda]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();try{localStorage.setItem(SKEY+"_p","cv_da");localStorage.setItem(SKEY+"_m","cv")}catch(er){}window.open(location.href.split("#")[0],"_blank","noopener");try{localStorage.setItem(SKEY+"_p",PAGE);localStorage.setItem(SKEY+"_m",MOD)}catch(er){}});
- m.querySelectorAll("[data-kgo]").forEach(b=>b.onclick=()=>{const k=b.dataset.kgo;CMS.ff={st:{v:k==="cd"?["cd","lich"]:[k],ex:0,multi:1}};PAGE="cm_kho";render();scrollTo(0,0)});
+ m.querySelectorAll("[data-kgo]").forEach(b=>b.onclick=()=>{const k=b.dataset.kgo;CMS.ff={st:{v:[k],ex:0,multi:1}};PAGE="cm_kho";render();scrollTo(0,0)});
  m.querySelectorAll("[data-hqmoi]").forEach(b=>b.onclick=()=>{CMS.hqMoi=+b.dataset.hqmoi;renderMain()})};
 
 /* =====================================================================
@@ -400,7 +400,7 @@ function cmSetLink(id,l){l=String(l||"").trim();const c=D().cards.find(x=>x.id==
  if(!l)return;const fb=!chOf(c.kenh).needId,m2=l.match(/[0-9]{19}/);if(!fb&&!m2){toast("Link TikTok phải có dãy 19 số sau /video/");renderMain();return}if(dupAlert(l,[id])){renderMain();return}
  const e=moveCard(ME,id,"xong",fb?{linkDang:l,ngayDang:ngDangOf(id,l)}:{linkDang:l,tiktokId:m2[0],ngayDang:ngDangOf(id,l)});if(e){toast(e);renderMain();return}toast("Đã ghi video đã đăng");renderMain()}
 /* đặt lịch = ngày đăng dự kiến của thẻ (trường "day" của web cũ) */
-function cmSetLich(id,val){const n=val?+val.slice(8,10):0;cmMut(`đặt lịch ${id}${n?" ngày "+n:""}`,d=>{const c=d.cards.find(x=>x.id===id);if(c)c.day=n});toast(n?"Đã lên lịch, hiện ở Calendar":"Đã bỏ lịch")}
+function cmSetLich(id,val){const n=val?+val.slice(8,10):0;cmMut(`đặt lịch ${id}${n?" ngày "+n:""}`,d=>{const c=d.cards.find(x=>x.id===id);if(c)c.day=n});toast(n?"Đã đặt ngày đăng, hiện ở Calendar":"Đã bỏ ngày đăng")}
 
 /* chi tiết video kiểu Notion (ngăn bên phải) */
 function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.src==="card"&&!v.arch?D().cards.find(x=>x.id===id):null,X=cmX(id),ed=c?canEditCard(ME,c):cmSeeC(ME);
@@ -436,7 +436,7 @@ function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.s
   const nd=ngDangOf("",l);ktGan(v.ma,kn);const cid=((D().kho||[]).find(x=>x.ma===v.ma)||{}).maDang;
   if(cid)DB.mutate(ME.name,"ghi link bài đăng "+cid,d=>{const c=d.cards.find(y=>y.id===cid);if(!c)return;c.linkDang=l;if(m2)c.tiktokId=m2[0];if(nd){c.ngayDang=nd;c.day=nd}});
   closeDrawer();renderMain();toast("Đã ghi video "+v.ma+" là đã đăng")};
- const pbb=$("#pkpb");if(pbb)pbb.onclick=()=>{const k=$("#pkk").value,dv=$("#pkd").value,day=dv?+dv.slice(8,10):(+(D().settings||{}).today||1);const cid=allocKho(v.ma,k,day,"dang",ME.id);closeDrawer();renderMain();toast(cid?`Đã phân bổ ${v.ma} sang ${cmKn(k)}: ${dv?"Đã lên lịch":"Chờ đăng"}`:"Không phân bổ được, video đã có kênh")}}
+ const pbb=$("#pkpb");if(pbb)pbb.onclick=()=>{const k=$("#pkk").value,dv=$("#pkd").value,day=dv?+dv.slice(8,10):0;const cid=allocKho(v.ma,k,day,"dang",ME.id);closeDrawer();renderMain();toast(cid?`Đã phân bổ ${v.ma} sang ${cmKn(k)}: Chờ đăng${dv?" ngày "+cmDM(dv):""}`:"Không phân bổ được, video đã có kênh")}}
 
 /* =====================================================================
    2. TIKTOK › CALENDAR (tháng của nút thời gian đầu trang)
