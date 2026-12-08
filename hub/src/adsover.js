@@ -2,7 +2,7 @@
    TỔNG QUAN DIGITAL (CEO duyệt demo 07/12): kết luận một dòng · dải 8 số · bảng xếp hạng nhân sự ·
    nhận định + đề xuất (bấm mở chi tiết, có Giao việc) · top 5 sản phẩm bán chạy. Bảng chỉ hiện số, bấm "So sánh hiệu quả" mới hiện tăng giảm.
    ===================================================================== */
-const ADQ={cmp:false,met:"rev",who:""};
+const ADQ={cmp:false,met:"rev",who:"",sp:{}};
 const ADQ_P=["Việt Anh","Thảo","Duẩn"],ADQ_COL={"Việt Anh":"#2457c5","Thảo":"#0f9b8e","Duẩn":"#d9822b"};
 /* So với kỳ trước. Kỳ bắt đầu mùng 1 trong một tháng: so cùng các ngày của tháng trước (cả tháng đã khép thì so cả tháng trước); kỳ khác: so quãng cùng độ dài ngay trước. Hôm nay chưa trọn ngày nên không đem so. */
 function adfPrev(D,days){
@@ -32,6 +32,7 @@ const ADQ_CSS=`<style>
 .adq-ls{list-style:none;margin:0;padding:0 16px 8px}.adq-ls li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line,#edf0f3);cursor:pointer}.adq-ls li:first-child{border-top:0}.adq-ls li>i{flex:none;width:8px;height:8px;border-radius:50%}.adq-ls li b{font-weight:600;flex:0 1 auto}.adq-ls li .hint{flex:1}.adq-ls li:hover b{color:#1d6fe8}.adq-ls .go{margin-left:auto;color:#b6bccb;font-size:18px;line-height:1}
 .adq-al{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line,#eef1f7)}.adq-al:last-child{border:0}.adq-al i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
 .adq .adp-tx{padding:5px 7px;border:1px solid var(--line,#d5d7ea);border-radius:8px;font:inherit;background:var(--surface,#fff);color:inherit;width:100%}
+.adq-ar{display:inline-block;width:16px;color:#5b50d6}.adq tr.adq-con td{color:#3d4656;background:#fcfcff;padding-top:5px;padding-bottom:5px}.adq tr.adq-con.kem td{color:#7a8194}.adq-lo{display:inline-block;margin:0 8px 0 16px;border-radius:5px;padding:0 7px;font-size:11.5px;background:#e9e7ff;color:#4a40c4}.adq tr.kem .adq-lo{background:#eef0f4;color:#6b728c}
 .adq details>summary{cursor:pointer;font-weight:600;padding:10px 2px}
 @media(max-width:1200px){.adq table{font-size:11.5px}.adq th,.adq td{padding:6px 4px}.adq th{font-size:10.5px}.adq-prg{width:130px;min-width:122px}}
 @media(max-width:1100px){.adq-kp{grid-template-columns:repeat(4,minmax(0,1fr))}.adq-k:nth-child(5){border-left:0}.adq-k:nth-child(n+5){border-top:1px solid var(--line,#e6e9f2)}}
@@ -63,6 +64,20 @@ function adfDoiChieu(days,L){
     +o("Giá một data",lead.msgs?d(lead.giaMsg):"—",nf(Math.round(lead.msgs))+" data · quảng cáo chuyển đổi")
     +o("Giá một tin nhắn",mess.msgs?d(mess.giaMsg):"—",nf(Math.round(mess.msgs))+" tin · quảng cáo tin nhắn")
     +`</section>`;
+}
+/* Top sản phẩm tách dung tích (CEO duyệt demo 08/12): khác mùi gộp một, khác dung tích tách riêng, hàng khác bán cùng ghi "Bán kèm", không kê quà tặng.
+   Số theo mã hàng: đơn gắn chiến dịch (cpp) + đơn inbox từ page (fbp), cùng cách gán sản phẩm như adfAgg. */
+const adqDt=n=>{const m=String(n||"").toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(ml|kg|lít|g|l)(?![a-zà-ỹ])/);return m?m[1]+(m[2]==="lít"?"l":m[2]):""};
+function adqDong(D,days){
+  const R={};
+  const add=(sp,r,don)=>{const ten=String(r.name||r.code||"").trim();if(!sp||!(r.revenue>0)||/(^|\s)(chổi|cọ|quà|tặng)(\s|$)/i.test(ten))return;
+    const q=adfMessProd(r.code),kem=q!==sp,dt=adqDt(ten),key=!kem?"="+dt:q!=="INBOX"?q+" "+dt:ten.toLowerCase();
+    const P=R[sp]||(R[sp]={}),x=P[key]||(P[key]={kem,ten:!kem?dt:q!=="INBOX"?((ADF_PROD[q]||q)+" "+dt).trim():ten===ten.toUpperCase()?ten[0]+ten.slice(1).toLowerCase():ten,rev:0,don:0,ma:{}});
+    x.rev+=r.revenue;x.don+=don;x.ma[String(r.code||ten).toUpperCase()]=1};
+  days.forEach(k=>{const d=D.days[k]||{};
+    (d.cpp||[]).forEach(r=>{const nm=D.names[r.campaign_id];if(nm)add(adfParse(nm.name,nm.account).prod,r,(r.orders||0)-(r.canceled||0))});
+    (d.fbp||[]).forEach(r=>{if(ADF_PAGE_OWNER[r.page]){const p=adfMessProd(r.code);if(p!=="INBOX")add(p,r,r.orders||0)}})});
+  return Object.fromEntries(Object.entries(R).map(([sp,P])=>[sp,Object.values(P).map(x=>(x.kem||x.ten?x:Object.assign(x,{ten:"Chưa ghi dung tích"+(Object.keys(x.ma).length>1?` (${Object.keys(x.ma).length} mùi)`:"")}))).sort((a,b)=>a.kem-b.kem||b.rev-a.rev)]));
 }
 function adfOverview(){
   adfLoad();if(!(ADF.raw&&ADF.raw.days))return null;const D=adfData();if(!D.keys.length)return null;
@@ -124,8 +139,9 @@ function adfOverview(){
   const tIns=`<div class="adq-two2"><section class="card"><div class="card-h"><h2>Nhận định</h2><span class="hint">bấm từng ý để xem chi tiết</span></div><ul class="adq-ls">${ADQ.nd.map((x,i)=>li(x,i,"nd")).join("")||'<p class="empty">Chưa có nhận định.</p>'}</ul></section>
     <section class="card"><div class="card-h"><h2>Đề xuất việc cần làm</h2><span class="hint">web tự đề xuất từ số liệu</span></div><ul class="adq-ls">${ADQ.dx.map((x,i)=>li(x,i,"dx")).join("")||'<p class="empty">Chưa có đề xuất.</p>'}</ul></section></div>`;
   /* 4) Top sản phẩm bán chạy: 5 dòng, đánh số. Sản phẩm lấy theo mã trong tên chiến dịch: cùng sản phẩm khác mùi đã chung một mã. */
+  const DT=adqDong(D,days),con=(k,tong)=>{const L2=DT[k]||[],t=L2.reduce((a,x)=>a+x.rev,0);return L2.map(x=>`<tr class="adq-con${x.kem?" kem":""}"><td class="adq-rk"></td><td><span class="adq-lo">${x.kem?"Bán kèm":"Dung tích"}</span>${esc(x.ten)}</td><td class="n">${pc1(x.rev/t)}</td><td class="n">${money(x.rev/t*tong)}</td>${"<td></td>".repeat(5)}<td class="n">${nf(Math.round(x.don))}</td>${"<td></td>".repeat(4)}</tr>`).join("")};
   const tProd=`<section class="card flush"><div class="card-h pad"><div><h2>Top sản phẩm bán chạy <span class="hint">· 5 sản phẩm doanh số cao nhất</span></h2></div><div class="adq-seg">${cmpBtn}</div></div>
-    <div class="tbl"><table><thead><tr><th class="n">#</th><th>Sản phẩm</th><th class="n">Tỷ trọng</th>${HD}</tr></thead><tbody>${prods.slice(0,5).map(([k,s],i)=>`<tr><td class="n adq-rk">${i+1}</td><td><b>${esc(pn(k))}</b></td><td class="n">${prT?pc1(s.rev/prT):"—"}</td>${cols(s,two(x=>x.prod===k))}</tr>`).join("")}</tbody></table></div></section>`;
+    <div class="tbl"><table><thead><tr><th class="n">#</th><th>Sản phẩm</th><th class="n">Tỷ trọng</th>${HD}</tr></thead><tbody>${prods.slice(0,5).map(([k,s],i)=>{const co=!!DT[k],mo2=co&&ADQ.sp[k];return `<tr${co?` class="clk${mo2?" on":""}" data-adq="sp" data-v="${k}"`:""}><td class="n adq-rk">${i+1}</td><td>${co?`<span class="adq-ar">${mo2?"▾":"▸"}</span>`:""}<b>${esc(pn(k))}</b></td><td class="n">${prT?pc1(s.rev/prT):"—"}</td>${cols(s,two(x=>x.prod===k))}</tr>`+(mo2?con(k,s.rev):"")}).join("")}</tbody></table></div></section>`;
   /* kết luận một dòng */
   const H0=ins&&ins.head,tg0=isMo?tgOf(""):0,head=isMo&&H0&&tg0?`<div class="adq-vd ${H0.lv}"><b>${H0.t}</b><span>Đã được ${tr(T.rev)} / ${tr(tg0)} (${Math.round(T.rev/tg0*100)}%) sau ${done}/${N} ngày${left?` · cần ${tr(Math.max(0,tg0-T.rev)/left)} mỗi ngày còn lại`:""}</span></div>`:"";
   const at=new Date(D.at);
@@ -144,4 +160,4 @@ function adqOpen(k,i){const x=(ADQ[k]||[])[i];if(!x)return;const todo=x.todo||""
     ccGive({k:"dg:"+tx(x.t),t:tx(x.t),s:tx(x.b),de:tx(todo||x.t),who:null});
     const sel=document.getElementById("cc-ng");if(sel&&uid0)sel.value=uid0}}
 if(!window.__adqBound){window.__adqBound=1;document.addEventListener("click",e=>{const li=e.target&&e.target.closest?e.target.closest("[data-adqd]"):null;if(li){adqOpen(li.dataset.adqd,+li.dataset.i);return}const b=e.target&&e.target.closest?e.target.closest("[data-adq]"):null;if(!b)return;const a=b.dataset.adq,v=b.dataset.v;
-  if(a==="cmp")ADQ.cmp=!ADQ.cmp;else if(a==="met")ADQ.met=v;else if(a==="who")ADQ.who=ADQ.who===v?"":v;renderMain()})}
+  if(a==="cmp")ADQ.cmp=!ADQ.cmp;else if(a==="met")ADQ.met=v;else if(a==="who")ADQ.who=ADQ.who===v?"":v;else if(a==="sp")ADQ.sp[v]=!ADQ.sp[v];renderMain()})}
