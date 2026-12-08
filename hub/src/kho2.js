@@ -376,8 +376,9 @@ function khoRangeBind(S,tab){
   const presets=KHO_PRESETS.map(([key,t])=>[key,t,()=>khoPresetRange(key)]);
   btn.onclick=e=>{e.stopPropagation();const rg=khoRange(S);drpOpen(btn,rg,presets,async r=>{S.rg={preset:r.preset,from:r.from,to:r.to};await khoLoadChannel(tab)})};
 }
-/* Shopee tách theo shop, cùng luật máy chủ (spShop trong kho.ts, chị Hoa 16/11): shop "Ailla VN" là Shopee Mall (XL-SPM), shop còn lại là Shopee thường (XL-SPT). Dòng không có tên shop (ngày nạp từ Sheet cũ) thì để gộp. */
-const khoSpShop=(ch,sh)=>{if(ch!=="SHOPEE"||!String(sh||"").trim())return null;return String(sh).normalize("NFC").trim().toLowerCase()==="ailla vn"?{cd:"SPM",label:"Shopee Mall"}:{cd:"SPT",label:"Shopee thường"}};
+/* Shopee tách theo shop, cùng luật máy chủ (spShop trong kho.ts, chị Hoa 16/11, đổi tên 08/12): shop "Ailla VN" là Shopee Mall (XL-AILLAVN), shop còn lại là "Ailla VN1" Shopee thường (XL-AILLAVN1; dòng cũ ghi "Ailla Việt Nam"). Dòng không có tên shop (ngày nạp từ Sheet cũ) thì để gộp. */
+const khoSpShop=(ch,sh)=>{if(ch!=="SHOPEE"||!String(sh||"").trim())return null;return String(sh).normalize("NFC").trim().toLowerCase()==="ailla vn"?{cd:"AILLAVN",label:"Ailla VN"}:{cd:"AILLAVN1",label:"Ailla VN1"}};
+const khoShopLbl=(ch,sh)=>(khoSpShop(ch,sh)||{label:sh||""}).label;
 function khoSheetView(V,S,runs,ch,X){
   X=X||{};
   const wd=d=>["CN","T2","T3","T4","T5","T6","T7"][new Date(d+"T00:00:00").getDay()];
@@ -403,13 +404,13 @@ function khoSheetView(V,S,runs,ch,X){
     const q=kfold(S.rq||"").trim(),L=(V.lines||[]).filter(l=>!q||kfold(l.order_id+" "+l.sku+" "+l.variant+" "+l.name).includes(q));
     note="Mỗi dòng là một sản phẩm trên một đơn đã gửi, lấy thẳng từ Poscake. Gõ mã đơn hoặc mã SKU để tìm.";
     body=`<div class="filters pad"><input id="rc-q" placeholder="Tìm mã đơn, mã SKU, tên" value="${esc(S.rq||"")}"> <span class="hint">${knum(L.length)} dòng</span></div>`
-      +T([["Ngày gửi"],["Giờ gửi"],[shopH],["Mã đơn"],["Mã SKU"],["Phân loại"],["Tên trên đơn"],["Số lượng",1]],L.map(l=>`<tr><td>${kDd(l.day)}</td><td>${vn(l.shipped_at)}</td><td>${esc(l.shop||"")}</td><td class="mono">${esc(l.order_id)}</td><td class="mono">${esc(l.sku)}</td><td>${esc(l.variant||"")}</td><td>${esc(l.name||"")}</td>${n(l.qty)}</tr>`));
+      +T([["Ngày gửi"],["Giờ gửi"],[shopH],["Mã đơn"],["Mã SKU"],["Phân loại"],["Tên trên đơn"],["Số lượng",1]],L.map(l=>`<tr><td>${kDd(l.day)}</td><td>${vn(l.shipped_at)}</td><td>${esc(khoShopLbl(ch,l.shop))}</td><td class="mono">${esc(l.order_id)}</td><td class="mono">${esc(l.sku)}</td><td>${esc(l.variant||"")}</td><td>${esc(l.name||"")}</td>${n(l.qty)}</tr>`));
   }else if(st==="orders"){
     note="Số đơn đã gửi mỗi ngày theo shop. Dùng để so với màn hình Poscake.";
-    body=T([["Ngày gửi"],[shopH],["Số đơn đã gửi",1],["Tổng số sản phẩm (chưa tách combo)",1]],(V.orders||[]).map(o=>`<tr><td>${wd(o.day)} ${kDd(o.day)}</td><td>${esc(o.shop||"")}</td>${n(o.orders)}${n(o.qty)}</tr>`));
+    body=T([["Ngày gửi"],[shopH],["Số đơn đã gửi",1],["Tổng số sản phẩm (chưa tách combo)",1]],(V.orders||[]).map(o=>`<tr><td>${wd(o.day)} ${kDd(o.day)}</td><td>${esc(khoShopLbl(ch,o.shop))}</td>${n(o.orders)}${n(o.qty)}</tr>`));
   }else if(st==="daily"){
     note="Sau khi tách combo theo tab Quy đổi combo: mỗi ngày, mỗi shop xuất bao nhiêu sản phẩm lẻ. Các dòng tô màu xếp ở cuối là chưa trừ kho: “[Chưa quy đổi]” là mã chưa có trong tab Quy đổi combo; dòng còn lại là tên chưa có mã MISA. Xử lý cả hai ở tab Mã cần bổ sung.";
-    body=T([["Ngày gửi"],[shopH],["Mã MISA"],["Tên sản phẩm"],["Số lượng xuất",1],["Số đơn",1]],(V.daily||[]).slice().sort((a,b)=>un(a.item)-un(b.item)||a.day.localeCompare(b.day)||a.item.localeCompare(b.item)).map(d=>`<tr${un(d.item)?' style="background:#fff4e0"':""}><td>${kDd(d.day)}</td><td>${esc(d.shop||"")}</td>${khoCodeTd(d.item)}${n(d.qty)}${n(d.orders)}</tr>`));
+    body=T([["Ngày gửi"],[shopH],["Mã MISA"],["Tên sản phẩm"],["Số lượng xuất",1],["Số đơn",1]],(V.daily||[]).slice().sort((a,b)=>un(a.item)-un(b.item)||a.day.localeCompare(b.day)||a.item.localeCompare(b.item)).map(d=>`<tr${un(d.item)?' style="background:#fff4e0"':""}><td>${kDd(d.day)}</td><td>${esc(khoShopLbl(ch,d.shop))}</td>${khoCodeTd(d.item)}${n(d.qty)}${n(d.orders)}</tr>`));
   }else if(st==="vouchers"){
     note="";
     const CD={TIKTOK:"TT",SHOPEE:"SP",FACEBOOK:"FB"}[ch]||"XX",od={},sg=sh=>khoSpShop(ch,sh)||{cd:CD,label:""};
@@ -422,7 +423,7 @@ function khoSheetView(V,S,runs,ch,X){
     body=days.length?T([["Số phiếu"],["Ngày xuất"],...(spl?[["Shop"]]:[]),["Số mặt hàng",1],["Tổng số lượng",1],["Số đơn",1],[""]],S.vch.days.map((v,i)=>`<tr class="clk" data-vch="${i}"><td class="mono"><b>${v.no}</b></td><td>${kDd(v.day)}</td>${spl?`<td>${esc(v.label||"Gộp")}</td>`:""}${n(v.lines.length)}${n(v.lines.reduce((s,l)=>s+l.qty,0))}${n(v.orders)}<td class="nowrap"><button class="btn sm" data-vch="${i}">Xem phiếu</button></td></tr>`)):`<p class="hint pad">Không có ngày nào có hàng xuất trong khoảng này.</p>`;
   }else if(st==="pivot"){
     note="Mỗi ô là số sản phẩm lẻ xuất trong ngày (đã tách combo)"+(ch==="SHOPEE"?", chia theo shop (bấm tên shop để xem riêng)":", cộng các shop")+". Dòng đầu là số đơn đã gửi để so với Poscake. Dòng tô màu là chưa trừ kho (xử lý ở tab Cần xử lý).";
-    /* chị Hoa 08/12: Shopee tách hai shop cả ở Tổng hợp (cùng luật phiếu XL-SPM / XL-SPT) */
+    /* chị Hoa 08/12: Shopee tách hai shop cả ở Tổng hợp (cùng luật phiếu XL-AILLAVN / XL-AILLAVN1) */
     const shops=ch==="SHOPEE"?[...new Set((V.daily||[]).map(d=>(khoSpShop(ch,d.shop)||{label:"Gộp"}).label))].sort():[];
     if(shops.length>1&&!shops.includes(S.pvShop))S.pvShop=shops[0];
     const inS=sh=>shops.length<2||(khoSpShop(ch,sh)||{label:"Gộp"}).label===S.pvShop;
@@ -441,10 +442,10 @@ function khoSheetView(V,S,runs,ch,X){
 }
 function khoSheetCsv(V,S,ch){
   const st=S.st==="detail"?(S.dv==="raw"?"raw":S.dv==="orders"?"orders":"daily"):"daily",q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"';let rows=[];
-  if(st==="raw")rows=[["Ngày gửi","Shop","Mã đơn","Mã SKU","Phân loại","Tên trên đơn","Số lượng"]].concat((V.lines||[]).map(l=>[l.day,l.shop,l.order_id,l.sku,l.variant,l.name,l.qty]));
-  else if(st==="orders")rows=[["Ngày gửi","Shop","Số đơn đã gửi","Tổng số sản phẩm (chưa tách combo)"]].concat((V.orders||[]).map(o=>[o.day,o.shop,o.orders,o.qty]));
+  if(st==="raw")rows=[["Ngày gửi","Shop","Mã đơn","Mã SKU","Phân loại","Tên trên đơn","Số lượng"]].concat((V.lines||[]).map(l=>[l.day,khoShopLbl(ch,l.shop),l.order_id,l.sku,l.variant,l.name,l.qty]));
+  else if(st==="orders")rows=[["Ngày gửi","Shop","Số đơn đã gửi","Tổng số sản phẩm (chưa tách combo)"]].concat((V.orders||[]).map(o=>[o.day,khoShopLbl(ch,o.shop),o.orders,o.qty]));
   else if(st==="missing")rows=[["Mã SKU","Phân loại","Tên trên đơn","Gặp lần đầu","Số lượng chưa quy đổi"]].concat((V.missing||[]).map(m=>[m.sku,m.variant,m.name,m.first,m.qty]));
-  else rows=[["Ngày gửi","Shop","Mã MISA","Tên sản phẩm","Số lượng xuất","Số đơn"]].concat((V.daily||[]).map(d=>[d.day,d.shop,khoSplit(d.item).code,khoSplit(d.item).name,d.qty,d.orders]));
+  else rows=[["Ngày gửi","Shop","Mã MISA","Tên sản phẩm","Số lượng xuất","Số đơn"]].concat((V.daily||[]).map(d=>[d.day,khoShopLbl(ch,d.shop),khoSplit(d.item).code,khoSplit(d.item).name,d.qty,d.orders]));
   const blob=new Blob(["﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="doi-soat-"+ch+"-"+st+"-"+(V.to||"")+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
