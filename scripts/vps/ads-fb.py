@@ -185,7 +185,7 @@ def billing(fb, errors):
         keep = json.loads(BILL_FILE.read_text(encoding="utf-8")) if BILL_FILE.exists() else {}
     except Exception:
         keep = {}
-    for acc in ACCOUNTS:
+    for acc in ACCOUNTS + ACCOUNTS_OPT:
         try:
             rows = fb.all_pages(f"act_{acc}/activities", {"limit": 200, "fields": "event_type,event_time,extra_data,translated_event_type,object_name"})
         except BaseException as e:
