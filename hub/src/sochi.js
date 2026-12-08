@@ -339,7 +339,7 @@ function scNK(){
 </span></div>
   ${!MH.pay||!SOCP.ship?`<p class="hint pad">Đang tải các khoản chi ở Mua hàng và Vận chuyển…</p>`:""}
   ${scThieuHtml()}
-  ${R.length?`<div class="tbl"><table class="scnk gd"><thead><tr><th>Ngày</th><th>Số CT</th><th>Diễn giải</th><th class="n">Số tiền</th><th>Nhóm chi phí</th><th>Liên quan</th><th>Nguồn</th><th>Kênh / nơi chịu</th><th>Chức năng</th><th>Cách xử lý</th><th>Tình trạng</th></tr></thead><tbody>
+  ${R.length?`<div class="tbl"><table class="scnk gd"><thead><tr><th>Ngày</th><th>Số CT</th><th>Diễn giải</th><th class="n">Số tiền</th><th>Nhóm chi phí</th><th>Liên quan</th><th class="phu">Nguồn</th><th>Kênh / nơi chịu</th><th class="phu">Chức năng</th><th class="phu">Cách xử lý</th><th>Tình trạng</th></tr></thead><tbody>
   ${gdCat(R,SC.nkp||(SC.nkp={co:gdCoNho("nk",100),trang:1})).map(row).join("")}
 </tbody></table></div>${gdChan(`<span>Cộng <b>${R.length}</b> khoản${R.length<all.length?" (đang lọc)":""}: <b>${scNf(scS(R))}</b> đ</span>${sE?`<span class="hint">trong đó trả NCC hàng, NVL (vào giá thành): <b>${scNf(sE)}</b></span>`:""}${sT?`<span class="hint">mua tài sản / công cụ (phân bổ dần): <b>${scNf(sT)}</b></span>`:""}`,R.length,SC.nkp,"nk")}`:`<p class="empty pad">${all.length?"Không có khoản nào khớp bộ lọc.":"Chưa có khoản chi nào trong kỳ này."}</p>`}</section>`}
 /* Doanh thu thực tự lấy để chia chi chung: dùng hàm doanh thu chung của web (dtShownMonth, chat Doanh thu 27/10),
