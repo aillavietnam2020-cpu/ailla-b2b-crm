@@ -534,6 +534,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   const notes: string[] = [];
   const money = await getMoney(db);
   const camps = await kvJson<CampStatus>(db, 'ttads_camps', {});
+  const roi = await kvJson<Record<string, number>>(db, 'ttads_roi', {});
 
   const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
     const at = new Date().toISOString();
@@ -638,6 +639,20 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
               return [] as Item[];
             });
             push(campaigns, [...product, ...live], 'campaign');
+            // ROI mục tiêu CEO đặt trên TikTok cho từng chiến dịch GMV Max (số hiện tại, không theo ngày).
+            for (const type of ['PRODUCT', 'LIVE']) {
+              const list = await q(['campaign_id'], ['roas_bid'], { gmv_max_promotion_types: [type] }).catch((e) => {
+                notes.push(`ROI mục tiêu ${name}: ${msg(e)}`);
+                return [] as Item[];
+              });
+              for (const x of list) {
+                const id = String(x.dimensions?.campaign_id ?? '');
+                if (!id) continue;
+                const v = num(x.metrics?.roas_bid);
+                if (v > 0) roi[id] = v;
+                else delete roi[id];
+              }
+            }
             // Sản phẩm và video: TikTok bắt hỏi theo từng chiến dịch.
             const spent = new Set(product.filter((x) => num(x.metrics?.cost) > 0).map((x) => String(x.dimensions?.campaign_id)));
             for (const campaign_id of spent) {
@@ -677,6 +692,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   names.v = Object.fromEntries(Object.entries(names.v).slice(-MAX_VIDEOS));
   await kvPut(db, 'ttads_names', JSON.stringify(names));
   await kvPut(db, 'ttads_camps', JSON.stringify(camps));
+  await kvPut(db, 'ttads_roi', JSON.stringify(roi));
   await kvPut(db, 'ttads_money', JSON.stringify({ ...money, at: new Date(now).toISOString() }));
   status.note = notes.join(' · ').slice(0, 600);
   status.rows = rows;

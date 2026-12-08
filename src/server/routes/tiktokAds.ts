@@ -4,7 +4,7 @@ import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
 import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
-import { diffTargets, tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Target, type TargetLog } from '../services/tiktokAdsData';
+import { applyGoals, NO_GOALS, tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Goals, type GoalLog, type Target } from '../services/tiktokAdsData';
 
 /**
  * Vận hành TikTok Shop › TikTok Ads (CEO duyệt 07/12). CEO xem hết và thao tác; Lead Content chỉ xem Video cắn GMV;
@@ -113,21 +113,36 @@ tiktokAdsRoutes.put('/targets', async (c) => {
   guard(c);
   const list = (await body(c)).targets;
   if (!Array.isArray(list) || list.length > 500) throw badRequest('BAD_LIST', 'Danh sách mục tiêu không hợp lệ');
-  const n = (v: unknown) => Math.max(0, Number(v) || 0);
   const targets: Target[] = list.map((x: Record<string, unknown>) => ({
     gid: String(x.gid ?? '').slice(0, 40),
     name: String(x.name ?? '').slice(0, 120),
     link: String(x.link ?? '').slice(0, 500),
-    floor: n(x.floor),
-    expect: n(x.expect),
-    budget: n(x.budget),
-    cpo: n(x.cpo),
   }));
-  const changes = diffTargets(await kvJson<Target[]>(c.env.DB, 'ttads_targets', []), targets, new Date().toISOString());
-  const log = [...changes, ...(await kvJson<TargetLog[]>(c.env.DB, 'ttads_target_log', []))].slice(0, 1000);
-  await kvPut(c.env.DB, 'ttads_target_log', JSON.stringify(log));
   await kvPut(c.env.DB, 'ttads_targets', JSON.stringify(targets));
-  return ok(c, { targets, log });
+  return ok(c, { targets });
+});
+
+/** Mục tiêu % chi phí quảng cáo theo tháng và nhóm sản phẩm; mỗi lần đổi ghi vào lịch sử. */
+tiktokAdsRoutes.put('/goals', async (c) => {
+  guard(c);
+  const b = await body(c);
+  const month = String(b.month ?? '');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Array.isArray(b.groups) || b.groups.length > 100) throw badRequest('BAD_GOALS', 'Mục tiêu không hợp lệ');
+  const pc = (v: unknown) => Math.min(1000, Math.max(0, Number(v) || 0));
+  const used = new Set<string>();
+  const groups = (b.groups as Record<string, unknown>[]).map((x) => ({
+    id: String(x.id ?? '').slice(0, 20),
+    name: String(x.name ?? '').trim().slice(0, 80) || 'Nhóm',
+    // Một link chỉ nằm trong một nhóm để không cộng hai lần.
+    gids: (Array.isArray(x.gids) ? x.gids : []).map((g) => String(g).slice(0, 40)).filter((g) => /^\d{5,}$/.test(g) && !used.has(g) && used.add(g)),
+  }));
+  const raw = (b.pct ?? {}) as Record<string, unknown>;
+  const g = Object.fromEntries(groups.flatMap((x) => (pc(raw[x.id]) ? [[x.id, pc(raw[x.id])]] : [])));
+  const r = applyGoals(await kvJson<Goals>(c.env.DB, 'ttads_goals', NO_GOALS), month, groups, { total: pc(b.total), g }, new Date().toISOString());
+  const log = [...r.changes, ...(await kvJson<GoalLog[]>(c.env.DB, 'ttads_goal_log', []))].slice(0, 1000);
+  await kvPut(c.env.DB, 'ttads_goals', JSON.stringify(r.goals));
+  await kvPut(c.env.DB, 'ttads_goal_log', JSON.stringify(log));
+  return ok(c, { goals: r.goals, log });
 });
 
 /** Đánh dấu đề xuất: "Đã làm" / "Bỏ qua"; st rỗng là hoàn tác. */

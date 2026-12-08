@@ -50,6 +50,8 @@ export async function readTiktokAds(c: Context<AppEnv>) {
     products: Agg[];
     campStatus: Record<string, [string, string]>;
     targets: unknown[];
+    goals: unknown;
+    roiTargets: Record<string, number>;
   };
   const conn = await connectionInfo(c.env.DB, c.env.INGEST_KEY);
   const account = (id: string) => d.advertisers.find((a) => a.id === id)?.name ?? id;
@@ -60,6 +62,7 @@ export async function readTiktokAds(c: Context<AppEnv>) {
     type: r.source === 'gmvmax' ? 'GMV Max' : 'Quảng cáo thường',
     account: account(r.advertiser_id),
     status: campState(d.campStatus[r.campaign_id]),
+    roi_target: d.roiTargets[r.campaign_id] ?? null,
   }));
   return ok(c, {
     from,
@@ -85,5 +88,7 @@ export async function readTiktokAds(c: Context<AppEnv>) {
       };
     }).slice(0, top),
     targets: d.targets,
+    // % chi phí quảng cáo sau thuế trên doanh thu: theo tháng, cả shop (total) và từng nhóm sản phẩm (g).
+    goals: d.goals,
   });
 }

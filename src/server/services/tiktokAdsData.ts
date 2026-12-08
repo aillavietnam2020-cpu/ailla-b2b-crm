@@ -51,25 +51,52 @@ export function prevRange(from: string, to: string): [string, string] {
   return [iso(a - len * day), iso(a - day)];
 }
 
-export type Target = { gid: string; name: string; link: string; floor: number; expect: number; budget: number; cpo: number };
+/** Tên tự đặt và link riêng của sản phẩm. */
+export type Target = { gid: string; name: string; link: string };
 
-/** Một lần đổi mục tiêu: lúc nào, sản phẩm nào, mục nào, số cũ → số mới. Chỉ CEO sửa được nên không ghi người. */
-export type TargetLog = { at: string; gid: string; name: string; f: keyof Target; from: string | number; to: string | number };
+/** Mục tiêu % chi phí quảng cáo (sau thuế, trên doanh thu TikTok): cả shop và từng nhóm sản phẩm, giữ riêng theo tháng. */
+export type Group = { id: string; name: string; gids: string[] };
+export type MonthGoal = { total: number; g: Record<string, number> };
+export type Goals = { groups: Group[]; months: Record<string, MonthGoal> };
+export type GoalLog = { at: string; what: string; from: string; to: string };
 
-export function diffTargets(old: Target[], next: Target[], at: string): TargetLog[] {
-  const key = (t: Target) => t.gid || t.name;
-  const a = new Map(old.map((t) => [key(t), t]));
-  const b = new Map(next.map((t) => [key(t), t]));
-  return [...new Set([...a.keys(), ...b.keys()])].flatMap((k) => {
-    const o = a.get(k);
-    const n = b.get(k);
-    return (['floor', 'expect', 'budget', 'cpo', 'name', 'link'] as const).flatMap((f) => {
-      const empty = f === 'name' || f === 'link' ? '' : 0;
-      const from = o?.[f] ?? empty;
-      const to = n?.[f] ?? empty;
-      return from === to ? [] : [{ at, gid: (n ?? o)?.gid ?? '', name: n?.name || o?.name || '', f, from, to }];
-    });
-  });
+export const NO_GOALS: Goals = { groups: [], months: {} };
+
+/** Tháng chưa đặt riêng thì theo tháng gần nhất trước đó. */
+export function monthGoal(goals: Goals, month: string): MonthGoal {
+  const m = Object.keys(goals.months)
+    .filter((k) => k <= month)
+    .sort()
+    .pop();
+  return m ? goals.months[m]! : { total: 0, g: {} };
+}
+
+/** Lưu nhóm và mục tiêu của một tháng, trả kèm những gì đã đổi. */
+export function applyGoals(old: Goals, month: string, groups: Group[], next: MonthGoal, at: string): { goals: Goals; changes: GoalLog[] } {
+  const cur = monthGoal(old, month);
+  const changes: GoalLog[] = [];
+  const add = (what: string, from: string, to: string) => {
+    if (from !== to) changes.push({ at, what, from, to });
+  };
+  const pc = (v?: number) => (v ? `${String(v).replace('.', ',')}%` : '—');
+  const links = (g?: Group) => (g ? `${g.gids.length} link` : '—');
+  const thang = `Tháng ${month.slice(5)}/${month.slice(0, 4)}`;
+  add(`${thang} · Tất cả sản phẩm`, pc(cur.total), pc(next.total));
+  for (const id of new Set([...old.groups, ...groups].map((g) => g.id))) {
+    const o = old.groups.find((g) => g.id === id);
+    const n = groups.find((g) => g.id === id);
+    const name = (n ?? o)!.name;
+    if (!o) add(`Thêm nhóm ${name}`, '—', links(n));
+    else if (!n) add(`Xóa nhóm ${name}`, links(o), '—');
+    else {
+      add('Đổi tên nhóm', o.name, n.name);
+      if ([...o.gids].sort().join() !== [...n.gids].sort().join()) changes.push({ at, what: `Link trong nhóm ${name}`, from: links(o), to: links(n) });
+    }
+    if (n) add(`${thang} · ${name}`, pc(cur.g[id]), pc(next.g[id]));
+  }
+  // Chỉ lưu tháng này khi % khác đi, để tháng chưa đụng tới vẫn theo tháng trước.
+  const same = JSON.stringify(cur) === JSON.stringify(next);
+  return { goals: { groups, months: same ? old.months : { ...old.months, [month]: next } }, changes };
 }
 
 export async function tiktokAdsData(db: D1Database, from: string, to: string, videoOnly: boolean, now = Date.now()) {
@@ -116,7 +143,9 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
     prev,
     products: rows.filter((x) => x.level === 'product'),
     targets,
-    targetLog: await kvJson<TargetLog[]>(db, 'ttads_target_log', []),
+    goals: await kvJson<Goals>(db, 'ttads_goals', NO_GOALS),
+    goalLog: await kvJson<GoalLog[]>(db, 'ttads_goal_log', []),
+    roiTargets: await kvJson<Record<string, number>>(db, 'ttads_roi', {}),
     done: Object.fromEntries(Object.entries(done).filter(([, v]) => now - Date.parse(v.at) < 7 * 86_400_000)),
   };
 }

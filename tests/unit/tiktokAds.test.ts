@@ -1,4 +1,4 @@
-import { diffTargets } from '../../src/server/services/tiktokAdsData';
+import { applyGoals, monthGoal } from '../../src/server/services/tiktokAdsData';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toTx, callTool, parseToolResponse, pkceChallenge, READ_TOOLS, toRow, type ReadTool } from '../../src/server/services/tiktokAds';
 
@@ -64,13 +64,22 @@ describe('TikTok Ads chỉ đọc', () => {
   });
 });
 
-describe('lịch sử đổi mục tiêu', () => {
-  const t = { gid: '1', name: 'Tinh dầu', link: '', floor: 2, expect: 0, budget: 0, cpo: 0 };
-  it('ghi đúng mục đã đổi, số cũ và số mới', () => {
-    expect(diffTargets([t], [{ ...t, floor: 2.5 }], 'x')).toEqual([{ at: 'x', gid: '1', name: 'Tinh dầu', f: 'floor', from: 2, to: 2.5 }]);
-    expect(diffTargets([t], [t], 'x')).toEqual([]);
+describe('mục tiêu % chi phí theo tháng', () => {
+  const g = { id: 'a', name: 'Tinh dầu', gids: ['11111'] };
+  const old = { groups: [g], months: { '2026-11': { total: 25, g: { a: 23 } } } };
+  it('tháng chưa đặt thì theo tháng trước, tháng trước đó nữa thì trống', () => {
+    expect(monthGoal(old, '2026-12').total).toBe(25);
+    expect(monthGoal(old, '2026-10').total).toBe(0);
   });
-  it('xóa hết dòng vẫn ghi lại số cũ', () => {
-    expect(diffTargets([t], [], 'x').map((l) => [l.f, l.from, l.to])).toEqual([['floor', 2, 0], ['name', 'Tinh dầu', '']]);
+  it('đổi % tháng này không sửa tháng trước, và ghi lại số trước, số sau', () => {
+    const r = applyGoals(old, '2026-12', [g], { total: 22, g: { a: 23 } }, 'x');
+    expect(r.goals.months['2026-11']!.total).toBe(25);
+    expect(r.goals.months['2026-12']!.total).toBe(22);
+    expect(r.changes).toEqual([{ at: 'x', what: 'Tháng 12/2026 · Tất cả sản phẩm', from: '25%', to: '22%' }]);
+  });
+  it('thêm link vào nhóm không tạo mục tiêu riêng cho tháng', () => {
+    const r = applyGoals(old, '2026-12', [{ ...g, gids: ['11111', '22222'] }], { total: 25, g: { a: 23 } }, 'x');
+    expect(Object.keys(r.goals.months)).toEqual(['2026-11']);
+    expect(r.changes.map((c) => [c.from, c.to])).toEqual([['1 link', '2 link']]);
   });
 });
