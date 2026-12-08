@@ -10,7 +10,7 @@
    ===================================================================== */
 const BCS={list:null,busy:0};
 function bcShopsLoad(force){if(BCS.busy||(BCS.list&&!force)||typeof svApi!=="function")return;BCS.busy=1;
-  svApi("/api/hub/bc-file/shops").then(L=>{BCS.list=Array.isArray(L)?L:[];bcsSpe()}).catch(()=>{BCS.list=BCS.list||[]})
+  svApi("/api/hub/bc-file/shops").then(L=>{BCS.list=(Array.isArray(L)?L:[]).map(s=>s.tenTT?{...s,tenGoc:s.ten,ten:s.tenTT}:s);bcsSpe()}) /* tenTT: tên TikTok trả về khi nối tài khoản, hiện thay tên lưu */.catch(()=>{BCS.list=BCS.list||[]})
     .finally(()=>{BCS.busy=0;if(typeof renderMain==="function"&&!(typeof svTyping==="function"&&svTyping()))renderMain()})}
 const bcShops=(kenh,all)=>{bcShopsLoad();return (BCS.list||[]).filter(s=>(!kenh||s.kenh===kenh)&&(all||s.on))};
 const bcShopL=id=>((BCS.list||[]).find(s=>s.id===id)||{}).ten||(typeof SPE_SHOPS!=="undefined"&&SPE_SHOPS[id])||id;
@@ -147,10 +147,10 @@ PAGES.kq_nap=pKqNap;
 
 /* ---------- Trang Quản lý Kênh & TKQC ---------- */
 const KQ={busy:0,tab:/^#go=kq_kenh.*[#&]t=(nd|ads)/.exec(typeof location!=="undefined"?location.hash:"")?.[1]||"shop"};
-async function kqSave(next,msg){if(KQ.busy)return;KQ.busy=1;try{BCS.list=await svApi("/api/hub/bc-file/shops",{method:"PUT",body:JSON.stringify({shops:next})});bcsSpe();toast(msg);closeDrawer()}catch(e){toast(e.message)}KQ.busy=0;renderMain()}
+async function kqSave(next,msg){if(KQ.busy)return;KQ.busy=1;try{await svApi("/api/hub/bc-file/shops",{method:"PUT",body:JSON.stringify({shops:next.map(({tenTT,tenGoc,...x})=>tenTT?{...x,ten:tenGoc}:x)})});toast(msg);closeDrawer();BCS.list=null;bcShopsLoad(true)}catch(e){toast(e.message)}KQ.busy=0;renderMain()}
 const kqCach=s=>s.agent?"Agent tự tải mỗi ngày":s.kenh==="fb"?"Kế toán nạp file tiền về khi chốt tháng":"Tải tay";
 function kqEdit(id){const L=BCS.list||[],s=L.find(x=>x.id===id);if(!s)return;
-  openDrawerHTML(`<h2>Sửa · ${esc(s.ten)}</h2><div class="frm"><label class="field">Tên hiện trên web<input id="kq-n" value="${esc(s.ten)}" maxlength="60"></label>
+  openDrawerHTML(`<h2>Sửa · ${esc(s.ten)}</h2><div class="frm"><label class="field">Tên hiện trên web<input id="kq-n" value="${esc(s.ten)}" maxlength="60"${s.tenTT?" disabled":""}>${s.tenTT?`<small class="hint">Tên lấy theo TikTok khi nối tài khoản. Ngắt nối TikTok thì hiện tên tạm: ${esc(s.tenGoc)}</small>`:""}</label>
     <label class="field">Mã shop trên sàn<input id="kq-m" value="${esc(s.ma||"")}" maxlength="60"></label>
     <label class="field">Trạng thái<select id="kq-o"><option value="1"${s.on?" selected":""}>Đang bán</option><option value="0"${s.on?"":" selected"}>Tắt</option></select></label>
     <div class="field">Kết nối<div style="margin-top:4px">${s.agent?`${pill("Agent đang tự tải báo cáo shop này mỗi ngày","grn")} <button class="btn sm" id="kq-x" style="color:#b42318">Ngắt kết nối</button>`:`${pill("Chưa nối: tải tay","gry")} <button class="btn sm" id="kq-c">Nối: agent tự tải</button>`}</div></div></div>

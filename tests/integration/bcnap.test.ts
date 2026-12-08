@@ -54,6 +54,13 @@ describe('Quản lý shop', () => {
     const del = await ctx.request('/api/hub/bc-file/shops', { method: 'PUT', as: USERS.thao, body: { shops: cut.slice(1) } });
     expect(del.status).toBe(400);
   });
+  it('shop TikTok đã nối tài khoản thì kèm tên TikTok trả về (tenTT); chưa nối giữ tên đặt', async () => {
+    const st = { stores: [{ id: '7495907204128409981', name: 'Tẩy lồng máy giặt Aibio', advertiser_id: 'a' }] };
+    await ctx.db.prepare('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, ?)').bind('ttads_status', JSON.stringify(st), '2026-12-08').run();
+    const r = (await ctx.request('/api/hub/bc-file/shops', { as: USERS.ceo })).body.data;
+    expect(r.find((s: any) => s.id === 'donnhalade')).toMatchObject({ ten: 'Gia Dụng Aibio', tenTT: 'Tẩy lồng máy giặt Aibio', thumuc: 'TikTok Dọn Nhà Là Dễ' });
+    expect(r.find((s: any) => s.id === 'aillavietnamstore').tenTT).toBeUndefined();
+  });
   it('CEO thêm, đổi tên, tắt shop; không xoá được; đổi tên không đổi thư mục Drive', async () => {
     const cur = (await ctx.request('/api/hub/bc-file/shops', { as: USERS.ceo })).body.data;
     const next = cur.map((s: any) => (s.id === 'aillavn1' ? { ...s, ten: 'Ailla VN1 mới', on: false } : s));

@@ -2,6 +2,7 @@ import { nowIso } from '@shared/datetime';
 import type { Env as Bindings } from '../env';
 import { badRequest } from '../lib/http';
 import { pack, unpack } from '../lib/pack';
+import { getStatus } from './tiktokAds';
 
 /**
  * Nạp báo cáo sàn (chị Hoa chốt 08/12/2026): mọi file báo cáo sàn, người tải tay hay agent tải, đều gửi qua web;
@@ -46,7 +47,7 @@ export type BcShop = { id: string; kenh: 'tts' | 'spe' | 'fb'; ten: string; ma: 
 export const TTS_GOC = 'aillavietnamstore';
 export const DEFAULT_SHOPS: BcShop[] = [
   { id: TTS_GOC, kenh: 'tts', ten: 'Ailla Việt Nam Store', ma: 'aillavietnamstore', tu: '', on: true, thumuc: 'TikTok Shop', agent: true },
-  { id: 'donnhalade', kenh: 'tts', ten: 'Dọn Nhà Là Dễ', ma: '', tu: '', on: true, thumuc: 'TikTok Dọn Nhà Là Dễ', agent: false },
+  { id: 'donnhalade', kenh: 'tts', ten: 'Gia Dụng Aibio', ma: '', tu: '', on: true, thumuc: 'TikTok Dọn Nhà Là Dễ', agent: false },
   { id: 'aillavn', kenh: 'spe', ten: 'Ailla VN (Mall)', ma: 'aillavn', tu: '', on: true, thumuc: 'Shopee Aillavn', agent: false },
   { id: 'aillavn1', kenh: 'spe', ten: 'Ailla VN1', ma: 'aillavn1', tu: '', on: true, thumuc: 'Shopee Aillavn1', agent: false },
   { id: 'fb', kenh: 'fb', ten: 'Facebook', ma: 'cửa hàng A (Poscake)', tu: '', on: true, thumuc: 'Facebook', agent: false },
@@ -81,6 +82,20 @@ export async function loadFiles(db: D1Database): Promise<BcFile[]> {
 export async function loadShops(db: D1Database): Promise<BcShop[]> {
   const v = await readBlob<{ shops?: BcShop[] }>(db, SHOPS_KEY);
   return Array.isArray(v?.shops) && v.shops.length ? v.shops.map((s) => ({ ...s, agent: s.agent === true })) : DEFAULT_SHOPS;
+}
+
+/**
+ * Tên shop TikTok lấy theo tên TikTok trả về khi nối tài khoản (TikTok Ads, chị Hoa 08/12: "lấy luôn tên hiện khi nối tài khoản").
+ * Chưa nối (hoặc TikTok không trả về) thì dùng tên đặt ở Quản lý Kênh & TKQC. Chỉ để đọc: tên lưu (ten) và thư mục Drive giữ nguyên.
+ */
+const TT_STORE: Record<string, string> = { [TTS_GOC]: '7494981351886522432', donnhalade: '7495907204128409981' };
+export async function shopsForRead(db: D1Database): Promise<(BcShop & { tenTT?: string })[]> {
+  const L = await loadShops(db);
+  const stores = (await getStatus(db)).stores ?? [];
+  return L.map((s) => {
+    const st = s.kenh === 'tts' ? stores.find((x) => x.id === TT_STORE[s.id]) : undefined;
+    return st?.name ? { ...s, tenTT: st.name } : s;
+  });
 }
 
 /** Kiểm danh sách shop gửi lên: không xoá shop đã có (chỉ tắt), không đổi kênh / thư mục của shop đã có, tên không trùng trong một kênh. */

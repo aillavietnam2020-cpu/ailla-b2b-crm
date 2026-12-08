@@ -7,7 +7,7 @@ import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { requirePermission } from '../middleware/rbac';
 import { loadFbMoney } from '../services/fbCost';
 import { AGENT_SCOPE_PREFIX } from '@shared/agent';
-import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, saveShops, setNap, type BcFile } from '../services/bcFiles';
+import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, shopsForRead, saveShops, setNap, type BcFile } from '../services/bcFiles';
 
 /**
  * Lưu file báo cáo tháng lên Drive (chị Hoa duyệt 16/11/2026): mỗi lần kế toán tải báo cáo kênh lên trang quản trị,
@@ -158,7 +158,7 @@ baocaoFileRoutes.patch('/nap', async (c) => {
  * Quản lý Kênh & TKQC › Shop bán hàng (web vận hành, chị Hoa 08/12): ai vào web cũng đọc và sửa được (nhân sự Marketing tự thêm, nối);
  * không xoá được, chỉ tắt; không đổi kênh, thư mục Drive của shop đã có (checkShops).
  */
-baocaoFileRoutes.get('/shops', async (c) => ok(c, await loadShops(c.env.DB)));
+baocaoFileRoutes.get('/shops', async (c) => ok(c, await shopsForRead(c.env.DB)));
 baocaoFileRoutes.put('/shops', async (c) => {
   const auth = c.get('auth');
   const b = (await c.req.json().catch(() => ({}))) as { shops?: unknown };
@@ -177,7 +177,7 @@ agentBcFileRoutes.use('*', async (c, next) => {
   if (!c.get('auth').permissions.includes(AGENT_SCOPE_PREFIX + 'baocao_san')) throw forbidden('Agent này chưa được phép nạp báo cáo sàn');
   await next();
 });
-agentBcFileRoutes.get('/shops', async (c) => ok(c, await loadShops(c.env.DB)));
+agentBcFileRoutes.get('/shops', async (c) => ok(c, await shopsForRead(c.env.DB)));
 agentBcFileRoutes.post('/', async (c) => {
   const auth = c.get('auth');
   const raw = await c.req.text();
