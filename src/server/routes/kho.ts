@@ -2698,11 +2698,12 @@ const httpFetch = (url: string) => fetch(url);
 
 /** Bán lẻ B2C theo khoảng ngày: tổng hợp từng ngày/kênh và chi tiết từng dòng phiếu (để lọc theo thời gian và tải báo cáo). */
 /**
- * Phiếu xuất Shopee tách theo từng shop (chị Hoa 16/11/2026): shop "Ailla VN" là Shopee Mall (XL-SPM-<ngày>), shop còn lại là Shopee thường (XL-SPT-<ngày>).
+ * Phiếu xuất Shopee tách theo từng shop (chị Hoa 16/11/2026): shop "Ailla VN" là Shopee Mall, shop còn lại là "Ailla VN1" (Shopee thường).
+ * 08/12 chị chốt số phiếu theo đúng tên shop: XL-AILLAVN-<ngày>, XL-AILLAVN1-<ngày> (dòng cũ ghi "Ailla Việt Nam" tính là Ailla VN1).
  * Tính lại từ dòng đơn Poscake cùng luật tách combo như recomputeDay, nên cộng hai phiếu = phiếu gộp XL-SP cũ. Ngày không có dòng đơn (nạp tay cũ) thì giữ phiếu gộp.
  */
 const spShop = (shop: string) =>
-  shop.normalize('NFC').trim().toLowerCase() === 'ailla vn' ? { cd: 'SPM', label: 'Shopee Mall' } : { cd: 'SPT', label: 'Shopee thường' };
+  shop.normalize('NFC').trim().toLowerCase() === 'ailla vn' ? { cd: 'AILLAVN', label: 'Ailla VN' } : { cd: 'AILLAVN1', label: 'Ailla VN1' };
 async function shopeeByShop(db: D1Database, from: string, to: string) {
   const map = await loadMapVersions(db, 'SHOPEE');
   const lk = await loadLookups(db);

@@ -29,7 +29,7 @@ const OUT_STATUSES: Record<string, number[]> = {
 };
 
 const DEFAULT_SHOP_NAMES: Record<string, Record<string, string>> = {
-  SHOPEE: { '1026269': 'Ailla Việt Nam', '1229028516': 'Ailla VN' },
+  SHOPEE: { '1026269': 'Ailla VN1', '1229028516': 'Ailla VN' },
 };
 
 export type FetchFn = (url: string) => Promise<{ ok: boolean; status: number; text: () => Promise<string> }>;

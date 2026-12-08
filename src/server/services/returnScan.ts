@@ -22,7 +22,7 @@ export const RET_STATUSES = [4, 5, 15] as const; // 4 đang hoàn, 5 đã hoàn,
 export const OVERDUE_RETURNED_DAYS = 3; // sàn báo đã hoàn mà kho chưa quét
 export const OVERDUE_RETURNING_DAYS = 20; // đang hoàn quá lâu
 const MAX_PAGES = 30;
-const SHOP_NAMES: Record<string, string> = { '1026269': 'Ailla Việt Nam', '1229028516': 'Ailla VN' };
+const SHOP_NAMES: Record<string, string> = { '1026269': 'Ailla VN1', '1229028516': 'Ailla VN' };
 const DAY_MS = 86_400_000;
 
 interface RetOrder {
