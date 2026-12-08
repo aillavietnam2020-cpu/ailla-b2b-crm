@@ -68,6 +68,8 @@ function adfDoiChieu(days,L){
 /* Top sản phẩm tách dung tích (CEO duyệt demo 08/12): khác mùi gộp một, khác dung tích tách riêng, hàng khác bán cùng ghi "Bán kèm", không kê quà tặng.
    Số theo mã hàng: đơn gắn chiến dịch (cpp) + đơn inbox từ page (fbp), cùng cách gán sản phẩm như adfAgg. */
 const adqDt=n=>{const m=String(n||"").toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(ml|kg|lít|g|l)(?![a-zà-ỹ])/);return m?m[1]+(m[2]==="lít"?"l":m[2]):""};
+/* món bán kèm lặt vặt (dưới 500k trong kỳ) gộp một dòng cho gọn, như bản mẫu */
+const adqGop=L=>{const it=L.filter(x=>x.kem&&x.rev<5e5);return it.length<2?L:L.filter(x=>!(x.kem&&x.rev<5e5)).concat({kem:true,ten:`Hàng khác (${it.length} loại)`,rev:it.reduce((a,x)=>a+x.rev,0),don:it.reduce((a,x)=>a+x.don,0)})};
 function adqDong(D,days){
   const R={};
   const add=(sp,r,don)=>{const ten=String(r.name||r.code||"").trim();if(!sp||!(r.revenue>0)||/(^|\s)(chổi|cọ|quà|tặng)(\s|$)/i.test(ten))return;
@@ -77,7 +79,7 @@ function adqDong(D,days){
   days.forEach(k=>{const d=D.days[k]||{};
     (d.cpp||[]).forEach(r=>{const nm=D.names[r.campaign_id];if(nm)add(adfParse(nm.name,nm.account).prod,r,(r.orders||0)-(r.canceled||0))});
     (d.fbp||[]).forEach(r=>{if(ADF_PAGE_OWNER[r.page]){const p=adfMessProd(r.code);if(p!=="INBOX")add(p,r,r.orders||0)}})});
-  return Object.fromEntries(Object.entries(R).map(([sp,P])=>[sp,Object.values(P).map(x=>(x.kem||x.ten?x:Object.assign(x,{ten:"Chưa ghi dung tích"+(Object.keys(x.ma).length>1?` (${Object.keys(x.ma).length} mùi)`:"")}))).sort((a,b)=>a.kem-b.kem||b.rev-a.rev)]));
+  return Object.fromEntries(Object.entries(R).map(([sp,P])=>[sp,Object.values(P).map(x=>(x.kem||x.ten?x:Object.assign(x,{ten:"Chưa ghi dung tích"+(Object.keys(x.ma).length>1?` (${Object.keys(x.ma).length} mùi)`:"")}))).sort((a,b)=>a.kem-b.kem||b.rev-a.rev)]).map(([sp,L])=>[sp,adqGop(L)]));
 }
 function adfOverview(){
   adfLoad();if(!(ADF.raw&&ADF.raw.days))return null;const D=adfData();if(!D.keys.length)return null;
