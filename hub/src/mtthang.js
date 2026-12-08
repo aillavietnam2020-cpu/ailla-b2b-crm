@@ -83,7 +83,7 @@ function mtqSet(L,ym){
    <div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" id="mtq-copy">Chép từ tháng trước</button></div>
    ${E.map(D0=>`<section class="mtqsec"><h3>${esc(D0.n)} <small>${D0.cs}${D0.k==="pp"||D0.k==="oem"?" · chỉ tiêu này dùng chung mọi tháng":""}</small></h3><table>${D0.rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${inp(D0,r)} tr</td></tr>`).join("")}</table></section>`).join("")}
    ${ct?`<section class="mtqsec"><h3>Content & Media <small>số video theo kênh</small></h3><p class="hint" style="margin:8px 12px">Content đặt số video từng kênh ở Kế hoạch Content (Lead Content gửi, chị duyệt).</p></section>`:""}
-   <section class="mtqsec"><h3>Trần quảng cáo <small>% chi quảng cáo trên doanh thu · để trống là 35%, TikTok Shop 30%</small></h3><table>${MTQ_TRAN.map(([k,n])=>`<tr><td>${n}</td><td class="n">${mtqTranInp(ym,k)} %</td></tr>`).join("")}</table></section>
+   <section class="mtqsec"><h3>Trần quảng cáo <small>% chi quảng cáo trên doanh thu · để trống là 35%, TikTok Shop 30% (TikTok tính trước thuế)</small></h3><table>${MTQ_TRAN.map(([k,n])=>`<tr><td>${n}</td><td class="n">${mtqTranInp(ym,k)} %</td></tr>`).join("")}</table></section>
    <div class="acts"><button class="btn pri" id="mtq-save">Lưu, áp dụng ngay</button></div>`);
   const cp=$("#mtq-copy");if(cp)cp.onclick=()=>{const d=D(),a=(d.adsTargets||{})[pv]||{},s=((d.mtNguoi||{})[pv]||{}).sl||{};
     document.querySelectorAll(".mtqin").forEach(i=>{const v=i.dataset.mk==="dg"?a[i.dataset.mid]:i.dataset.mk==="sl"?s[i.dataset.mid]:null;if(v)i.value=Math.round(v/1e5)/10});

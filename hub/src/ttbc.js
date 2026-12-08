@@ -44,7 +44,7 @@ function ttbcAlerts(I){
   const P=I.P,canh=[],de=[],fmt=v=>(Math.round(v*1000)/10).toString().replace(".",",")+"%";
   if(P&&P.dt){
     const top=(P.sp||[])[0];if(top&&ttbcPct(top.dt,P.dt)>0.5)canh.push({lv:"r",t:`${top.n.slice(0,40)} = ${fmt(top.dt/P.dt)} doanh thu`,d:"Phụ thuộc một sản phẩm: hết hàng hoặc bị hạ giá là kênh tụt mạnh.",ai:"Kinh doanh + Sản xuất"});
-    const ar=ttbcPct(P.ads,P.dt);if(I.adsMax&&ar>I.adsMax)canh.push({lv:"r",t:`Quảng cáo ${fmt(ar)} doanh thu, vượt ngưỡng ${fmt(I.adsMax)}`,d:"Giảm ngân sách nhóm chiến dịch lỗ.",ai:"Team Ads"});
+    const ar=ttbcPct(P.ads,P.dt)/(I.adsChia||1),tt=I.adsChia?" (trước thuế)":"";if(I.adsMax&&ar>I.adsMax)canh.push({lv:"r",t:`Quảng cáo ${fmt(ar)} doanh thu${tt}, vượt ngưỡng ${fmt(I.adsMax)}`,d:"Giảm ngân sách nhóm chiến dịch lỗ.",ai:"Team Ads"});
     (P.g1||[]).slice(0,2).forEach(r=>canh.push({lv:"r",t:`${String(r.pn||r.n).slice(0,40)}: lỗ ngay khi chưa tính quảng cáo`,d:"Kiểm lại giá vốn / giá bán trước khi chạy tiếp.",ai:"Kinh doanh"}));
     const g2=(P.g2||[]).slice().sort((a,b)=>b.dt-a.dt)[0];if(g2&&g2.dt>=1e6)canh.push({lv:"a",t:`${String(g2.pn).slice(0,40)}: biên ${fmt(g2.bien)}, thấp hơn ngưỡng ${fmt(P.ng2)}`,d:"Đẩy quảng cáo mức trung bình là lỗ.",ai:"Team Ads"});
     if(P.dtUocGv>0)canh.push({lv:"a",t:`${(P.g3||[]).length} mã chưa có giá vốn (${fmt(P.dtUocGv/P.dt)} doanh thu)`,d:"Chưa tính giá vốn phần này (không ước), lãi kênh chưa trừ giá vốn của nó.",ai:"Kế toán"});
@@ -55,7 +55,7 @@ function ttbcAlerts(I){
       de.push({lv:"b",t:"Giữ ngân sách quảng cáo, không tăng thêm",d:"Hiệu quả tuần gần nhất đang giảm."})}}
   if(P&&P.sp){const best=P.sp.slice(0,6).filter(p=>p.lg>0&&p.bien>=P.ng2+0.1).sort((a,b)=>b.bien-a.bien).slice(0,2);if(best.length)de.push({lv:"b",t:"Dồn ngân sách cho "+best.map(p=>p.n.slice(0,28)).join(", "),d:"Biên lãi sau phí sàn "+best.map(p=>fmt(p.bien)).join(" / ")+"."})}
   const Ln=I.lanes;if(Ln&&Ln.ads100!=null){const k=Ln.rows.find(r=>r.key==="koc");if(k&&k.cp100!=null&&k.cp100<Ln.ads100)de.push({lv:"b",t:"Mở thêm KOC, gửi thêm hàng mẫu",d:`KOC tốn ${fmt(k.cp100)} GMV, quảng cáo tốn ${fmt(Ln.ads100)}.`})}
-  if(P&&P.dt&&I.adsMax&&ttbcPct(P.ads,P.dt)<=I.adsMax)canh.push({lv:"g",t:`Quảng cáo ${fmt(P.ads/P.dt)} doanh thu, dưới ngưỡng ${fmt(I.adsMax)}`,d:"",ai:""});
+  if(P&&P.dt&&I.adsMax&&ttbcPct(P.ads,P.dt)/(I.adsChia||1)<=I.adsMax)canh.push({lv:"g",t:`Quảng cáo ${fmt(P.ads/P.dt/(I.adsChia||1))} doanh thu${I.adsChia?" (trước thuế)":""}, dưới ngưỡng ${fmt(I.adsMax)}`,d:"",ai:""});
   const ord={r:0,a:1,g:2};canh.sort((a,b)=>ord[a.lv]-ord[b.lv]);
   return {canh,de};
 }

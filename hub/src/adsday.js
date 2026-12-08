@@ -243,6 +243,8 @@ function adsTranKenh(k,mo){
   if(k==="tts"){let A={};try{A=D().qcTran||{}}catch(e){}const m=Object.keys(A).filter(x=>x<=mo&&A[x].tts).sort().pop();return m?A[m].tts:ADS_TRAN_TTS}
   if(k==="spe")return adsTranThang(mo).spe||ADS_TRAN;
   return typeof scQcMax==="function"?scQcMax():0.38}
+/* CEO 08/12: trần TikTok tính trên tiền quảng cáo TRƯỚC thuế (số ads trên web là sau thuế). Facebook, Shopee giữ như cũ. */
+const adsSo=(k,ads)=>k==="tts"?(+ads||0)/(1+TT_ADS_VAT):ads,adsThue=k=>k==="tts"?" (trước thuế)":"";
 const adfCanPlan=()=>{try{return ME.role==="admin"||can(ME,"kehoach.duyet")||can(ME,"viec.giao")}catch(e){return false}};
 /* 08/12 CEO: CEO và Lead nhập mục tiêu tháng (adfCanPlan); nhân sự mở cùng bảng đó để xem */
 const ADP={modal:null};

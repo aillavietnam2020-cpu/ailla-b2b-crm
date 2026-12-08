@@ -36,8 +36,8 @@ const scLoaiTQ=x=>{const xl=scXL(x);return xl==="Chặn"||xl==="Chờ"||xl==="Ch
 /* ---------- Cảnh báo dùng chung (Tổng quan, Theo chức năng) ---------- */
 function scCanhBao(rows,PV){
   const W=[],{DT}=scDtThang(),A=scAgg(rows),TH=scThieu();
-  SC_KENH.forEach(k=>{const qc=["G01","G02","G03"].reduce((s,g)=>s+((A[k]||{})[g]||0),0),dt=DT[k],qm=scQcKenh(k,PERIOD.to.slice(0,7));
-    if(dt&&qc&&qc/dt>qm)W.push({m:"do",fn:"mkt",k,t:`${SC_TEN(k)}: quảng cáo bằng ${scPc(qc,dt)} doanh thu thực, vượt ngưỡng ${scPc(qm,1)}.`,d:`Giảm ngân sách nhóm chiến dịch lỗ; về ngưỡng thì quảng cáo khoảng ${scNf(dt*qm)} đ (đang ${scNf(qc)} đ).`})});
+  SC_KENH.forEach(k=>{const qc=["G01","G02","G03"].reduce((s,g)=>s+((A[k]||{})[g]||0),0),dt=DT[k],qm=scQcKenh(k,PERIOD.to.slice(0,7)),kk=k==="TikTok"?"tts":"",qs=adsSo(kk,qc);
+    if(dt&&qc&&qs/dt>qm)W.push({m:"do",fn:"mkt",k,t:`${SC_TEN(k)}: quảng cáo bằng ${scPc(qs,dt)} doanh thu thực${adsThue(kk)}, vượt ngưỡng ${scPc(qm,1)}.`,d:`Giảm ngân sách nhóm chiến dịch lỗ; về ngưỡng thì quảng cáo khoảng ${scNf(dt*qm)} đ (đang ${scNf(qs)} đ).`})});
   if(PV&&!PV.chuaSo){const by=L=>{const o={};L.forEach(x=>{const f=scFnOf(x.g);o[f]=(o[f]||0)+(+x.t||0)});return o},a=by(rows),b=by(PV.rows);
     SC_FN.forEach(([f,n])=>{const t=a[f]||0,p=b[f]||0;if(p&&t>p*1.2&&t-p>5e6)W.push({m:"vang",fn:f,t:`${n} tăng ${scPc(t-p,p)} so ${PV.nhan} (+${scNf(t-p)} đ).`,d:"Mở tab Theo chức năng để xem nhóm nào làm tăng."})})}
   const cho=rows.filter(x=>scLoaiTQ(x)==="cho"),cxd=cho.filter(x=>x.k==="Chờ xác định");
@@ -131,9 +131,9 @@ function scKenh(){
    ${sau?scKpi("Nhận phân bổ chi chung",one?(nhan?scNf(nhan):"—"):null,CH.chot?"đã chốt bản "+CH.chot.v:"theo Quy tắc phân bổ"):scKpi("Ghi thẳng cho kênh",scNf(ght),"từ sổ, quảng cáo, vận chuyển, lương · chưa gồm chi chung")}</div>`;
   const gm=Math.max(1,...o.L.map(g=>g.v||0));
   const co=`<div class="scch"><div class="scchh"><b>Cơ cấu chi phí ${esc(SC_TEN(k))}</b><span class="hint">nhóm theo khung báo cáo kế toán · % trên doanh thu thực</span></div>${o.L.map(g=>`<div class="scsb nc"><span class="n">${SC_KGN[g.k]}</span><span class="b">${g.v?`<i style="width:${g.v/gm*100}%;background:#2a78d6"></i>`:""}</span><span class="v">${g.v==null?SC_CS:`<b>${scNf(g.v)}</b>${dt?` <span class="hint">${scPc(g.v,dt)}</span>`:""}`}</span></div>`).join("")}</div>`;
-  const big=o.L.flatMap(g=>g.it.map(x=>[x.n,x.v,SC_KGN[g.k]])).sort((a,b)=>b[1]-a[1]).slice(0,3),qc=(o.L.find(g=>g.k==="qc")||{}).v;
+  const big=o.L.flatMap(g=>g.it.map(x=>[x.n,x.v,SC_KGN[g.k]])).sort((a,b)=>b[1]-a[1]).slice(0,3),qc=(o.L.find(g=>g.k==="qc")||{}).v,kk=k==="TikTok"?"tts":"",qs=qc==null?qc:adsSo(kk,qc);
   const cw=`<div class="scch"><div class="scchh"><b>Điểm cần chú ý</b></div>${big.length?'<div class="hint">Ba khoản lớn nhất</div>'+big.map((x,i)=>`<div class="scw"><span class="scp p-a">#${i+1}</span><div><b>${esc(x[0])}</b> · ${scNf(x[1])} đ<div class="hint">${esc(x[2])}${dt?" · "+scPc(x[1],dt)+" doanh thu":""}</div></div></div>`).join(""):""}
-   ${dt&&qc&&qc/dt>qm?`<div class="scw"><span class="scp p-do">Vượt ngưỡng</span><div>Quảng cáo ${scPc(qc,dt)} doanh thu thực, ngưỡng ${scPc(qm,1)}.<div class="hint">→ Về ngưỡng thì quảng cáo khoảng ${scNf(dt*qm)} đ.</div></div></div>`:""}
+   ${dt&&qc&&qs/dt>qm?`<div class="scw"><span class="scp p-do">Vượt ngưỡng</span><div>Quảng cáo ${scPc(qs,dt)} doanh thu thực${adsThue(kk)}, ngưỡng ${scPc(qm,1)}.<div class="hint">→ Về ngưỡng thì quảng cáo khoảng ${scNf(dt*qm)} đ.</div></div></div>`:""}
    ${miss.length?`<div class="scw"><span class="scp p-c">Thiếu số</span><div>${esc(miss.join(", "))}<div class="hint">→ tải báo cáo kênh ở trang Doanh thu, chốt bảng lương, hoặc ghi phiếu chi để có số</div></div></div>`:""}
    ${o.bo?`<div class="scw"><span class="scp p-c">Ghi chú</span><div>Phí sàn ghi trong sổ ${scNf(o.bo)} đ không cộng thêm vì báo cáo kênh đã có phí sàn (tránh tính hai lần).</div></div>`:""}
    ${k.startsWith("Shopee")?`<div class="scw"><span class="scp p-c">Ghi chú</span><div>Báo cáo Shopee trên web đang gộp 2 shop nên chưa tách được giá vốn, phí sàn cho từng shop.</div></div>`:""}</div>`;
