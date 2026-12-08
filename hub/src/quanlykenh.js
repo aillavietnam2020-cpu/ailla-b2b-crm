@@ -17,6 +17,8 @@ const QLK_LINK0={"TikTok chính":"https://www.tiktok.com/@aillavietnamstore","Ti
 const QLK_PID0={"Fanpage chính":"108979467627039"};
 /* tên kênh TikTok đang hiện trên TikTok (xem 06/12/2026); TikTok không cho lấy tự động */
 const QLK_TEN0={aillavietnamstore:"Ailla Việt Nam Store",aibiovietnam:"Tẩy lồng máy giặt Aibio",aillavnstore2:"Ailla Việt Nam Store 2"};
+/* kênh TikTok bán cho shop nào (08/12): mặc định theo @kênh, sửa ở Quản lý Kênh & TKQC › Kênh nội dung; Store 2 chưa có shop thì để trống */
+const QLK_SHOP0={aillavietnamstore:"aillavietnamstore",aibiovietnam:"donnhalade"};
 /* CEO 06/12: Fanpage chính là page Aill.vn; page cũ Ailla Việt Nam Store thành kênh "Page Ailla store".
    Kênh "Page aillvn" thêm thử lúc chiều (trùng Fanpage chính) đổi một lần thành kênh "Page Ailla store". */
 function qlkDoiKenh(){const d=D(),o="Page aillvn",n="Page Ailla store";if(!qlkFull()||!(d.kenhThem||[]).some(x=>x&&x.k===o)||(d.kenhThem||[]).some(x=>x&&x.k===n))return;
@@ -39,7 +41,7 @@ const qlkDur=ms=>{const h=Math.round(ms/3600000),d=Math.floor(h/24);return d?`${
 function qlkCh(k){const i=Math.max(0,CHANNELS.findIndex(c=>c.k===k)),c=CHANNELS[i]||{k},x=(D().qlkKenh||{})[k]||{},fb=!c.needId,link=x.link||QLK_LINK0[k]||"",h=(link.match(/tiktok\.com\/@([\w.]+)/i)||[])[1];
   const v=(k.match(/Via (\d+)/)||[])[1];
   const pid=fb&&!x.ngat?(x.pid||QLK_PID0[k]||qlkPidLink(link)):"",pn=pid&&(((QLK.fb||{}).pages||{})[pid]||{}).name; /* CEO 06/12: tên kênh ghi đúng tên page đang hiện (Facebook lấy tên thật của page); 08/12: ngắt kết nối ở Quản lý Kênh & TKQC thì thôi lấy số */
-  return {k,nm:x.ten||pn||(h&&QLK_TEN0[h.toLowerCase()])||k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid,col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
+  return {k,shop:fb?"":(x.shop!=null?x.shop:QLK_SHOP0[(h||"").toLowerCase()]||""),nm:x.ten||pn||(h&&QLK_TEN0[h.toLowerCase()])||(fb?c.acc||c.short:c.short0||c.short)||k,ac:h?"@"+h:(fb&&c.acc&&c.acc!==k?c.acc:/^[\w.]+$/.test(c.acc||"")?"@"+c.acc:""),fb,link,pid,col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
 function qlkVis(){if(typeof kenhSync==="function")kenhSync();const Q=D().qlkKenh||{},all=CHANNELS.map(c=>c.k).filter(k=>!(Q[k]||{}).tat); /* 08/12: kênh đã tắt ở Quản lý Kênh & TKQC thì thôi hiện */if(qlkFull())return all;const P=D().kenhPT||{};return all.filter(k=>P[k]&&(P[k].chinh===ME.id||P[k].phu===ME.id))}
 const qlkIc=(c,s)=>`<span class="ql-ic${s?" s":""}" style="background:${c.col}">${esc(c.ic)}</span>`;
 const qlkIcNg=n=>{n=String(n||"?");const w=n.split(" ").filter(Boolean),i=[...n].reduce((a,ch)=>a+ch.charCodeAt(0),0)%QLK_AV.length;return `<span class="ql-av" style="background:${QLK_AV[i]}">${esc((w.length>1?w[w.length-2][0]+w[w.length-1][0]:n.slice(0,2)).toUpperCase())}</span>`};
