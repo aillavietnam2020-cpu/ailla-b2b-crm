@@ -62,7 +62,7 @@ function mtqApply(dt,k,ym,V){let o;
   else if(k==="sl"){dt.mtNguoi=dt.mtNguoi||{};const g=dt.mtNguoi[ym]=dt.mtNguoi[ym]||{};o=g.sl=g.sl||{}}else return;
   Object.entries(V).forEach(([n,v])=>{if(v==null)delete o[n];else o[n]=v})}
 function mtqStore(k,ym){const d=D();return k==="dg"?((d.adsTargets||{})[ym]||{}):k==="sl"?(((d.mtNguoi||{})[ym]||{}).sl||{}):{}}
-/* Trần quảng cáo theo kênh: cùng một số cho "Đặt mục tiêu tháng" (vận hành) và "Kế hoạch doanh thu" (quản trị).
+/* Trần quảng cáo theo kênh: chỉ nhập ở "Đặt mục tiêu tháng" (CEO chốt 08/12: một chỗ thôi).
    Ô TikTok cũng ghi sang trang Mục tiêu chi phí của TikTok Ads để hai nơi không lệch. */
 const MTQ_TRAN=[["fb","Facebook"],["tts","TikTok Shop"],["spe","Shopee"]];
 const mtqPc=v=>v?String(+(v*100).toFixed(1)).replace(".",","):"";

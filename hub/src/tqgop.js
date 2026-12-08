@@ -200,11 +200,7 @@ function pMucTieu(m){
   <section class="card flush"><div class="card-h pad"><h2>Nhập kế hoạch (đ, doanh thu thực)</h2><span class="hint">TikTok, Shopee: doanh thu thuần sau hủy hoàn · Facebook: giao thành công · Kênh phân phối, Kênh OEM: đơn đã xuất kho</span></div>
    <div class="tbl"><table><thead><tr><th>Tháng</th>${PLK.map(([,n])=>`<th class="n">${n}</th>`).join("")}<th class="n">Cộng</th></tr></thead><tbody>
    ${ms.map(k2=>{const KH=mtGet(k2);return `<tr class="${k2===ym?"sel":""}"><td><b>${vn(k2)}</b></td>${PLK.map(([k])=>`<td class="n">${inp(k2,k)}</td>`).join("")}<td class="n"><b>${KH?tr(KH.tong):"—"}</b></td></tr>`}).join("")}</tbody></table></div>
-   <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>
-  ${ME.role==="admin"?`<section class="card flush" id="mt-tran"><div class="card-h pad"><h2>Trần quảng cáo tháng ${vn(ym)}</h2><span class="hint">% chi quảng cáo trên doanh thu · để trống là 35% · cùng số với "Đặt mục tiêu tháng" bên vận hành</span></div>
-   <div class="tbl"><table><thead><tr>${MTQ_TRAN.map(([,n])=>`<th class="n">${n}</th>`).join("")}</tr></thead><tbody><tr>${MTQ_TRAN.map(([k])=>`<td class="n">${mtqTranInp(ym,k)} %</td>`).join("")}</tr></tbody></table></div>
-   <div class="acts pad"><button class="btn pri" id="mt-tran-save">Lưu trần quảng cáo</button></div></section>`:""}`;
-  {const b=m.querySelector("#mt-tran-save");if(b)b.onclick=async()=>{await mtqTranSave(ym,mtqTranRead(m.querySelector("#mt-tran")));toast("Đã lưu trần quảng cáo");renderMain()}}
+   <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>`;
   /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
   m.querySelectorAll("[data-mt-k]").forEach(i=>i.onblur=()=>{const v=+String(i.value).replace(/\D/g,"");i.value=v?nf(v):""});
   m.querySelector("#mt-save").onclick=()=>{const V={};m.querySelectorAll("[data-mt-k]").forEach(i=>{const v=+String(i.value).replace(/\D/g,"")||0;(V[i.dataset.mtYm]=V[i.dataset.mtYm]||{})[i.dataset.mtK]=v});
