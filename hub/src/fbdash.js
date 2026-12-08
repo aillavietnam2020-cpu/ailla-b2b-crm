@@ -9,20 +9,9 @@
    Trước 01/10: báo cáo Digital (Kho lưu trữ), cộng 10% thuế. Tháng 7, 8 theo ngày; tháng 9 lấy tổng tháng rồi chia theo nhịp chi từng ngày của BM. */
 const FBD_QC_API_FROM="2026-10-01",FBD_TAX_BM=1.04;
 /* Hệ số thuế: tháng 10 theo tiền thật Facebook đã trừ (371,8 triệu đã trừ / 357,3 triệu chi tiêu, 01–21/10); trước đó 1,10 theo báo cáo Digital. */
-/* Tháng đã chốt: chi phí quảng cáo lấy đúng tổng tiền Facebook đã trừ trong nhật ký giao dịch có sẵn trên web (ads_fb.billing, máy chủ ghi mỗi sáng, cùng nguồn trang Giao dịch thanh toán Facebook của vận hành), đã gồm thuế nên không nhân 1,1.
-   Chỉ dùng cho tháng mà nhật ký ghi đủ từ đầu tháng (máy ghi từ 14/10/2026 nên tháng 11 trở đi) và tháng đã kết thúc. */
-let FBD_BMC={key:"",m:{}};
-function fbdBmMonth(m){
-  const R=typeof ADF!=="undefined"&&ADF.raw?ADF.raw:null;if(!R||!R.billing||!R.days)return null;
-  const key=(R.at||"")+"|"+R.billing.length;if(FBD_BMC.key!==key)FBD_BMC={key,m:{}};if(m in FBD_BMC.m)return FBD_BMC.m[m];
-  const vn=t=>new Date(Date.parse(t)+7*36e5).toISOString().slice(0,10),ch=R.billing.filter(x=>x.kind==="tru"&&x.time),ds=ch.map(x=>vn(x.time)).sort();
-  let out=null;
-  if(ds.length){const start=ds[0],mStart=m+"-01",last=Object.keys(R.days).sort().pop(),mEnd=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),mLast=m+"-"+String(mEnd).padStart(2,"0");
-    if(mStart>=start&&last>mLast){const total=sum(ch.filter(x=>vn(x.time).slice(0,7)===m),x=>x.amount);if(total>0)out={total,final:true}}}
-  FBD_BMC.m[m]=out;return out;
-}
-const fbdFinal=k=>fbdBmMonth(k.slice(0,7));
-const fbdTax=k=>fbdFinal(k)?1:1+FB_ADS_TAX;
+/* Chi phí quảng cáo mọi tháng = tiền đã chạy (phần Ailla trả) + thuế 10%, cùng số với P&L, Tổng quan, Digital.
+   08/12: bỏ cách "tháng đã chốt lấy theo nhật ký Facebook trừ tiền": số trong nhật ký là trước thuế, thiếu tài khoản (tháng 11 ra 433tr thay vì 534,9tr). */
+const fbdTax=()=>1+FB_ADS_TAX;
 /* Số Digital hàng ngày có sẵn trên web: chi tiêu Facebook của các chiến dịch thuộc 3 người chạy ads (cùng số trang Hiệu quả Ads của vận hành đang hiện). Chiến dịch chưa rõ người không nằm trong số này. */
 const FBD_DIG_OWNERS=["Việt Anh","Thảo","Duẩn"];
 const fbdDigDay=k=>{const d=typeof ADF!=="undefined"&&ADF.raw&&ADF.raw.days&&ADF.raw.days[k];if(!d||typeof adfParse!=="function")return 0;return sum(d.fb||[],c=>FBD_DIG_OWNERS.includes(adfParse(c.campaign,c.account).owner)?c.spend:0)};
@@ -30,9 +19,6 @@ const fbdApiDay=k=>{const d=typeof ADF!=="undefined"&&ADF.raw&&ADF.raw.days&&ADF
 function fbdQcRaw(k){
   const F=typeof FBC!=="undefined"&&FBC.raw?FBC.raw:null;
   /* Giống trang "Giao dịch thanh toán Facebook" của vận hành: tháng 10 lấy số Facebook (cả chiến dịch chưa rõ người), tháng 9 lấy báo cáo Digital, nhân 1,1 để ra tiền Facebook trừ. */
-  const fin=fbdFinal(k);
-  if(fin){const m=k.slice(0,7),ks=Object.keys((typeof ADF!=="undefined"&&ADF.raw&&ADF.raw.days)||{}).filter(x=>x.slice(0,7)===m),tot=sum(ks,fbdApiDay);
-    if(tot>0)return fin.total*fbdApiDay(k)/tot;return fin.total/new Date(+m.slice(0,4),+m.slice(5,7),0).getDate()}
   const dsum=sum(Object.keys(DAYD.ads||{}),x=>((DAYD.ads[x]||{})[k]||[0])[0]);
   if(k>=FBD_QC_API_FROM){const w=fbdApiDay(k);return w||dsum}
   if(k.slice(0,7)==="2026-09"&&dsum)return dsum;
