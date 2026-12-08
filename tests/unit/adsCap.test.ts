@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { adsCaps } from '../../src/server/lib/adsCap';
+
+describe('trần quảng cáo cho báo cáo sáng', () => {
+  const now = new Date('2026-12-31T20:00:00Z'); // đã là 01/01/2027 giờ Việt Nam
+
+  it('chưa nhập thì 0,35 cho tháng này và tháng trước theo giờ Việt Nam', () => {
+    const r = adsCaps(undefined, now);
+    expect(Object.keys(r)).toEqual(['2026-12', '2027-01']);
+    expect(r['2027-01']).toEqual({ 'Việt Anh': 0.35, 'Thảo': 0.35, 'Duẩn': 0.35, 'Tổng': 0.35 });
+  });
+
+  it('lấy đúng trần đã nhập, không trả gì khác', () => {
+    const r = adsCaps({ '2026-11': { 'Thảo': { cap: 0.4, rev: 5 }, 'Tổng': { cap: 0.37 }, other: [{ name: 'x' }] } }, now);
+    expect(r['2026-11']).toEqual({ 'Việt Anh': 0.35, 'Thảo': 0.4, 'Duẩn': 0.35, 'Tổng': 0.37 });
+    expect(JSON.stringify(r)).not.toContain('rev');
+  });
+});

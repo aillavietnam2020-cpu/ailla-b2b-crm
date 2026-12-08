@@ -48,7 +48,7 @@ const fbbcLast2=W=>{const F=(W||[]).filter(w=>w.du&&w.b-w.a===6&&w.dtChot>0);ret
 
 /* Cảnh báo & đề xuất. Tuần: last2. Tháng: M = {dt, qcT, tao, huy, hoan, giao}, L = fbbcLines, people = fbsPeople().list, src = fbdSources, kpi = tên người tính KPI. */
 function fbbcAlerts({last2,M,L,people,src,kpi,adsMax}){
-  const canh=[],de=[],mx=adsMax||0.38,rt=(h,g)=>h+g?h/(h+g):0,tr1=v=>(Math.round(v/1e5)/10).toString().replace(".",",")+"tr";
+  const canh=[],de=[],mx=adsMax||0.35,rt=(h,g)=>h+g?h/(h+g):0,tr1=v=>(Math.round(v/1e5)/10).toString().replace(".",",")+"tr";
   if(last2){const [p,c]=last2,hp=rt(p.hoan,p.giao),hc=rt(c.hoan,c.giao);
     if(p.hoan>=20&&c.hoan>p.hoan*1.3)canh.push({lv:hc>FBBC_HOAN?"r":"a",t:`Đơn hoàn tăng ${fbbcF(c.hoan/p.hoan-1)}: ${c.hoan} đơn`,d:`Tuần trước ${p.hoan} đơn; tỷ lệ ${fbbcF(hp)} → ${fbbcF(hc)}.`,ai:"CSKH + Sale"});
     if(p.dtChot>0&&c.dtChot<p.dtChot*0.85)canh.push({lv:c.dtChot<p.dtChot*0.75?"r":"a",t:`Doanh thu chốt tuần ${c.a}–${c.b} giảm ${fbbcF(1-c.dtChot/p.dtChot)}`,d:`${tr1(p.dtChot)} → ${tr1(c.dtChot)}.`,ai:"Team Digital + Sale"});

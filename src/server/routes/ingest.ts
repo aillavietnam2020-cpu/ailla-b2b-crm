@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
-import { pack } from '../lib/pack';
+import { pack, unpack } from '../lib/pack';
+import { adsCaps } from '../lib/adsCap';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -55,7 +56,15 @@ ingestRoutes.post('/ads-fb', async (c) => {
   )
     .bind(await pack(JSON.stringify(data)), data.at)
     .run();
-  return ok(c, { ok: true, at: data.at });
+  // Trả kèm trần quảng cáo để báo cáo 8h20 dùng đúng số CEO nhập trên web. Đọc lỗi thì bỏ qua, số vẫn đã lưu.
+  let adsCap: ReturnType<typeof adsCaps> | undefined;
+  try {
+    const row = await c.env.DB.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
+    adsCap = adsCaps(row ? (JSON.parse(await unpack(row.data)) as { adsPlan?: unknown }).adsPlan : {});
+  } catch {
+    adsCap = undefined;
+  }
+  return ok(c, { ok: true, at: data.at, adsCap });
 });
 
 /**

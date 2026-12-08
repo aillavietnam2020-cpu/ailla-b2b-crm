@@ -11,7 +11,7 @@ const NG_DICT=[
  ["Lợi nhuận","Lãi đóng góp kênh","Doanh thu thực trừ giá vốn, phí sàn, ship, thuế và quảng cáo của riêng kênh đó. Dùng để so các kênh với nhau.","Lãi lỗ & Giá thành › So sánh kênh","Tự tính","Biên đóng góp kênh mục tiêu (bên dưới)"],
  ["Lợi nhuận","Lãi lỗ công ty (P&L)","Lãi đóng góp các kênh trừ chi phí chung (lương, thuê, kho vận, agency…).","Lãi lỗ & Giá thành › P&L công ty","Tự tính; chi phí chung từ Sổ chi phí","—"],
  ["Lợi nhuận","Giá vốn","Tiền nguyên vật liệu, vỏ, tem tính cho một sản phẩm theo định mức và giá nguyên liệu đang dùng.","Định mức & giá thành, giá nguyên vật liệu theo tháng","Kỹ thuật và kế toán","Nguyên liệu tăng từ …% thì báo"],
- ["Chi phí","Quảng cáo trên doanh thu","Tiền quảng cáo chia cho doanh thu thực của cùng kỳ (cùng kênh).","Báo cáo Ads Facebook, TikTok đã nạp","Digital","Trên 38% thì báo đỏ (đổi ở bên dưới)"],
+ ["Chi phí","Quảng cáo trên doanh thu","Tiền quảng cáo chia cho doanh thu thực của cùng kỳ (cùng kênh).","Báo cáo Ads Facebook, TikTok đã nạp","Digital","TikTok, Shopee trên 38% thì báo đỏ (đổi ở bên dưới); Facebook theo trần ở Nhập mục tiêu tháng"],
  ["Chi phí","Sổ chi phí","Mọi khoản tiền công ty chi ra, một chỗ: nhập tay, phiếu chi nhà cung cấp, vận chuyển, quảng cáo tự cộng.","Chi phí & Tiền › Sổ chi phí","CEO, Quản lý, Kế toán ghi","—"],
  ["Chi phí","Ngân sách đã dùng","Số đã chi chia cho ngân sách đặt của nhóm chi phí × phòng ban trong tháng.","Chi phí & Tiền › Ngân sách","CEO, Quản lý, Kế toán đặt","Từ 85% báo vàng, quá 100% báo đỏ"],
  ["Tiền & công nợ","Tiền đang có","Số dư các tài khoản ngân hàng, tiền mặt và ví sàn chưa rút, theo lần cập nhật gần nhất.","Tài chính – Kế toán › Dòng tiền","Kế toán cập nhật mỗi thứ Hai","Quá 7 ngày chưa cập nhật thì nhắc"],

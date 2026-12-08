@@ -106,7 +106,7 @@ function fbvAlerts(X,L){
   const ky=X.lastK.slice(0,7),W=fbbcWeeks(DAYD.fb,ky,k=>fbdQc(k)),last2=fbbcLast2(W),P=typeof fbsPeople==="function"?fbsPeople(X.days):null,src=fbdSources(X.days);
   const camps=fbvCamps(X.days),web=camps.filter(c=>c.typ!=="Tin nhắn"),ib=camps.filter(c=>c.typ==="Tin nhắn"),s=(L2,f)=>L2.reduce((a,c)=>a+(+c[f]||0),0);
   const M={dt:X.dk!=null?X.dk:X.dt,qcT:X.qcT,tao:X.A.tao,huy:X.A.huy,hoan:X.A.hoan,giao:X.A.giao,inboxQc:s(ib,"spend"),webQc:s(web,"spend"),webRev:(src.find(x=>/webcake|trang/i.test(x.n))||{}).rev||0};
-  const adsMax=typeof scQcMax==="function"?scQcMax():0.38;
+  const adsMax=adsCap(ky);
   return {W,last2,P,src,camps,adsMax,AW:fbbcAlerts({last2,adsMax}),AM:fbbcAlerts({M,L,people:P?P.list:[],src,kpi:typeof FBS_KPI!=="undefined"?FBS_KPI:[],adsMax})};
 }
 
