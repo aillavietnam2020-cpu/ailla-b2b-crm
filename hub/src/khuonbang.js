@@ -39,7 +39,7 @@ function khbChon(w){
 }
 /* Dòng đã có việc riêng khi bấm (mở chi tiết) thì không gắn thêm việc mở dòng. */
 const khbCoBam=r=>r.matches(".clk,[data-x],[data-id],[data-card],[onclick]");
-function khbDeu(w){
+function khbDeu(w,lan=0){
   const C=khbChon(w);if(!C)return;const {t,th}=C,n=th.length;
   t.querySelectorAll(":scope>tbody>tr.ct").forEach(r=>r.remove());
   const rows=[...t.querySelectorAll(":scope>tbody>tr,:scope>tfoot>tr")].filter(r=>r.cells.length===n);
@@ -93,6 +93,7 @@ function khbDeu(w){
   let g=w.nextElementSibling;if(g&&g.classList.contains("khb-goi"))g.remove();
   if(an.length){g=document.createElement("p");g.className="khb-goi";g.textContent="Bấm vào một dòng để xem thêm: "+an.map(i=>th[i].textContent.trim()).join(", ")+".";w.after(g)}
   w.dataset.khb=avail+"|"+rows.length+"|"+t.tBodies[0].textContent.length+"|"+t.classList.contains("rz-fixed");
+  if(!lan&&w.clientWidth-1!==avail)khbDeu(w,1);/* thanh cuộn dọc vừa mọc ra (bảng dài) làm hẹp khung: chia lại một lần */
 }
 function khbChay(){
   if(innerWidth<=760)return;
