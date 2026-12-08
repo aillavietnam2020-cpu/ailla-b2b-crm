@@ -375,9 +375,7 @@ Object.assign(PAGES,{vp_tq:pDdHub,vp_ton:ddGo("ton"),vp_lay:ddGo("lay"),vp_mau:d
   const hr=MODULES.find(x=>x.k==="hr");
   if(hr){const g0=hr.groups;hr.groups=()=>{const G=g0();if(G.some(g=>g[1].some(i=>i[0]==="vp_tq")))return G;
     return G.concat([["Hành chính",[MI("vp_tq","Thiết bị – đồ dùng",ddHrU,tong)]]])}}
-  const mk=MODULES.find(x=>x.k==="mkt");
-  if(mk){const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i[0]==="vp_tq")))return r;
-    return r.concat([["Đồ đi quay",[MI("vp_tq","Thiết bị – đồ dùng",()=>true,tong)]]])}}
+  /* Chị Hoa 08/12: bỏ mục "Đồ đi quay › Thiết bị – đồ dùng" khỏi menu Marketing. */
   /* Kho thành phẩm: yêu cầu hàng mẫu chờ xuất (kế toán kho). */
   const sx=MODULES.find(x=>x.k==="sx");
   if(sx){const g0=sx.groups;sx.groups=function(){const r=g0.apply(this,arguments)||[];const g=r.find(x=>x[0]==="Kho thành phẩm");
