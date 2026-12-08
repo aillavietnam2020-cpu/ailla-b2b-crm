@@ -233,7 +233,7 @@ function ttaSaveGoals(groups,total,pct){
   TTA.data.goals={groups,months:{...((TTA.data.goals||{}).months||{}),[body.month]:{total,g:pct}}};
   TTA.savep=(TTA.savep||Promise.resolve()).then(()=>ttaPost("goals",body,"PUT")).then(r=>{TTA.data.goals=r.goals;TTA.data.goalLog=r.log;toast("Đã lưu mục tiêu");
     /* Trần cả shop cũng là trần TikTok của tháng ở "Đặt mục tiêu tháng": ghi cùng một số. */
-    if(typeof DB!=="undefined"&&(((D().adsTran||{})[body.month]||{}).tts||0)!==(total?total/100:0))DB.mutate(ME.name,`đặt trần quảng cáo TikTok tháng ${body.month}`,d=>{d.adsTran=d.adsTran||{};const o=Object.assign({},d.adsTran[body.month]);if(total)o.tts=total/100;else delete o.tts;d.adsTran[body.month]=o})}).catch(e=>{TTA.key="";toast("Chưa lưu được: "+e.message)});
+    if(typeof DB!=="undefined"&&(((D().qcTran||{})[body.month]||{}).tts||0)!==(total?total/100:0))DB.mutate(ME.name,`đặt trần quảng cáo TikTok tháng ${body.month}`,d=>{d.qcTran=d.qcTran||{};const o=Object.assign({},d.qcTran[body.month]);if(total)o.tts=total/100;else delete o.tts;d.qcTran[body.month]=o})}).catch(e=>{TTA.key="";toast("Chưa lưu được: "+e.message)});
 }
 function ttaTargets(){
   const D=TTA.data,groups=(D.goals||{}).groups||[],open=TTA.open||(TTA.open={});

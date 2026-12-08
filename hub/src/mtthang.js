@@ -71,7 +71,7 @@ function mtqTranRead(root){const V={};root.querySelectorAll(".mtqtran").forEach(
 async function mtqTranSave(ym,V){
   const cu=adsTranThang(ym),doi=MTQ_TRAN.filter(([k])=>(V[k]||null)!==(cu[k]||null)).map(x=>x[0]);
   if(!doi.length)return;
-  DB.mutate(ME.name,`đặt trần quảng cáo tháng ${ym}`,d=>{d.adsTran=d.adsTran||{};const o=Object.assign({},d.adsTran[ym]);MTQ_TRAN.forEach(([k])=>{if(V[k])o[k]=V[k];else delete o[k]});d.adsTran[ym]=o});
+  DB.mutate(ME.name,`đặt trần quảng cáo tháng ${ym}`,d=>{d.qcTran=d.qcTran||{};const o=Object.assign({},d.qcTran[ym]);MTQ_TRAN.forEach(([k])=>{if(V[k])o[k]=V[k];else delete o[k]});d.qcTran[ym]=o});
   if(!doi.includes("tts"))return;
   try{const g=((await svApi(`/api/hub/tiktok-ads/data?from=${ym}-01&to=${ym}-01`))||{}).goals||{},M=g.months||{},k=Object.keys(M).filter(x=>x<=ym).sort().pop(),cur=k?M[k]:{total:0,g:{}};
     await svApi("/api/hub/tiktok-ads/goals",{method:"PUT",body:JSON.stringify({month:ym,groups:g.groups||[],total:V.tts?+(V.tts*100).toFixed(2):0,pct:cur.g||{}})});if(typeof TTA!=="undefined")TTA.key=""}

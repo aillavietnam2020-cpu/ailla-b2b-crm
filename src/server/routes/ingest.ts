@@ -60,8 +60,8 @@ ingestRoutes.post('/ads-fb', async (c) => {
   let adsCap: ReturnType<typeof adsCaps> | undefined;
   try {
     const row = await c.env.DB.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
-    const main = (row ? JSON.parse(await unpack(row.data)) : {}) as { adsPlan?: unknown; adsTran?: unknown };
-    adsCap = adsCaps(main.adsPlan, main.adsTran);
+    const main = (row ? JSON.parse(await unpack(row.data)) : {}) as { adsPlan?: unknown; qcTran?: unknown };
+    adsCap = adsCaps(main.adsPlan, main.qcTran);
   } catch {
     adsCap = undefined;
   }
