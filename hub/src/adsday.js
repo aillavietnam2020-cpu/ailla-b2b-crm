@@ -233,14 +233,14 @@ const adfPartial=(D,from,to)=>from<D.keys[0]?`<div class="note">Số tự độn
 const ADF_PLAN={"2026-10":{"Việt Anh":{rev:910e6,budget:315e6,cap:0.346,cpo:56000,roas:2.9},"Thảo":{rev:365e6,budget:125e6,cap:0.342,cpo:54000,roas:2.92},"Duẩn":{rev:200e6,budget:68e6,cap:0.34,cpo:52000,roas:2.95},"Tổng":{rev:1512e6,budget:525e6,cap:0.347,cpo:54600,roas:2.9}}};
 const adfPlan=mo=>{let d=null;try{d=(D().adsPlan||{})[mo]}catch(e){}return d||ADF_PLAN[mo]||null};
 /* Trần % chi phí quảng cáo (CEO chốt 08/12: bỏ số đặt cứng, nhập ở "Đặt mục tiêu tháng"; lưu d.qcTran[tháng]={fb,tts,spe}).
-   Facebook: từng bạn theo trần Digital nhập cho bạn đó, rồi tới trần Facebook của tháng; dòng cả kênh theo trần Facebook, rồi dòng Tổng của Digital. Chưa nhập: 35%.
+   Facebook: từng bạn theo trần Digital nhập cho bạn đó, rồi tới trần Facebook của tháng; dòng cả kênh theo trần Facebook, rồi dòng Tổng của Digital. Chưa nhập: 35%, riêng TikTok 30% (CEO 08/12).
    TikTok chưa nhập tháng này thì theo tháng gần nhất (như trang Mục tiêu chi phí TikTok). Kênh khác theo ngưỡng chung. */
-const ADS_TRAN=0.35,adsTranThang=mo=>{try{return (D().qcTran||{})[mo]||{}}catch(e){return {}}},adsCapTxt=c=>String(+(c*100).toFixed(1)).replace(".",",")+"%";
+const ADS_TRAN=0.35,ADS_TRAN_TTS=0.3,adsTranThang=mo=>{try{return (D().qcTran||{})[mo]||{}}catch(e){return {}}},adsCapTxt=c=>String(+(c*100).toFixed(1)).replace(".",",")+"%";
 const adsCap=(mo,who)=>{const P=adfPlan(mo)||{},fb=adsTranThang(mo).fb;return who&&who!=="Tổng"?((P[who]||{}).cap||fb||ADS_TRAN):(fb||(P["Tổng"]||{}).cap||ADS_TRAN)};
 function adsTranKenh(k,mo){
   mo=mo||PERIOD.to.slice(0,7);
   if(k==="fb")return adsCap(mo);
-  if(k==="tts"){let A={};try{A=D().qcTran||{}}catch(e){}const m=Object.keys(A).filter(x=>x<=mo&&A[x].tts).sort().pop();return m?A[m].tts:ADS_TRAN}
+  if(k==="tts"){let A={};try{A=D().qcTran||{}}catch(e){}const m=Object.keys(A).filter(x=>x<=mo&&A[x].tts).sort().pop();return m?A[m].tts:ADS_TRAN_TTS}
   if(k==="spe")return adsTranThang(mo).spe||ADS_TRAN;
   return typeof scQcMax==="function"?scQcMax():0.38}
 const adfCanPlan=()=>{try{return ME.role==="admin"||can(ME,"kehoach.duyet")||can(ME,"viec.giao")}catch(e){return false}};

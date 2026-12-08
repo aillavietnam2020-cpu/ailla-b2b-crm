@@ -62,9 +62,9 @@ export function adsPlans(adsPlan: unknown, adsTargets?: unknown, now: Date = new
   return out;
 }
 
-/** Trần TikTok Shop như web (adsTranKenh "tts"): tháng gần nhất không sau tháng hỏi mà CEO đã nhập, chưa có thì 0,35. */
+/** Trần TikTok Shop như web (adsTranKenh "tts"): tháng gần nhất không sau tháng hỏi mà CEO đã nhập, chưa có thì 0,3 (CEO chốt 08/12). */
 export function ttsCap(qcTran: unknown, month: string): number {
   const tran = (qcTran && typeof qcTran === 'object' ? qcTran : {}) as Record<string, { tts?: unknown } | undefined>;
   const m = Object.keys(tran).filter((x) => x <= month && Number(tran[x]?.tts) > 0).sort().pop();
-  return m ? Number(tran[m]?.tts) : TRAN;
+  return m ? Number(tran[m]?.tts) : 0.3;
 }

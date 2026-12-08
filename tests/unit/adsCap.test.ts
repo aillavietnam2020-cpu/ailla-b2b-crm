@@ -51,7 +51,7 @@ describe('trần TikTok cho agent', () => {
     const t = { '2026-10': { tts: 0.3 }, '2026-11': { fb: 0.4 }, '2027-01': { tts: 0.2 } };
     expect(ttsCap(t, '2026-12')).toBe(0.3);
     expect(ttsCap(t, '2027-01')).toBe(0.2);
-    expect(ttsCap(t, '2026-09')).toBe(0.35);
-    expect(ttsCap(undefined, '2026-12')).toBe(0.35);
+    expect(ttsCap(t, '2026-09')).toBe(0.3);
+    expect(ttsCap(undefined, '2026-12')).toBe(0.3);
   });
 });

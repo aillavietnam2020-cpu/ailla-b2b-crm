@@ -66,7 +66,7 @@ function mtqStore(k,ym){const d=D();return k==="dg"?((d.adsTargets||{})[ym]||{})
    Ô TikTok cũng ghi sang trang Mục tiêu chi phí của TikTok Ads để hai nơi không lệch. */
 const MTQ_TRAN=[["fb","Facebook"],["tts","TikTok Shop"],["spe","Shopee"]];
 const mtqPc=v=>v?String(+(v*100).toFixed(1)).replace(".",","):"";
-const mtqTranInp=(ym,k)=>`<input type="text" inputmode="decimal" class="mtqtran" data-tran="${k}" value="${mtqPc(adsTranThang(ym)[k])}" placeholder="35" style="width:80px;text-align:right">`;
+const mtqTranInp=(ym,k)=>`<input type="text" inputmode="decimal" class="mtqtran" data-tran="${k}" value="${mtqPc(adsTranThang(ym)[k])}" placeholder="${k==="tts"?30:35}" style="width:80px;text-align:right">`;
 function mtqTranRead(root){const V={};root.querySelectorAll(".mtqtran").forEach(i=>{const n=parseFloat(String(i.value).replace(",","."));V[i.dataset.tran]=n>0&&n<=100?n/100:null});return V}
 async function mtqTranSave(ym,V){
   const cu=adsTranThang(ym),doi=MTQ_TRAN.filter(([k])=>(V[k]||null)!==(cu[k]||null)).map(x=>x[0]);
@@ -83,7 +83,7 @@ function mtqSet(L,ym){
    <div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" id="mtq-copy">Chép từ tháng trước</button></div>
    ${E.map(D0=>`<section class="mtqsec"><h3>${esc(D0.n)} <small>${D0.cs}${D0.k==="pp"||D0.k==="oem"?" · chỉ tiêu này dùng chung mọi tháng":""}</small></h3><table>${D0.rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${inp(D0,r)} tr</td></tr>`).join("")}</table></section>`).join("")}
    ${ct?`<section class="mtqsec"><h3>Content & Media <small>số video theo kênh</small></h3><p class="hint" style="margin:8px 12px">Content đặt số video từng kênh ở Kế hoạch Content (Lead Content gửi, chị duyệt).</p></section>`:""}
-   <section class="mtqsec"><h3>Trần quảng cáo <small>% chi quảng cáo trên doanh thu · để trống là 35%</small></h3><table>${MTQ_TRAN.map(([k,n])=>`<tr><td>${n}</td><td class="n">${mtqTranInp(ym,k)} %</td></tr>`).join("")}</table></section>
+   <section class="mtqsec"><h3>Trần quảng cáo <small>% chi quảng cáo trên doanh thu · để trống là 35%, TikTok Shop 30%</small></h3><table>${MTQ_TRAN.map(([k,n])=>`<tr><td>${n}</td><td class="n">${mtqTranInp(ym,k)} %</td></tr>`).join("")}</table></section>
    <div class="acts"><button class="btn pri" id="mtq-save">Lưu, áp dụng ngay</button></div>`);
   const cp=$("#mtq-copy");if(cp)cp.onclick=()=>{const d=D(),a=(d.adsTargets||{})[pv]||{},s=((d.mtNguoi||{})[pv]||{}).sl||{};
     document.querySelectorAll(".mtqin").forEach(i=>{const v=i.dataset.mk==="dg"?a[i.dataset.mid]:i.dataset.mk==="sl"?s[i.dataset.mid]:null;if(v)i.value=Math.round(v/1e5)/10});
