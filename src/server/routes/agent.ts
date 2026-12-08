@@ -295,6 +295,7 @@ agentRoutes.get('/bonus-policy', requirePermission('agent.read'), async (c) => {
 /**
  * Doanh thu thực đã chốt của một tháng, chỉ Facebook và TikTok (CEO yêu cầu 08/12 để Lead Digital báo cáo ngày 10).
  * Không trả giá vốn, phí, lãi. Tiền quảng cáo lưu trong số chốt đã gồm thuế.
+ * TikTok kèm hủy/hoàn TÍNH THEO TIỀN từ báo cáo quyết toán (báo cáo không lưu số đơn hủy, hoàn).
  */
 agentRoutes.get('/doanh-thu-chot', requirePermission('agent.read'), async (c) => {
   needScope(c, 'doc_tiktok');
@@ -315,7 +316,13 @@ agentRoutes.get('/doanh-thu-chot', requirePermission('agent.read'), async (c) =>
     const ads = (JSON.parse(r.web_json || 'null') as { ads?: number } | null)?.ads ?? null;
     return { amount: r.web_amount, orders: r.web_orders, ads, ads_sau_thue: ads, closed_at: r.closed_at };
   };
-  return ok(c, { ym, ngay_chot: revenueCloseDate(ym), kenh: { fb: kenh('fb'), tts: kenh('tts') } });
+  let tts = kenh('tts');
+  if (tts) {
+    const m = await c.env.DB.prepare('SELECT summary FROM tts_month WHERE ky = ?').bind(ym).first<{ summary: string }>();
+    const s = (m ? JSON.parse(m.summary) : {}) as { hh?: number; hhRate?: number; hoanGiao?: number };
+    tts = { ...tts, ...{ tien_huy_hoan: s.hh ?? null, ty_le_huy_hoan: s.hhRate ?? null, tien_hoan_sau_giao: s.hoanGiao ?? null } };
+  }
+  return ok(c, { ym, ngay_chot: revenueCloseDate(ym), kenh: { fb: kenh('fb'), tts } });
 });
 
 /** Công nợ toàn công ty: ?loc=vuot (vượt hạn mức) | co-no (đang nợ). Kèm tổng. */
