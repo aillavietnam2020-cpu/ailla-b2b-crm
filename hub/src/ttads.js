@@ -115,7 +115,7 @@ function ttaCamps(camps,viec,done){
     roi:x=>`<b class="${mau(x)}">${x.roi===null?"–":ttaF(x.roi)}</b>`,chenh:x=>x.d===null?"–":`<span class="${mau(x)}">${x.d>=0?"▲":"▼"} ${ttaF(Math.abs(x.d))}</span>`,
     viec:x=>{const a=viec[x.c.campaign_id];if(!a)return "–";const m=done[a.key];return `<button class="tta-viec ${m?"xong":mau(x)}" data-tta="more" data-id="${esc(a.key)}" title="${esc(a.lam)}">${m?"✓ "+esc(m.st):a.ngan}</button>`}};
   const ten=x=>{const c=x.c,t=c.name||c.campaign_id,tt=(D.campStatus||{})[c.campaign_id],chu=tt?ttaState(tt).replace(/<[^>]+>/g,""):"";
-    return `<td class="l" title="${esc(t+" · "+accName(c.advertiser_id)+(chu?" · "+chu:""))}"><span class="tta-ic ${chu&&chu!=="Đang chạy"?"tat":""}">${/\blive\b/i.test(t)?"●":"▶"}</span><span><b>${esc(ttaCampName(t))}</b>${chu&&chu!=="Đang chạy"?`<small>${chu}</small>`:""}</span></td>`};
+    return `<td class="l" title="${esc(t+" · "+accName(c.advertiser_id)+(chu?" · "+chu:""))}"><span class="tta-ic ${chu?chu==="Đang chạy"?"chay":"dung":""}"></span><span><b>${esc(ttaCampName(t))}</b>${chu&&chu!=="Đang chạy"?`<small>${chu}</small>`:""}</span></td>`};
   const th=k=>k[2]?`<th class="${k[0]==="ten"?"l ":""}${TTA.sc===k[0]?"on":""}" data-tta="sx" data-id="${k[0]}">${k[1]} <i>${TTA.sc===k[0]?(TTA.sd<0?"↓":"↑"):"↕"}</i></th>`:`<th>${k[1]}</th>`;
   const rows=list.map(x=>`<tr>${ten(x)}${cols.slice(1).map(k=>`<td>${o[k[0]](x)}</td>`).join("")}</tr>`).join("")||'<tr><td class="l het">Chưa có số trong kỳ đang chọn.</td></tr>';
   /* Dòng tổng cộng đúng các chiến dịch đang hiện; hai tỉ lệ chỉ tính chiến dịch TikTok có trả lượt hiện. */
@@ -126,7 +126,7 @@ function ttaCamps(camps,viec,done){
   const nutLoc=gmv?loai.map(([v,t,so])=>`<button class="btn sm ${loc===v?"pri":""}" data-tta="dat" data-id="${v}">${t} ${so}</button>`).join(""):"";
   return `<section class="card flush tta-card"><div class="tta-h"><h2>Báo cáo chiến dịch</h2>${nutLoc}<span class="sp"></span><button class="btn sm" data-tta="time">${ico("cal")} ${esc(pLabel())} ▾</button><button class="btn sm ${gmv?"pri":""}" data-tta="type" data-id="gmvmax">GMV Max</button><button class="btn sm ${gmv?"":"pri"}" data-tta="type" data-id="ads">Quảng cáo thường</button></div>
   <div class="tta-pks"><table class="tta-pk" style="--n:${cols.length-1}"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${rows}</tbody>${foot}</table></div>
-  <p class="tta-note">Tiền tính bằng đồng.${gmv?" Màu ROI: xanh là đạt, vàng là thiếu dưới 10%, đỏ là thiếu nhiều hơn; ROI mục tiêu là số đang đặt trên TikTok. Bấm nút ở cột Nên làm để xem lời khuyên (web không tự chỉnh quảng cáo).":""} Bấm tiêu đề cột để sắp xếp. Chiến dịch livestream TikTok không trả Hiển thị, Tỉ lệ bấm.</p></section>`;
+  <p class="tta-note">Chấm cạnh tên: xanh là đang chạy, đỏ là dừng. Tiền tính bằng đồng.${gmv?" Màu ROI: xanh là đạt, vàng là thiếu dưới 10%, đỏ là thiếu nhiều hơn; ROI mục tiêu là số đang đặt trên TikTok. Bấm nút ở cột Nên làm để xem lời khuyên (web không tự chỉnh quảng cáo).":""} Bấm tiêu đề cột để sắp xếp. Chiến dịch livestream TikTok không trả Hiển thị, Tỉ lệ bấm.</p></section>`;
 }
 /* Tên TikTok tự đặt dạng "… GMV Max_Doanh thu gộp_Tên_dãy số": chỉ hiện phần tên, rê chuột thấy đủ. */
 const ttaCampName=t=>{const m=/^(LIVE|Product) GMV Max_[^_]*_(.+?)(_\d{6,})?$/i.exec(t);return m?(/live/i.test(m[1])?"Live · ":"")+m[2]:t};
@@ -409,7 +409,7 @@ document.addEventListener("change",async e=>{
 .tta-pk tfoot tr{position:sticky;bottom:0;background:#f8f9fd;border:0;font-weight:600}
 .tta-pk .l{text-align:left}.tta-pk tr>:first-child{padding-left:18px}.tta-pk tr>:last-child{padding-right:18px}.tta-pk td.het{grid-column:1/-1}
 .tta-pk tbody td.l{display:flex;gap:10px;align-items:center;white-space:normal;line-height:1.35;padding-top:8px;padding-bottom:8px}.tta-pk tbody td.l>span:last-child{min-width:0;overflow-wrap:anywhere}.tta-pk td small{display:block;color:#8a91ab;font-size:12px}
-.tta-ic{flex:none;width:28px;height:28px;border-radius:8px;background:#e3f6ec;color:#12805c;display:grid;place-items:center;font-size:11px}.tta-ic.tat{background:#eef0f4;color:#9aa1b5}
+.tta-ic{flex:none;width:8px;height:8px;border-radius:50%;background:#c3c8d8}.tta-ic.chay{background:#12a174}.tta-ic.dung{background:#e0383f}
 .tta-pk .mo{color:#8a91ab}.tta-pk .g{color:#127a55}.tta-pk .a{color:#a06400}.tta-pk .d{color:#c4262e}
 .tta-viec{width:96px;border:0;border-radius:8px;padding:5px 0;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#eef0f8}.tta-viec.g{background:#e5f6ee}.tta-viec.a{background:#fff3dc}.tta-viec.d{background:#fdebec}.tta-viec.xong{background:none;color:#8a91ab;font-weight:500}
 .tta-vns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0 16px 16px}.tta-vn{border:1px solid #e8ebf5;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;justify-content:space-between;min-width:0}
