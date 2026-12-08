@@ -81,6 +81,8 @@ export interface FbSaleBlob {
   at: string;
   names: Record<string, string>;
   days: Record<string, SaleRow[]>;
+  /** Đơn xác nhận trong ngày (theo ngày xác nhận) và doanh thu của chính các đơn đó, cả kênh. */
+  xn?: Record<string, { don: number; dt: number }>;
 }
 
 const num = (v: unknown) => {
@@ -141,6 +143,20 @@ export async function syncFbSaleDays(
         };
       });
       blob.days[day] = rows;
+      // Đơn xác nhận trong ngày: lỗi ở đây không làm mất số theo người ở trên.
+      try {
+        const url = saleUrl(shop, key, day, ['User.id'], { user_type: 'sale' });
+        const r2 = await fetchFn(`${url}&${new URLSearchParams([['select_fields[]', 'success_order_count']]).toString()}`);
+        if (r2.ok) {
+          const j = JSON.parse(await r2.text()) as { data?: Array<{ result?: Record<string, unknown> }> };
+          const list = j.data ?? [];
+          if (list.some((x) => x.result?.success_order_count != null)) {
+            (blob.xn ??= {})[day] = { don: list.reduce((s, x) => s + num(x.result?.success_order_count), 0), dt: list.reduce((s, x) => s + num(x.result?.net_revenue), 0) };
+          }
+        }
+      } catch {
+        /* giữ số cũ của ngày này */
+      }
       out.push({ day, ok: true, note: `${rows.length} người, ${rows.reduce((s, r) => s + r.tao, 0)} đơn` });
     } catch (e) {
       out.push({ day, ok: false, note: e instanceof Error ? e.message : 'lỗi' });

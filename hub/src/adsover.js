@@ -49,6 +49,21 @@ function adqChart(D,days,prevDays){
   const pdots=b.length<2?b.map((z,i)=>`<circle cx="${x(i)}" cy="${y(z)}" r="5" fill="#fff" stroke="#a8b1ca" stroke-width="2"><title>kỳ trước ${vnd(prevDays[i]).slice(0,5)}: ${f(z)}</title></circle>`).join(""):"";
   return `<section class="card"><div class="card-h"><div><h2>${label} theo ngày · ${esc(ADQ.who||"Cả nhóm")}</h2><span class="hint">${!b.length?"chưa có kỳ trước":n<2?"chấm đặc: kỳ này · chấm rỗng: kỳ trước":"nét liền: kỳ này · nét đứt: kỳ trước"}</span></div><div class="adq-seg">${Object.entries(MET).map(([m,v])=>`<button class="btn${m===k?" pri":""}" data-adq="met" data-v="${m}">${v[0]}</button>`).join("")}</div></div><svg viewBox="0 0 ${W} ${H}">${g}${line(b,"#a8b1ca","5 4",1.8)}${line(a,col,"",2.4)}${pdots}${dots}</svg></section>`;
 }
+/* Số để đối chiếu với báo cáo của Lead Digital (CEO duyệt mẫu 08/12): chi sau thuế, đơn xác nhận trong ngày theo Pancake và giá trị đơn theo đúng số đó,
+   giá một data (quảng cáo chuyển đổi) tách khỏi giá một tin nhắn (quảng cáo tin nhắn). */
+function adfDoiChieu(days,L){
+  if(typeof fbsLoad==="function")fbsLoad();
+  const X=(typeof FBS!=="undefined"&&FBS.raw&&FBS.raw.xn)||{},du=days.length&&days.every(k=>X[k]),don=du?sum(days,k=>X[k].don):0,dt=du?sum(days,k=>X[k].dt):0;
+  const S=f=>adfSum(L.filter(x=>x.spend&&f(x))),lead=S(x=>x.typ!=="Tin nhắn"),mess=S(x=>x.typ==="Tin nhắn"),sp=sum(L,x=>x.spend),d=v=>nf(Math.round(v))+"đ";
+  const o=(l,v,s)=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  return `<style>.adq-dc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;margin-bottom:12px}.adq-dc .adq-k{padding:10px 14px;border-left:1px solid var(--line,#e6e9f2)}.adq-dc .adq-k:first-child{border:0}.adq-dc .l,.adq-dc .s{font-size:12px;color:var(--muted)}.adq-dc .v{font-size:19px;font-weight:700;white-space:nowrap}</style><section class="card adq-dc">`
+    +o("Chi quảng cáo sau thuế",money(sp*1.1),"trước thuế "+money(sp))
+    +o("Đơn xác nhận trong ngày",du?nf(don):"—",du?"Pancake, cả kênh Facebook":"chưa đủ số Pancake cho kỳ này")
+    +o("Giá trị đơn xác nhận TB",don?d(dt/don):"—",don?"doanh thu "+money(dt):"&nbsp;")
+    +o("Giá một data",lead.msgs?d(lead.giaMsg):"—",nf(Math.round(lead.msgs))+" data · quảng cáo chuyển đổi")
+    +o("Giá một tin nhắn",mess.msgs?d(mess.giaMsg):"—",nf(Math.round(mess.msgs))+" tin · quảng cáo tin nhắn")
+    +`</section>`;
+}
 function adfOverview(){
   adfLoad();if(!(ADF.raw&&ADF.raw.days))return null;const D=adfData();if(!D.keys.length)return null;
   /* Chỉ tính ngày đã trọn: ngày đang chạy (hôm nay, hoặc ngày máy mới kéo dở) không đưa vào số, bảng, biểu đồ. Kỳ chỉ có ngày đang chạy thì mới hiện và ghi rõ. */
@@ -62,7 +77,7 @@ function adfOverview(){
   /* 1) dải số */
   const TT=two(()=>true);
   const K=[["Doanh số","rev",money,0],["Chi quảng cáo","spend",money,1],["% CP trước thuế","pre",pc1,1],["% CP sau thuế","pct",pc1,1],["Đơn chốt","orders",v=>nf(Math.round(v)),0],["Giá trị đơn TB","aov",dong,0],["Chi phí mỗi đơn","cpo",dong,1],["ROAS","roas",adlR,0]];/* CEO 07/12: 8 ô */
-  const strip=`<section class="card adq-kp">${K.map(([l,k,f,inv])=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${f(T[k])}</div><div class="s">${chgOf(TT,k,inv)||"&nbsp;"}</div><div class="s">${TT&&TT[1][k]?"kỳ trước "+f(TT[1][k]):"&nbsp;"}</div></div>`).join("")}</section>`;
+  const strip=`<section class="card adq-kp">${K.map(([l,k,f,inv])=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${f(T[k])}</div><div class="s">${chgOf(TT,k,inv)||"&nbsp;"}</div><div class="s">${TT&&TT[1][k]?"kỳ trước "+f(TT[1][k]):"&nbsp;"}</div></div>`).join("")}</section>`+adfDoiChieu(days,L);
   /* 2) bảng */
   const cell=(v,p,k,inv)=>`<td class="n">${v}${ADQ.cmp&&p?`<small>${chgOf(p,k,inv)}</small>`:""}</td>`;
   const HD=`<th class="n">Doanh số</th><th class="n">Chi QC</th><th class="n">% CP trước thuế</th><th class="n" title="Chi quảng cáo cộng thuế 10% chia doanh số">% CP sau thuế</th><th class="n">Data</th><th class="n">Giá data</th><th class="n">Đơn</th><th class="n">Tỉ lệ chốt</th><th class="n">TB đơn</th><th class="n">Chi / đơn</th><th class="n">ROAS</th>`;
