@@ -38,7 +38,7 @@ function khbChon(w){
   return {t,th};
 }
 /* Dòng đã có việc riêng khi bấm (mở chi tiết) thì không gắn thêm việc mở dòng. */
-const khbCoBam=r=>r.matches(".clk,[data-x],[data-id],[data-card],[onclick]");
+const khbCoBam=r=>r.matches(".clk,[data-x],[data-id],[data-card],[onclick]")||getComputedStyle(r).cursor==="pointer";
 function khbDeu(w,lan=0){
   const C=khbChon(w);if(!C)return;const {t,th}=C,n=th.length;
   t.querySelectorAll(":scope>tbody>tr.ct").forEach(r=>r.remove());
@@ -48,7 +48,7 @@ function khbDeu(w,lan=0){
   const ky=avail+"|"+rows.length+"|"+t.tBodies[0].textContent.length+"|"+t.classList.contains("rz-fixed");
   if(w.dataset.khb===ky)return;
   w.classList.add("khb");w.classList.toggle("dai",rows.length>15);
-  t.querySelectorAll(".an").forEach(c=>c.classList.remove("an"));rows.forEach(r=>r.classList.remove("mo","ra"));
+  t.querySelectorAll(".an").forEach(c=>c.classList.remove("an"));t.querySelectorAll("[data-cs]").forEach(c=>{c.colSpan=+c.dataset.cs;delete c.dataset.cs});rows.forEach(r=>r.classList.remove("mo","ra"));
   const so=th.map((c,i)=>{const cs=rows.map(r=>r.cells[i]).filter(x=>{const s=x.textContent.trim();return s&&!/^[–—-]+$/.test(s)});
     return cs.length?cs.filter(x=>x.classList.contains("n")||khbLaSo(x.textContent.trim())).length>=cs.length*.6:c.classList.contains("n")});
   th.forEach((c,i)=>{if(so[i]){c.classList.add("n");rows.forEach(r=>r.cells[i].classList.add("n"))}});
@@ -60,15 +60,16 @@ function khbDeu(w,lan=0){
     th.forEach(c=>c.style.width="");t.style.width="max-content";t.style.tableLayout="auto";rows.forEach(r=>r.style.whiteSpace="nowrap");
     const mw=th.map(c=>Math.ceil(c.getBoundingClientRect().width));
     t.tHead.style.display="none";const cw=[...rows[0].cells].map(c=>Math.ceil(c.getBoundingClientRect().width));t.tHead.style.display="";/* độ rộng riêng phần thân, không tính tiêu đề */
-    const rg=document.createRange();/* cột số: chỉ tính ô là số, ô ghi chú lẫn trong cột (vd "chưa có số") thì hiện "…" */
-    th.forEach((_,i)=>{if(!so[i])return;let m=0;for(const r of rows.slice(0,300)){const c=r.cells[i];if(!khbLaSo(c.textContent.trim()))continue;rg.selectNodeContents(c);m=Math.max(m,rg.getBoundingClientRect().width)}
-      if(!m)return;const st=getComputedStyle(rows[0].cells[i]);cw[i]=Math.ceil(m+parseFloat(st.paddingLeft)+parseFloat(st.paddingRight))+1;
-      rg.selectNodeContents(th[i]);const sh=getComputedStyle(th[i]);mw[i]=Math.max(cw[i],Math.ceil(rg.getBoundingClientRect().width+parseFloat(sh.paddingLeft)+parseFloat(sh.paddingRight))+1)});
     t.style.width=t.style.tableLayout="";rows.forEach(r=>r.style.whiteSpace="");khac.forEach(r=>r.style.display="");
+    const rg=document.createRange(),tatca=[...t.querySelectorAll(":scope>tbody>tr,:scope>tfoot>tr")];/* cột số: chỉ tính ô là số, ô ghi chú lẫn trong cột (vd "chưa có số") thì hiện "…"; tính cả dòng tổng có ô gộp */
+    const so_m=th.map(()=>0);tatca.slice(0,300).forEach(r=>{let k=0;for(const c of r.cells){if(c.colSpan===1&&so[k]&&khbLaSo(c.textContent.trim())){rg.selectNodeContents(c);so_m[k]=Math.max(so_m[k],rg.getBoundingClientRect().width)}k+=c.colSpan}});
+    th.forEach((_,i)=>{const m=so_m[i];if(!m)return;const st=getComputedStyle(rows[0].cells[i]);cw[i]=Math.ceil(m+parseFloat(st.paddingLeft)+parseFloat(st.paddingRight))+1;
+      rg.selectNodeContents(th[i]);const sh=getComputedStyle(th[i]);mw[i]=Math.max(cw[i],Math.ceil(rg.getBoundingClientRect().width+parseFloat(sh.paddingLeft)+parseFloat(sh.paddingRight))+1)});
     const mot=th.map((_,i)=>{const x=rows.map(r=>r.cells[i].textContent.trim()).filter(Boolean);return x.length>0&&x.filter(s=>!/\s/.test(s)).length>=x.length*.7});
     const nut=th.map((_,i)=>rows.some(r=>r.cells[i].querySelector("button,a.btn")));
-    const chu=i=>!so[i]&&!nut[i]&&!(mot[i]&&mw[i]<=KHB.CAP);/* cột chữ: được co lại, hiện "…" */
-    let P=0,H=false;/* P: phần lề bớt đi khi chuyển sang kiểu gọn; H: tiêu đề cột số được co ("…") để nhường chỗ cho cột chữ */
+    let P=0,H=false;
+    const chu=i=>!so[i]&&!nut[i]&&!(mot[i]&&mw[i]<=KHB.CAP&&!H);/* cột chữ: được co lại, hiện "…" */
+    /* P: phần lề bớt đi khi chuyển sang kiểu gọn; H: tiêu đề cột số được co ("…") để nhường chỗ cho cột chữ */
     const can=(i,L)=>(chu(i)?Math.min(mw[i],L):H?Math.max(cw[i],Math.min(mw[i],70)):Math.max(cw[i],Math.min(mw[i],L)))-P;/* tiêu đề dài của cột số cũng co theo, hiện "…" */
     const tong=L=>th.reduce((a,_,i)=>a+(hien[i]?can(i,L):0),0);
     const ha=min=>{let L=KHB.CAP;while(L>min&&tong(L)>avail)L-=5;return L};/* cột chữ rộng nhất co trước */
@@ -77,6 +78,7 @@ function khbDeu(w,lan=0){
     if(tong(L)>avail&&th.some(c=>c.classList.contains("phu"))){th.forEach((c,i)=>{if(c.classList.contains("phu"))hien[i]=false});L=ha(140)}
     if(tong(L)>avail)L=ha(KHB.MIN);
     if(tong(L)>avail){P=16;L=ha(KHB.MIN)}/* vẫn chật (khung hẹp): thu lề trong ô từ 14 xuống 6 trước khi phải co chữ */
+    for(let i=n-1;i>1&&tong(L)>avail;i--)if(hien[i]&&!so[i]&&!nut[i]){hien[i]=false;L=ha(KHB.MIN)}/* vẫn chật: tự gập cột chữ từ phải sang (giữ 2 cột đầu), bấm dòng để xem */
     w.classList.toggle("gon",P>0);
     const dat=th.map((_,i)=>can(i,L));let du=avail-tong(L);
     if(du>0){th.forEach((_,i)=>{if(hien[i]&&chu(i)){const x=Math.min(mw[i]-P-dat[i],du);dat[i]+=x;du-=x}});
@@ -90,6 +92,8 @@ function khbDeu(w,lan=0){
   const an=th.map((_,i)=>i).filter(i=>!hien[i]);
   th.forEach((c,i)=>c.classList.toggle("an",!hien[i]));
   rows.forEach(r=>{an.forEach(i=>r.cells[i].classList.add("an"));if(an.length&&r.parentElement.tagName==="TBODY"&&!khbCoBam(r))r.classList.add("mo")});
+  if(an.length)t.querySelectorAll(":scope>tbody>tr,:scope>tfoot>tr").forEach(r=>{if(rows.includes(r))return;let k=0;/* dòng có ô gộp (dòng tổng, ghi chú): gập theo cho khỏi lệch cột */
+    for(const c of r.cells){const sp=c.colSpan,bo=an.filter(i=>i>=k&&i<k+sp).length;if(bo===sp)c.classList.add("an");else if(bo){c.dataset.cs=sp;c.colSpan=sp-bo}k+=sp}});
   let g=w.nextElementSibling;if(g&&g.classList.contains("khb-goi"))g.remove();
   if(an.length){g=document.createElement("p");g.className="khb-goi";g.textContent="Bấm vào một dòng để xem thêm: "+an.map(i=>th[i].textContent.trim()).join(", ")+".";w.after(g)}
   w.dataset.khb=avail+"|"+rows.length+"|"+t.tBodies[0].textContent.length+"|"+t.classList.contains("rz-fixed");
