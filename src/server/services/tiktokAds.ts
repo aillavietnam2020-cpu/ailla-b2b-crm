@@ -20,6 +20,7 @@ export const READ_TOOLS = [
   'advertiser_balance_get',
   'campaign_get',
   'gmv_max_campaign_get',
+  'campaign_gmv_max_info_get',
 ] as const;
 export type ReadTool = (typeof READ_TOOLS)[number];
 
@@ -535,6 +536,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   const money = await getMoney(db);
   const camps = await kvJson<CampStatus>(db, 'ttads_camps', {});
   const roi = await kvJson<Record<string, number>>(db, 'ttads_roi', {});
+  let sampled = false;
 
   const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
     const at = new Date().toISOString();
@@ -639,22 +641,22 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
               return [] as Item[];
             });
             push(campaigns, [...product, ...live], 'campaign');
-            // ROI mục tiêu CEO đặt trên TikTok cho từng chiến dịch GMV Max (số hiện tại, không theo ngày).
-            for (const type of ['PRODUCT', 'LIVE']) {
-              const list = await q(['campaign_id'], ['roas_bid'], { gmv_max_promotion_types: [type] }).catch((e) => {
-                notes.push(`ROI mục tiêu ${name}: ${msg(e)}`);
-                return [] as Item[];
-              });
-              for (const x of list) {
-                const id = String(x.dimensions?.campaign_id ?? '');
-                if (!id) continue;
-                const v = num(x.metrics?.roas_bid);
-                if (v > 0) roi[id] = v;
-                else delete roi[id];
-              }
-            }
             // Sản phẩm và video: TikTok bắt hỏi theo từng chiến dịch.
             const spent = new Set(product.filter((x) => num(x.metrics?.cost) > 0).map((x) => String(x.dimensions?.campaign_id)));
+            // ROI mục tiêu đang đặt trên TikTok: chỉ có trong phần chi tiết của từng chiến dịch GMV Max.
+            for (const campaign_id of new Set([...spent, ...live.filter((x) => num(x.metrics?.cost) > 0).map((x) => String(x.dimensions?.campaign_id))])) {
+              await callTool(token, 'campaign_gmv_max_info_get', { advertiser_id, campaign_id })
+                .then(async (d) => {
+                  if (!sampled) {
+                    sampled = true;
+                    await kvPut(db, 'ttads_roi_sample', JSON.stringify(d).slice(0, 4000));
+                  }
+                  const v = num(d.roas_bid);
+                  if (v > 0) roi[campaign_id] = v;
+                  else delete roi[campaign_id];
+                })
+                .catch((e) => notes.push(`ROI mục tiêu ${name}: ${msg(e)}`));
+            }
             for (const campaign_id of spent) {
               const groups = await q(['campaign_id', 'item_group_id', 'stat_time_day'], ['cost', 'orders', 'gross_revenue'], { campaign_ids: [campaign_id] });
               push(products, groups, 'product');
