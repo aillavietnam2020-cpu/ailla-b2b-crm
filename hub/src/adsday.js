@@ -82,9 +82,20 @@ function adlDaily(L,last){
    Doanh số Pancake ghép vào chiến dịch theo mã chiến dịch trên đơn (utm_campaign); người, sản phẩm, loại đọc từ tên chiến dịch.
    ===================================================================== */
 const ADF={raw:null,at:0,busy:false,who:"",per:"m0",open:""};
+/* Tài khoản không còn là tiền công ty, bỏ khỏi web từ ngày ghi ở đây (CEO chốt 08/12: "BI 3 PAGE" bỏ từ 01/12). Tiền, tin nhắn, data và giao dịch trừ
+   của tài khoản đó không tính ở đâu nữa; đơn hàng vẫn là của công ty nên giữ nguyên. Tháng 11 trở về trước không đổi. */
+const ADF_BO={"1056409566271847":"2026-12-01"};
+const adfBo=(acc,day)=>!!ADF_BO[acc]&&day>=ADF_BO[acc];
+function adfBoTk(r){
+  if(!r||!r.days)return r;
+  Object.keys(r.days).forEach(k=>(r.days[k].fb||[]).forEach(c=>{if(adfBo(c.account,k)){c.spend=0;c.messages=0;if(c.leads!=null)c.leads=0}}));
+  if(r.billing)r.billing=r.billing.filter(b=>!adfBo(b.account,adfDt(b.time)));
+  if(r.acc_info)r.acc_info=r.acc_info.filter(i=>!ADF_BO[i.account]);
+  return r;
+}
 async function adfLoad(force){
   if(typeof svApi!=="function"||ADF.busy||(!force&&Date.now()-ADF.at<1800000))return;ADF.busy=true;
-  try{const r=await svApi("/api/hub/blob/ads_fb");const ch=JSON.stringify(r)!==JSON.stringify(ADF.raw);ADF.raw=r;ADF.at=Date.now();if(ch&&(PAGE==="fb_ads"||PAGE==="dg_tq"||PAGE==="adshieuqua"||PAGE==="adssp"||PAGE==="bc_fb"||PAGE==="fb_sale"||PAGE==="dg_sale")&&!svTyping())renderMain()}catch(e){}finally{ADF.busy=false}
+  try{const r=adfBoTk(await svApi("/api/hub/blob/ads_fb"));const ch=JSON.stringify(r)!==JSON.stringify(ADF.raw);ADF.raw=r;ADF.at=Date.now();if(ch&&(PAGE==="fb_ads"||PAGE==="dg_tq"||PAGE==="adshieuqua"||PAGE==="adssp"||PAGE==="bc_fb"||PAGE==="fb_sale"||PAGE==="dg_sale")&&!svTyping())renderMain()}catch(e){}finally{ADF.busy=false}
 }
 /* Trang Facebook (Doanh thu, Hoạt động team Sale): Sheet Pancake chỉ có đến 29/9, nên ngày nào Sheet không có thì dựng từ số tự động (ads_fb).
    Đơn tạo = đơn; hủy = đơn hủy; chốt = đơn − hủy; Pancake chỉ trả doanh số hoàn nên số đơn hoàn là ước lượng (250 nghìn/đơn hoàn, hiệu chỉnh theo 8/8–29/9);
@@ -123,7 +134,7 @@ const adfCkKy=(acc,day)=>{const C=ADF_CK[acc];return C&&day?C.chia.find(x=>day>=
 /* Hệ số tiền Ailla trả trên tiền Facebook ghi: 70% × phần của Ailla trong kỳ đã đối chiếu. */
 const adfCkTl=(acc,day)=>{const C=ADF_CK[acc];if(!C)return 1;const r=adfCkKy(acc,day);if(!r)return C.tl;const t=Object.values(r[2]).reduce((a,b)=>a+b,0);return C.tl*(t?(t-(r[2].__NGOAI||0))/t:1)};
 /* Chia phần của Ailla (đã nhân adfCkTl) cho người chạy: [[người, tỷ lệ]]. */
-function adfCkChia(acc,day){const C=ADF_CK[acc];if(!C)return null;const r=adfCkKy(acc,day);if(!r)return [[ADF_CK_CHUNG,1]];
+function adfCkChia(acc,day){const C=ADF_CK[acc];if(!C||adfBo(acc,day))return null;const r=adfCkKy(acc,day);if(!r)return [[ADF_CK_CHUNG,1]];
   const E=Object.entries(r[2]).filter(([w])=>w!=="__NGOAI"),t=E.reduce((a,[,v])=>a+v,0);return E.map(([w,v])=>[w,t?v/t:0])}
 const ADF_ACC={"2438831049860777":"Việt Anh","1721213761771236":"Việt Anh","1340771911416054":"Thảo","187878951968758":"Thảo","1354614543145294":"Thảo"};
 const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",TLAI:"Tẩy lồng Ailla (TLAi)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng giặt (TLG)",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi",BTVN:"Bột tẩy vạn năng"};
@@ -180,7 +191,7 @@ function adfAgg(D,days){
   const C={},US={},MW={},MO={};let unmatched=0,unOrders=0;
   const get=(id,w)=>{const key=w?id+"|"+w:id;return C[key]||(C[key]=Object.assign({id:key,spend:0,msgs:0,orders:0,rev:0},(()=>{const nm=D.names[id]||{};const p=adfParse(nm.name,nm.account);const pgo=ADF_PAGE_OWNER[(D.campPage||{})[id]];return {name:nm.name||"",account:nm.account||"",owner:w||(p.owner==="Chưa rõ người"&&pgo?pgo:p.owner),prod:p.prod,typ:p.typ}})()))};
   /* Tài khoản chiết khấu: tên chiến dịch không ghi người, chia theo số đối chiếu từng kỳ (adfCkChia); kỳ chưa đối chiếu để dòng "chờ đối chiếu" */
-  const parts=(id,k)=>{const nm=D.names[id];return nm&&ADF_CK[nm.account]?adfCkChia(nm.account,k):[["",1]]};
+  const parts=(id,k)=>{const nm=D.names[id];return (nm&&adfCkChia(nm.account,k))||[["",1]]};
   days.forEach(k=>{const d=D.days[k];if(!d)return;
     (d.fb||[]).forEach(c=>parts(c.campaign_id,k).forEach(([w,f])=>{const x=get(c.campaign_id,w);x.spend+=(c.spend||0)*adfCkTl(c.account,k)*f;/* tài khoản chiết khấu: tiền Ailla trả *//* Data: quảng cáo tin nhắn = số tin nhắn; quảng cáo chuyển đổi = số khách để lại thông tin (đăng ký hoàn tất) */x.msgs+=(x.typ==="Tin nhắn"?(c.messages||0):(c.leads!=null?c.leads:(c.messages||0)))*f}));
     (d.pos||[]).forEach(p=>{const od=(p.orders||0)-(p.canceled||0);/* don chot = tru don huy, giong Pancake */if(p.campaign_id&&D.names[p.campaign_id]){parts(p.campaign_id,k).forEach(([w,f])=>{const x=get(p.campaign_id,w);x.orders+=od*f;x.rev+=(p.revenue||0)*f;if(p.source==="Webcake Landing"){MW[x.owner]=(MW[x.owner]||0)+(p.revenue||0)*f;MO[x.owner]=(MO[x.owner]||0)+od*f}})}else{unmatched+=p.revenue||0;unOrders+=od;const sn=p.source||"(chưa rõ nguồn)";const u=US[sn]||(US[sn]={name:sn,orders:0,rev:0});u.orders+=od;u.rev+=p.revenue||0}});
@@ -423,6 +434,7 @@ PAGES.adshieuqua=function(m){
   const months=[...new Set(D_.keys.map(k=>k.slice(0,7)))].map(mm=>{const g=adfAgg(D_,D_.keys.filter(k=>k.slice(0,7)===mm)).C.filter(x=>x.spend||x.rev),by=w=>adfSum(g.filter(x=>x.owner===w)).rev,t=adfSum(g),first=D_.keys.find(k=>k.slice(0,7)===mm);return {m:mm,va:by("Việt Anh"),thao:by("Thảo"),duan:by("Duẩn"),tong:t.rev,cpo:t.cpo,roas:t.roas,part:first&&first.slice(8)!=="01"?first:""}});
   const at=new Date(D_.at);
   m.innerHTML=H("Hiệu quả Ads Facebook",esc(pLabel())+" · 3 bạn chạy Ads: Việt Anh, Thảo, Duẩn")+adfPartial(D_,PERIOD.from,PERIOD.to)+`<div class="grid kpis">${kpi("Chi Ads",tr(T.spend),days.length+" ngày có số")}${kpi("Doanh số mang về",tr(T.rev),whole&&KPI?"mục tiêu "+tr(KPI)+" · đạt "+pc(T.rev,KPI):"Pancake, gắn vào chiến dịch")}${kpi("ROAS",T.spend?(T.rev/T.spend).toFixed(2):"—","trên doanh số chốt")}${kpi("Đơn chốt",nf(T.orders),"chi / đơn "+(T.orders?nf(Math.round(T.spend/T.orders))+"đ":"—"))}${kpi("Chi Ads / doanh số",T.rev?adlPct(T.spend*1.1/T.rev):"—","gồm thuế 10% · mục tiêu ≤ 35%",T.rev&&T.spend*1.1/T.rev>.35?"var(--orange)":"var(--green)")}${kpi("Doanh số chưa gắn chiến dịch",tr(unmatched),nf(unOrders)+" đơn")}</div>
+  ${adfDoiChieu(days,L)}
   <div class="note">Tự lấy từ Facebook và Pancake mỗi sáng 8h (lần cuối ${at.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})} ${at.toLocaleDateString("vi-VN")}). Số có tới ngày ${vnd(D_.last)}.</div>
   <section class="card"><div class="card-h"><h2>Bảng xếp hạng nhân sự</h2><span class="hint">xếp theo doanh số mang về${whole?"":" · mục tiêu và % đạt chỉ hiện khi chọn cả tháng"}</span></div>${tbl(["Nhân sự","Mục tiêu doanh số","Doanh số mang về","% đạt mục tiêu","Chi Ads","Chi / doanh số","Đơn chốt","Chi / đơn","ROAS"],ppl.slice().sort((a,b)=>b.rev-a.rev).map((p,i)=>`<tr><td><b>${i+1}. ${esc(p.n)}</b></td><td class="n">${ed?`<input class="num" data-adt="${esc(p.n)}" value="${adpFmt(Math.round(p.kpi))}" inputmode="numeric" title="VNĐ, mục tiêu tháng ${mo.slice(5)}" style="width:130px"> đ`:adpVnd(p.kpi)}</td><td class="n">${tr(p.rev)}</td><td class="n">${whole&&p.kpi?pill(pc(p.rev,p.kpi),p.rev>=p.kpi?"grn":"amb"):"—"}</td><td class="n">${tr(p.spend)}</td><td class="n">${p.rev?adlPct(p.spend*1.1/p.rev):"—"}</td><td class="n">${nf(p.orders)}</td><td class="n">${p.orders?nf(Math.round(p.cpo))+"đ":"—"}</td><td class="n">${p.spend?(p.rev/p.spend).toFixed(2):"—"}</td></tr>`).concat(other.spend||other.rev?[`<tr><td>Chưa rõ người (chiến dịch cũ không ghi tên)</td><td class="n">—</td><td class="n">${tr(other.rev)}</td><td class="n">—</td><td class="n">${tr(other.spend)}</td><td class="n">${other.rev?adlPct(other.spend*1.1/other.rev):"—"}</td><td class="n">${nf(other.orders)}</td><td class="n">—</td><td class="n">${other.spend?(other.rev/other.spend).toFixed(2):"—"}</td></tr>`]:[]))}</section>
   <section class="card"><div class="card-h"><h2>Theo tháng</h2><span class="hint">doanh số Pancake gắn vào chiến dịch của từng người</span></div>${tbl(["Tháng","Việt Anh","Thảo","Duẩn","Tổng","Chi / đơn","ROAS"],months.map(r=>`<tr><td><b>${r.m.slice(5)}/${r.m.slice(0,4)}</b>${r.part?`<small>có từ ${vnd(r.part)}</small>`:""}</td><td class="n">${tr(r.va)}</td><td class="n">${tr(r.thao)}</td><td class="n">${tr(r.duan)}</td><td class="n"><b>${tr(r.tong)}</b></td><td class="n">${nf(Math.round(r.cpo))}</td><td class="n">${(+r.roas).toFixed(2)}</td></tr>`))}</section>
