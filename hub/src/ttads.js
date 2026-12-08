@@ -312,9 +312,12 @@ window.NO_PP=window.NO_PP||new Set();["tta_kn"].forEach(k=>window.NO_PP.add(k));
 PAGE_SETS.push({n:"Vận hành TikTok Shop",ids:TTA_IDS,labels:["Tổng quan Ads","Video cắn GMV","Giao dịch thanh toán","Mục tiêu chi phí","Shop & tài khoản QC"],acc:true,noBar:true});
 {const mk=MODULES.find(x=>x.k==="mkt");
   if(mk){const g0=mk.groups;mk.groups=function(){
-    const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i[0]==="tta_vd")))return r;
+    /* Thứ tự chị Hoa chốt 08/12: Content, Digital Marketing, Vận hành TikTok Shop, Booking KOC, Livestream; nhóm khác (Đồ đi quay) xuống cuối */
+    const ORD=g=>{const ids=g[1].map(i=>i&&i[0]);return ids.some(k=>/^(cm_|mkt_tq|kehoach)/.test(k))?0:ids.includes("dg_tq")||ids.includes("dg_lib")?1:ids.some(k=>/^tta_/.test(k))?2:ids.includes("bc_koc")?3:ids.includes("live")?4:9};
+    const srt=r=>r.map((g,i)=>[g,i]).sort((a,b)=>ORD(a[0])-ORD(b[0])||a[1]-b[1]).map(x=>x[0]);
+    const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i[0]==="tta_vd")))return srt(r);
     const g=["",[MI("tta_tq","Tổng quan Ads",ttaCeo),MI("tta_vd","Video cắn GMV",u=>ttaCeo(u)||ttaLead(u)),MI("tta_gd","Giao dịch thanh toán",ttaCeo),MI("tta_mt","Mục tiêu chi phí",ttaCeo),MI("tta_kn","Shop & tài khoản QC",ttaCeo)]];
-    const j=r.findIndex(x=>x[1].some(i=>i[0]==="dg_tq"));r.splice(j<0?r.length:j,0,g);return r}}}
+    const j=r.findIndex(x=>x[1].some(i=>i[0]==="dg_tq"));r.splice(j<0?r.length:j,0,g);return srt(r)}}}
 
 function ttaConnectModal(replace){
   crmModal(replace?"Cấp quyền lại TikTok":"Thêm shop, tài khoản quảng cáo",`<ol><li>Bấm nút dưới, web mở trang của TikTok</li><li>Đăng nhập tài khoản TikTok đang quản lý shop và tài khoản quảng cáo đó</li><li>Bấm Cho phép, web tự quay về và kéo số</li></ol><p style="text-align:right"><button class="btn pri" data-tta="connect" data-id="${esc(replace||"")}">Mở trang TikTok</button></p>`);
