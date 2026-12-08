@@ -74,7 +74,7 @@ function tqKenhRows(){
 function tqTot(rows){const has=rows.filter(r=>r.dt!=null);return {dt:has.reduce((a,r)=>a+r.dt,0),lai:has.filter(r=>r.lai!=null).reduce((a,r)=>a+r.lai,0),cp:has.reduce((a,r)=>a+(r.gv||0)+(r.phi||0)+(r.ads||0)+(r.khac||0),0),don:rows.reduce((a,r)=>a+(+r.don||0),0),tam:has.some(r=>r.tam),thieu:rows.filter(r=>r.dt==null).map(r=>r.n)}}
 function tqTabKenh(){
   const rows=tqKenhRows(),T=tqTot(rows),ng=dhGet().nguong;
-  const warn=r=>{const w=[];if(r.dt&&r.ads/(r.qb||r.dt)>ng.qcMax)w.push(pill(`quảng cáo ${dhPct(r.ads/(r.qb||r.dt))} doanh thu${r.qb?" dự kiến":""}`,"red"));if(r.dt&&r.lai!=null&&r.lai/r.dt<ng.bienKenh)w.push(pill("biên dưới "+dhPct(ng.bienKenh),"amb"));if(r.tam)w.push(pill("tạm tính","blu"));if(r.dt==null)w.push(pill("chờ tải báo cáo","gry"));return w.join(" ")};
+  const warn=r=>{const w=[];if(r.dt&&r.ads/(r.qb||r.dt)>adsTranKenh(r.k))w.push(pill(`quảng cáo ${dhPct(r.ads/(r.qb||r.dt))} doanh thu${r.qb?" dự kiến":""}`,"red"));if(r.dt&&r.lai!=null&&r.lai/r.dt<ng.bienKenh)w.push(pill("biên dưới "+dhPct(ng.bienKenh),"amb"));if(r.tam)w.push(pill("tạm tính","blu"));if(r.dt==null)w.push(pill("chờ tải báo cáo","gry"));return w.join(" ")};
   const row=r=>`<tr class="clk" data-go="${r.go}"><td><b>${r.n}</b><br><small class="hint" title="${esc(r.src||"")}">${esc(tqSrcNgan(r.src))}</small>${r.dang?`<br><small class="hint">đang giao, chưa tính: ${nf(r.dang)} đơn · ${tr(r.dangDt)}</small>`:""}</td><td class="n">${r.dt==null?"—":r.dt===0?"0 đ":tr(r.dt)}</td><td class="n">${r.don?nf(r.don):r.dt===0?"0":"—"}</td><td class="n">${r.gv?tr(r.gv):"—"}</td><td class="n">${r.phi?tr(r.phi):"—"}</td><td class="n">${r.ads?tr(r.ads):"—"}</td><td class="n"><b class="${r.lai<0?"t-red":""}">${r.lai==null?"—":tr(r.lai)}</b></td><td class="n">${r.dt&&r.lai!=null?dhPct(r.lai/r.dt):"—"}</td><td>${warn(r)}</td></tr>`;
   const sub=(m)=>{const R=rows.filter(r=>r.mang===m),t=tqTot(R);return `<tr class="tot"><td>${m}</td><td class="n">${tr(t.dt)}</td><td class="n">${t.don?nf(t.don):"—"}</td><td></td><td></td><td></td><td class="n">${tr(t.lai)}</td><td class="n">${t.dt?dhPct(t.lai/t.dt):"—"}</td><td></td></tr>`};
   return `<section class="card flush"><div class="card-h pad"><h2>Lãi theo kênh</h2><span class="hint">${esc(pLabel())} · doanh thu thực · lãi đóng góp (chưa trừ lương, chi phí chung)</span></div>
@@ -103,7 +103,7 @@ const TQ_TABS=[["homnay","Hôm nay"],["kenh","Lãi theo kênh"],["gia","Giá th�
 }}
 PAGES.dh=m=>{SUB.exec=({tongquan:"kenh",homnay:"kenh",batang:"kenh"})[SUB.dh]||SUB.dh||"kenh";PAGE="exec";render()};
 /* Cảnh báo: quảng cáo kênh vượt 40% doanh thu thực. */
-{const _ea=execAlerts;execAlerts=function(){const A=_ea.apply(this,arguments);try{if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&dhOk()){const R=(execNums(PERIOD.from,PERIOD.to).rev)||{};[["tts","TikTok Shop"],["fb","Facebook"]].forEach(([k,n])=>{const r=R[k];if(r&&r.dt&&r.ads/r.dt>dhGet().nguong.qcMax)A.unshift(["red",`${n}: quảng cáo ${dhPct(r.ads/r.dt)} doanh thu thực`,"Tổng quan › Lãi theo kênh","exec"])})}}catch(e){}return A}}
+{const _ea=execAlerts;execAlerts=function(){const A=_ea.apply(this,arguments);try{if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin"&&dhOk()){const R=(execNums(PERIOD.from,PERIOD.to).rev)||{};[["tts","TikTok Shop"],["fb","Facebook"]].forEach(([k,n])=>{const r=R[k];if(r&&r.dt&&r.ads/r.dt>adsTranKenh(k))A.unshift(["red",`${n}: quảng cáo ${dhPct(r.ads/r.dt)} doanh thu thực`,"Tổng quan › Lãi theo kênh","exec"])})}}catch(e){}return A}}
 
 /* =====================================================================
    LÃI LỖ P&L CÔNG TY · SO SÁNH KÊNH · KẾ HOẠCH DOANH THU (trang quản trị, chị Hoa duyệt 25/10/2026).
@@ -163,7 +163,7 @@ function tqSoSanhKenh(m){
     return `<tr class="clk${v?"":" mut"}" data-go="${r.go}"><td class="n"><b>${r.rank||""}</b></td><td><b>${esc(r.n)}</b><small class="hint" style="display:block;max-width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(r.src||"")}">${esc(tqSrcNgan(r.src).replace(/chờ tải báo cáo/g,"đợi báo cáo"))}</small></td>
     <td class="n">${r.dt==null?`<span class="pill p-gry">Đợi báo cáo</span>`:r.dt===0?"0 đ":tr(r.dt)}</td><td class="n">${v?p(r.dt/T.dt):"—"}</td>
     <td class="n">${c&&c.lg!=null?p(c.lg/r.dt):"—"}</td><td class="n">${c?p(c.phi/r.dt):"—"}</td>
-    <td class="n">${v?(qc>ng.qcMax?`<b class="t-red">${p(qc)}</b>`:p(qc)):"—"}</td>
+    <td class="n">${v?(qc>adsTranKenh(r.k)?`<b class="t-red">${p(qc)}</b>`:p(qc)):"—"}</td>
     <td class="n"><b class="${r.lai<0?"t-red":""}">${r.lai==null?"—":tr(r.lai)}</b></td><td class="n">${v&&r.lai!=null?p(r.lai/r.dt):"—"}</td>
     <td class="n">${p(hh)}</td></tr>`};
   const best=rk[0];
@@ -175,7 +175,7 @@ function tqSoSanhKenh(m){
    <div class="xk"><span class="xkh"><span class="xkl">Đợi báo cáo</span></span><span class="xkv">${T.thieu.length||"Không"}</span><span class="xkm" style="white-space:normal">${esc(T.thieu.join(", "))}</span></div></div>
   <section class="card flush"><div class="tbl"><table><thead><tr><th class="n">Hạng</th><th>Kênh · nguồn số</th><th class="n">Doanh thu thực</th><th class="n">% trong tổng</th><th class="n">Biên lãi gộp</th><th class="n">Phí sàn, ship, thuế %</th><th class="n">Quảng cáo %</th><th class="n">Lãi đóng góp</th><th class="n">Biên đóng góp</th><th class="n">Hủy/hoàn %</th></tr></thead>
    <tbody>${list.map(row).join("")}<tr class="tot"><td></td><td><b>Tổng công ty</b></td><td class="n"><b>${tr(T.dt)}</b></td><td class="n">100%</td><td></td><td></td><td></td><td class="n"><b>${tr(T.lai)}</b></td><td class="n">${T.dt?p(T.lai/T.dt):"—"}</td><td></td></tr></tbody></table></div>
-   <p class="hint pad">Các % tính trên doanh thu thực của từng kênh. Quảng cáo trên ${p(ng.qcMax)} báo đỏ (sửa ngưỡng ở Tổng quan › Thiết lập). Hủy/hoàn: TikTok theo báo cáo tháng đã tải, Facebook = (hủy + hoàn) / đơn tạo; Kênh phân phối, Kênh OEM không tính. Bấm từng dòng để xem chi tiết kênh.</p></section>`;
+   <p class="hint pad">Các % tính trên doanh thu thực của từng kênh. Quảng cáo báo đỏ khi vượt trần: Facebook, TikTok, Shopee theo trần tháng ở Đặt mục tiêu tháng, kênh khác ${p(ng.qcMax)}. Hủy/hoàn: TikTok theo báo cáo tháng đã tải, Facebook = (hủy + hoàn) / đơn tạo; Kênh phân phối, Kênh OEM không tính. Bấm từng dòng để xem chi tiết kênh.</p></section>`;
   m.querySelectorAll("tr[data-go]").forEach(t=>t.onclick=()=>{PAGE=t.dataset.go;MOD="";render();scrollTo(0,0)});
 }
 
@@ -200,7 +200,11 @@ function pMucTieu(m){
   <section class="card flush"><div class="card-h pad"><h2>Nhập kế hoạch (đ, doanh thu thực)</h2><span class="hint">TikTok, Shopee: doanh thu thuần sau hủy hoàn · Facebook: giao thành công · Kênh phân phối, Kênh OEM: đơn đã xuất kho</span></div>
    <div class="tbl"><table><thead><tr><th>Tháng</th>${PLK.map(([,n])=>`<th class="n">${n}</th>`).join("")}<th class="n">Cộng</th></tr></thead><tbody>
    ${ms.map(k2=>{const KH=mtGet(k2);return `<tr class="${k2===ym?"sel":""}"><td><b>${vn(k2)}</b></td>${PLK.map(([k])=>`<td class="n">${inp(k2,k)}</td>`).join("")}<td class="n"><b>${KH?tr(KH.tong):"—"}</b></td></tr>`}).join("")}</tbody></table></div>
-   <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>`;
+   <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>
+  ${ME.role==="admin"?`<section class="card flush" id="mt-tran"><div class="card-h pad"><h2>Trần quảng cáo tháng ${vn(ym)}</h2><span class="hint">% chi quảng cáo trên doanh thu · để trống là 35% · cùng số với "Đặt mục tiêu tháng" bên vận hành</span></div>
+   <div class="tbl"><table><thead><tr>${MTQ_TRAN.map(([,n])=>`<th class="n">${n}</th>`).join("")}</tr></thead><tbody><tr>${MTQ_TRAN.map(([k])=>`<td class="n">${mtqTranInp(ym,k)} %</td>`).join("")}</tr></tbody></table></div>
+   <div class="acts pad"><button class="btn pri" id="mt-tran-save">Lưu trần quảng cáo</button></div></section>`:""}`;
+  {const b=m.querySelector("#mt-tran-save");if(b)b.onclick=async()=>{await mtqTranSave(ym,mtqTranRead(m.querySelector("#mt-tran")));toast("Đã lưu trần quảng cáo");renderMain()}}
   /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
   m.querySelectorAll("[data-mt-k]").forEach(i=>i.onblur=()=>{const v=+String(i.value).replace(/\D/g,"");i.value=v?nf(v):""});
   m.querySelector("#mt-save").onclick=()=>{const V={};m.querySelectorAll("[data-mt-k]").forEach(i=>{const v=+String(i.value).replace(/\D/g,"")||0;(V[i.dataset.mtYm]=V[i.dataset.mtYm]||{})[i.dataset.mtK]=v});

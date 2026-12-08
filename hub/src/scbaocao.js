@@ -35,8 +35,8 @@ const scKyNhan=PV=>PV?esc(PV.nhan):"";
 const scLoaiTQ=x=>{const xl=scXL(x);return xl==="Chặn"||xl==="Chờ"||xl==="Chờ duyệt"?"cho":xl==="Ghi thẳng"?"kenh":xl==="Vào giá thành"?"sx":"chung"};
 /* ---------- Cảnh báo dùng chung (Tổng quan, Theo chức năng) ---------- */
 function scCanhBao(rows,PV){
-  const W=[],qm=scQcMax(),{DT}=scDtThang(),A=scAgg(rows),TH=scThieu();
-  SC_KENH.forEach(k=>{const qc=["G01","G02","G03"].reduce((s,g)=>s+((A[k]||{})[g]||0),0),dt=DT[k];
+  const W=[],{DT}=scDtThang(),A=scAgg(rows),TH=scThieu();
+  SC_KENH.forEach(k=>{const qc=["G01","G02","G03"].reduce((s,g)=>s+((A[k]||{})[g]||0),0),dt=DT[k],qm=scQcKenh(k,PERIOD.to.slice(0,7));
     if(dt&&qc&&qc/dt>qm)W.push({m:"do",fn:"mkt",k,t:`${SC_TEN(k)}: quảng cáo bằng ${scPc(qc,dt)} doanh thu thực, vượt ngưỡng ${scPc(qm,1)}.`,d:`Giảm ngân sách nhóm chiến dịch lỗ; về ngưỡng thì quảng cáo khoảng ${scNf(dt*qm)} đ (đang ${scNf(qc)} đ).`})});
   if(PV&&!PV.chuaSo){const by=L=>{const o={};L.forEach(x=>{const f=scFnOf(x.g);o[f]=(o[f]||0)+(+x.t||0)});return o},a=by(rows),b=by(PV.rows);
     SC_FN.forEach(([f,n])=>{const t=a[f]||0,p=b[f]||0;if(p&&t>p*1.2&&t-p>5e6)W.push({m:"vang",fn:f,t:`${n} tăng ${scPc(t-p,p)} so ${PV.nhan} (+${scNf(t-p)} đ).`,d:"Mở tab Theo chức năng để xem nhóm nào làm tăng."})})}
@@ -115,12 +115,12 @@ function scKenhNhom(k,ym,rows,CH,sau,full){
 function scKenh(){
   scNap();
   const rows=scPBRows(),ym=PERIOD.from.slice(0,7),one=PERIOD.to.slice(0,7)===ym,full=one&&PERIOD.to>=iso(new Date(+ym.slice(0,4),+ym.slice(5),0)).slice(0,10);
-  const CH=scChiaPB(rows),sau=SC.pbm==="sau",PV=scPrev(),{DT}=scDtThang(),qm=scQcMax();
+  const CH=scChiaPB(rows),sau=SC.pbm==="sau",PV=scPrev(),{DT}=scDtThang();
   const NK={};SC_KENH.forEach(k=>NK[k]=scKenhNhom(k,ym,rows,CH,sau,full));
   const NP=PV?Object.fromEntries(SC_KENH.map(k=>[k,scKenhNhom(k,PV.ym,PV.rows,PV.chia||{kenh:{}},sau,PV.full)])):null;
   const tong=o=>o.L.reduce((a,g)=>a+(g.v||0),0);
   if(!SC_KENH.includes(SC.pbk))SC.pbk=SC_KENH.slice().sort((a,b)=>tong(NK[b])-tong(NK[a]))[0];
-  const k=SC.pbk,o=NK[k],p=NP?NP[k]:null,dt=DT[k],cs=tong(o),miss=o.L.filter(g=>g.v==null).map(g=>SC_KGN[g.k]);
+  const k=SC.pbk,qm=scQcKenh(k,ym),o=NK[k],p=NP?NP[k]:null,dt=DT[k],cs=tong(o),miss=o.L.filter(g=>g.v==null).map(g=>SC_KGN[g.k]);
   const pv=g=>{if(!p||!tong(p))return null;const x=p.L.find(z=>z.k===g);return x?x.v:null};
   const csP=p&&tong(p)?o.L.filter(g=>g.v!=null&&pv(g.k)!=null).reduce((a,g)=>a+pv(g.k),0):null,csC=p?o.L.filter(g=>g.v!=null&&pv(g.k)!=null).reduce((a,g)=>a+g.v,0):0;
   const ght=scSum(scAgg(rows)[k]||{}),nhan=scSum((CH.kenh||{})[k]||{});

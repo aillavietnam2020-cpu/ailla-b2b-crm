@@ -121,7 +121,7 @@ function dhTongQuan(){
   const tong=le.dt+pp.dt+gc.dt,lai=le.lai+pp.lai+gc.lai,tongP=leOK&&(!pp.dt||pp.prev)?le.prev+pp.prev+gc.prev:0;
   const Gc=dhCalcGia(),T=dhCalcTien(),todo=[];
   if(ttM){const td=(TSB.data&&Object.values(TSB.data).find(x=>x&&x.data&&full.includes(x.data.ky)));const t=td&&td.data&&td.data.todo;if(t&&(t.noMap.length||t.miss.length))todo.push(["red",`TikTok: ${t.noMap.length} mã chưa quy đổi, ${t.miss.length} mã thiếu giá vốn`,"kế toán","bc_tiktok"])}
-  R.filter(r=>r.co&&r.dt&&r.ads/r.dt>dhGet().nguong.qcMax).forEach(r=>todo.push(["amb",`${r.n}: quảng cáo ${dhPct(r.ads/r.dt)} doanh thu`,"team "+r.n,"dh"]));
+  R.filter(r=>r.co&&r.dt&&r.ads/r.dt>adsTranKenh(r.ch)).forEach(r=>todo.push(["amb",`${r.n}: quảng cáo ${dhPct(r.ads/r.dt)} doanh thu`,"team "+r.n,"dh"]));
   R.filter(r=>!r.co).forEach(r=>todo.push(["amb",`${r.n}: chưa có số trong kỳ`,r.ch==="spe"?"team Shopee tải file":"tải số liệu","bc_"+(r.ch==="tts"?"tiktok":r.ch==="spe"?"shopee":"fb")]));
   sB.concat(sG).forEach(l=>todo.unshift(["red",`${l.channel==="GIA_CONG"?"Kênh OEM":"Kênh phân phối"}: ${l.name} (${l.sku}) xuất ${nf(l.qty)} giá 0đ, giá vốn ${tr(l.cost)} — nghi nhập sai, đã tạm loại khỏi lãi`,"kế toán kiểm đơn",l.channel==="GIA_CONG"?"bc_gc":"bc_b2b"]));
   if(B&&B.has&&B.cover<0.95)todo.push(["amb",`Phân phối: ${dhPct(1-B.cover)} doanh thu chưa có giá vốn`,"kế toán","bc_b2b"]);

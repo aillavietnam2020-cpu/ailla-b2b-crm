@@ -10,7 +10,7 @@
    ===================================================================== */
 const SPB={shop:"all",al:"tuan",ky:"",rows:{},busy:{},ops:{},opsBusy:{}};
 const spbShops=()=>SPB.shop==="all"?speShopsAll():[SPB.shop];
-const spbAdsMax=()=>typeof scQcMax==="function"?scQcMax():0.38;
+const spbAdsMax=ky=>adsTranKenh("spe",ky);
 /* CEO 06/12: lọc shop là ô chọn xổ danh sách, không bày hàng nút */
 const spbChips=()=>`<select class="tb2-sel" data-spbsel title="Chọn shop"><option value="all">Cả ${speShopsAll().length} shop</option>${speShopsAll().map(s=>`<option value="${esc(s)}"${SPB.shop===s?" selected":""}>${esc(speShopL(s))}</option>`).join("")}</select>`;
 
@@ -64,7 +64,7 @@ function spbCost(M,so){
 function spbAdmBody(ky){
   const shops=spbShops(),sums=(SPE.sums||[]).filter(s=>s.ky===ky&&shops.includes(s.shop)),miss=shops.filter(s=>!sums.some(x=>x.shop===s));
   sums.forEach(s=>spbLoadRows(ky,s.shop));
-  const M=speBcMonth(sums.map(s=>({s,rows:SPB.rows[ky+"|"+s.shop]||null}))),dt=M.dt,adsMax=spbAdsMax(),so=spbSoCP(ky,sums.map(s=>s.shop)),CO=spbCost(M,so);
+  const M=speBcMonth(sums.map(s=>({s,rows:SPB.rows[ky+"|"+s.shop]||null}))),dt=M.dt,adsMax=spbAdsMax(ky),so=spbSoCP(ky,sums.map(s=>s.shop)),CO=spbCost(M,so);
   const W=speBcWeeks(sums,ky),last2=speBcLast2(W),L=speShopL;
   const AL=SPB.al==="tuan"?speBcAlerts({last2,label:L}):speBcAlerts({M,miss,adsMax,label:L});
   /* CEO 06/12: trình bày theo chuẩn báo cáo kênh (giống TikTok Shop) */

@@ -356,6 +356,8 @@ function scAutoDT(ym){const o={};
    - Cảnh báo: quảng cáo trên doanh thu thực vượt ngưỡng (Ngưỡng cảnh báo, mặc định 38%); chi phí kênh tăng trên 20% và
      trên 5 triệu so cùng kỳ (chỉ ra nhóm làm tăng); thiếu số; tiền chưa biết bổ cho kênh nào.
    ===================================================================== */
+/* Trần theo kênh của sổ chi phí: kênh bán lẻ theo trần tháng, kênh khác theo ngưỡng chung. */
+const scQcKenh=(k,ym)=>adsTranKenh(k==="TikTok"?"tts":k==="Facebook"?"fb":/^Shopee/.test(k)?"spe":"",ym);
 const scQcMax=()=>{try{return +dhGet().nguong.qcMax||0.38}catch(e){return 0.38}};
 function scKyTruoc(){
   const f=PERIOD.from,t=PERIOD.to,ym=f.slice(0,7);if(t.slice(0,7)!==ym||f.slice(8)!=="01")return null;

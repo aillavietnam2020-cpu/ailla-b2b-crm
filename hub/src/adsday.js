@@ -232,8 +232,17 @@ const adfPartial=(D,from,to)=>from<D.keys[0]?`<div class="note">Số tự độn
 /* KẾ HOẠCH DIGITAL ADS T10 (+10%) - chị Hoa gửi 24/10: chỉ tiêu doanh thu, hạn mức ngân sách, trần % CP sau thuế (10%), CPO, ROAS từng người */
 const ADF_PLAN={"2026-10":{"Việt Anh":{rev:910e6,budget:315e6,cap:0.346,cpo:56000,roas:2.9},"Thảo":{rev:365e6,budget:125e6,cap:0.342,cpo:54000,roas:2.92},"Duẩn":{rev:200e6,budget:68e6,cap:0.34,cpo:52000,roas:2.95},"Tổng":{rev:1512e6,budget:525e6,cap:0.347,cpo:54600,roas:2.9}}};
 const adfPlan=mo=>{let d=null;try{d=(D().adsPlan||{})[mo]}catch(e){}return d||ADF_PLAN[mo]||null};
-/* Trần % chi phí quảng cáo sau thuế Facebook (CEO chốt 08/12: bỏ số đặt cứng): theo "Nhập mục tiêu tháng" của người đó, không theo người thì dòng Tổng; tháng chưa nhập tạm 35%. */
-const ADS_TRAN=0.35,adsCap=(mo,who)=>(((adfPlan(mo)||{})[who||"Tổng"])||{}).cap||ADS_TRAN,adsCapTxt=c=>String(+(c*100).toFixed(1)).replace(".",",")+"%";
+/* Trần % chi phí quảng cáo (CEO chốt 08/12: bỏ số đặt cứng, nhập ở "Đặt mục tiêu tháng"; lưu d.adsTran[tháng]={fb,tts,spe}).
+   Facebook: từng bạn theo trần Digital nhập cho bạn đó, rồi tới trần Facebook của tháng; dòng cả kênh theo trần Facebook, rồi dòng Tổng của Digital. Chưa nhập: 35%.
+   TikTok chưa nhập tháng này thì theo tháng gần nhất (như trang Mục tiêu chi phí TikTok). Kênh khác theo ngưỡng chung. */
+const ADS_TRAN=0.35,adsTranThang=mo=>{try{return (D().adsTran||{})[mo]||{}}catch(e){return {}}},adsCapTxt=c=>String(+(c*100).toFixed(1)).replace(".",",")+"%";
+const adsCap=(mo,who)=>{const P=adfPlan(mo)||{},fb=adsTranThang(mo).fb;return who&&who!=="Tổng"?((P[who]||{}).cap||fb||ADS_TRAN):(fb||(P["Tổng"]||{}).cap||ADS_TRAN)};
+function adsTranKenh(k,mo){
+  mo=mo||PERIOD.to.slice(0,7);
+  if(k==="fb")return adsCap(mo);
+  if(k==="tts"){let A={};try{A=D().adsTran||{}}catch(e){}const m=Object.keys(A).filter(x=>x<=mo&&A[x].tts).sort().pop();return m?A[m].tts:ADS_TRAN}
+  if(k==="spe")return adsTranThang(mo).spe||ADS_TRAN;
+  return typeof scQcMax==="function"?scQcMax():0.38}
 const adfCanPlan=()=>{try{return ME.role==="admin"||can(ME,"kehoach.duyet")||can(ME,"viec.giao")}catch(e){return false}};
 const ADP={modal:null};
 const adfHasPlan=mo=>{try{return !!((D().adsPlan||{})[mo]||(D().adsTargets||{})[mo])}catch(e){return false}};
@@ -283,8 +292,8 @@ if(!window.__adpBound){window.__adpBound=1;
     const PL=["Việt Anh","Thảo","Duẩn"];if(!PL.some(w=>P[w]&&P[w].rev)){toast("Nhập doanh số mục tiêu của ít nhất một người");return}
     const other=[];for(const o of M.v.other){const x=Object.assign({},o);if(x.k==="sp"){x.name=ADF_PROD[x.sp]||x.sp;const s=String(x.num||"").trim(),n=adpDong(s);if(s&&(n==null||n<1e5)){toast("Con số cần đạt của "+x.name+" phải là số tiền đủ số đồng");return}x.target=n||0;x.num=n?adpFmt(n):""}else if(!String(x.name||"").trim()){toast("Có dòng mục tiêu khác chưa ghi nội dung");return}other.push(x)}
     const T=P["Tổng"]=P["Tổng"]||{};const sm=f=>PL.reduce((a,w)=>a+((P[w]||{})[f]||0),0);if(!T.rev)T.rev=sm("rev");if(!T.budget)T.budget=sm("budget");
-    PL.forEach(w=>{P[w]=Object.assign({rev:0,budget:0,cpo:0,roas:0},P[w]);if(!P[w].cap)P[w].cap=ADS_TRAN});
-    const wavg=f=>{const L=PL.filter(w=>P[w][f]),r=L.reduce((a,w)=>a+P[w].rev,0);return r?L.reduce((a,w)=>a+P[w][f]*P[w].rev,0)/r:0};if(!T.cap)T.cap=wavg("cap")||ADS_TRAN;if(!T.cpo)T.cpo=Math.round(wavg("cpo"));if(!T.roas)T.roas=Math.round(wavg("roas")*100)/100;
+    PL.forEach(w=>{P[w]=Object.assign({rev:0,budget:0,cpo:0,roas:0},P[w]);if(!P[w].cap)P[w].cap=adsTranThang(M.mo).fb||ADS_TRAN});
+    const wavg=f=>{const L=PL.filter(w=>P[w][f]),r=L.reduce((a,w)=>a+P[w].rev,0);return r?L.reduce((a,w)=>a+P[w][f]*P[w].rev,0)/r:0};if(!T.cap)T.cap=wavg("cap")||adsTranThang(M.mo).fb||ADS_TRAN;if(!T.cpo)T.cpo=Math.round(wavg("cpo"));if(!T.roas)T.roas=Math.round(wavg("roas")*100)/100;
     P.other=other;
     /* trang Hiệu quả Ads cũng giữ mục tiêu doanh số (adsTargets): ghi cùng một số để hai nơi không lệch */
     DB.mutate(ME.name,`đặt mục tiêu tháng ${M.mo}`,d=>{d.adsPlan=d.adsPlan||{};d.adsPlan[M.mo]=P;d.adsTargets=d.adsTargets||{};const t=d.adsTargets[M.mo]=d.adsTargets[M.mo]||{};PL.forEach(w=>{if(P[w].rev)t[w]=P[w].rev;else delete t[w]})});toast("Đã lưu mục tiêu tháng");ADP.modal=null;renderMain()}})}
@@ -308,7 +317,7 @@ function adfInsights(D){
     <div class="tbl"><table><thead><tr><th>Nhân sự</th><th class="n">Doanh số</th><th class="n">Mục tiêu</th><th class="n">% đạt</th><th class="n">Còn thiếu</th><th class="n">Cần mỗi ngày</th></tr></thead><tbody>${rows.map(r=>`<tr${r.w==="Tổng"?' class="tot"':""}><td><b>${esc(r.w)}</b></td><td class="n">${fmt(r.rev)}</td><td class="n">${r.tg?fmt(r.tg):"—"}</td><td class="n">${r.tg?pc1(r.pct):"—"}</td><td class="n">${r.tg?fmt(Math.max(0,r.tg-r.rev)):"—"}</td><td class="n">${r.tg?fmt(Math.max(0,r.tg-r.rev)/Math.max(1,N-lastDay)):"—"}</td></tr>`).join("")}</tbody></table></div>
     <p class="hint">Dự báo và cảnh báo hiện sau khi tháng có đủ 4 ngày số.</p>${adfPlanModal(mo)}</section>`}
   /* 1b) chi phí so với kế hoạch: hạn mức ngân sách, trần % CP sau thuế, CPO, ROAS */
-  const PL=adfPlan(mo),planRows=PL?OW.concat(["Tổng"]).map(w=>{const pl=PL[w],f=w==="Tổng"?(p=>p.spend):(p=>p.by[w].spend),r=w==="Tổng"?(p=>p.rev):(p=>p.by[w].rev),o=w==="Tổng"?(p=>p.ord):(p=>p.by[w].ord),sp=sm(keys,f),spF=sm(full,f),spFc=spF+av(win,f)*left,rv=sm(keys,r),od=sm(keys,o);return {w,pl,sp,spFc,rv,cp:rv?sp*1.1/rv:0,cpo:od?sp/od:0,roas:sp?rv/sp:0}}):[];
+  const PL=adfPlan(mo),planRows=PL?OW.concat(["Tổng"]).map(w=>{const pl=PL[w],f=w==="Tổng"?(p=>p.spend):(p=>p.by[w].spend),r=w==="Tổng"?(p=>p.rev):(p=>p.by[w].rev),o=w==="Tổng"?(p=>p.ord):(p=>p.by[w].ord),sp=sm(keys,f),spF=sm(full,f),spFc=spF+av(win,f)*left,rv=sm(keys,r),od=sm(keys,o);return {w,pl:Object.assign({},pl,{cap:adsCap(mo,w)}),sp,spFc,rv,cp:rv?sp*1.1/rv:0,cpo:od?sp/od:0,roas:sp?rv/sp:0}}):[];
   planRows.slice(0,3).forEach(q=>{const bad=[];if(q.cp>q.pl.cap+0.005)bad.push(`% chi phí sau thuế <b>${(q.cp*100).toFixed(1).replace(".",",")}%</b> (trần ${(q.pl.cap*100).toFixed(1).replace(".",",")}%)`);if(q.pl.cpo&&q.cpo>q.pl.cpo*1.03)bad.push(`chi phí mỗi đơn <b>${Math.round(q.cpo/1000)}k</b> (mục tiêu ≤${Math.round(q.pl.cpo/1000)}k)`);if(q.roas&&q.pl.roas&&q.roas<q.pl.roas-0.1)bad.push(`ROAS <b>${q.roas.toFixed(2).replace(".",",")}</b> (mục tiêu ≥${q.pl.roas.toFixed(2).replace(".",",")})`);
     if(bad.length)items.push(it(q.cp>q.pl.cap+0.05?"r":"a",`${esc(q.w)}: chỉ tiêu hiệu quả chưa đạt kế hoạch`,"So với kế hoạch tháng: "+bad.join("; ")+". (Doanh số chỉ tính phần gắn được vào chiến dịch nên tỷ lệ có thể cao hơn thực tế vài điểm.)",`${esc(q.w)} rà lại các chiến dịch chi nhiều mà ít đơn, tắt chiến dịch kém trước khi tăng ngân sách.`));
     if(q.pl.budget&&q.spFc>q.pl.budget*1.05)items.push(it("a",`${esc(q.w)}: đang chi vượt hạn mức`,`Đã chi ${fmt(q.sp)}, dự báo cả tháng ${fmt(q.spFc)} trên hạn mức ${fmt(q.pl.budget)}.`,"CEO duyệt có tăng hạn mức không, hoặc giảm ngân sách ngày. Không tự ý tăng tiền trên tài khoản quảng cáo."))});

@@ -62,6 +62,20 @@ function mtqApply(dt,k,ym,V){let o;
   else if(k==="sl"){dt.mtNguoi=dt.mtNguoi||{};const g=dt.mtNguoi[ym]=dt.mtNguoi[ym]||{};o=g.sl=g.sl||{}}else return;
   Object.entries(V).forEach(([n,v])=>{if(v==null)delete o[n];else o[n]=v})}
 function mtqStore(k,ym){const d=D();return k==="dg"?((d.adsTargets||{})[ym]||{}):k==="sl"?(((d.mtNguoi||{})[ym]||{}).sl||{}):{}}
+/* Trần quảng cáo theo kênh: cùng một số cho "Đặt mục tiêu tháng" (vận hành) và "Kế hoạch doanh thu" (quản trị).
+   Ô TikTok cũng ghi sang trang Mục tiêu chi phí của TikTok Ads để hai nơi không lệch. */
+const MTQ_TRAN=[["fb","Facebook"],["tts","TikTok Shop"],["spe","Shopee"]];
+const mtqPc=v=>v?String(+(v*100).toFixed(1)).replace(".",","):"";
+const mtqTranInp=(ym,k)=>`<input type="text" inputmode="decimal" class="mtqtran" data-tran="${k}" value="${mtqPc(adsTranThang(ym)[k])}" placeholder="35" style="width:80px;text-align:right">`;
+function mtqTranRead(root){const V={};root.querySelectorAll(".mtqtran").forEach(i=>{const n=parseFloat(String(i.value).replace(",","."));V[i.dataset.tran]=n>0&&n<=100?n/100:null});return V}
+async function mtqTranSave(ym,V){
+  const cu=adsTranThang(ym),doi=MTQ_TRAN.filter(([k])=>(V[k]||null)!==(cu[k]||null)).map(x=>x[0]);
+  if(!doi.length)return;
+  DB.mutate(ME.name,`đặt trần quảng cáo tháng ${ym}`,d=>{d.adsTran=d.adsTran||{};const o=Object.assign({},d.adsTran[ym]);MTQ_TRAN.forEach(([k])=>{if(V[k])o[k]=V[k];else delete o[k]});d.adsTran[ym]=o});
+  if(!doi.includes("tts"))return;
+  try{const g=((await svApi(`/api/hub/tiktok-ads/data?from=${ym}-01&to=${ym}-01`))||{}).goals||{},M=g.months||{},k=Object.keys(M).filter(x=>x<=ym).sort().pop(),cur=k?M[k]:{total:0,g:{}};
+    await svApi("/api/hub/tiktok-ads/goals",{method:"PUT",body:JSON.stringify({month:ym,groups:g.groups||[],total:V.tts?+(V.tts*100).toFixed(2):0,pct:cur.g||{}})});if(typeof TTA!=="undefined")TTA.key=""}
+  catch(e){toast("Trần TikTok đã lưu, nhưng chưa chép sang trang Mục tiêu chi phí TikTok: "+e.message)}}
 function mtqSet(L,ym){
   const pv=typeof plYmAdd==="function"?plYmAdd(ym,-1):"",E=L.filter(x=>["dg","sl","pp","oem"].includes(x.k)&&x.rows.length),ct=L.find(x=>x.k==="ct");
   const inp=(D0,r)=>`<input type="number" min="0" step="0.1" class="mtqin" data-mk="${D0.k}" data-mid="${esc(r.id)}" value="${r.t?Math.round(r.t/1e5)/10:""}" placeholder="0">`;
@@ -69,10 +83,12 @@ function mtqSet(L,ym){
    <div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" id="mtq-copy">Chép từ tháng trước</button></div>
    ${E.map(D0=>`<section class="mtqsec"><h3>${esc(D0.n)} <small>${D0.cs}${D0.k==="pp"||D0.k==="oem"?" · chỉ tiêu này dùng chung mọi tháng":""}</small></h3><table>${D0.rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${inp(D0,r)} tr</td></tr>`).join("")}</table></section>`).join("")}
    ${ct?`<section class="mtqsec"><h3>Content & Media <small>số video theo kênh</small></h3><p class="hint" style="margin:8px 12px">Content đặt số video từng kênh ở Kế hoạch Content (Lead Content gửi, chị duyệt).</p></section>`:""}
+   <section class="mtqsec"><h3>Trần quảng cáo <small>% chi quảng cáo trên doanh thu · để trống là 35%</small></h3><table>${MTQ_TRAN.map(([k,n])=>`<tr><td>${n}</td><td class="n">${mtqTranInp(ym,k)} %</td></tr>`).join("")}</table></section>
    <div class="acts"><button class="btn pri" id="mtq-save">Lưu, áp dụng ngay</button></div>`);
   const cp=$("#mtq-copy");if(cp)cp.onclick=()=>{const d=D(),a=(d.adsTargets||{})[pv]||{},s=((d.mtNguoi||{})[pv]||{}).sl||{};
-    document.querySelectorAll(".mtqin").forEach(i=>{const v=i.dataset.mk==="dg"?a[i.dataset.mid]:i.dataset.mk==="sl"?s[i.dataset.mid]:null;if(v)i.value=Math.round(v/1e5)/10});toast("Đã chép số tháng trước, bấm Lưu để áp dụng")};
-  $("#mtq-save").onclick=async()=>{const V={};document.querySelectorAll(".mtqin").forEach(i=>{(V[i.dataset.mk]=V[i.dataset.mk]||{})[i.dataset.mid]=i.value===""?null:Math.round((+String(i.value).replace(",",".")||0)*1e6)});
+    document.querySelectorAll(".mtqin").forEach(i=>{const v=i.dataset.mk==="dg"?a[i.dataset.mid]:i.dataset.mk==="sl"?s[i.dataset.mid]:null;if(v)i.value=Math.round(v/1e5)/10});
+    document.querySelectorAll(".mtqtran").forEach(i=>{const v=adsTranThang(pv)[i.dataset.tran];if(v)i.value=mtqPc(v)});toast("Đã chép số tháng trước, bấm Lưu để áp dụng")};
+  $("#mtq-save").onclick=async()=>{const V={},TR=mtqTranRead(document.getElementById("drawerIn"));await mtqTranSave(ym,TR);document.querySelectorAll(".mtqin").forEach(i=>{(V[i.dataset.mk]=V[i.dataset.mk]||{})[i.dataset.mid]=i.value===""?null:Math.round((+String(i.value).replace(",",".")||0)*1e6)});
     if(V.dg||V.sl)DB.mutate(ME.name,`đặt mục tiêu tháng ${ym}`,dt=>{if(V.dg)mtqApply(dt,"dg",ym,V.dg);if(V.sl)mtqApply(dt,"sl",ym,V.sl)});
     for(const ch of ["pp","oem"]){if(!V[ch])continue;const o=MTQ.kpp[ch+"|"+ym];if(!o||!o.t)continue;const t=Object.assign({},o.t);Object.entries(V[ch]).forEach(([k,v])=>{if(v)t[k]=v;else delete t[k]});
       try{await svApi("/api/kpp/targets",{method:"PUT",body:JSON.stringify({channel:ch,targets:t,thresholds:o.th||{}})});o.t=t}catch(e){toast("Chưa lưu được chỉ tiêu "+(ch==="oem"?"Kênh OEM":"Kênh phân phối")+": "+e.message)}}

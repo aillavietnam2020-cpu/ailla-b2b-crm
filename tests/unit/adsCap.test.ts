@@ -5,14 +5,19 @@ describe('trần quảng cáo cho báo cáo sáng', () => {
   const now = new Date('2026-12-31T20:00:00Z'); // đã là 01/01/2027 giờ Việt Nam
 
   it('chưa nhập thì 0,35 cho tháng này và tháng trước theo giờ Việt Nam', () => {
-    const r = adsCaps(undefined, now);
+    const r = adsCaps(undefined, undefined, now);
     expect(Object.keys(r)).toEqual(['2026-12', '2027-01']);
     expect(r['2027-01']).toEqual({ 'Việt Anh': 0.35, 'Thảo': 0.35, 'Duẩn': 0.35, 'Tổng': 0.35 });
   });
 
   it('lấy đúng trần đã nhập, không trả gì khác', () => {
-    const r = adsCaps({ '2026-11': { 'Thảo': { cap: 0.4, rev: 5 }, 'Tổng': { cap: 0.37 }, other: [{ name: 'x' }] } }, now);
+    const r = adsCaps({ '2026-11': { 'Thảo': { cap: 0.4, rev: 5 }, 'Tổng': { cap: 0.37 }, other: [{ name: 'x' }] } }, undefined, now);
     expect(r['2026-11']).toEqual({ 'Việt Anh': 0.35, 'Thảo': 0.4, 'Duẩn': 0.35, 'Tổng': 0.37 });
     expect(JSON.stringify(r)).not.toContain('rev');
+  });
+
+  it('trần Facebook CEO nhập: dùng cho Tổng và người chưa có trần riêng', () => {
+    const r = adsCaps({ '2026-12': { 'Thảo': { cap: 0.4 }, 'Tổng': { cap: 0.37 } } }, { '2026-12': { fb: 0.3, tts: 0.2 } }, now);
+    expect(r['2026-12']).toEqual({ 'Việt Anh': 0.3, 'Thảo': 0.4, 'Duẩn': 0.3, 'Tổng': 0.3 });
   });
 });

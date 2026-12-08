@@ -122,7 +122,7 @@ function tbAdmTong(ky,P){
   const from=ky+"-01",to=tbKyEnd(ky),S=tsbOpsAgg(from,to),K=S.km,dt=P.dt;
   const hoaHong=-((P.fees.find(f=>/affiliate|KOC/i.test(f[0]))||[0,0])[1]);
   const lanes=S.nKm?ttbcLanes(K,hoaHong,P.ads):null,W=ttbcWeeks((TSB.all||{}).days,ky,TT_ADS_VAT),last2=ttbcLast2(W);
-  const so=tbSoCP(ky),C=Object.assign(ttbcCost(P,so.rieng,so.chung),{dtUocGv:P.dtUocGv}),adsMax=typeof scQcMax==="function"?scQcMax():0.38;
+  const so=tbSoCP(ky),C=Object.assign(ttbcCost(P,so.rieng,so.chung),{dtUocGv:P.dtUocGv}),adsMax=adsTranKenh("tts",ky);
   const alM=ttbcAlerts({P,lanes,last2:null,live:S.nLive?S.live:null,adsMax});
   let alW={canh:[],de:[]};if(last2){const Sw=tsbOpsAgg(ky+"-"+String(last2[1].a).padStart(2,"0"),ky+"-"+String(last2[1].b).padStart(2,"0"));alW=ttbcAlerts({P:null,lanes,last2,live:Sw.nLive?Sw.live:null,adsMax:0})}
   /* chị Hoa 07/12: cảnh báo theo kỳ ở ô thời gian trên thanh trên cùng, bỏ nút Tuần/Tháng riêng */
