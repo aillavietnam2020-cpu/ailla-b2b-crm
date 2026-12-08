@@ -29,6 +29,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 import { DAY_SRC, RANGE_KIND, cleanRange } from './tiktok';
 import { readTiktok } from './agentTiktokRead';
 import { readTiktokAds } from './agentTiktokAds';
+import { ttsKey, ttsShopOf, ttsSplit } from '../services/ttsShop';
 const MAX_MONTH = 3 * 1024 * 1024;
 const ip = (c: { req: { header: (n: string) => string | undefined } }) => c.req.header('CF-Connecting-IP') ?? null;
 
@@ -103,8 +104,9 @@ agentTiktokRoutes.get('/inputs', async (c) => {
   return ok(c, await agentInputs(c.env.DB, ky, 'TIKTOK'));
 });
 
-/** Các tháng đã lưu: để agent biết tháng nào đã khoá sổ, đã có bản chốt sổ hay bản giữa tháng đến ngày nào. */
+/** Các tháng đã lưu: để agent biết tháng nào đã khoá sổ, đã có bản chốt sổ hay bản giữa tháng đến ngày nào. ?shop=<mã> (không kèm = shop đầu). */
 agentTiktokRoutes.get('/months', async (c) => {
+  const shop = await ttsShopOf(c.env.DB, c.req.query('shop'));
   const rows = await c.env.DB.prepare('SELECT ky, summary, locked_at, updated_at FROM tts_month ORDER BY ky').all<{
     ky: string;
     summary: string;
@@ -113,9 +115,9 @@ agentTiktokRoutes.get('/months', async (c) => {
   }>();
   return ok(
     c,
-    (rows.results ?? []).map((r) => {
+    (rows.results ?? []).filter((r) => ttsSplit(r.ky).shop === shop).map((r) => {
       const s = JSON.parse(r.summary) as { den?: string | null; dt?: number; don?: number; phi?: number; ads?: number };
-      return { ky: r.ky, den: s.den ?? null, dt: s.dt ?? null, don: s.don ?? null, phi: s.phi ?? null, ads: s.ads ?? null, locked: !!r.locked_at, updated_at: r.updated_at };
+      return { ky: ttsSplit(r.ky).base, shop, den: s.den ?? null, dt: s.dt ?? null, don: s.don ?? null, phi: s.phi ?? null, ads: s.ads ?? null, locked: !!r.locked_at, updated_at: r.updated_at };
     }),
   );
 });
@@ -130,7 +132,8 @@ agentTiktokRoutes.put('/month/:ky', async (c) => {
   if (!body.data || body.data.ky !== ky || !body.summary) throw badRequest('BAD_BODY', 'Thiếu số tháng');
   const den = body.summary.den ?? null;
   if (den !== null && !(DAY.test(den) && den.startsWith(ky))) throw badRequest('BAD_DEN', 'Ngày "đến" không thuộc tháng này');
-  const cur = await c.env.DB.prepare('SELECT summary, locked_at FROM tts_month WHERE ky = ?').bind(ky).first<{ summary: string; locked_at: string | null }>();
+  const key = ttsKey(ky, await ttsShopOf(c.env.DB, c.req.query('shop')));
+  const cur = await c.env.DB.prepare('SELECT summary, locked_at FROM tts_month WHERE ky = ?').bind(key).first<{ summary: string; locked_at: string | null }>();
   if (cur?.locked_at) throw conflict('LOCKED', `Tháng ${ky.slice(5)}/${ky.slice(0, 4)} đã khoá sổ, không ghi đè được.`);
   if (cur && den !== null) {
     const old = JSON.parse(cur.summary) as { den?: string | null };
@@ -143,14 +146,14 @@ agentTiktokRoutes.put('/month/:ky', async (c) => {
       `INSERT INTO tts_month (ky, data, summary, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (ky) DO UPDATE SET data = excluded.data, summary = excluded.summary,
          updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-    ).bind(ky, await pack(JSON.stringify(body.data)), JSON.stringify(body.summary), at, auth.user.id),
+    ).bind(key, await pack(JSON.stringify(body.data)), JSON.stringify(body.summary), at, auth.user.id),
     auditStatement(c.env.DB, {
       actorId: auth.user.id,
       actorType: 'AGENT',
       source: 'agent-tiktok',
       action: 'TTS_MONTH_SAVE',
       entityType: 'TTS_MONTH',
-      entityId: ky,
+      entityId: key,
       after: { summary: body.summary, files: body.files ?? null },
       ip: ip(c),
       requestId: c.get('requestId'),
@@ -163,9 +166,10 @@ agentTiktokRoutes.put('/month/:ky', async (c) => {
 /** Số cả khoảng ngày (KOC Transaction Analysis, Creator List, Video › Chi tiết): cùng khoảng thì ghi đè. */
 agentTiktokRoutes.put('/range', async (c) => {
   const auth = c.get('auth');
-  const body = (await c.req.json().catch(() => ({}))) as { kind?: string; from?: string; to?: string; data?: unknown; file?: string };
-  const kind = String(body.kind ?? '');
-  if (!(RANGE_KIND as readonly string[]).includes(kind)) throw badRequest('BAD_KIND', 'Loại file không hợp lệ');
+  const body = (await c.req.json().catch(() => ({}))) as { kind?: string; from?: string; to?: string; data?: unknown; file?: string; shop?: string };
+  const kind0 = String(body.kind ?? '');
+  if (!(RANGE_KIND as readonly string[]).includes(kind0)) throw badRequest('BAD_KIND', 'Loại file không hợp lệ');
+  const kind = ttsKey(kind0, await ttsShopOf(c.env.DB, body.shop));
   const from = String(body.from ?? '');
   const to = String(body.to ?? '');
   if (!DAY.test(from) || !DAY.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng ngày không hợp lệ');
@@ -173,7 +177,7 @@ agentTiktokRoutes.put('/range', async (c) => {
     c.env.DB.prepare(
       `INSERT INTO tts_range (kind, d_from, d_to, data, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (kind, d_from, d_to) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-    ).bind(kind, from, to, JSON.stringify(cleanRange(kind, body.data)), nowIso(), auth.user.id),
+    ).bind(kind, from, to, JSON.stringify(cleanRange(kind0, body.data)), nowIso(), auth.user.id),
     auditStatement(c.env.DB, {
       actorId: auth.user.id,
       actorType: 'AGENT',
@@ -191,9 +195,10 @@ agentTiktokRoutes.put('/range', async (c) => {
 
 agentTiktokRoutes.put('/days', async (c) => {
   const auth = c.get('auth');
-  const body = (await c.req.json().catch(() => ({}))) as { src?: string; days?: Record<string, unknown>; file?: string };
-  const src = String(body.src ?? '');
-  if (!(DAY_SRC as readonly string[]).includes(src)) throw badRequest('BAD_SRC', 'Nguồn file không hợp lệ');
+  const body = (await c.req.json().catch(() => ({}))) as { src?: string; days?: Record<string, unknown>; file?: string; shop?: string };
+  const src0 = String(body.src ?? '');
+  if (!(DAY_SRC as readonly string[]).includes(src0)) throw badRequest('BAD_SRC', 'Nguồn file không hợp lệ');
+  const src = ttsKey(src0, await ttsShopOf(c.env.DB, body.shop));
   const entries = Object.entries(body.days ?? {}).filter(([k]) => DAY.test(k));
   if (!entries.length) throw badRequest('EMPTY', 'File không có ngày nào');
   if (entries.length > 400) throw badRequest('TOO_MANY', 'Mỗi lần tải tối đa 400 ngày');

@@ -634,8 +634,8 @@ sanphamRoutes.get('/san-products', async (c) => {
   if (ch === 'TIKTOK') {
     const rs = await c.env.DB.prepare('SELECT ky, data FROM tts_month ORDER BY ky DESC LIMIT 3').all<{ ky: string; data: string }>();
     for (const r of rs.results ?? []) {
-      ky = ky || r.ky;
-      tu = r.ky;
+      ky = ky || r.ky.slice(0, 7); // shop TikTok khác có khoá "2026-12~<mã shop>"
+      tu = r.ky.slice(0, 7);
       const d = JSON.parse(await unpack(r.data)) as { pl?: { rows?: Row[] }; todo?: { noMap?: Row[] } };
       src.push(...(d.pl?.rows ?? []), ...(d.todo?.noMap ?? []));
     }

@@ -54,7 +54,7 @@ import { cskhRoutes } from './routes/cskh';
 import { sanphamRoutes } from './routes/sanpham';
 import { tiktokRoutes } from './routes/tiktok';
 import { shopeeRoutes } from './routes/shopee';
-import { baocaoFileRoutes } from './routes/baocaoFile';
+import { agentBcFileRoutes, baocaoFileRoutes } from './routes/baocaoFile';
 import { dieuhanhRoutes } from './routes/dieuhanh';
 import { soatRoutes } from './routes/soatSoLieu';
 import { hrRoutes } from './routes/hr';
@@ -162,6 +162,7 @@ export function createApp() {
   app.route('/api/push', pushRoutes);
   app.route('/api/staff-purchases', staffPurchaseRoutes);
   app.route('/api/agent/tiktok', agentTiktokRoutes);
+  app.route('/api/agent/bc-file', agentBcFileRoutes);
   app.route('/api/agent/shopee', agentShopeeRoutes);
   app.route('/api/agent', agentRoutes);
   // Nhắn agent trên web: chạy được cả ở trang vận hành, vẫn chỉ CEO.

@@ -6,6 +6,8 @@ import { pack, unpack } from '../lib/pack';
 import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { requirePermission } from '../middleware/rbac';
 import { loadFbMoney } from '../services/fbCost';
+import { AGENT_SCOPE_PREFIX } from '@shared/agent';
+import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, saveShops, setNap, type BcFile } from '../services/bcFiles';
 
 /**
  * Lưu file báo cáo tháng lên Drive (chị Hoa duyệt 16/11/2026): mỗi lần kế toán tải báo cáo kênh lên trang quản trị,
@@ -17,27 +19,9 @@ import { loadFbMoney } from '../services/fbCost';
 export const baocaoFileRoutes = new Hono<AppEnv>();
 baocaoFileRoutes.use('*', requirePermission('hub.access'));
 
-const KEY = 'bc_files';
 const canMoney = (a: AuthContext) => a.user.role === 'CEO' || a.permissions.includes('debt.read.all');
-const KY = /^\d{4}-(0[1-9]|1[0-2])$/;
-const KENH = /^(spe|tts|fb)$/;
-const MAX_B64 = 28 * 1024 * 1024; // khoảng 20 MB file
-const LOAI = { goc: '1. File gốc', tinh: '2. File tính toán' } as const;
-
-export type BcFile = { ky: string; kenh: string; nhom: string; loai: keyof typeof LOAI; name: string; id: string; url: string; folderUrl: string; size: number; at: string; by: string };
-
-const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-
-async function loadList(db: D1Database): Promise<BcFile[]> {
-  const row = await db.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(KEY).first<{ data: string }>();
-  if (!row) return [];
-  try {
-    const v = JSON.parse(await unpack(row.data)) as { files?: BcFile[] };
-    return Array.isArray(v.files) ? v.files : [];
-  } catch {
-    return [];
-  }
-}
+export type { BcFile };
+const loadList = loadFiles;
 
 baocaoFileRoutes.get('/', async (c) => {
   if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem file báo cáo');
@@ -155,32 +139,51 @@ baocaoFileRoutes.put('/fb', adminOnlyEndpoint, async (c) => {
 baocaoFileRoutes.post('/', adminOnlyEndpoint, async (c) => {
   const auth = c.get('auth');
   if (!canMoney(auth)) throw forbidden('Chỉ CEO hoặc kế toán lưu file báo cáo');
-  if (!c.env.BC_DRIVE_URL || !c.env.BC_DRIVE_KEY) throw badRequest('NO_DRIVE', 'Chưa nối Drive để lưu file báo cáo');
   const raw = await c.req.text();
-  if (raw.length > MAX_B64 + 4096) throw badRequest('TOO_LARGE', 'File quá lớn (tối đa khoảng 20 MB)');
+  if (raw.length > 28 * 1024 * 1024 + 4096) throw badRequest('TOO_LARGE', 'File quá lớn (tối đa khoảng 20 MB)');
+  const vai = auth.user.role === 'CEO' ? 'CEO' : 'Kế toán';
+  return ok(c, await saveFile(c.env, JSON.parse(raw) as Record<string, unknown>, auth.user.display_name, vai, auth.user.id));
+});
+
+/** Web đọc file xong thì ghi đã nạp số / lỗi đọc file. */
+baocaoFileRoutes.patch('/nap', adminOnlyEndpoint, async (c) => {
+  const auth = c.get('auth');
+  if (!canMoney(auth)) throw forbidden('Chỉ CEO hoặc kế toán');
+  const b = (await c.req.json().catch(() => ({}))) as { id?: unknown; nap?: unknown; err?: unknown };
+  return ok(c, await setNap(c.env.DB, String(b.id ?? ''), b.nap, b.err, auth.user.id));
+});
+
+/** Quản lý shop dùng chung (TikTok, Shopee, Facebook): ai vào web cũng đọc được (ô chọn shop ở trang kênh), chỉ CEO, kế toán sửa. */
+baocaoFileRoutes.get('/shops', async (c) => ok(c, await loadShops(c.env.DB)));
+baocaoFileRoutes.put('/shops', adminOnlyEndpoint, async (c) => {
+  const auth = c.get('auth');
+  if (!canMoney(auth)) throw forbidden('Chỉ CEO hoặc kế toán sửa danh sách shop');
+  const b = (await c.req.json().catch(() => ({}))) as { shops?: unknown };
+  const shops = checkShops(await loadShops(c.env.DB), b.shops);
+  await saveShops(c.env.DB, shops, auth.user.id);
+  return ok(c, shops);
+});
+
+/**
+ * Agent tải báo cáo sàn gửi file lên web (không chép thẳng vào Drive): /api/agent/bc-file.
+ * Chỉ agent được CEO tick phạm vi "Báo cáo sàn". Agent gửi kèm shop (nó biết đang đăng nhập shop nào), loại báo cáo, khoảng ngày.
+ */
+export const agentBcFileRoutes = new Hono<AppEnv>();
+agentBcFileRoutes.use('*', requirePermission('agent.read'));
+agentBcFileRoutes.use('*', async (c, next) => {
+  if (!c.get('auth').permissions.includes(AGENT_SCOPE_PREFIX + 'baocao_san')) throw forbidden('Agent này chưa được phép nạp báo cáo sàn');
+  await next();
+});
+agentBcFileRoutes.get('/shops', async (c) => ok(c, await loadShops(c.env.DB)));
+agentBcFileRoutes.post('/', async (c) => {
+  const auth = c.get('auth');
+  const raw = await c.req.text();
+  if (raw.length > 28 * 1024 * 1024 + 4096) throw badRequest('TOO_LARGE', 'File quá lớn (tối đa khoảng 20 MB)');
   const b = JSON.parse(raw) as Record<string, unknown>;
-  const ky = String(b.ky ?? '');
-  const kenh = String(b.kenh ?? '');
-  const loai = b.loai === 'tinh' ? 'tinh' : b.loai === 'goc' ? 'goc' : null;
-  const nhom = clean(b.nhom, 60);
-  const name = clean(b.name, 150);
-  const data = String(b.data ?? '');
-  if (!KY.test(ky) || !KENH.test(kenh) || !loai || !nhom || !name || !data) throw badRequest('BAD_BODY', 'Thiếu tháng, kênh, loại file hoặc nội dung file');
-  const r = await fetch(c.env.BC_DRIVE_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key: c.env.BC_DRIVE_KEY, path: [ky, nhom, LOAI[loai]], name, mime: /^[\w.+-]+\/[\w.+-]+$/.test(String(b.mime ?? '')) ? String(b.mime) : 'application/octet-stream', data }),
-  });
-  const res = (await r.json().catch(() => null)) as { id?: string; url?: string; folderUrl?: string; size?: number; error?: string } | null;
-  if (!res || res.error || !res.id) throw badRequest('DRIVE_FAIL', `Không lưu được file lên Drive: ${res?.error ?? 'HTTP ' + r.status}`);
-  const f: BcFile = { ky, kenh, nhom, loai, name, id: res.id, url: res.url ?? '', folderUrl: res.folderUrl ?? '', size: res.size ?? 0, at: nowIso(), by: auth.user.display_name };
-  const list = await loadList(c.env.DB);
-  list.push(f);
-  await c.env.DB.prepare(
-    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-  )
-    .bind(KEY, await pack(JSON.stringify({ files: list })), f.at, auth.user.id)
-    .run();
-  return ok(c, f);
+  if (!b.shop) throw badRequest('NO_SHOP', 'Agent phải gửi kèm shop');
+  return ok(c, await saveFile(c.env, b, auth.user.display_name, 'Agent', auth.user.id));
+});
+agentBcFileRoutes.patch('/nap', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { id?: unknown; nap?: unknown; err?: unknown };
+  return ok(c, await setNap(c.env.DB, String(b.id ?? ''), b.nap, b.err, c.get('auth').user.id));
 });

@@ -94,7 +94,8 @@ export async function readTiktok(c: Context<AppEnv>) {
     const d = await c.env.DB.prepare('SELECT day, src, data, updated_at FROM tts_day WHERE day BETWEEN ? AND ? ORDER BY day').bind(from, to).all<{ day: string; src: string; data: string; updated_at: string }>();
     const days: Record<string, Record<string, unknown>> = {};
     const updatedAt: Record<string, string | null> = Object.fromEntries(DAY_SRC.map((s) => [s, null]));
-    for (const x of d.results ?? []) {
+    // Agent đọc số shop đầu (Ailla Việt Nam Store) như trước; shop khác có hậu tố "~<mã shop>" (services/ttsShop.ts).
+    for (const x of (d.results ?? []).filter((y) => !y.src.includes('~'))) {
       (days[x.day] ??= {})[x.src] = JSON.parse(x.data);
       if (!updatedAt[x.src] || x.updated_at > (updatedAt[x.src] as string)) updatedAt[x.src] = x.updated_at;
     }
@@ -103,13 +104,13 @@ export async function readTiktok(c: Context<AppEnv>) {
     out.days = days;
     out.missing = missing;
     out.updatedAt = updatedAt;
-    out.lastDay = Object.fromEntries((last.results ?? []).map((x) => [x.src, x.day]));
+    out.lastDay = Object.fromEntries((last.results ?? []).filter((x) => !x.src.includes('~')).map((x) => [x.src, x.day]));
   }
 
   const kinds: string[] = kind === 'all' ? [...RANGE_KIND] : (RANGE_KIND as readonly string[]).includes(kind) ? [kind] : [];
   if (kinds.length) {
     const r = await c.env.DB.prepare('SELECT kind, d_from, d_to, data, updated_at FROM tts_range WHERE d_from <= ? AND d_to >= ? ORDER BY d_from').bind(to, from).all<{ kind: string; d_from: string; d_to: string; data: string; updated_at: string }>();
-    const rows: Row[] = (r.results ?? []).map((x) => ({ kind: x.kind, from: x.d_from, to: x.d_to, at: x.updated_at, data: JSON.parse(x.data) }));
+    const rows: Row[] = (r.results ?? []).filter((x) => !x.kind.includes('~')).map((x) => ({ kind: x.kind, from: x.d_from, to: x.d_to, at: x.updated_at, data: JSON.parse(x.data) }));
     const ranges: Record<string, unknown> = {};
     for (const k of kinds) {
       const R = pickRanges(rows.filter((x) => x.kind === k), from, to);
