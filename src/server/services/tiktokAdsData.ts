@@ -53,6 +53,25 @@ export function prevRange(from: string, to: string): [string, string] {
 
 export type Target = { gid: string; name: string; link: string; floor: number; expect: number; budget: number; cpo: number };
 
+/** Một lần đổi mục tiêu: lúc nào, sản phẩm nào, mục nào, số cũ → số mới. Chỉ CEO sửa được nên không ghi người. */
+export type TargetLog = { at: string; gid: string; name: string; f: keyof Target; from: string | number; to: string | number };
+
+export function diffTargets(old: Target[], next: Target[], at: string): TargetLog[] {
+  const key = (t: Target) => t.gid || t.name;
+  const a = new Map(old.map((t) => [key(t), t]));
+  const b = new Map(next.map((t) => [key(t), t]));
+  return [...new Set([...a.keys(), ...b.keys()])].flatMap((k) => {
+    const o = a.get(k);
+    const n = b.get(k);
+    return (['floor', 'expect', 'budget', 'cpo', 'name', 'link'] as const).flatMap((f) => {
+      const empty = f === 'name' || f === 'link' ? '' : 0;
+      const from = o?.[f] ?? empty;
+      const to = n?.[f] ?? empty;
+      return from === to ? [] : [{ at, gid: (n ?? o)?.gid ?? '', name: n?.name || o?.name || '', f, from, to }];
+    });
+  });
+}
+
 export async function tiktokAdsData(db: D1Database, from: string, to: string, videoOnly: boolean, now = Date.now()) {
   const status = await getStatus(db);
   const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
@@ -97,6 +116,7 @@ export async function tiktokAdsData(db: D1Database, from: string, to: string, vi
     prev,
     products: rows.filter((x) => x.level === 'product'),
     targets,
+    targetLog: await kvJson<TargetLog[]>(db, 'ttads_target_log', []),
     done: Object.fromEntries(Object.entries(done).filter(([, v]) => now - Date.parse(v.at) < 7 * 86_400_000)),
   };
 }
