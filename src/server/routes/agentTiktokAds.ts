@@ -1,7 +1,9 @@
 import type { Context } from 'hono';
 import { AGENT_SCOPE_PREFIX } from '@shared/agent';
 import type { AppEnv } from '../env';
+import { ttsCap } from '../lib/adsCap';
 import { badRequest, forbidden, ok } from '../lib/http';
+import { unpack } from '../lib/pack';
 import { connectionInfo } from '../services/tiktokAds';
 import { tiktokAdsData, type Agg } from '../services/tiktokAdsData';
 
@@ -64,6 +66,14 @@ export async function readTiktokAds(c: Context<AppEnv>) {
     status: campState(d.campStatus[r.campaign_id]),
     roi_target: d.roiTargets[r.campaign_id] ?? null,
   }));
+  // Đọc lỗi thì bỏ trường trần, các số khác vẫn trả.
+  let tran: number | undefined;
+  try {
+    const row = await c.env.DB.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
+    tran = ttsCap((row ? (JSON.parse(await unpack(row.data)) as { qcTran?: unknown }) : {}).qcTran, to.slice(0, 7));
+  } catch {
+    tran = undefined;
+  }
   return ok(c, {
     from,
     to,
@@ -90,5 +100,7 @@ export async function readTiktokAds(c: Context<AppEnv>) {
     targets: d.targets,
     // % chi phí quảng cáo sau thuế trên doanh thu: theo tháng, cả shop (total) và từng nhóm sản phẩm (g).
     goals: d.goals,
+    // Trần % chi phí quảng cáo (sau thuế / doanh thu) cả shop đang áp dụng cho tháng của "to".
+    tran,
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adsCaps, adsPlans } from '../../src/server/lib/adsCap';
+import { adsCaps, adsPlans, ttsCap } from '../../src/server/lib/adsCap';
 
 describe('trần quảng cáo cho báo cáo sáng', () => {
   const now = new Date('2026-12-31T20:00:00Z'); // đã là 01/01/2027 giờ Việt Nam
@@ -43,5 +43,15 @@ describe('mục tiêu tháng cho báo cáo tháng', () => {
       'Tổng': { rev: 105 },
       other: [{ who: 'Thảo', name: 'n', st: 'Đạt', kq: 'k' }],
     });
+  });
+});
+
+describe('trần TikTok cho agent', () => {
+  it('lấy tháng gần nhất đã nhập, không lấy tháng sau; chưa có thì 0,35', () => {
+    const t = { '2026-10': { tts: 0.3 }, '2026-11': { fb: 0.4 }, '2027-01': { tts: 0.2 } };
+    expect(ttsCap(t, '2026-12')).toBe(0.3);
+    expect(ttsCap(t, '2027-01')).toBe(0.2);
+    expect(ttsCap(t, '2026-09')).toBe(0.35);
+    expect(ttsCap(undefined, '2026-12')).toBe(0.35);
   });
 });
