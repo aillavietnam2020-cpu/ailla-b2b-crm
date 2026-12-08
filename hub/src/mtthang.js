@@ -203,30 +203,30 @@ function mtpAct(k,ym){const T={},P={},d=D();
   return {team:T,ppl:P}}
 /* hiển thị */
 const mtpFmt=(u,v)=>v==null?"—":u==="d"?tr(v):u==="p"?String(+(v*100).toFixed(1)).replace(".",",")+"%":u==="v"?nf(Math.round(v))+" video":nf(Math.round(v));
-function mtpCells(u,dir,a,t,f){/* trả 4 ô: đã đạt/mục tiêu, tiến độ, cần tới hôm nay, nhãn */
-  if(!t)return [a!=null?mtpFmt(u,a):"—","","—",`<span class="hint">chưa đặt</span>`];
-  if(dir==="cap"){if(a==null)return [`<span class="hint">chưa có số</span> / trần ${mtpFmt(u,t)}`,"","—",""];const ok=a<=t;return [`${mtpFmt(u,a)} <span class="hint">/ trần ${mtpFmt(u,t)}</span>`,"","—",pill(ok?"trong trần":"vượt trần",ok?"grn":"red")]}
-  if(a==null)return [`<span class="hint">chưa có số tự động</span> / ${mtpFmt(u,t)}`,"",dir==="cost"?"tối đa "+mtpFmt(u,t*f):mtpFmt(u,t*f),""];
+function mtpCells(u,dir,a,t,f){/* trả 5 ô: đã đạt, mục tiêu, tiến độ, cần tới hôm nay, nhãn (08/12: tách đã đạt và mục tiêu thành 2 cột cho thẳng hàng, chị Hoa chê "thụt thò") */
+  if(!t)return [a!=null?mtpFmt(u,a):"—","—","","—",`<span class="hint">chưa đặt</span>`];
+  if(dir==="cap"){if(a==null)return [`<span class="hint">chưa có số</span>`,"trần "+mtpFmt(u,t),"","—",""];const ok=a<=t;return [mtpFmt(u,a),"trần "+mtpFmt(u,t),"","—",pill(ok?"trong trần":"vượt trần",ok?"grn":"red")]}
+  if(a==null)return [`<span class="hint">chưa có số</span>`,mtpFmt(u,t),"",dir==="cost"?"tối đa "+mtpFmt(u,t*f):mtpFmt(u,t*f),""];
   const p=a/t,c=dir==="cost"?(p>f*1.1?"red":p>f?"amb":"grn"):(p>=1||p>=f?"grn":p>=f*.8?"amb":"red"),col={grn:"#16a34a",amb:"#f08c00",red:"#e5383b"}[c];
-  return [`<b>${mtpFmt(u,a)}</b> / ${mtpFmt(u,t)}`,`<div class="mtqbar"><i style="width:${Math.min(100,p*100)}%;background:${col}"></i></div>`,dir==="cost"?`<span class="hint">tối đa</span> ${mtpFmt(u,t*f)}`:mtpFmt(u,Math.round(t*f)),pill((dir==="cost"?"đã dùng ":"đạt ")+Math.round(p*100)+"%",c)]}
+  return [mtpFmt(u,a),mtpFmt(u,t),`<div class="mtqbar"><i style="width:${Math.min(100,p*100)}%;background:${col}"></i></div>`,dir==="cost"?`<span class="hint">tối đa</span> ${mtpFmt(u,t*f)}`:mtpFmt(u,Math.round(t*f)),pill((dir==="cost"?"đã dùng ":"đạt ")+Math.round(p*100)+"%",c)]}
 const MTP_ST={"":["chưa đánh giá","gry"],dat:["đạt","grn"],chua:["chưa đạt","red"]};
-const mtpTxtRow=(lb,x,k,ym,can)=>`<tr><td>${lb}</td><td colspan="4" class="mtptx">${x.w?`<span class="hint">${esc(x.wn||"")}:</span> `:""}${esc(x.t)}</td><td class="n">${can?`<button type="button" class="mtpst" data-mtpst="${k}|${esc(x.id)}">${pill(MTP_ST[x.st||""][0]+" ▾",MTP_ST[x.st||""][1])}</button>`:pill(MTP_ST[x.st||""][0],MTP_ST[x.st||""][1])}</td></tr>`;
+const mtpTxtRow=(lb,x,k,ym,can)=>`<tr><td>${lb}</td><td colspan="5" class="mtptx">${x.w?`<span class="hint">${esc(x.wn||"")}:</span> `:""}${esc(x.t)}</td><td class="n">${can?`<button type="button" class="mtpst" data-mtpst="${k}|${esc(x.id)}">${pill(MTP_ST[x.st||""][0]+" ▾",MTP_ST[x.st||""][1])}</button>`:pill(MTP_ST[x.st||""][0],MTP_ST[x.st||""][1])}</td></tr>`;
 /* Tổng quan vận hành */
 function mtpCard(m,ym,f){
   let co=null;try{const g=typeof mtGet==="function"?mtGet(ym):null;const tb=m.querySelector(".xkenh table"),tots=tb?[...tb.querySelectorAll("tr.tot")]:[],all=tots.find(r=>/tất cả kênh/i.test(r.textContent));
     if(all){const H=[...tb.querySelectorAll("thead th")].map(x=>x.textContent.trim()),iD=H.findIndex(h=>/^Doanh/.test(h));co={t:g&&g.tong||0,a:cqtNum((all.children[iD]||{}).textContent)}}}catch(e){}
   const [y,mo]=ym.split("-").map(Number),nd=new Date(y,mo,0).getDate(),can=execFull();let h="";
-  if(co){const c=mtpCells("d","up",co.a,co.t,f);h+=`<tr class="co"><td>Toàn công ty</td><td>Doanh số tất cả kênh</td><td class="n">${c[0]}</td><td>${c[1]}</td><td class="n">${c[2]}</td><td class="n">${c[3]}</td></tr>`}
+  if(co){const c=mtpCells("d","up",co.a,co.t,f);h+=`<tr class="co"><td>Toàn công ty</td><td>Doanh số tất cả kênh</td><td class="n">${c[0]}</td><td class="n">${c[1]}</td><td>${c[2]}</td><td class="n">${c[3]}</td><td class="n">${c[4]}</td></tr>`}
   MTP_K.forEach(k=>{const D0=MTP.D[k],A=mtpAct(k,ym),M=mtpTeamM(k,ym).filter(x=>mtpGetT(k,ym,x[0])),X=mtpMp(ym,k).txt||[],ld=(k==="pp"||k==="oem")&&!(MTQ.kpp[k+"|"+ym]||{}).staff;
     const lb=i=>i?"<td></td>":`<td class="mtpdn" data-mtp="${k}">${esc(D0.n)}</td>`;
-    if(!M.length&&!X.length){h+=`<tr class="mtpg">${lb(0)}<td colspan="4" class="hint">${ld?"đang tải…":"chưa đặt mục tiêu tháng "+mo}</td><td></td></tr>`;return}
-    M.forEach((x,i)=>{const c=mtpCells(x[2],x[3],A.team[x[0]]!=null?A.team[x[0]]:null,mtpGetT(k,ym,x[0]),f);h+=`<tr class="${i?"":"mtpg"}">${lb(i)}<td>${esc(x[1])}</td><td class="n">${ld?'<span class="hint">đang tải…</span>':c[0]}</td><td>${c[1]}</td><td class="n">${c[2]}</td><td class="n">${c[3]}</td></tr>`});
+    if(!M.length&&!X.length){h+=`<tr class="mtpg">${lb(0)}<td colspan="5" class="hint">${ld?"đang tải…":"chưa đặt mục tiêu tháng "+mo}</td><td></td></tr>`;return}
+    M.forEach((x,i)=>{const c=mtpCells(x[2],x[3],A.team[x[0]]!=null?A.team[x[0]]:null,mtpGetT(k,ym,x[0]),f);h+=`<tr class="${i?"":"mtpg"}">${lb(i)}<td>${esc(x[1])}</td><td class="n">${ld?'<span class="hint">đang tải…</span>':c[0]}</td><td class="n">${ld?"":c[1]}</td><td>${c[2]}</td><td class="n">${c[3]}</td><td class="n">${c[4]}</td></tr>`});
     X.forEach((x,i)=>{h+=mtpTxtRow(M.length||i?"":`<span class="mtpdn" data-mtp="${k}">${esc(D0.n)}</span>`,x,k,ym,can).replace("<tr>",M.length||i?"<tr>":'<tr class="mtpg">')})});
   return `<section class="card flush mtq"><div class="card-h pad"><h2>Mục tiêu tháng ${mo}</h2><span class="hint">đã qua ${Math.round(f*nd)}/${nd} ngày · cần đạt ${Math.round(f*100)}% tới hôm nay · bấm tên phòng để xem từng người</span><span class="sp"></span>${can?`<button class="btn sm" id="mtq-set">Đặt mục tiêu tháng</button>`:""}</div>
-   <div class="tbl"><table><thead><tr><th>Phòng</th><th>Chỉ số</th><th class="n">Đã đạt / mục tiêu</th><th style="width:16%">Tiến độ</th><th class="n">Cần tới hôm nay</th><th class="n">% đạt</th></tr></thead><tbody>${h}</tbody></table></div></section>`}
+   <div class="tbl"><table><thead><tr><th>Phòng</th><th>Chỉ số</th><th class="n">Đã đạt</th><th class="n">Mục tiêu</th><th style="width:16%">Tiến độ</th><th class="n">Cần tới hôm nay</th><th class="n">% đạt</th></tr></thead><tbody>${h}</tbody></table></div></section>`}
 /* bấm tên phòng: từng người, mọi chỉ số */
 function mtpOpen(k,ym,f){const D0=MTP.D[k],A=mtpAct(k,ym),R=mtpPeople(k,ym),C=D0.P;
-  const rows=R.map(p=>{const cs=C.map(c=>{const t=mtpGetP(k,ym,p.id,c[0]),a=(A.ppl[p.id]||{})[c[0]];const x=mtpCells(c[2],c[3]||"up",a!=null?a:null,t,f);return `<td class="n">${x[0]}</td><td class="n">${t?x[3]:""}</td>`}).join("");return {p,cs,any:C.some(c=>mtpGetP(k,ym,p.id,c[0])||(A.ppl[p.id]||{})[c[0]])}}).filter(x=>x.any);
+  const rows=R.map(p=>{const cs=C.map(c=>{const t=mtpGetP(k,ym,p.id,c[0]),a=(A.ppl[p.id]||{})[c[0]];const x=mtpCells(c[2],c[3]||"up",a!=null?a:null,t,f);return `<td class="n">${x[0]} / ${x[1]}</td><td class="n">${t?x[4]:""}</td>`}).join("");return {p,cs,any:C.some(c=>mtpGetP(k,ym,p.id,c[0])||(A.ppl[p.id]||{})[c[0]])}}).filter(x=>x.any);
   const X=(mtpMp(ym,k).txt||[]).filter(x=>x.w);
   openPop(`<h2 style="margin:0">${esc(D0.n)} · mục tiêu tháng ${+ym.slice(5)}</h2><p class="hint" style="margin:2px 0 10px">${k==="ct"?"từng kênh, người giữ kênh":"từng người"} · cần đạt ${Math.round(f*100)}% tới hôm nay</p>
    ${rows.length?`<div class="tbl"><table><thead><tr><th>${k==="ct"?"Kênh · giữ kênh":"Người"}</th>${C.map(c=>`<th class="n">${c[1]}</th><th class="n">% đạt</th>`).join("")}</tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.p.n)}</td>${x.cs}</tr>`).join("")}</tbody></table></div>`:`<p class="empty">Chưa có số trong tháng.</p>`}
@@ -311,12 +311,12 @@ function mtpMine(uid0,ym){const u=(D().users||[]).find(x=>x.id===uid0);if(!u)ret
 function mtpHs(uid0){const ym=mtqYm(),f=mtqFrac(ym),M=mtpMine(uid0,ym),u=(D().users||[]).find(x=>x.id===uid0);if(!M.length||!u)return "";let h="";
   M.forEach(({k,me})=>{const D0=MTP.D[k],A=mtpAct(k,ym),X=mtpMp(ym,k).txt||[];
     me.forEach(p=>{D0.P.forEach((c,i)=>{const t=mtpGetP(k,ym,p.id,c[0]);if(!t)return;const x=mtpCells(c[2],c[3]||"up",(A.ppl[p.id]||{})[c[0]]!=null?A.ppl[p.id][c[0]]:null,t,f);
-      h+=`<tr><td>${k==="ct"?esc(cmKn(p.id)):"Cá nhân"}</td><td>${esc(c[1])}</td><td class="n">${x[0]}</td><td>${x[1]}</td><td class="n">${x[2]}</td><td class="n">${x[3]}</td></tr>`})});
-    mtpTeamM(k,ym).forEach(c=>{const t=mtpGetT(k,ym,c[0]);if(!t)return;const x=mtpCells(c[2],c[3],A.team[c[0]]!=null?A.team[c[0]]:null,t,f);h+=`<tr><td>Team ${esc(D0.n)}</td><td>${esc(c[1])}</td><td class="n">${x[0]}</td><td>${x[1]}</td><td class="n">${x[2]}</td><td class="n">${x[3]}</td></tr>`});
+      h+=`<tr><td>${k==="ct"?esc(cmKn(p.id)):"Cá nhân"}</td><td>${esc(c[1])}</td><td class="n">${x[0]}</td><td class="n">${x[1]}</td><td>${x[2]}</td><td class="n">${x[3]}</td><td class="n">${x[4]}</td></tr>`})});
+    mtpTeamM(k,ym).forEach(c=>{const t=mtpGetT(k,ym,c[0]);if(!t)return;const x=mtpCells(c[2],c[3],A.team[c[0]]!=null?A.team[c[0]]:null,t,f);h+=`<tr><td>Team ${esc(D0.n)}</td><td>${esc(c[1])}</td><td class="n">${x[0]}</td><td class="n">${x[1]}</td><td>${x[2]}</td><td class="n">${x[3]}</td><td class="n">${x[4]}</td></tr>`});
     X.filter(x=>!x.w||me.some(p=>String(p.id)===String(x.w))).forEach(x=>h+=mtpTxtRow("Mục tiêu khác",x,k,ym,false))});
   if(!h)return "";const [y,mo]=ym.split("-").map(Number),nd=new Date(y,mo,0).getDate();
   return `<section class="card flush mtq" id="mtp-hs" style="margin:0 0 14px"><div class="card-h pad"><h2>Mục tiêu tháng ${mo}</h2><span class="hint">chị đặt ở Tổng quan vận hành · đã qua ${Math.round(f*nd)}/${nd} ngày, cần đạt ${Math.round(f*100)}% tới hôm nay</span></div>
-   <div class="tbl"><table><thead><tr><th></th><th>Chỉ số</th><th class="n">Đã đạt / mục tiêu</th><th style="width:16%">Tiến độ</th><th class="n">Cần tới hôm nay</th><th class="n">% đạt</th></tr></thead><tbody>${h}</tbody></table></div></section>`}
+   <div class="tbl"><table><thead><tr><th></th><th>Chỉ số</th><th class="n">Đã đạt</th><th class="n">Mục tiêu</th><th style="width:16%">Tiến độ</th><th class="n">Cần tới hôm nay</th><th class="n">% đạt</th></tr></thead><tbody>${h}</tbody></table></div></section>`}
 if(typeof hsBody==="function"){const _hb=hsBody;hsBody=function(){const r=_hb.apply(this,arguments);
   try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;const box=document.getElementById("hs-body");if(!box)return r;const old=document.getElementById("mtp-hs");if(old)old.remove();
     const id=HS.u&&!HS.u.startsWith("pb:")?HS.u:"";if(!id)return r;const ym=mtqYm();["pp","oem"].forEach(k=>mtqKpp(k,ym));mtqDeps(ym,["dg","sl"]);
