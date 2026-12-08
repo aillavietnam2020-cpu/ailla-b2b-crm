@@ -137,7 +137,7 @@ const adfCkTl=(acc,day)=>{const C=ADF_CK[acc];if(!C)return 1;const r=adfCkKy(acc
 function adfCkChia(acc,day){const C=ADF_CK[acc];if(!C||adfBo(acc,day))return null;const r=adfCkKy(acc,day);if(!r)return [[ADF_CK_CHUNG,1]];
   const E=Object.entries(r[2]).filter(([w])=>w!=="__NGOAI"),t=E.reduce((a,[,v])=>a+v,0);return E.map(([w,v])=>[w,t?v/t:0])}
 const ADF_ACC={"2438831049860777":"Việt Anh","1721213761771236":"Việt Anh","1340771911416054":"Thảo","187878951968758":"Thảo","1354614543145294":"Thảo"};
-const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng giặt (TLG)",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi",BTVN:"Bột tẩy vạn năng"};
+const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng Ailla",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi",BTVN:"Bột tẩy vạn năng"};
 /* Đọc tên chiến dịch: VA-TLAi-CD-… | DUAN-TD-CD-… | TĐ - TLAi - 23.9 - … | MESS - … (không ghi người: lấy theo tài khoản). */
 function adfParse(name,account){
   const raw=String(name||""),n=raw.toUpperCase().replace(/Đ/g,"D"),tk=n.split(/[^A-Z0-9]+/).filter(Boolean);
@@ -181,7 +181,10 @@ const ADF_PAGE_OWNER={"105017945992971":"Việt Anh","61585541043585":"Việt An
 const ADF_LINK_OWNER={"giadungailla.online/bottaylonggiat_ailla":"Thảo"};
 const adfLinkWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":""};
 /* page AILLA VIỆT NAM (111142935203280) là của Thảo; Ailla Việt Nam Store (105017945992971) là của Việt Anh (chị Hoa 09/11) */
-const ADF_MESS_PROD={TLG:"TLG",TLG125:"TLG","BTVN 250":"BTVN"};
+/* Mã hàng trên POSCake -> sản phẩm, để chia doanh số đơn inbox (chị Hoa 08/12: quy về theo sản phẩm; tẩy lồng Ailla và Aibio khác nhau). Mã không có ở đây là "chưa chia sản phẩm". */
+const ADF_MESS_PROD=Object.fromEntries(Object.entries({AIBIO:"TLG125",TLG:"TLG",TINHDAU:"TD TDSH TDST TDSX TDSXL TDSD TDSĐ TDGSH500 TDGST500 TDGSX500 TDGS1L",
+  LS:"LSCD5KG LSCD2KG LS5CDSC LS5CDHH LSCDSC2KG LSCDHH2KG LS1LCDSC LS1LCDHH LS1SC",MUOI:"M300 XM530ML",RUOI:"R300 XR",BTVN:"BTVN BTVN250"}).flatMap(([p,L])=>L.split(" ").map(c=>[c,p])));
+const adfMessProd=c=>ADF_MESS_PROD[String(c||"").toUpperCase().replace(/ /g,"")]||"INBOX";
 const adfWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":"Chưa rõ người"};
 function adfSheetMess(){
   if(typeof adlLoad!=="function")return null;adlLoad();const S=adlData();if(!S)return null;
@@ -203,7 +206,7 @@ function adfAgg(D,days){
   let attRev=0,attOrd=0;
   days.forEach(k=>{const d=D.days[k]||{};if(!Array.isArray(d.fbp))return;const P={};
     (d.pos||[]).forEach(p=>{if(p.source!=="Facebook"||(p.campaign_id&&D.names[p.campaign_id]))return;const w=ADF_PAGE_OWNER[p.page];if(!w)return;const t=P[w]||(P[w]={rev:0,od:0,pr:{}});t.rev+=p.revenue||0;t.od+=(p.orders||0)-(p.canceled||0)});
-    d.fbp.forEach(r=>{const t=P[ADF_PAGE_OWNER[r.page]];if(!t)return;const prod=ADF_MESS_PROD[String(r.code).toUpperCase()]||"INBOX";t.pr[prod]=(t.pr[prod]||0)+(r.revenue||0)});
+    d.fbp.forEach(r=>{const t=P[ADF_PAGE_OWNER[r.page]];if(!t)return;const prod=adfMessProd(r.code);t.pr[prod]=(t.pr[prod]||0)+(r.revenue||0)});
     Object.entries(P).forEach(([w,t])=>{const tot=Object.values(t.pr).reduce((a,b)=>a+b,0),E=tot?Object.entries(t.pr):[["INBOX",1]];
       E.forEach(([prod,v])=>{const f=v/(tot||1),id="__mess_"+w+"_"+prod,x=C[id]||(C[id]={id,name:"Đơn inbox từ page của "+w+" (Pancake: nguồn Facebook, không mang mã chiến dịch)",account:"",owner:w,prod,typ:"Tin nhắn",spend:0,msgs:0,orders:0,rev:0});x.orders+=t.od*f;x.rev+=t.rev*f});
       attRev+=t.rev;attOrd+=t.od})});
@@ -215,9 +218,6 @@ function adfAgg(D,days){
   Object.keys(LW).forEach(w=>{const rv=Math.max(0,LW[w]-(MW[w]||0)),od=Math.max(0,LO[w]-(MO[w]||0));if(!rv&&!od)return;const id="__land_"+w;C[id]={id,name:"Đơn trang bán hàng chưa gắn chiến dịch (theo tên nguồn đơn của "+w+")",account:"",owner:w,prod:"LANDING",typ:"Chuyển đổi",spend:0,msgs:0,orders:od,rev:rv};landRev+=rv;landOrd+=od});
   if(landRev||landOrd){unmatched=Math.max(0,unmatched-landRev);unOrders=Math.max(0,unOrders-landOrd);const W=US["Webcake Landing"];if(W){W.rev=Math.max(0,W.rev-landRev);W.orders=Math.max(0,W.orders-landOrd);if(!W.rev&&!W.orders)delete US["Webcake Landing"]}}
   const links={};days.forEach(k=>((D.days[k]||{}).link||[]).forEach(l=>{const key=l.name||"(trang chưa có tên)";const t=links[key]||(links[key]={name:key,orders:0,rev:0});t.orders+=l.orders||0;t.rev+=l.revenue||0}));
-  /* Người chỉ chạy tin nhắn cho đúng một sản phẩm thì doanh số tin nhắn (theo page) tính vào sản phẩm đó. */
-  const MP={};Object.values(C).forEach(x=>{if(x.typ==="Tin nhắn"&&x.prod&&x.prod!=="INBOX"&&x.spend>0)(MP[x.owner]=MP[x.owner]||new Set()).add(x.prod)});
-  Object.values(C).forEach(x=>{if(x.prod==="INBOX"&&MP[x.owner]&&MP[x.owner].size===1)x.prod=[...MP[x.owner]][0]});
   return {C:Object.values(C),unmatched,unOrders,unSrc:Object.values(US).sort((a,b)=>b.rev-a.rev),links:Object.values(links).sort((a,b)=>b.rev-a.rev)};
 }
 const adfSum=L=>{const s=L.reduce((a,x)=>({spend:a.spend+x.spend,msgs:a.msgs+x.msgs,orders:a.orders+x.orders,rev:a.rev+x.rev}),{spend:0,msgs:0,orders:0,rev:0});
