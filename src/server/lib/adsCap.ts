@@ -26,3 +26,38 @@ export function adsCaps(adsPlan: unknown, qcTran?: unknown, now: Date = new Date
     ]),
   );
 }
+
+/**
+ * Mục tiêu tháng cho báo cáo tháng trên máy chủ, theo đúng cách web đọc: doanh số từng người lấy adsTargets trước rồi adsPlan,
+ * dòng Tổng để trống thì cộng ba người. Chỉ tháng đã lưu, trong tháng này và 2 tháng trước; chỉ các trường liệt kê ở đây.
+ */
+export function adsPlans(adsPlan: unknown, adsTargets?: unknown, now: Date = new Date()): Record<string, Record<string, unknown>> {
+  type Row = Record<string, unknown>;
+  const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Row;
+  const vn = new Date(now.getTime() + 7 * 3600_000);
+  const out: Record<string, Row> = {};
+  for (const back of [2, 1, 0]) {
+    const m = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth() - back, 1)).toISOString().slice(0, 7);
+    if (!obj(adsPlan)[m] && !Object.keys(obj(obj(adsTargets)[m])).length) continue;
+    const plan = obj(obj(adsPlan)[m]);
+    const target = obj(obj(adsTargets)[m]);
+    const month: Row = {};
+    let sum = 0;
+    for (const w of WHO) {
+      const p = obj(plan[w]);
+      const row: Row = {};
+      for (const f of ['rev', 'budget', 'cap', 'cpo', 'roas']) if (p[f] != null) row[f] = p[f];
+      if (w !== 'Tổng') {
+        if (target[w] != null) row.rev = target[w];
+        sum += Number(row.rev) || 0;
+      } else if (!row.rev && sum) row.rev = sum;
+      month[w] = row;
+    }
+    month.other = (Array.isArray(plan.other) ? plan.other : []).map((o) => {
+      const { who, name, st, kq } = obj(o);
+      return { who, name, st, kq };
+    });
+    out[m] = month;
+  }
+  return out;
+}
