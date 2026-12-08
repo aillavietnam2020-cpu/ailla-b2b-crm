@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
-import { adsCaps } from '../lib/adsCap';
+import { adsCaps, adsPlans } from '../lib/adsCap';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -56,16 +56,19 @@ ingestRoutes.post('/ads-fb', async (c) => {
   )
     .bind(await pack(JSON.stringify(data)), data.at)
     .run();
-  // Trả kèm trần quảng cáo để báo cáo 8h20 dùng đúng số CEO nhập trên web. Đọc lỗi thì bỏ qua, số vẫn đã lưu.
+  // Trả kèm trần quảng cáo và mục tiêu tháng để báo cáo trên máy chủ dùng đúng số nhập trên web. Đọc lỗi thì bỏ qua, số vẫn đã lưu.
   let adsCap: ReturnType<typeof adsCaps> | undefined;
+  let adsPlan: ReturnType<typeof adsPlans> | undefined;
   try {
     const row = await c.env.DB.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
-    const main = (row ? JSON.parse(await unpack(row.data)) : {}) as { adsPlan?: unknown; qcTran?: unknown };
+    const main = (row ? JSON.parse(await unpack(row.data)) : {}) as { adsPlan?: unknown; adsTargets?: unknown; qcTran?: unknown };
     adsCap = adsCaps(main.adsPlan, main.qcTran);
+    adsPlan = adsPlans(main.adsPlan, main.adsTargets);
   } catch {
     adsCap = undefined;
+    adsPlan = undefined;
   }
-  return ok(c, { ok: true, at: data.at, adsCap });
+  return ok(c, { ok: true, at: data.at, adsCap, adsPlan });
 });
 
 /**
