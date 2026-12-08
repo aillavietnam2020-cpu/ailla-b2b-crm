@@ -294,6 +294,7 @@ async function mtpSave(k,ym,o){
 function mtpStat(k,id,ym){DB.mutate(ME.name,"đánh giá mục tiêu khác",dt=>{const x=((((dt.mtPhong||{})[ym]||{})[k]||{}).txt||[]).find(y=>y.id===id);if(x)x.st=x.st===""||!x.st?"dat":x.st==="dat"?"chua":""});renderMain()}
 function mtpCss(){if(document.getElementById("mtp-css"))return;const s=document.createElement("style");s.id="mtp-css";s.textContent=`
 body .mtq td.mtpdn,body .mtq .mtpdn{font-weight:500;cursor:pointer}body .mtq td.mtpdn:hover,body .mtq .mtpdn:hover{color:#4f46e5}body .mtq tr.mtpg td{border-top:1px solid #dfe3ea}
+body #main .mtq td>.hint{display:inline}
 .mtptx{white-space:normal!important;min-width:260px}.mtpst{border:0;background:none;padding:0;cursor:pointer}
 .mtpw{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;margin-top:10px}.mtpl{display:flex;flex-direction:column;gap:2px;border-right:1px solid #eef0f3;padding-right:10px}
 .mtpl button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer;font:inherit;white-space:nowrap}.mtpl button:hover{background:#f1f3f6}.mtpl button.on{background:#f3f2ff;color:#4f46e5}
