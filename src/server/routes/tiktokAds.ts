@@ -4,7 +4,7 @@ import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
 import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
-import { tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Target } from '../services/tiktokAdsData';
+import { diffTargets, tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Target, type TargetLog } from '../services/tiktokAdsData';
 
 /**
  * Vận hành TikTok Shop › TikTok Ads (CEO duyệt 07/12). CEO xem hết và thao tác; Lead Content chỉ xem Video cắn GMV;
@@ -123,8 +123,11 @@ tiktokAdsRoutes.put('/targets', async (c) => {
     budget: n(x.budget),
     cpo: n(x.cpo),
   }));
+  const changes = diffTargets(await kvJson<Target[]>(c.env.DB, 'ttads_targets', []), targets, new Date().toISOString());
+  const log = [...changes, ...(await kvJson<TargetLog[]>(c.env.DB, 'ttads_target_log', []))].slice(0, 1000);
+  await kvPut(c.env.DB, 'ttads_target_log', JSON.stringify(log));
   await kvPut(c.env.DB, 'ttads_targets', JSON.stringify(targets));
-  return ok(c, { targets });
+  return ok(c, { targets, log });
 });
 
 /** Đánh dấu đề xuất: "Đã làm" / "Bỏ qua"; st rỗng là hoàn tác. */

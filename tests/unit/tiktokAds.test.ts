@@ -1,3 +1,4 @@
+import { diffTargets } from '../../src/server/services/tiktokAdsData';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toTx, callTool, parseToolResponse, pkceChallenge, READ_TOOLS, toRow, type ReadTool } from '../../src/server/services/tiktokAds';
 
@@ -60,5 +61,16 @@ describe('TikTok Ads chỉ đọc', () => {
   it('đọc giao dịch; thiếu giờ hoặc số tiền thì bỏ', () => {
     expect(toTx({ transaction_id: 'T1', create_time: '2026-12-03 10:00:00', account_id: 9, account_name: 'A', transaction_type: 'ADD_BALANCE', amount: '500000', currency: 'VND' }, 'ADVERTISER')).toMatchObject({ id: 'T1', acc: '9', amount: 500000, type: 'ADD_BALANCE' });
     expect(toTx({ amount: 1 }, 'BC')).toBeNull();
+  });
+});
+
+describe('lịch sử đổi mục tiêu', () => {
+  const t = { gid: '1', name: 'Tinh dầu', link: '', floor: 2, expect: 0, budget: 0, cpo: 0 };
+  it('ghi đúng mục đã đổi, số cũ và số mới', () => {
+    expect(diffTargets([t], [{ ...t, floor: 2.5 }], 'x')).toEqual([{ at: 'x', gid: '1', name: 'Tinh dầu', f: 'floor', from: 2, to: 2.5 }]);
+    expect(diffTargets([t], [t], 'x')).toEqual([]);
+  });
+  it('xóa hết dòng vẫn ghi lại số cũ', () => {
+    expect(diffTargets([t], [], 'x').map((l) => [l.f, l.from, l.to])).toEqual([['floor', 2, 0], ['name', 'Tinh dầu', '']]);
   });
 });
