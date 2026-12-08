@@ -164,7 +164,7 @@ function tq2Page(m){
 .tq2-g{border-top:1px solid #e5e9f0}.tq2-g:first-of-type{border-top:0}
 .tq2-gs{display:grid;grid-template-columns:16px 110px 1fr auto auto;gap:10px;align-items:center;padding:7px 4px;cursor:pointer}.tq2-gs:hover{background:#f7f9fd}
 .tq2-ar{color:#6b7590;font-size:9px;transition:transform .15s}.tq2-g.open .tq2-ar{transform:rotate(90deg)}
-.tq2-gs .pill{text-align:center}.tq2-gt b{font-weight:700}.tq2-gt small{display:block;color:#6b7590;font-size:11.5px}
+/* gập: một dòng tiêu đề; bấm mới sổ tên chi tiết + nút Giao việc (chị Hoa 08/12) */.tq2-g:not(.open) .tq2-gt small,.tq2-g:not(.open) [data-tq2give]{display:none}.tq2-g:not(.open) .tq2-gs{padding:5px 4px}.tq2-gs .pill{text-align:center}.tq2-gt b{font-weight:700}.tq2-gt small{display:block;color:#6b7590;font-size:11.5px}
 .tq2-over{color:#d63c3c;font-weight:700;white-space:nowrap;font-size:12px}.tq2-btns{display:flex;gap:5px}
 .tq2-gl table{width:calc(100% - 26px);margin:0 0 8px 26px;border-collapse:collapse}.tq2-gl td{padding:4px 6px;border-bottom:1px solid #f0f2f6;font-size:12px}.tq2-gl td.n{text-align:right;white-space:nowrap}
 .tq2-wa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

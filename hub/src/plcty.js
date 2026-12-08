@@ -144,19 +144,16 @@ function pPLCty(m){
   if(A.tot&&A.tot.tam)W.push(["blu","Có phần doanh thu tạm tính","Ngày chưa có báo cáo sàn, số sẽ chốt khi tải báo cáo tháng.",""]);
   const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,t])=>`<option value="${k}" ${k===v?"selected":""}>${t}</option>`).join("")}</select>`;
   m.innerHTML=`<div class="plc">
-   <div class="plc-head"><h1>Báo cáo lãi lỗ (P&L)</h1>${tag}<span class="hint">Doanh thu thực, không GMV · số quản trị nội bộ, sổ chính thức ở MISA</span></div>
-   <div class="plc-filt"><div><label>Kỳ báo cáo</label><div class="plc-ky">Tháng ${ym.slice(5,7)}/${ym.slice(0,4)} <span class="hint">· đổi ở ô thời gian trên cùng</span></div></div>
-    <div><label>So sánh với</label>${sel("plcCmp",[["prev","Tháng trước"],["kh","Kế hoạch"]],PLC.cmp)}</div>
-    <div><label>Kênh bán</label>${sel("plcK",[["","Tất cả kênh"]].concat(PLC_K.map(([k,n])=>[k,n])),KK)}</div></div>
+   <div class="plc-head"><h1>Báo cáo lãi lỗ (P&L)</h1>${tag}
+   <div class="plc-filt"><div><label>So sánh với</label>${sel("plcCmp",[["prev","Tháng trước"],["kh","Kế hoạch"]],PLC.cmp)}</div>
+    <div><label>Kênh bán</label>${sel("plcK",[["","Tất cả kênh"]].concat(PLC_K.map(([k,n])=>[k,n])),KK)}</div></div></div>
    ${kpis}
-   <div class="plc-grid"><section class="card"><div class="plc-ch"><h2>Hiệu quả kinh doanh theo kênh</h2><span class="hint">bấm từng kênh để xem chi tiết</span></div>${kenh}</section>
-    <section class="card"><div class="plc-ch"><h2>Cơ cấu chi phí</h2><span class="hint">% doanh thu · bấm để xem chi tiết</span></div><div class="plc-dn">${donut}<div class="plc-dl">${CC.map(([l,v,c,f])=>`<div data-plcl="${f}"><i style="background:${c}"></i>${l}<b>${plcPc(v,T.dt)}</b><span class="hint">${plcTr(v)}</span></div>`).join("")}</div></div></section></div>
+   <section class="card plc-kfull"><div class="plc-ch"><h2>Hiệu quả kinh doanh theo kênh</h2><span class="hint">bấm từng kênh để xem chi tiết</span></div>${kenh}</section>
    <div class="plc-grid plc-g2"><section class="card"><div class="plc-ch"><h2>Bảng P&L chi tiết</h2><span class="hint">triệu đồng</span><a class="plc-all">${Object.values(PLC.open).some(Boolean)?"Thu gọn":"Mở hết"}</a></div>${pl}
      <p class="hint plc-foot">Lãi đóng góp = lãi gộp − phí sàn, vận chuyển, thuế − quảng cáo − chi phí Sổ chi phí bổ thẳng về kênh − lương làm riêng cho kênh. Lợi nhuận hoạt động = lãi đóng góp − chi phí chung − chi phí Sản xuất. Hàng chưa có giá vốn để riêng, không tính lãi.${A.pb&&A.pb.loi&&A.pb.loi.length?" Chưa chia được: "+esc(A.pb.loi.join("; "))+".":""}</p></section>
     <div class="plc-col">
-     <section class="card"><div class="plc-ch"><h2>Top chi phí lớn nhất</h2></div>${top.map(([l,v,c,at])=>`<div class="plc-tb" ${at}><span>${esc(l)}</span><span class="t"><i style="width:${v/tmx*100}%;background:${c}"></i></span><b>${plcTr(v)}</b><span>${plcPc(v,T.dt,0)}</span></div>`).join("")||`<p class="hint">Chưa có số.</p>`}</section>
+     <section class="card"><div class="plc-ch"><h2>Cơ cấu chi phí</h2><span class="hint">% doanh thu · bấm để xem chi tiết</span></div><div class="plc-dn">${donut}<div class="plc-dl">${CC.map(([l,v,c,f])=>`<div data-plcl="${f}"><i style="background:${c}"></i>${l}<b>${plcPc(v,T.dt)}</b><span class="hint">${plcTr(v)}</span></div>`).join("")}</div></div></section>
      <section class="card plc-warn"><div class="plc-ch"><h2>Cảnh báo & đề xuất</h2></div><div class="plc-warns">${W.map(([c,b,s,at])=>`<div class="plc-w ${c}" ${at}><b>${c==="blu"?"ⓘ":"⚠"} ${esc(b)}</b><span>${esc(s)}</span>${at?`<u>Xem chi tiết ›</u>`:""}</div>`).join("")||`<span class="hint">Không có cảnh báo.</span>`}</div></section>
-     <section class="card plc-trend"><div class="plc-ch"><h2>Xu hướng doanh thu và lợi nhuận</h2><span class="hint">triệu đồng</span></div><div class="plc-leg"><span><i style="background:#1d3266"></i>Doanh thu thực</span><span><i style="background:#22b07d"></i>Lãi đóng góp</span><span><i style="background:#3b6fd8"></i>Lợi nhuận hoạt động</span></div>${trend}<p class="hint plc-foot">${trNote?`* Nét đứt, chưa so được: ${esc(trNote)}.`:""}</p></section>
     </div></div></div>`;
   /* Gắn sự kiện */
   const $m=s=>m.querySelector(s);
@@ -176,7 +173,7 @@ function pPLCty(m){
 .plc{font-size:12.5px}.plc .hint{font-size:11.5px}
 .plc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 10px}.plc-head h1{font-size:19px;font-weight:800;margin:0;color:#1d3266;text-transform:uppercase;letter-spacing:.2px}
 .plc-tag{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600}.plc-tag.du{background:#fff3df;color:#c2810f}.plc-tag.ok{background:#e2f5ec;color:#17915f}
-.plc-filt{display:grid;grid-template-columns:repeat(3,minmax(160px,230px));gap:10px;background:#fff;border:1px solid #e5e9f0;border-radius:10px;padding:8px 12px;margin-bottom:10px}
+/* 08/12 chị Hoa: bỏ ô Kỳ báo cáo + dòng chú thích; hai ô chọn cùng hàng tiêu đề; Hiệu quả kênh trải hết hàng; bỏ Top chi phí + Xu hướng */.plc-filt{display:flex;gap:12px;margin-left:auto}.plc-filt>div{display:flex;align-items:center;gap:6px}.plc-filt label{white-space:nowrap;margin:0!important}.plc-filt select{min-width:150px}.plc-kfull{margin:0 0 10px;padding:10px 12px}
 .plc-filt label{font-size:11.5px;color:#6b7590;display:block;margin-bottom:3px}.plc-filt select{width:100%;font:inherit;padding:5px 8px;border:1px solid #e5e9f0;border-radius:6px;background:#fff}.plc-ky{padding:5px 0;font-weight:600}
 .plc-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
 .plc-kpi{display:flex;flex-direction:column;align-items:flex-start;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #e5e9f0;border-radius:10px;padding:10px 12px;position:relative;cursor:pointer}.plc-kpi:hover{border-color:#b8c5dd}
