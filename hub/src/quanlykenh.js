@@ -38,9 +38,9 @@ const qlkDur=ms=>{const h=Math.round(ms/3600000),d=Math.floor(h/24);return d?`${
 /* ---------- kênh ---------- */
 function qlkCh(k){const i=Math.max(0,CHANNELS.findIndex(c=>c.k===k)),c=CHANNELS[i]||{k},x=(D().qlkKenh||{})[k]||{},fb=!c.needId,link=x.link||QLK_LINK0[k]||"",h=(link.match(/tiktok\.com\/@([\w.]+)/i)||[])[1];
   const v=(k.match(/Via (\d+)/)||[])[1];
-  const pid=fb?(x.pid||QLK_PID0[k]||qlkPidLink(link)):"",pn=pid&&(((QLK.fb||{}).pages||{})[pid]||{}).name; /* CEO 06/12: tên kênh ghi đúng tên page đang hiện (Facebook lấy tên thật của page) */
-  return {k,nm:pn||(h&&QLK_TEN0[h.toLowerCase()])||k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid,col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
-function qlkVis(){if(typeof kenhSync==="function")kenhSync();const all=CHANNELS.map(c=>c.k);if(qlkFull())return all;const P=D().kenhPT||{};return all.filter(k=>P[k]&&(P[k].chinh===ME.id||P[k].phu===ME.id))}
+  const pid=fb&&!x.ngat?(x.pid||QLK_PID0[k]||qlkPidLink(link)):"",pn=pid&&(((QLK.fb||{}).pages||{})[pid]||{}).name; /* CEO 06/12: tên kênh ghi đúng tên page đang hiện (Facebook lấy tên thật của page); 08/12: ngắt kết nối ở Quản lý Kênh & TKQC thì thôi lấy số */
+  return {k,nm:x.ten||pn||(h&&QLK_TEN0[h.toLowerCase()])||k,ac:h?"@"+h:(cmKn(k)!==k?cmKn(k):""),fb,link,pid,col:fb?"#1877f2":QLK_MAU[i%QLK_MAU.length],ic:fb?"f":k==="TikTok chính"?"TT":v?"V"+v:"♪"}}
+function qlkVis(){if(typeof kenhSync==="function")kenhSync();const Q=D().qlkKenh||{},all=CHANNELS.map(c=>c.k).filter(k=>!(Q[k]||{}).tat); /* 08/12: kênh đã tắt ở Quản lý Kênh & TKQC thì thôi hiện */if(qlkFull())return all;const P=D().kenhPT||{};return all.filter(k=>P[k]&&(P[k].chinh===ME.id||P[k].phu===ME.id))}
 const qlkIc=(c,s)=>`<span class="ql-ic${s?" s":""}" style="background:${c.col}">${esc(c.ic)}</span>`;
 const qlkIcNg=n=>{n=String(n||"?");const w=n.split(" ").filter(Boolean),i=[...n].reduce((a,ch)=>a+ch.charCodeAt(0),0)%QLK_AV.length;return `<span class="ql-av" style="background:${QLK_AV[i]}">${esc((w.length>1?w[w.length-2][0]+w[w.length-1][0]:n.slice(0,2)).toUpperCase())}</span>`};
 const qlkIcSp=n=>`<span class="ql-sq">${esc(String(n||"?")[0])}</span>`;
@@ -153,7 +153,7 @@ function qlkLib(rows,cols,id,what){const so=QLK.sort[id]||{},q=qlkNz(QLK.q);let 
 function qlkWriter(p,FP){const ov=(D().qlkViet||{})[p.id];if(ov)return ov;const sid=String(p.id).split("_")[1]||"",pf=(String(p.u||"").match(/pfbid\w+/)||[""])[0];
   const hit=FP.find(f=>f.link&&((sid&&f.link.includes(sid))||(pf&&f.link.includes(pf))||f.link===p.u));return hit?hit.nguoi:""}
 function qlkFbLoad(){if(QLK.fbBusy||(QLK.fb&&Date.now()-QLK.fbAt<10*60*1000))return;QLK.fbBusy=true;
-  svApi("/api/hub/blob/kenh_fb").then(r=>{QLK.fb=r||{pages:{}};QLK.fbAt=Date.now()}).catch(()=>{QLK.fb=QLK.fb||{pages:{},loi:1};QLK.fbAt=Date.now()}).finally(()=>{QLK.fbBusy=false;if(PAGE==="cm_qlk"&&!svTyping())qlkDraw()})}
+  svApi("/api/hub/blob/kenh_fb").then(r=>{QLK.fb=r||{pages:{}};QLK.fbAt=Date.now()}).catch(()=>{QLK.fb=QLK.fb||{pages:{},loi:1};QLK.fbAt=Date.now()}).finally(()=>{QLK.fbBusy=false;if(PAGE==="cm_qlk"&&!svTyping())qlkDraw();if(PAGE==="kq_kenh"&&!svTyping())renderMain()})}
 function qlkPerfFb(c){if(!QLK.fb)return `<div class="ql-card"><p class="ql-empty">Đang tải số liệu Facebook…</p></div>`;
   const pg=(QLK.fb.pages||{})[c.pid];
   if(!pg||!Object.keys(pg.days||{}).length){const known=Object.keys(QLK.fb.pages||{}).length;
@@ -224,10 +224,7 @@ function qlkModal(){if(!QLK.kmo)return "";const r=QLK.kr,P=qlkFbPages(),ed=cmEd(
   <div class="ql-fl"><p class="ql-h3" style="font-size:17px">Danh sách kênh</p><span class="ql-sp"></span><button type="button" class="ql-clr" id="ql-kclose">Đóng ✕</button></div>
   <div class="ql-scroll ql-tbx"><table class="ql-pt"><thead><tr><th>Kênh</th><th class="tl">Link</th><th class="tl">Cách lấy số</th><th class="tl">Tình trạng</th></tr></thead><tbody>
   ${CHANNELS.map(ch=>{const c=qlkCh(ch.k),o=(D().kenhTT||{})[c.k],pg=c.fb&&QLK.fb?(QLK.fb.pages||{})[c.pid]:null;return `<tr><td><div class="ql-nm">${qlkIc(c,true)}<span>${esc(c.nm)} <span class="ql-hint">${esc(c.ac)}</span></span></div></td><td class="tl">${c.link?`<a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.link.replace(/^https?:\/\/(www\.)?/,""))}</a>`:'<span class="ql-na">chưa có link</span>'}</td><td class="tl">${c.fb?"Tự động mỗi sáng":"Nạp file TikTok Studio, TikTok Shop"}</td><td class="tl">${c.fb?(pg?'<span class="ql-pill ok">Đang lấy số</span>':'<span class="ql-pill mau">Chờ cấp quyền</span>'):(o?`<span class="ql-pill ok">Đã nạp ${esc(String(o.at||"").split(" ").pop())}</span>`:'<span class="ql-pill mau">Chưa nạp file</span>')}</td></tr>`}).join("")}</tbody></table></div>
-  ${ed?`<p class="ql-h3" style="margin:18px 0 8px">Thêm kênh mới</p>
-  <div class="ql-fl"><input class="ql-q" id="ql-klink" style="flex:1;min-width:320px" placeholder="Dán link trang Facebook hoặc kênh TikTok" value="${esc(QLK.kl)}"><button type="button" class="ql-btn g" id="ql-kcheck">Kiểm tra</button></div>
-  <p class="ql-hint" style="margin:2px 0 0">Ví dụ: facebook.com/105017945992971 · tiktok.com/@aillavietnamstore. Page Facebook mới trong cùng tài khoản đã nối thì web tự lấy số, không cần nhờ ai.</p>
-  ${r?(r.err?`<div class="ql-alert" style="margin:12px 0 0">${r.err}</div>`:`<div class="ql-kres ${r.pf==="fb"&&!r.ok?"warn":""}"><span class="ql-av" style="background:${r.pf==="fb"?"#1877f2":"#111827"}">${r.pf==="fb"?"f":"♪"}</span><div>${r.msg}</div><button type="button" class="ql-btn" id="ql-kadd">Thêm vào danh sách</button></div>`):""}`:""}
+  <p style="margin:14px 0 0"><a class="ql-btn" href="${esc(kqUrl("nd"))}" target="_blank" rel="noopener" style="text-decoration:none">＋ Thêm, sửa, nối kênh ở Quản lý Kênh &amp; TKQC ↗</a></p>
   <details style="margin-top:14px"><summary class="ql-hint" style="cursor:pointer">Page Facebook đang nối với web (${P.length} page)</summary><div class="ql-pgl">${P.map(p=>`<span>${esc(p.n)}</span>`).join("")}</div></details>
   </div></div>`}
 function qlkAddKenh(){const r=QLK.kr;if(!r||r.err)return;let n=r.nm;while(CHANNELS.some(c=>c.k===n))n+=" 2";
@@ -356,7 +353,7 @@ function qlkBody(){const V=QLK.V,full=qlkFull();if(!V.length)return `<div class=
   if(QLK.ch!=="all"&&QLK.ch!=="bc"&&!V.includes(QLK.ch))QLK.ch=V.length>1?"all":V[0];if(QLK.ch==="all"&&V.length<2)QLK.ch=V[0];if(QLK.ch==="bc"&&!full)QLK.ch=V[0];
   const L=(V.length>1?[["all","Tất cả kênh"]]:[]).concat(V.map(k=>{const c=qlkCh(k);return [k,(c.fb?"Facebook · ":"TikTok · ")+c.nm]}),full?[["bc","Báo cáo"]]:[]);
   const one=QLK.ch!=="all"&&QLK.ch!=="bc",sub=QLK.sub[QLK.ch]||"so";
-  const tabs=`<div class="ql-fl" style="margin-bottom:10px">${qlkDd("ch","Danh sách kênh",L,QLK.ch,()=>"")}${one?`<div class="ql-tabs">${[["so","Số liệu kênh"],["kh","Tiến độ kế hoạch"]].map(([k,t])=>`<button type="button" data-qsub="${k}" class="${sub===k?"on":""}">${t}</button>`).join("")}</div>`:""}<span class="ql-sp"></span><button type="button" id="ql-kopen" class="ql-btn g">${cmEd()||ME.role==="admin"?"＋ Thêm kênh":"Danh sách kênh"}</button></div>`;
+  const tabs=`<div class="ql-fl" style="margin-bottom:10px">${qlkDd("ch","Danh sách kênh",L,QLK.ch,()=>"")}${one?`<div class="ql-tabs">${[["so","Số liệu kênh"],["kh","Tiến độ kế hoạch"]].map(([k,t])=>`<button type="button" data-qsub="${k}" class="${sub===k?"on":""}">${t}</button>`).join("")}</div>`:""}<span class="ql-sp"></span><button type="button" id="ql-kopen" class="ql-btn g">Danh sách kênh</button><a class="ql-btn g" href="${esc(kqUrl("nd"))}" target="_blank" rel="noopener" style="text-decoration:none">＋ Thêm kênh ↗</a></div>`;
   if(QLK.ch==="bc")return tabs+qlkBc();if(QLK.ch==="all")return tabs+qlkKh("all");
   const c=qlkCh(QLK.ch);
   return tabs+(sub==="so"?qlkSo(c):qlkKh(QLK.ch))}
