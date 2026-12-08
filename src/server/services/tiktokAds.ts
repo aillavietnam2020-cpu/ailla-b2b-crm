@@ -210,6 +210,40 @@ export async function finishConnect(db: D1Database, secret: string | undefined, 
   await writeConns(db, secret, old ? conns.map((c) => (c.id === old.id ? conn : c)) : [...conns, conn]);
   await db.prepare("DELETE FROM app_kv WHERE k = 'ttads_pending'").run();
   await kvPut(db, 'ttads_status', JSON.stringify({ ...(await getStatus(db)), error: '' }));
+  return conn.id;
+}
+
+type Store = { store_id?: string; store_name?: string; is_gmv_max_available?: boolean; store_authorized_bc_id?: string };
+/** Shop chạy được GMV Max của một tài khoản quảng cáo. */
+const storesOf = async (token: string, advertiser_id: string) =>
+  (((await callTool(token, 'gmv_max_store_list_get', { advertiser_id })) as { store_list?: Store[] }).store_list ?? []).filter((x) => x.store_id && x.is_gmv_max_available !== false);
+
+/** Ngay sau khi cấp quyền: lấy sẵn tên shop và tài khoản để trang kết nối hiện được trước khi kéo số. */
+export async function listNewShops(db: D1Database, secret: string | undefined, connId: string) {
+  const conn = (await readConns(db, secret)).find((c) => c.id === connId);
+  if (!conn) return;
+  const token = conn.access_token;
+  const bcs = ((await callTool(token, 'bc_get', {})) as { list?: { bc_info?: { bc_id?: string } }[] }).list ?? [];
+  const ids = new Set<string>();
+  for (const bc of bcs) {
+    if (!bc.bc_info?.bc_id) continue;
+    const d = (await callTool(token, 'bc_asset_get', { bc_id: bc.bc_info.bc_id, asset_type: 'ADVERTISER', page: 1, page_size: 50 })) as { list?: { asset_id?: string }[] };
+    for (const a of d.list ?? []) if (a.asset_id) ids.add(String(a.asset_id));
+  }
+  if (!ids.size) return;
+  const info = ((await callTool(token, 'advertiser_info_get', { advertiser_ids: [...ids] })) as { list?: { advertiser_id?: string; name?: string; currency?: string }[] }).list ?? [];
+  const status = await getStatus(db);
+  const advertisers = (status.advertisers ?? []).filter((a) => !ids.has(a.id));
+  const stores = [...(status.stores ?? [])];
+  for (const id of ids) {
+    const a = info.find((x) => String(x.advertiser_id) === id);
+    advertisers.push({ id, name: a?.name ?? id, currency: a?.currency ?? '', conn: connId });
+    for (const s of await storesOf(token, id).catch(() => [])) {
+      if (!stores.some((x) => x.id === String(s.store_id))) stores.push({ id: String(s.store_id), name: s.store_name ?? String(s.store_id), advertiser_id: id });
+    }
+  }
+  await writeConns(db, secret, (await readConns(db, secret)).map((x) => (x.id === connId ? { ...x, advertisers: [...ids] } : x)));
+  await kvPut(db, 'ttads_status', JSON.stringify({ ...status, advertisers, stores }));
 }
 
 const readConns = async (db: D1Database, secret: string | undefined) => (await readSealed<Conn[]>(db, secret, 'ttads_conns')) ?? [];
@@ -582,7 +616,13 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
         const a = info.find((x) => String(x.advertiser_id) === advertiser_id);
         const name = a?.name ?? advertiser_id;
         status.advertisers!.push({ id: advertiser_id, name, currency: a?.currency ?? '', conn: conn.id });
-        if (off.has(advertiser_id)) continue;
+        if (off.has(advertiser_id)) {
+          // Đã tắt theo dõi: vẫn giữ tên shop để trang kết nối còn nút "Hiện lại".
+          for (const s of await storesOf(token, advertiser_id).catch(() => [])) {
+            if (!status.stores!.some((x) => x.id === String(s.store_id))) status.stores!.push({ id: String(s.store_id), name: s.store_name ?? String(s.store_id), advertiser_id });
+          }
+          continue;
+        }
 
         // 1) Quảng cáo thường: theo chiến dịch và theo từng quảng cáo.
         for (const [level, data_level, idDim, nameMetrics] of [
@@ -610,10 +650,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
 
         // 2) GMV Max: mỗi cửa hàng một lượt hỏi.
         try {
-          const s = (await callTool(token, 'gmv_max_store_list_get', { advertiser_id })) as {
-            store_list?: { store_id?: string; store_name?: string; is_gmv_max_available?: boolean; store_authorized_bc_id?: string }[];
-          };
-          const shops = (s.store_list ?? []).filter((x) => x.store_id && x.is_gmv_max_available !== false);
+          const shops = await storesOf(token, advertiser_id);
           if (!shops.length) continue;
           await campaignStatuses(token, 'gmv_max_campaign_get', { advertiser_id, filtering: { gmv_max_promotion_types: ['PRODUCT_GMV_MAX', 'LIVE_GMV_MAX'] } }, camps).catch((e) =>
             notes.push(`trạng thái GMV Max ${name}: ${msg(e)}`),

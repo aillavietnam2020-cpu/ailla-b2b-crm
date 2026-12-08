@@ -234,6 +234,7 @@ function ttaSaveGroup(id,name,gids){
   TTA.open=TTA.open||{};TTA.open[g.id]=true;
   ttaSaveGoals(id?khac:khac.concat(g),G.total,{...G.g});
 }
+const ttaPullBtn=()=>`<button class="btn sm pri" data-tta="sync" style="margin-right:6px" ${TTA.pulling?"disabled":""}>${TTA.pulling?"Đang kéo…":"Kéo số"}</button>`;
 function ttaConns(){
   const s=TTA.s;if(!s)return ttaNote("Đang tải…");
   const st=s.status||{},adv=st.advertisers||[],off=new Set(s.off||[]),stores=st.stores||[];
@@ -244,10 +245,11 @@ function ttaConns(){
     if(off.has(id)){daAn.push(`${esc(shop.name)} <button class="tta-cp" data-tta="show" data-id="${esc(id)}">Hiện lại</button>`);continue}
     if(TTA.shop&&shop.id!==TTA.shop)continue;
     const a=adv.find(x=>x.id===id)||{id,name:id},c=s.conns.find(x=>x.id===a.conn)||{days_left:0,id:""};
-    rows.push(`<tr><td class="l"><b>${esc(shop.name)}</b></td><td class="l"><b>${esc(a.name)}</b></td><td class="l">${esc(id)}</td><td class="l">${esc(a.currency||"–")}</td><td>${Math.max(0,c.days_left)} ngày</td><td class="l">${ttaTime(st.last_try)}</td><td class="l"><label class="tta-ck"><input type="checkbox" data-ttatr="${esc(id)}" checked> Theo dõi</label></td><td class="l"><button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
+    const moi=String(c.connected_at||"")>String(st.last_try||"");
+    rows.push(`<tr><td class="l"><b>${esc(shop.name)}</b></td><td class="l"><b>${esc(a.name)}</b></td><td class="l">${esc(id)}</td><td class="l">${esc(a.currency||"–")}</td><td>${Math.max(0,c.days_left)} ngày</td><td class="l">${moi?(TTA.pulling?"Đang kéo số…":"Chưa kéo số"):ttaTime(st.last_try)}</td><td class="l"><label class="tta-ck"><input type="checkbox" data-ttatr="${esc(id)}" checked> Theo dõi</label></td><td class="l">${moi?ttaPullBtn():""}<button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
   }
   const an=adv.filter(a=>!gan.has(a.id)).length;
-  const cho=s.conns.filter(c=>!adv.some(a=>a.conn===c.id)).map(c=>`<tr><td class="l" colspan="7">Đã cấp quyền ${ttaTime(c.connected_at)}, chưa lấy được tài khoản. Bấm Kéo số ngay.</td><td class="l"><button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
+  const cho=s.conns.filter(c=>!adv.some(a=>a.conn===c.id)).map(c=>`<tr><td class="l" colspan="7">Đã cấp quyền ${ttaTime(c.connected_at)}, ${TTA.pulling?"đang kéo số, giữ nguyên trang…":"chưa kéo số"}</td><td class="l">${ttaPullBtn()}<button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
   return ttaWarn()+`<div class="tta-f">${ttaShopSel(hien)}</div>`+ttaCard("Shop và tài khoản quảng cáo đang gắn",ttaTbl([["Shop",1],["Tài khoản quảng cáo",1],["ID tài khoản",1],["Tiền tệ",1],["Quyền còn"],["Kéo số gần nhất",1],["Theo dõi",1],["",1]],rows.concat(cho),"Chưa kết nối. Bấm + Thêm shop / tài khoản."),(s.connected?'<button class="btn sm" data-tta="sync">Kéo số ngay</button>':"")+'<button class="btn sm pri" data-tta="add">+ Thêm shop / tài khoản</button>').replace("</section>",(daAn.length?`<p class="tta-note">Đã ẩn: ${daAn.join(" · ")}</p>`:"")+(an?`<p class="tta-note">${an} tài khoản quảng cáo không gắn shop nào nên không hiện.</p>`:"")+"</section>")+(st.error?ttaNote(`<b class="tta-dn">Lần kéo gần nhất có lỗi:</b> ${esc(st.error)}`):"")+'<p class="hint">Web chỉ đọc số, không tạo, sửa hay dừng quảng cáo. Quyền TikTok hết hạn sau 30 ngày.</p>';
 }
 const TTA_PAGES={
@@ -292,7 +294,7 @@ document.addEventListener("click",async e=>{
   try{
     if(a==="add")ttaConnectModal(id);
     else if(a==="connect"){b.disabled=true;const r=await ttaPost("connect",{replace:id});if(r.url){location.href=r.url;return}b.disabled=false;toast(r.error||"Chưa kết nối được")}
-    else if(a==="sync"){b.disabled=true;toast("Đang kéo số, chờ một lát…");const r=await ttaPost("sync");toast(r.status&&!r.status.error?`Đã kéo ${r.status.rows} dòng số`:"Kéo số có lỗi, xem ở cuối trang");ttaReload()}
+    else if(a==="sync"){b.disabled=true;toast("Đang kéo số, chờ một lát…");TTA.pulling=true;renderMain();const r=await ttaPost("sync",{days:(TTA.s.conns||[]).some(c=>c.connected_at>String((TTA.s.status||{}).last_try||""))?30:8}).finally(()=>{TTA.pulling=false;renderMain()});toast(r.status&&!r.status.error?`Đã kéo ${r.status.rows} dòng số`:"Kéo số có lỗi, xem ở cuối trang");ttaReload()}
     else if(a==="go"){PAGE=id;render()}
     else if(a==="top10")crmModal("Top 10 sản phẩm bán chạy",ttaTop(ttaGroup(ttaFilter(TTA.data.products),"item_group_id"),10),true);
     else if(a==="csv")ttaCsv();
@@ -345,7 +347,8 @@ document.addEventListener("change",async e=>{
   if(r){q.delete("ttads");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);
     setTimeout(()=>{if(typeof ME!=="undefined"&&ME){MOD="mkt";PAGE="tta_kn";render()}if(r!=="ok"){toast("Chưa kết nối được TikTok Ads: "+r);return}
       toast("Đã kết nối TikTok Ads. Đang kéo 30 ngày, giữ nguyên trang vài phút…");
-      ttaPost("sync",{days:30}).then(x=>{toast(x.status&&!x.status.error?"Đã kéo xong số TikTok Ads":"Kéo số có lỗi, xem ở cuối trang");ttaReload()}).catch(e=>toast("Chưa kéo được số: "+e.message))},3000)}}
+      TTA.pulling=true;renderMain();
+      ttaPost("sync",{days:30}).finally(()=>{TTA.pulling=false}).then(x=>{toast(x.status&&!x.status.error?"Đã kéo xong số TikTok Ads":"Kéo số có lỗi, xem ở cuối trang");ttaReload()}).catch(e=>{toast("Chưa kéo được số: "+e.message);renderMain()})},3000)}}
 {const st=document.createElement("style");st.textContent=`
 .tta-card{margin-bottom:14px;padding:0;overflow:hidden}.tta-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px}.tta-h h2{margin:0;font-size:15.5px}.tta-h .sp{flex:1}
 .tta-f{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.tta-f select{width:auto;flex:0 1 280px;min-width:0;margin:0}.tta-f select.tta-tk{flex:0 1 auto}

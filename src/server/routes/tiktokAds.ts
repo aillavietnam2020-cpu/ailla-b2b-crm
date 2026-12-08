@@ -3,7 +3,7 @@ import type { AppEnv } from '../env';
 import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
-import { connectionInfo, finishConnect, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
+import { connectionInfo, finishConnect, listNewShops, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
 import { applyGoals, NO_GOALS, tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Goals, type GoalLog, type Target } from '../services/tiktokAdsData';
 
 /**
@@ -77,7 +77,9 @@ tiktokAdsRoutes.get('/callback', async (c) => {
   let fail = '';
   try {
     if (!code) throw new Error(c.req.query('error_description') ?? c.req.query('error') ?? 'TikTok chưa cấp quyền');
-    await finishConnect(c.env.DB, c.env.INGEST_KEY, code, c.req.query('state') ?? '', c.get('auth').user.id);
+    const connId = await finishConnect(c.env.DB, c.env.INGEST_KEY, code, c.req.query('state') ?? '', c.get('auth').user.id);
+    // Lấy tên shop chưa được thì kết nối vẫn giữ, lượt kéo số sau sẽ có.
+    await listNewShops(c.env.DB, c.env.INGEST_KEY, connId).catch(() => undefined);
   } catch (e) {
     fail = e instanceof Error ? e.message : String(e);
   }
