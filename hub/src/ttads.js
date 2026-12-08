@@ -277,6 +277,8 @@ function ttaSaveGroup(id,name,gids){
   ttaSaveGoals(id?khac:khac.concat(g),G.total,{...G.g});
 }
 const ttaPullBtn=()=>`<button class="btn sm pri" data-tta="sync" style="margin-right:6px" ${TTA.pulling?"disabled":""}>${TTA.pulling?"Đang kéo…":"Kéo số"}</button>`;
+/* TKQC TikTok đang gắn shop và đang theo dõi (đếm cho nút lọc ở Quản lý Kênh & TKQC) */
+const ttaAccIds=()=>{const s=TTA.s||{},off=new Set(s.off||[]);return ((s.status||{}).stores||[]).flatMap(x=>x.accs||[x.advertiser_id]).filter(id=>!off.has(id))};
 function ttaConns(){
   const s=TTA.s;if(!s)return ttaNote("Đang tải…");
   const st=s.status||{},adv=st.advertisers||[],off=new Set(s.off||[]),stores=st.stores||[];
@@ -288,11 +290,11 @@ function ttaConns(){
     if(TTA.shop&&shop.id!==TTA.shop)continue;
     const a=adv.find(x=>x.id===id)||{id,name:id},c=s.conns.find(x=>x.id===a.conn)||{days_left:0,id:""};
     const moi=String(c.connected_at||"")>String(st.last_try||"");
-    rows.push(`<tr><td class="l"><b>${esc(shop.name)}</b></td><td class="l"><b>${esc(a.name)}</b></td><td class="l">${esc(id)}</td><td class="l">${esc(a.currency||"–")}</td><td>${Math.max(0,c.days_left)} ngày</td><td class="l">${moi?(TTA.pulling?"Đang kéo số…":"Chưa kéo số"):ttaTime(st.last_try)}</td><td class="l"><label class="tta-ck"><input type="checkbox" data-ttatr="${esc(id)}" checked> Theo dõi</label></td><td class="l">${moi?ttaPullBtn():""}<button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
+    rows.push(`<tr><td class="l"><b>${esc(shop.name)}</b></td><td class="l"><b>${esc(a.name)}</b></td><td class="l">${kqO("tt",id,a.name)}</td><td class="l">${esc(id)}</td><td class="l">${esc(a.currency||"–")}</td><td>${Math.max(0,c.days_left)} ngày</td><td class="l">${moi?(TTA.pulling?"Đang kéo số…":"Chưa kéo số"):ttaTime(st.last_try)}</td><td class="l"><label class="tta-ck"><input type="checkbox" data-ttatr="${esc(id)}" checked> Theo dõi</label></td><td class="l">${moi?ttaPullBtn():""}<button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
   }
   const an=adv.filter(a=>!gan.has(a.id)).length;
-  const cho=s.conns.filter(c=>!adv.some(a=>a.conn===c.id)).map(c=>`<tr><td class="l" colspan="7">Đã cấp quyền ${ttaTime(c.connected_at)}, ${TTA.pulling?"đang kéo số, giữ nguyên trang…":"chưa kéo số"}</td><td class="l">${ttaPullBtn()}<button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
-  return ttaWarn()+`<div class="tta-f">${ttaShopSel(hien)}</div>`+ttaCard("Shop và tài khoản quảng cáo đang gắn",ttaTbl([["Shop",1],["Tài khoản quảng cáo",1],["ID tài khoản",1],["Tiền tệ",1],["Quyền còn"],["Kéo số gần nhất",1],["Theo dõi",1],["",1]],rows.concat(cho),"Chưa kết nối. Bấm + Thêm shop / tài khoản."),(s.connected?'<button class="btn sm" data-tta="sync">Kéo số ngay</button>':"")+'<button class="btn sm pri" data-tta="add">+ Thêm shop / tài khoản</button>').replace("</section>",(daAn.length?`<p class="tta-note">Đã ẩn: ${daAn.join(" · ")}</p>`:"")+(an?`<p class="tta-note">${an} tài khoản quảng cáo không gắn shop nào nên không hiện.</p>`:"")+"</section>")+(st.error?ttaNote(`<b class="tta-dn">Lần kéo gần nhất có lỗi:</b> ${esc(st.error)}`):"")+'<p class="hint">Web chỉ đọc số, không tạo, sửa hay dừng quảng cáo. Quyền TikTok hết hạn sau 30 ngày.</p>';
+  const cho=s.conns.filter(c=>!adv.some(a=>a.conn===c.id)).map(c=>`<tr><td class="l" colspan="8">Đã cấp quyền ${ttaTime(c.connected_at)}, ${TTA.pulling?"đang kéo số, giữ nguyên trang…":"chưa kéo số"}</td><td class="l">${ttaPullBtn()}<button class="btn sm" data-tta="add" data-id="${esc(c.id)}">Cấp quyền lại</button></td></tr>`);
+  return ttaWarn()+`<div class="tta-f">${ttaShopSel(hien)}</div>`+ttaCard("Shop và tài khoản quảng cáo đang gắn",ttaTbl([["Shop",1],["Tài khoản quảng cáo",1],["Người quản lý",1],["ID tài khoản",1],["Tiền tệ",1],["Quyền còn"],["Kéo số gần nhất",1],["Theo dõi",1],["",1]],rows.concat(cho),"Chưa kết nối. Bấm + Thêm shop / tài khoản."),(s.connected?'<button class="btn sm" data-tta="sync">Kéo số ngay</button>':"")+'<button class="btn sm pri" data-tta="add">+ Thêm shop / tài khoản</button>').replace("</section>",(daAn.length?`<p class="tta-note">Đã ẩn: ${daAn.join(" · ")}</p>`:"")+(an?`<p class="tta-note">${an} tài khoản quảng cáo không gắn shop nào nên không hiện.</p>`:"")+"</section>")+(st.error?ttaNote(`<b class="tta-dn">Lần kéo gần nhất có lỗi:</b> ${esc(st.error)}`):"")+'<p class="hint">Web chỉ đọc số, không tạo, sửa hay dừng quảng cáo. Quyền TikTok hết hạn sau 30 ngày.</p>';
 }
 const TTA_PAGES={
   tta_tq:["Tổng quan TikTok Ads",ttaOverview],

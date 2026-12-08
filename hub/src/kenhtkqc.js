@@ -146,7 +146,7 @@ function nbDlg(box){const adm=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin
 PAGES.kq_nap=pKqNap;
 
 /* ---------- Trang Quản lý Kênh & TKQC ---------- */
-const KQ={busy:0,tab:/^#go=kq_kenh.*[#&]t=(nd|ads)/.exec(typeof location!=="undefined"?location.hash:"")?.[1]||"shop"};
+const KQ={busy:0,san:"",tab:/^#go=kq_kenh.*[#&]t=(nd|ads)/.exec(typeof location!=="undefined"?location.hash:"")?.[1]||"shop"};
 async function kqSave(next,msg){if(KQ.busy)return;KQ.busy=1;try{await svApi("/api/hub/bc-file/shops",{method:"PUT",body:JSON.stringify({shops:next.map(({tenTT,tenGoc,...x})=>tenTT?{...x,ten:tenGoc}:x)})});toast(msg);closeDrawer();BCS.list=null;bcShopsLoad(true)}catch(e){toast(e.message)}KQ.busy=0;renderMain()}
 const kqCach=s=>s.agent?"Agent tự tải mỗi ngày":s.kenh==="fb"?"Kế toán nạp file tiền về khi chốt tháng":"Tải tay";
 function kqEdit(id){const L=BCS.list||[],s=L.find(x=>x.id===id);if(!s)return;
@@ -175,17 +175,64 @@ function kqAdd(){openDrawerHTML(`<h2>Thêm shop</h2><div class="frm"><label clas
 const kqKenhOf=id=>{kenhSync();return CHANNELS.filter(c=>c.needId).map(c=>qlkCh(c.k)).filter(c=>c.shop===id&&!((D().qlkKenh||{})[c.k]||{}).tat).map(c=>c.nm+(c.ac?" "+c.ac:""))};
 function kqShop(m){const L=bcShops("",true);
   if(!BCS.list){m.innerHTML=H("Quản lý Kênh & TKQC","Đang tải…");return}
-  const rows=L.map(s=>`<tr${s.on?"":' style="opacity:.55"'}><td class="phu">${kqDot(s.kenh)}${KQ_KENH[s.kenh]}</td><td><b>${esc(s.ten)}</b></td><td class="phu hint">${esc(s.ma||"—")}</td><td class="phu">${s.kenh==="tts"?(kqKenhOf(s.id).map(esc).join(", ")||'<span class="hint">—</span>'):'<span class="hint">—</span>'}</td><td class="phu">${s.tu?s.tu.slice(5)+"/"+s.tu.slice(0,4):"—"}</td><td class="phu">${kqCach(s)}</td><td>${s.on?pill("Đang bán","grn"):pill("Đã tắt","gry")}</td><td style="text-align:right"><button class="btn sm" data-kqed="${esc(s.id)}">✎ Sửa</button></td></tr>`);
+  const sans=L.map(s=>s.kenh),san=kqSanOn(sans);
+  const rows=L.filter(s=>!san||s.kenh===san).map(s=>`<tr${s.on?"":' style="opacity:.55"'}><td class="phu">${kqDot(s.kenh)}${KQ_KENH[s.kenh]}</td><td><b>${esc(s.ten)}</b></td><td>${kqO("shop",s.id,s.ten)}</td><td class="phu hint">${esc(s.ma||"—")}</td><td class="phu">${s.kenh==="tts"?(kqKenhOf(s.id).map(esc).join(", ")||'<span class="hint">—</span>'):'<span class="hint">—</span>'}</td><td class="phu">${s.tu?s.tu.slice(5)+"/"+s.tu.slice(0,4):"—"}</td><td class="phu">${kqCach(s)}</td><td>${s.on?pill("Đang bán","grn"):pill("Đã tắt","gry")}</td><td style="text-align:right"><button class="btn sm" data-kqed="${esc(s.id)}">✎ Sửa</button></td></tr>`);
   m.innerHTML=kqHead()
-   +kqTabs(`<button class="btn sm pri" id="kq-add">＋ Thêm shop</button>`)
-   +`<section class="card"><div class="tbl"><table><thead><tr><th class="phu">Kênh</th><th>Tên hiện trên web</th><th class="phu">Mã shop trên sàn</th><th class="phu">Kênh nội dung</th><th class="phu">Bán từ</th><th class="phu">Cách tải báo cáo</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div></section>`
+   +kqTabs(`<button class="btn sm pri" id="kq-add">＋ Thêm shop</button>`,sans)
+   +`<section class="card"><div class="tbl"><table><thead><tr><th class="phu">Kênh</th><th>Tên hiện trên web</th><th>Người quản lý</th><th class="phu">Mã shop trên sàn</th><th class="phu">Kênh nội dung</th><th class="phu">Bán từ</th><th class="phu">Cách tải báo cáo</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div></section>`
    +`<p class="hint" style="margin:0 4px">Mọi trang khác đọc chung danh sách này: báo cáo TikTok / Shopee / Facebook (ô chọn shop), Nạp báo cáo.</p>`;
   kqTabBind(m);const a=m.querySelector("#kq-add");if(a)a.onclick=kqAdd;m.querySelectorAll("[data-kqed]").forEach(b=>b.onclick=()=>kqEdit(b.dataset.kqed))}
 
-/* Tab Kênh nội dung, Tài khoản quảng cáo (chị Hoa duyệt 08/12): nối fanpage, kênh TikTok, TKQC chỉ một chỗ ở đây. */
+/* ---------- Người quản lý + lọc sàn (CEO duyệt demo 08/12): shop, kênh nội dung (gồm page), TKQC là 3 thứ riêng, thứ nào cũng có người quản lý.
+   Shop: d.shopPT[shop]. Kênh: d.kenhPT[kênh] (chung với "Người giữ kênh" bên Content). TKQC, page chạy quảng cáo: d.adsPT (xem adsday.js). ---------- */
+const KQ_SAN={tts:"TikTok",spe:"Shopee",fb:"Facebook"};
+const kqSua=()=>!!ME&&(ME.role==="admin"||can(ME,"viec.giao"));
+const kqKd=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase();
+const kqUid=who=>Object.keys(ADF_UID).find(k=>ADF_UID[k]===who)||"";
+/* đã chọn thì theo đã chọn, chưa chọn thì theo cách web đang tính */
+const kqGiu=(key,macDinh)=>{const e=(adfPT()[key]||[]).slice(-1)[0];return e?e.ai:kqUid(macDinh)};
+function kqChGiu(k){const p=(D().kenhPT||{})[k];if(p&&p.chinh!=null)return p.chinh;const pid=qlkCh(k).pid;return pid?kqGiu("pg:"+pid,ADF_PAGE_OWNER[pid]):""}
+const kqNow=(kind,key)=>kind==="shop"?(D().shopPT||{})[key]||"":kind==="ch"?kqChGiu(key):kind==="tk"?kqGiu("tk:"+key,ADF_ACC[key]||(key==="1498215448711810"?"Duẩn":"")):/* Ailla VIP 1: Duẩn chạy; chỉ để hiện, không đổi cách tính số cũ */kind==="pg"?kqGiu("pg:"+key,ADF_PAGE_OWNER[key]):kqGiu(kind+":"+key,"");
+function kqO(kind,key,ten){const ho=kind==="ho",ids=ho?chanHelp(key):[kqNow(kind,key)].filter(Boolean),t=ids.map(userName).filter(Boolean).join(", "),trong=ho?"—":"Chưa giao";
+  if(!(kind==="tk"||kind==="tt"?ttaCeo(ME):kqSua()))return t?esc(t):`<span class="hint">${trong}</span>`;
+  return `<button type="button" class="kq-o${t?"":ho?" trong":" chua"}" data-kqp="${kind}" data-k="${esc(key)}" data-n="${esc(ten)}">${esc(t||trong)} ▾</button>`}
+const kqPickClose=()=>{const p=document.querySelector(".kq-pop");if(p)p.remove()};
+function kqPick(b){kqPickClose();const kind=b.dataset.kqp,key=b.dataset.k,ads=kind==="tk"||kind==="tt",co=kind==="ho"?chanHelp(key):[kqNow(kind,key)].filter(Boolean);
+  const p=document.createElement("div");p.className="kq-pop";p.innerHTML=`<input placeholder="Gõ tên, ví dụ: Uyên" autocomplete="off"><div class="kq-ds"></div>`;document.body.appendChild(p);
+  const r=b.getBoundingClientRect(),inp=p.querySelector("input"),ds=p.querySelector(".kq-ds");p.style.left=Math.max(8,Math.min(r.left,innerWidth-308))+"px";p.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-320))+"px";
+  const ve=()=>{const q=kqKd(inp.value.trim()),A=(D().users||[]).filter(u=>u.active!==false&&u.id!=="u_digital"&&(!ads||u.role==="digital")&&!co.includes(u.id)&&(" "+kqKd(u.name)).includes(" "+q)).slice(0,q?20:6);
+    ds.innerHTML=(A.map(u=>`<div class="kq-d" data-u="${esc(u.id)}"><span>${esc(u.name)}</span><b>Thêm</b></div>`).join("")||`<div class="kq-ko">${ads?"Chỉ chọn được nhân sự Digital":"Không có ai tên này"}</div>`)
+      +co.map(id=>`<div class="kq-d" data-bo="${esc(id)}"><span>Bỏ ${kind==="ho"?esc(userName(id)):"người này"}</span></div>`).join("");
+    ds.querySelectorAll(".kq-d").forEach(x=>x.onclick=()=>{kqPickClose();kqChot(kind,key,b.dataset.n,x.dataset.u||"",x.dataset.bo||"")})};
+  inp.oninput=ve;inp.onkeydown=e=>{if(e.key==="Escape")kqPickClose();if(e.key==="Enter"){const x=ds.querySelector(".kq-d");if(x&&inp.value.trim())x.click()}};ve();inp.focus()}
+document.addEventListener("click",e=>{if(e.target.closest&&!e.target.closest(".kq-pop,[data-kqp]"))kqPickClose()});
+/* Hỏi lại trước khi đổi; việc đụng tới số quảng cáo thì chọn ngày áp dụng */
+function kqChot(kind,key,ten,uid,bo){const pid=kind==="pg"?key:kind==="ch"?qlkCh(key).pid:"",coNgay=kind==="tk"||!!pid;
+  const viec=kind==="ho"?(uid?"thêm hỗ trợ "+userName(uid):"bỏ người hỗ trợ "+userName(bo)):uid?"giao cho "+userName(uid):"bỏ người quản lý";
+  openDrawerHTML(`<h2>${esc(ten)}: ${esc(viec)}</h2>${coNgay?`<div class="frm"><label class="field">Áp dụng từ ngày<input type="date" id="kq-tu" value="${iso(new Date(Date.now()+864e5))}"></label></div>`:""}<div class="acts"><button class="btn" id="kq-no">Hủy</button><button class="btn pri" id="kq-ok">Lưu</button></div>`);
+  const w=$("#drawerIn"),q=s=>w.querySelector(s);q("#kq-no").onclick=()=>closeDrawer();
+  q("#kq-ok").onclick=()=>{const tu=coNgay?q("#kq-tu").value:iso(new Date());if(!tu){toast("Chọn ngày áp dụng");return}
+    const ghi=(d,k)=>{d.adsPT=d.adsPT||{};d.adsPT[k]=(d.adsPT[k]||[]).filter(e=>e.tu<tu).concat({tu,ai:uid})};
+    const giu=kind==="ho"?kqChGiu(key):"",ho=kind==="ho"?chanHelp(key).filter(x=>x!==bo).concat(uid?[uid]:[]):null;
+    DB.mutate(ME.name,"đổi người quản lý "+ten,d=>{
+      if(kind==="shop"){d.shopPT=d.shopPT||{};d.shopPT[key]=uid}
+      else if(kind==="ch"||kind==="ho"){d.kenhPT=d.kenhPT||{};const p=d.kenhPT[key]=d.kenhPT[key]||{chinh:giu,phu:""};
+        if(kind==="ho"){p.phuDs=ho;p.phu=ho[0]||""}else{p.chinh=uid;if(pid)ghi(d,"pg:"+pid)}}
+      else ghi(d,kind+":"+key)});
+    closeDrawer();toast("Đã lưu "+ten);renderMain()}}
+const kqPickBind=m=>m.querySelectorAll("[data-kqp]").forEach(b=>b.onclick=e=>{e.stopPropagation();kqPick(b)});
+/* page chạy quảng cáo chưa nằm trong danh sách kênh: page có đơn Facebook 60 ngày qua, page đã chọn người, page đang tính cho ai đó */
+function kqPageQc(){const co=new Set(CHANNELS.map(c=>qlkCh(c.k).pid).filter(Boolean)),P=(QLK.fb||{}).pages||{},S=new Set(),tu=iso(new Date(Date.now()-60*864e5));
+  Object.entries((ADF.raw||{}).days||{}).forEach(([k,d])=>{if(k>=tu)(d.pos||[]).forEach(p=>{if(p.source==="Facebook"&&p.page&&p.orders)S.add(String(p.page))})});
+  Object.keys(adfPT()).filter(k=>k.startsWith("pg:")).forEach(k=>S.add(k.slice(3)));Object.keys(ADF_PAGE_OWNER).forEach(id=>{if(P[id])S.add(id)});
+  return [...S].filter(id=>!co.has(id)).map(id=>({id,ten:(P[id]||{}).name||"Page "+id}))}
 const KQ_TABS=[["shop","Shop bán hàng"],["nd","Kênh nội dung"],["ads","Tài khoản quảng cáo"]];
-const kqTabs=btn=>`<div class="tb-acts"><div class="seg">${KQ_TABS.map(([k,t])=>`<button type="button" data-kqtab="${k}" class="${KQ.tab===k?"on":""}">${t}</button>`).join("")}</div><span style="flex:1"></span>${btn||""}</div>`;
-const kqTabBind=m=>m.querySelectorAll("[data-kqtab]").forEach(b=>b.onclick=()=>{KQ.tab=b.dataset.kqtab;renderMain()});
+const KQ_CSS=`<style>.kq-o{font:inherit;border:1px solid var(--line,#d9dbea);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;white-space:nowrap;color:inherit}.kq-o.chua{border-color:#e9a3a3;color:#b42323}.kq-o.trong{color:#9aa0b8}.kq-pop{position:fixed;z-index:1000;width:300px;background:#fff;border:1px solid #d9dbea;border-radius:10px;box-shadow:0 10px 28px rgba(20,25,60,.18);padding:8px}.kq-pop input{font:inherit;width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #c9c5f3;border-radius:8px}.kq-ds{max-height:240px;overflow:auto;margin-top:6px}.kq-d{display:flex;justify-content:space-between;padding:7px 8px;border-radius:7px;cursor:pointer}.kq-d:hover{background:#f1f0ff}.kq-d b{color:#4f4fd0}.kq-ko{padding:8px;color:#7a819c}</style>`;
+/* sans: sàn của từng dòng trong thẻ, để đếm và lọc */
+const kqSanOn=sans=>sans.includes(KQ.san)?KQ.san:"";
+const kqTabs=(btn,sans)=>{const on=kqSanOn(sans||[]),S=Object.keys(KQ_SAN).filter(k=>(sans||[]).includes(k));
+  return KQ_CSS+`<div class="tb-acts"><div class="seg">${KQ_TABS.map(([k,t])=>`<button type="button" data-kqtab="${k}" class="${KQ.tab===k?"on":""}">${t}</button>`).join("")}</div>${S.length?`<div class="seg">${[""].concat(S).map(k=>`<button type="button" data-kqsan="${k}" class="${on===k?"on":""}">${k?KQ_SAN[k]:"Tất cả"} ${k?sans.filter(x=>x===k).length:sans.length}</button>`).join("")}</div>`:""}<span style="flex:1"></span>${btn||""}</div>`};
+const kqTabBind=m=>{m.querySelectorAll("[data-kqtab]").forEach(b=>b.onclick=()=>{KQ.tab=b.dataset.kqtab;renderMain()});m.querySelectorAll("[data-kqsan]").forEach(b=>b.onclick=()=>{KQ.san=b.dataset.kqsan;renderMain()});kqPickBind(m)};
 const kqHead=()=>H("Quản lý Kênh & TKQC","Một chỗ cho mọi shop, kênh nội dung và tài khoản quảng cáo. Nhân sự Marketing tự thêm và nối được. Không có xoá, chỉ tắt: số và file cũ giữ nguyên.");
 /* Content › "+ Thêm kênh" mở tab mới sang đây */
 const kqUrl=t=>location.pathname+"#go=kq_kenh&t="+t;
@@ -193,10 +240,10 @@ function kqNdLay(c,x){if(!c.fb)return pill("Nạp file TikTok Studio","gry");if(
   if(!QLK.fb)return pill("Đang kiểm tra…","gry");return c.pid&&(QLK.fb.pages||{})[c.pid]?pill("Đã nối, lấy số mỗi sáng","grn"):pill("Chưa nối: chờ cấp quyền","red")}
 /* số tải xong mà trang không vẽ lại (luật không vẽ lại khi vừa nhập): tự xem lại, tối đa ~30 giây, không đụng khi đang mở khung sửa */
 function kqWait(ok){if(ok){KQ.w=0;return}if((KQ.w=(KQ.w||0)+1)>20)return;setTimeout(()=>{const a=document.activeElement;if(PAGE==="kq_kenh"&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))&&!document.querySelector("#drawer:not([hidden])"))renderMain()},1500)}
-function kqNd(m){kenhSync();qlkFbLoad();bcShops("",true);kqWait(!!QLK.fb&&!!BCS.list);const Q=D().qlkKenh||{};
-  const rows=CHANNELS.map(ch=>{const c=qlkCh(ch.k),x=Q[ch.k]||{};return `<tr${x.tat?' style="opacity:.55"':""}><td class="phu">${kqDot(c.fb?"fb":"tts")}${c.fb?"Facebook":"TikTok"}</td><td><b>${esc(c.nm)}</b>${c.ac?` <small class="hint">${esc(c.ac)}</small>`:""}</td><td class="phu hint">${c.link?`<a href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.link.replace(/^https?:\/\/(www\.)?/,""))}</a>`:"chưa có link"}</td><td>${c.fb?'<span class="hint">—</span>':c.shop?esc(bcShopL(c.shop)):'<span class="hint">chưa gắn shop</span>'}</td><td>${kqNdLay(c,x)}</td><td>${x.tat?pill("Đã tắt","gry"):pill("Đang dùng","grn")}</td><td style="text-align:right"><button class="btn sm" data-kqnd="${esc(ch.k)}">✎ Sửa</button></td></tr>`});
-  m.innerHTML=kqHead()+kqTabs(`<button class="btn sm pri" id="kq-ndadd">＋ Thêm kênh nội dung</button>`)
-   +`<section class="card"><div class="tbl"><table><thead><tr><th class="phu">Nền tảng</th><th>Tên kênh</th><th class="phu">Link</th><th>Bán cho shop</th><th>Lấy số</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div></section>`
+function kqNd(m){kenhSync();qlkFbLoad();bcShops("",true);adfLoad();kqWait(!!QLK.fb&&!!BCS.list&&!!ADF.raw);const Q=D().qlkKenh||{},PQ=kqPageQc(),sans=CHANNELS.map(ch=>qlkCh(ch.k).fb?"fb":"tts").concat(PQ.map(()=>"fb")),san=kqSanOn(sans);
+  const rows=CHANNELS.filter(ch=>!san||(qlkCh(ch.k).fb?"fb":"tts")===san).map(ch=>{const c=qlkCh(ch.k),x=Q[ch.k]||{};return `<tr${x.tat?' style="opacity:.55"':""}><td class="phu">${kqDot(c.fb?"fb":"tts")}${c.fb?"Facebook":"TikTok"}</td><td><b>${esc(c.nm)}</b>${c.ac?` <small class="hint">${esc(c.ac)}</small>`:""}</td><td>${kqO("ch",ch.k,c.nm)}</td><td>${kqO("ho",ch.k,c.nm)}</td><td class="phu">${c.link?`<a href="${esc(c.link)}" target="_blank" rel="noopener" title="${esc(c.link)}">Mở ↗</a>`:'<span class="hint">chưa có</span>'}</td><td>${c.fb?'<span class="hint">—</span>':c.shop?esc(bcShopL(c.shop)):'<span class="hint">chưa gắn shop</span>'}</td><td>${kqNdLay(c,x)}</td><td>${x.tat?pill("Đã tắt","gry"):pill("Đang dùng","grn")}</td><td style="text-align:right"><button class="btn sm" data-kqnd="${esc(ch.k)}">✎ Sửa</button></td></tr>`}).concat(san==="tts"?[]:PQ.map(p=>`<tr><td class="phu">${kqDot("fb")}Facebook</td><td><b>${esc(p.ten)}</b></td><td>${kqO("pg",p.id,p.ten)}</td><td><span class="hint">—</span></td><td class="phu"><a href="https://www.facebook.com/${esc(p.id)}" target="_blank" rel="noopener">Mở ↗</a></td><td><span class="hint">—</span></td><td>${pill("Page chạy quảng cáo","blu")}</td><td>${pill("Đang dùng","grn")}</td><td></td></tr>`));
+  m.innerHTML=kqHead()+kqTabs(`<button class="btn sm pri" id="kq-ndadd">＋ Thêm kênh nội dung</button>`,sans)
+   +`<section class="card"><div class="tbl"><table><thead><tr><th class="phu">Nền tảng</th><th>Tên kênh</th><th>Người quản lý</th><th>Người hỗ trợ</th><th class="phu">Link</th><th>Bán cho shop</th><th>Lấy số</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div></section>`
    +`<p class="hint" style="margin:0 4px">Thêm và nối fanpage, kênh TikTok chỉ làm ở đây. Content › Quản lý kênh, Danh sách page vẫn xem số như cũ.</p>`;
   kqTabBind(m);m.querySelector("#kq-ndadd").onclick=kqNdAdd;m.querySelectorAll("[data-kqnd]").forEach(b=>b.onclick=()=>kqNdEdit(b.dataset.kqnd))}
 function kqNdEdit(k){const ch=CHANNELS.find(c=>c.k===k);if(!ch)return;const c=qlkCh(k),x=(D().qlkKenh||{})[k]||{},goc=ch.short0||ch.short;
@@ -224,15 +271,16 @@ function kqNdAdd(){let r=null;
   q("#kq-l").oninput=()=>{r=null;q("#kq-ok").disabled=true;q("#kq-r").innerHTML=""};
   q("#kq-ok").onclick=()=>{if(!r||r.err)return;QLK.kr=r;qlkAddKenh();closeDrawer();renderMain()}}
 const KQ_FBST={1:["Đang hoạt động","grn"],2:["Bị khoá","red"],3:["Chưa thanh toán","red"],7:["Đang xét duyệt","gry"],9:["Tạm khoá","red"],101:["Đã đóng","gry"]};
-function kqAds(m){const ceo=ttaCeo(ME);let body;
+function kqAds(m){const ceo=ttaCeo(ME);let body,sans=[];
   if(!ceo)body=`<section class="card"><p class="hint" style="margin:0">Chỉ CEO xem và nối tài khoản quảng cáo.</p></section>`;
   else{ttaLoad();adfLoad();kqWait(!!TTA.s&&!!ADF.raw);const I=((ADF.raw||{}).acc_info)||[],bo=Object.keys(ADF_BO);
-    const fb=I.map(a=>{const st=KQ_FBST[a.status]||["Không rõ","gry"];return `<tr><td><b>${esc(a.name||a.account)}</b></td><td class="phu hint">act_${esc(a.account)}</td><td>${pill("Máy chủ lấy số 7h sáng","grn")}</td><td>${pill(st[0],st[1])}</td></tr>`})
-      .concat(bo.map(id=>`<tr style="opacity:.55"><td><b>Tài khoản ${esc(id)}</b></td><td class="phu hint">act_${esc(id)}</td><td>${pill("Thôi tính từ "+ADF_BO[id].slice(8)+"/"+ADF_BO[id].slice(5,7),"gry")}</td><td>${pill("Đã tắt","gry")}</td></tr>`));
-    body=`<h3 style="margin:6px 4px 8px">${kqDot("tts")}TikTok</h3>${ttaConns()}
-      <h3 style="margin:16px 4px 8px">${kqDot("fb")}Facebook</h3><section class="card"><div class="tbl"><table><thead><tr><th>Tài khoản quảng cáo</th><th class="phu">Mã tài khoản</th><th>Lấy số</th><th>Trạng thái trên Facebook</th></tr></thead><tbody>${fb.join("")||`<tr><td colspan="4" class="hint">${ADF.raw?"Chưa có tài khoản nào.":"Đang tải…"}</td></tr>`}</tbody></table></div></section>
-      <p class="hint" style="margin:0 4px">Tài khoản Facebook đang lấy số trên máy chủ; thêm hoặc ngắt tài khoản Facebook cần sửa trên máy chủ.</p>`}
-  m.innerHTML=kqHead()+kqTabs()+body+`<div class="note red" style="margin-top:12px">Web chỉ đọc số quảng cáo. Không có nút nạp tiền, thanh toán hay đổi hạn mức ở bất cứ đâu.</div>`;kqTabBind(m)}
+    const fb=I.map(a=>{const st=KQ_FBST[a.status]||["Không rõ","gry"];return `<tr><td><b>${esc(a.name||a.account)}</b></td><td>${kqO("tk",a.account,a.name||a.account)}</td><td class="phu hint">act_${esc(a.account)}</td><td>${pill("Máy chủ lấy số 7h sáng","grn")}</td><td>${pill(st[0],st[1])}</td></tr>`})
+      .concat(bo.map(id=>`<tr style="opacity:.55"><td><b>Tài khoản ${esc(id)}</b></td><td><span class="hint">—</span></td><td class="phu hint">act_${esc(id)}</td><td>${pill("Thôi tính từ "+ADF_BO[id].slice(8)+"/"+ADF_BO[id].slice(5,7),"gry")}</td><td>${pill("Đã tắt","gry")}</td></tr>`));
+    sans=ttaAccIds().map(()=>"tts").concat(fb.map(()=>"fb"));const san=kqSanOn(sans);
+    body=(san==="fb"?"":`<h3 style="margin:6px 4px 8px">${kqDot("tts")}TikTok</h3>${ttaConns()}`)+(san==="tts"?"":`
+      <h3 style="margin:16px 4px 8px">${kqDot("fb")}Facebook</h3><section class="card"><div class="tbl"><table><thead><tr><th>Tài khoản quảng cáo</th><th>Người quản lý</th><th class="phu">Mã tài khoản</th><th>Lấy số</th><th>Trạng thái trên Facebook</th></tr></thead><tbody>${fb.join("")||`<tr><td colspan="5" class="hint">${ADF.raw?"Chưa có tài khoản nào.":"Đang tải…"}</td></tr>`}</tbody></table></div></section>
+      <p class="hint" style="margin:0 4px">Tài khoản Facebook đang lấy số trên máy chủ; thêm hoặc ngắt tài khoản Facebook cần sửa trên máy chủ.</p>`)}
+  m.innerHTML=kqHead()+kqTabs("",sans)+body+`<div class="note red" style="margin-top:12px">Web chỉ đọc số quảng cáo. Không có nút nạp tiền, thanh toán hay đổi hạn mức ở bất cứ đâu.</div>`;kqTabBind(m)}
 function pKqKenh(m){if(KQ.tab==="nd")return kqNd(m);if(KQ.tab==="ads")return kqAds(m);return kqShop(m)}
 /* link cũ "Shop & tài khoản QC" (Vận hành TikTok Shop) chuyển về tab Tài khoản quảng cáo */
 PAGES.tta_kn=m=>{KQ.tab="ads";PAGE="kq_kenh";pKqKenh(m)};

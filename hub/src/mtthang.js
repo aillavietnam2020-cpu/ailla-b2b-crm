@@ -26,7 +26,7 @@ function mtqRe(){if((PAGE==="exec"||MTQ_PG[PAGE]||PAGE==="cv_hs")&&!svTyping())r
 /* Digital: cùng nguồn với bảng xếp hạng nhân sự ở trang Hiệu quả Ads Facebook (adsday.js), tính cả tháng ym */
 function mtqDgRows(ym){if(typeof adfLive!=="function")return null;const D_=adfLive();if(!D_)return null;
   const [y,m]=ym.split("-").map(Number),e=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"),{C}=adfAgg(D_,D_.keys.filter(k=>k>=ym+"-01"&&k<=e));
-  return ["Việt Anh","Thảo","Duẩn"].map(w=>({id:w,n:w,t:+adfTarget(w,ym)||0,a:adfSum(C.filter(x=>x.owner===w)).rev||0}))}
+  return adfPeople().map(w=>({id:w,n:w,t:+adfTarget(w,ym)||0,a:adfSum(C.filter(x=>x.owner===w)).rev||0}))}
 /* Các phòng: rows = [{id, n (tên), t (mục tiêu), a (đã đạt)}] ; u: "d" đồng, "v" video */
 function mtqDeps(ym,only){
   const d=D(),L=[],w=k=>!only||only.includes(k);
@@ -172,7 +172,7 @@ const mtpHit=(full,n)=>{full=String(full||"").trim();n=String(n||"").trim();retu
 function mtpTeamM(k,ym){return MTP.D[k].T.concat((mtpMp(ym,k).extra||[]).map(x=>[x.k,x.n,x.u,"up",0,1]))}
 /* người / kênh của phòng: [{id, n, uid?}] */
 function mtpPeople(k,ym){const d=D();
-  if(k==="dg")return ["Việt Anh","Thảo","Duẩn"].map(n=>({id:n,n}));
+  if(k==="dg")return adfPeople().map(n=>({id:n,n}));
   if(k==="sl"){const P=typeof fbsPeople==="function"?fbsPeople(mtqDays(ym)):null,S=new Set(P?P.list.filter(x=>x.u&&x.tao>0&&!/chưa gán|tài khoản quản lý/i.test(x.n)).map(x=>x.n):[]);
     Object.keys(((d.mtNguoi||{})[ym]||{}).sl||{}).forEach(n=>S.add(n));return [...S].map(n=>({id:n,n}))}
   if(k==="pp"||k==="oem"){const o=MTQ.kpp[k+"|"+ym];return o&&o.staff?o.staff.map(s=>({id:s.id,n:s.name})):[]}

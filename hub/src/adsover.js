@@ -3,7 +3,7 @@
    nhận định + đề xuất (bấm mở chi tiết, có Giao việc) · top 5 sản phẩm bán chạy. Bảng chỉ hiện số, bấm "So sánh hiệu quả" mới hiện tăng giảm.
    ===================================================================== */
 const ADQ={cmp:false,met:"rev",who:"",sp:{}};
-const ADQ_P=["Việt Anh","Thảo","Duẩn"],ADQ_COL={"Việt Anh":"#2457c5","Thảo":"#0f9b8e","Duẩn":"#d9822b"};
+const ADQ_COL={"Việt Anh":"#2457c5","Thảo":"#0f9b8e","Duẩn":"#d9822b"};
 /* So với kỳ trước. Kỳ bắt đầu mùng 1 trong một tháng: so cùng các ngày của tháng trước (cả tháng đã khép thì so cả tháng trước); kỳ khác: so quãng cùng độ dài ngay trước. Hôm nay chưa trọn ngày nên không đem so. */
 function adfPrev(D,days){
   const today=iso(new Date()),cur=days.filter(k=>k<today);if(!cur.length)return null;
@@ -78,11 +78,11 @@ function adqDong(D,days){
     x.rev+=r.revenue;x.don+=don;x.ma[String(r.code||ten).toUpperCase()]=1};
   days.forEach(k=>{const d=D.days[k]||{};
     (d.cpp||[]).forEach(r=>{const nm=D.names[r.campaign_id];if(nm)add(adfParse(nm.name,nm.account).prod,r,(r.orders||0)-(r.canceled||0))});
-    (d.fbp||[]).forEach(r=>{if(ADF_PAGE_OWNER[r.page]){const p=adfMessProd(r.code);if(p!=="INBOX")add(p,r,r.orders||0)}})});
+    (d.fbp||[]).forEach(r=>{if(adfPageWho(r.page,k)){const p=adfMessProd(r.code);if(p!=="INBOX")add(p,r,r.orders||0)}})});
   return Object.fromEntries(Object.entries(R).map(([sp,P])=>[sp,Object.values(P).map(x=>(x.kem||x.ten?x:Object.assign(x,{ten:"Chưa ghi dung tích"+(Object.keys(x.ma).length>1?` (${Object.keys(x.ma).length} mùi)`:"")}))).sort((a,b)=>a.kem-b.kem||b.rev-a.rev)]).map(([sp,L])=>[sp,adqGop(L)]));
 }
 function adfOverview(){
-  adfLoad();if(!(ADF.raw&&ADF.raw.days))return null;const D=adfData();if(!D.keys.length)return null;
+  const ADQ_P=adfPeople();adfLoad();if(!(ADF.raw&&ADF.raw.days))return null;const D=adfData();if(!D.keys.length)return null;
   /* Chỉ tính ngày đã trọn: ngày đang chạy (hôm nay, hoặc ngày máy mới kéo dở) không đưa vào số, bảng, biểu đồ. Kỳ chỉ có ngày đang chạy thì mới hiện và ghi rõ. */
   const all=D.keys.filter(k=>k>=PERIOD.from&&k<=PERIOD.to),td=iso(new Date()),pulled=iso(new Date(D.at)),cut=pulled<td?pulled:td,whole=all.filter(k=>k<cut),running=!whole.length,days=running?all:whole;
   if(!days.length)return `<div class="note">Chưa có số quảng cáo tự động trong kỳ ${esc(pLabel())}. Số có từ ${vnd(D.keys[0])} đến ${vnd(D.last)}: chọn "Tháng này" hoặc "7 ngày qua" ở thanh trên.</div>`;
