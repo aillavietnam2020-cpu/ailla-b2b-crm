@@ -39,16 +39,17 @@ export type BcFile = {
 };
 
 /** thumuc: tên thư mục shop trên Drive, đặt một lần lúc tạo, đổi tên shop không đổi thư mục (giữ đúng thư mục cũ đã có file). */
-export type BcShop = { id: string; kenh: 'tts' | 'spe' | 'fb'; ten: string; ma: string; tu: string; on: boolean; thumuc: string };
+/** agent: agent tự tải báo cáo shop này mỗi ngày (bấm Ngắt kết nối thì thôi, agent đọc /api/agent/bc-file/shops để biết). */
+export type BcShop = { id: string; kenh: 'tts' | 'spe' | 'fb'; ten: string; ma: string; tu: string; on: boolean; thumuc: string; agent: boolean };
 
 /** Shop có sẵn trước khi có Quản lý shop. Shop TikTok đầu tiên giữ toàn bộ số cũ (trước đây máy chủ chỉ tải shop này). */
 export const TTS_GOC = 'aillavietnamstore';
 export const DEFAULT_SHOPS: BcShop[] = [
-  { id: TTS_GOC, kenh: 'tts', ten: 'Ailla Việt Nam Store', ma: 'aillavietnamstore', tu: '', on: true, thumuc: 'TikTok Shop' },
-  { id: 'donnhalade', kenh: 'tts', ten: 'Dọn Nhà Là Dễ', ma: '', tu: '', on: true, thumuc: 'TikTok Dọn Nhà Là Dễ' },
-  { id: 'aillavn', kenh: 'spe', ten: 'Ailla VN (Mall)', ma: 'aillavn', tu: '', on: true, thumuc: 'Shopee Aillavn' },
-  { id: 'aillavn1', kenh: 'spe', ten: 'Ailla VN1', ma: 'aillavn1', tu: '', on: true, thumuc: 'Shopee Aillavn1' },
-  { id: 'fb', kenh: 'fb', ten: 'Facebook', ma: 'cửa hàng A (Poscake)', tu: '', on: true, thumuc: 'Facebook' },
+  { id: TTS_GOC, kenh: 'tts', ten: 'Ailla Việt Nam Store', ma: 'aillavietnamstore', tu: '', on: true, thumuc: 'TikTok Shop', agent: true },
+  { id: 'donnhalade', kenh: 'tts', ten: 'Dọn Nhà Là Dễ', ma: '', tu: '', on: true, thumuc: 'TikTok Dọn Nhà Là Dễ', agent: false },
+  { id: 'aillavn', kenh: 'spe', ten: 'Ailla VN (Mall)', ma: 'aillavn', tu: '', on: true, thumuc: 'Shopee Aillavn', agent: false },
+  { id: 'aillavn1', kenh: 'spe', ten: 'Ailla VN1', ma: 'aillavn1', tu: '', on: true, thumuc: 'Shopee Aillavn1', agent: false },
+  { id: 'fb', kenh: 'fb', ten: 'Facebook', ma: 'cửa hàng A (Poscake)', tu: '', on: true, thumuc: 'Facebook', agent: false },
 ];
 
 export const clean = (s: unknown, max: number) =>
@@ -79,7 +80,7 @@ export async function loadFiles(db: D1Database): Promise<BcFile[]> {
 }
 export async function loadShops(db: D1Database): Promise<BcShop[]> {
   const v = await readBlob<{ shops?: BcShop[] }>(db, SHOPS_KEY);
-  return Array.isArray(v?.shops) && v.shops.length ? v.shops : DEFAULT_SHOPS;
+  return Array.isArray(v?.shops) && v.shops.length ? v.shops.map((s) => ({ ...s, agent: s.agent === true })) : DEFAULT_SHOPS;
 }
 
 /** Kiểm danh sách shop gửi lên: không xoá shop đã có (chỉ tắt), không đổi kênh / thư mục của shop đã có, tên không trùng trong một kênh. */
@@ -103,6 +104,7 @@ export function checkShops(cur: BcShop[], body: unknown): BcShop[] {
       ma: clean(x?.ma, 60),
       tu: KY.test(tu) ? tu : '',
       on: x?.on !== false,
+      agent: x?.agent === true,
       thumuc: old ? old.thumuc : clean(`${kenh === 'tts' ? 'TikTok' : kenh === 'spe' ? 'Shopee' : 'Facebook'} ${ten}`, 60),
     });
   }

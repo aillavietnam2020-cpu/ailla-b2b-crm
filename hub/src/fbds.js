@@ -74,7 +74,7 @@ function fdsBind(m){const q=s=>m.querySelector(s);bcLinkBind(m);if(!q("#fds-go")
   if(q("#fds-save"))q("#fds-save").onclick=async e=>{const R=FDS.run,ky=R.ky;e.target.disabled=true;
     try{await svApi("/api/hub/bc-file/fb",{method:"PUT",body:JSON.stringify({ky,s:fdsSummary(R,ky,R.files.map(f=>f.name))})});
       toast("Đã lưu số đối soát Facebook tháng "+ky.slice(5)+"/"+ky.slice(0,4));
-      const n=await bcSaveSet({ky,kenh:"fb",nhom:"Facebook",raw:R.files,book:fdsBook(R,ky,R.files.map(f=>f.name))});if(n)toast("Đã lưu "+n+" file lên Drive");
+      const n=await bcSaveSet({ky,kenh:"fb",shop:"fb",rtype:"Tiền về SPX, Best",nap:"ok",nhom:"Facebook",raw:R.files,book:fdsBook(R,ky,R.files.map(f=>f.name))});if(n)toast("Đã lưu "+n+" file lên Drive");
       FDS.run=null;fdsLoad(true);bcAllLoad(true)}catch(x){toast(x.message);e.target.disabled=false}}}
 /* ---------- "Nạp báo cáo" mở cửa sổ ngay trên trang, không chuyển trang (chị Hoa 18/11/2026) — dùng chung TikTok, Shopee, Facebook ---------- */
 const UPD={k:""};
@@ -96,7 +96,7 @@ upWrap("bc_shopee","spe","Nạp báo cáo Shopee (kế toán tải file lên khi
     nav.insertAdjacentHTML("beforeend",`<button type="button" data-fbdtab="tbc" class="${FBD.tab==="tbc"?"on":""}">Báo cáo các tháng</button>`);
     if(tbc){nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.fbdtab==="tbc"));let x=nav.nextSibling;while(x){const n=x.nextSibling;x.remove();x=n}
       nav.insertAdjacentHTML("afterend",fdsThang());bcLinkBind(m);
-      const hh=m.querySelector("#fds-thang .card-h");if(hh)hh.insertAdjacentHTML("beforeend",`<button class="btn sm io" id="fds-open" title="Kế toán tải file tiền về SPX, Best lên web khi agent chưa tải">Nhập</button>`);
+      const hh=m.querySelector("#fds-thang .card-h");if(hh)hh.insertAdjacentHTML("beforeend",typeof nbBtn==="function"?nbBtn("fb"):`<button class="btn sm io" id="fds-open" title="Kế toán tải file tiền về SPX, Best lên web khi agent chưa tải">Nhập</button>`);
       const ob=m.querySelector("#fds-open");if(ob)ob.onclick=()=>{UPD.k="fb";renderMain()}}
     nav.querySelectorAll("[data-fbdtab]").forEach(b=>b.onclick=()=>{FBD.tab=b.dataset.fbdtab;renderMain()});
     if(UPD.k==="fb")upDlg("fb","Nạp báo cáo Facebook (file tiền về SPX, Best)",box=>{box.innerHTML=fdsCard();fdsBind(box)})}catch(e){console.warn("báo cáo FB",e)}}}

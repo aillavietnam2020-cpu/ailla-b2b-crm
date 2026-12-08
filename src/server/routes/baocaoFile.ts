@@ -136,7 +136,8 @@ baocaoFileRoutes.put('/fb', adminOnlyEndpoint, async (c) => {
   return ok(c, all[ky]);
 });
 
-baocaoFileRoutes.post('/', adminOnlyEndpoint, async (c) => {
+/** Nạp báo cáo nằm ở web vận hành (chị Hoa 08/12): cất file lên Drive làm được ở cả hai địa chỉ, vẫn chỉ CEO / kế toán. Số tháng vẫn chỉ lưu ở web quản trị. */
+baocaoFileRoutes.post('/', async (c) => {
   const auth = c.get('auth');
   if (!canMoney(auth)) throw forbidden('Chỉ CEO hoặc kế toán lưu file báo cáo');
   const raw = await c.req.text();
@@ -146,18 +147,20 @@ baocaoFileRoutes.post('/', adminOnlyEndpoint, async (c) => {
 });
 
 /** Web đọc file xong thì ghi đã nạp số / lỗi đọc file. */
-baocaoFileRoutes.patch('/nap', adminOnlyEndpoint, async (c) => {
+baocaoFileRoutes.patch('/nap', async (c) => {
   const auth = c.get('auth');
   if (!canMoney(auth)) throw forbidden('Chỉ CEO hoặc kế toán');
   const b = (await c.req.json().catch(() => ({}))) as { id?: unknown; nap?: unknown; err?: unknown };
   return ok(c, await setNap(c.env.DB, String(b.id ?? ''), b.nap, b.err, auth.user.id));
 });
 
-/** Quản lý shop dùng chung (TikTok, Shopee, Facebook): ai vào web cũng đọc được (ô chọn shop ở trang kênh), chỉ CEO, kế toán sửa. */
+/**
+ * Quản lý Kênh & TKQC › Shop bán hàng (web vận hành, chị Hoa 08/12): ai vào web cũng đọc và sửa được (nhân sự Marketing tự thêm, nối);
+ * không xoá được, chỉ tắt; không đổi kênh, thư mục Drive của shop đã có (checkShops).
+ */
 baocaoFileRoutes.get('/shops', async (c) => ok(c, await loadShops(c.env.DB)));
-baocaoFileRoutes.put('/shops', adminOnlyEndpoint, async (c) => {
+baocaoFileRoutes.put('/shops', async (c) => {
   const auth = c.get('auth');
-  if (!canMoney(auth)) throw forbidden('Chỉ CEO hoặc kế toán sửa danh sách shop');
   const b = (await c.req.json().catch(() => ({}))) as { shops?: unknown };
   const shops = checkShops(await loadShops(c.env.DB), b.shops);
   await saveShops(c.env.DB, shops, auth.user.id);

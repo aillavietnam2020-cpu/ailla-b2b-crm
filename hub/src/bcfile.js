@@ -13,12 +13,13 @@ function bcLoad(ky,force){
 const bcB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).replace(/^data:[^,]*,/,""));r.onerror=()=>no(new Error("Không đọc được file "+f.name));r.readAsDataURL(f)});
 async function bcUp(meta){return svApi("/api/hub/bc-file",{method:"POST",body:JSON.stringify(meta)})}
 /* Cất file gốc + file tính toán của một kênh/shop. Lỗi không chặn việc lưu số, chỉ báo. */
-async function bcSaveSet({ky,kenh,nhom,raw,book}){
+/* shop: mã shop ở Quản lý Kênh & TKQC (máy chủ tự lấy thư mục Drive của shop); rtype, nap: ghi vào lịch sử Nạp báo cáo. */
+async function bcSaveSet({ky,kenh,nhom,raw,book,shop,rtype,nap}){
   const st=svApi("/api/hub/bc-file?ky="+ky).catch(()=>({ready:false}));
   if(!(await st).ready){toast("Chưa nối Drive nên chưa lưu được file báo cáo.");return 0}
   let n=0;
-  for(const f of raw.filter(Boolean)){try{await bcUp({ky,kenh,nhom,loai:"goc",name:f.name,mime:f.type||"application/octet-stream",data:await bcB64(f)});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
-  if(book){try{await bcUp({ky,kenh,nhom,loai:"tinh",name:book.name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:book.data});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
+  for(const f of raw.filter(Boolean)){try{await bcUp({ky,kenh,nhom,shop,rtype,nap,loai:"goc",name:f.name,mime:f.type||"application/octet-stream",data:await bcB64(f)});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
+  if(book){try{await bcUp({ky,kenh,nhom,shop,loai:"tinh",name:book.name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:book.data});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
   BCF.files=null;return n;
 }
 const bcStamp=()=>{const d=new Date(Date.now()+7*3600e3).toISOString();return d.slice(8,10)+"-"+d.slice(5,7)+" "+d.slice(11,13)+"h"+d.slice(14,16)};

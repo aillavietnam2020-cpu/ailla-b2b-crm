@@ -8,7 +8,8 @@
    Tính toán ở specalc.js; file đơn chỉ đọc trong trình duyệt.
    ===================================================================== */
 const SPE={sums:null,busy:"",err:"",up:{orders:[],fin:[],ads:[]},prev:null,cost:null,loading:false};
-const SPE_SHOPS={aillavn:"Shopee Aillavn",aillavn1:"Shopee Aillavn1"};
+/* Danh sách shop đọc từ Quản lý Kênh & TKQC (kenhtkqc.js điền lại khi tải xong); đây là giá trị lúc chưa tải. */
+const SPE_SHOPS={aillavn:"Ailla VN (Mall)",aillavn1:"Ailla VN1"};
 const speApi=(p,o)=>svApi("/api/hub/shopee"+p,o);
 const speShopL=s=>SPE_SHOPS[s]||s;
 const speAcct=()=>typeof SV!=="undefined"&&SV.acct;
@@ -99,7 +100,7 @@ async function speSave(){
   for(const x of ok){try{await speApi(`/month/${x.ky}/${encodeURIComponent(x.shop)}`,{method:"PUT",body:JSON.stringify({data:{rows:speRowsPack(x.M),fees:x.M.fees,n:x.M.n,files:x.files,at:new Date().toISOString(),by:ME.name},summary:speSummary(x.M),files:x.files})});done.push(x)}catch(e){toast(`${speShopL(x.shop)}: ${e.message}`)}}
   /* Cất file gốc + file tính toán lên Drive (bcfile.js) cho kế toán đối soát; lỗi chỉ báo, số đã lưu vẫn giữ. */
   for(const x of done){SPE.busy=`Đang lưu file ${speShopL(x.shop)} lên Drive…`;renderMain();let book=null;try{book=speCalcBook(x)}catch(e){toast(`${speShopL(x.shop)}: không tạo được file tính toán (${e.message})`)}
-    const n=await bcSaveSet({ky:x.ky,kenh:"spe",nhom:speShopL(x.shop),raw:x.raw||[],book});if(n)toast(`${speShopL(x.shop)}: đã lưu ${n} file lên Drive`)}
+    const n=await bcSaveSet({ky:x.ky,kenh:"spe",shop:x.shop,nhom:speShopL(x.shop),raw:x.raw||[],book,rtype:"Báo cáo tháng",nap:"ok"});if(n)toast(`${speShopL(x.shop)}: đã lưu ${n} file lên Drive`)}
   if(done.length)toast("Đã lưu "+done.map(x=>speShopL(x.shop)).join(", "));
   SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.busy="";await speLoad(true);renderMain();
 }

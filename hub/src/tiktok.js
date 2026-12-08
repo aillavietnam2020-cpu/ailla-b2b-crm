@@ -6,7 +6,22 @@
      Team TikTok tải Key metrics, LIVE, Transaction Analysis, Creator List hằng tuần.
    Tính toán nằm ở ttcalc.js. File đơn chỉ đọc trong trình duyệt, máy chủ không nhận thông tin khách.
    ===================================================================== */
-const TSB={sum:null,months:null,data:{},ky:"",all:null,allBusy:false,up:{},prev:null,busy:"",err:"",cost:null};
+const TSB={sum:null,months:null,data:{},ky:"",all:null,allBusy:false,up:{},prev:null,busy:"",err:"",cost:null,
+  /* TikTok nhiều shop (chị Hoa 08/12/2026): raw = số theo ngày mọi shop (kèm byShop), rows = báo cáo tháng từng shop,
+     dataBy = báo cáo tháng đầy đủ theo shop. TSB.all / months / sum / data là số CỘNG mọi shop cho các trang khác (Tổng quan, Lãi lỗ…);
+     trang TikTok chọn shop thì tạm đổi sang số của shop đó lúc vẽ (ttshop.js). Số cũ là của shop đầu (Ailla Việt Nam Store). */
+  raw:null,rows:null,dataBy:{},vshop:"all",upShop:""};
+const TTS_GOC="aillavietnamstore";TSB.dataBy[TTS_GOC]=TSB.data;
+const tsbQ=sh=>sh&&sh!==TTS_GOC?"?shop="+encodeURIComponent(sh):"";
+/* Shop của một tháng khi đang xem "Cả N shop": tháng chỉ một shop có báo cáo thì lấy shop đó, không thì shop đầu. */
+function tsbShopFor(ky){if(TSB.vshop&&TSB.vshop!=="all")return TSB.vshop;const S=[...new Set((TSB.rows||[]).filter(r=>r.ky===ky).map(r=>r.shop))];return S.length===1?S[0]:TTS_GOC}
+/* Cộng tóm tắt tháng của nhiều shop: số cộng; den lấy ngày sớm nhất (còn shop chưa đủ tháng); hhRate bình quân theo đơn. */
+function tsbSumSums(L){if(L.length===1)return L[0];const o={};
+  L.forEach(s=>Object.entries(s||{}).forEach(([k,v])=>{if(typeof v==="number")o[k]=(o[k]||0)+v;else if(k==="fees"&&Array.isArray(v)){o.fees=o.fees||v.map(f=>[f[0],0]);v.forEach((f,i)=>{if(o.fees[i])o.fees[i][1]+=+f[1]||0})}
+    else if(k==="days"&&v){o.days=o.days||{};Object.entries(v).forEach(([d,a])=>{o.days[d]=Array.isArray(a)?a.map((x,i)=>(+((o.days[d]||[])[i])||0)+(+x||0)):a})}}));
+  const dens=L.map(s=>s&&s.den).filter(Boolean).sort();o.ky=(L[0]||{}).ky;o.den=dens[0]||null;
+  const dn=L.reduce((a,s)=>a+(+(s||{}).don||0),0);o.hhRate=dn?L.reduce((a,s)=>a+(+(s||{}).hhRate||0)*(+(s||{}).don||0),0)/dn:null;
+  if(L.every(s=>s&&s.hoanGiao==null))o.hoanGiao=null;if(!o.days)o.days=null;return o}
 const tsbApi=(p,o)=>svApi("/api/hub/tiktok"+p,o);
 const tsbAdm=()=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin";
 const tsbKyL=k=>k?`T${k.slice(5)}/${k.slice(0,4)}`:"";
@@ -18,7 +33,11 @@ const tsbRe=()=>{if(["bc_tiktok","nhaplieu","exec","bc_tong"].includes(PAGE))ren
 /* ---------- Nạp dữ liệu ---------- */
 async function tsbLoadAll(force){
   if(TSB.allBusy||(TSB.all&&!force))return;TSB.allBusy=true;
-  try{TSB.all=await tsbApi("/days?from=2025-01-01&to="+iso(addD(new Date(),1)));tsbAdsOverDays(await tsbAdsApi());tsbMergeDayd()}catch(e){TSB.all=TSB.all||{days:{},ranges:[],last:[]};TSB.allErr=e.message}
+  try{const R=await tsbApi("/days?from=2025-01-01&to="+iso(addD(new Date(),1))+"&shop=all"),A=await tsbAdsApi();R.byShop=R.byShop||{};
+    /* Tiền quảng cáo tự kéo: tài khoản quảng cáo đang nối là của shop đầu (số cũ), nên thay ở số cộng và ở shop đầu. */
+    tsbAdsOverDays(A,R.days);tsbAdsOverDays(A,R.byShop[TTS_GOC]||(R.byShop[TTS_GOC]={}));TSB.raw=R;
+    const last={};(R.last||[]).forEach(x=>{if(!last[x.src]||x.day>last[x.src].day)last[x.src]=x});
+    TSB.all={days:R.days,ranges:R.ranges||[],last:Object.values(last)};tsbMergeDayd()}catch(e){TSB.all=TSB.all||{days:{},ranges:[],last:[]};TSB.allErr=e.message}
   TSB.allBusy=false;tsbRe();
 }
 /* Tiền quảng cáo TikTok (chị Hoa chốt 08/12): ngày nào web đã tự kéo số TikTok Ads thì dùng số đó thay file Campaign overview;
@@ -26,8 +45,8 @@ async function tsbLoadAll(force){
 let TSB_ADS=null;
 const tsbAdsApi=()=>TSB_ADS||(TSB_ADS=svApi("/api/hub/tiktok-ads/daily?from=2025-01-01&to="+iso(addD(new Date(),1))).catch(()=>null));
 const tsbAdsSpan=(A,a,b)=>{const L=[];if(!A||!A.first)return L;for(let t=Date.parse((a>A.first?a:A.first)+"T00:00:00Z"),e=Date.parse((b<A.last?b:A.last)+"T00:00:00Z");t<=e;t+=864e5)L.push(new Date(t).toISOString().slice(0,10));return L};
-function tsbAdsOverDays(A){if(!A||!A.first||!TSB.all)return;
-  tsbAdsSpan(A,A.first,A.last).forEach(d=>{const v=A.days[d]||{chi:0,don:0,gmv:0},x=TSB.all.days[d]||(TSB.all.days[d]={});x.ads={...(x.ads||{}),chi:v.chi};if(!x.ads.don)x.ads.don=v.don;if(!x.ads.gmv)x.ads.gmv=v.gmv})}
+function tsbAdsOverDays(A,days){if(!A||!A.first||!days)return;
+  tsbAdsSpan(A,A.first,A.last).forEach(d=>{const v=A.days[d]||{chi:0,don:0,gmv:0},x=days[d]||(days[d]={});x.ads={...(x.ads||{}),chi:v.chi};if(!x.ads.don)x.ads.don=v.don;if(!x.ads.gmv)x.ads.gmv=v.gmv})}
 function tsbAdsOverSum(A){if(!A||!A.first||!TSB.sum)return;
   Object.entries(TSB.sum).forEach(([k,s])=>{if(!s)return;const a=k+"-01",b=s.den||k+"-"+String(ttKyDays(k)).padStart(2,"0");if(A.first>a||A.last<b)return;
     const chi=tsbAdsSpan(A,a,b).reduce((t,d)=>t+((A.days[d]||{}).chi||0),0),vat=Math.round(chi*(1+TT_ADS_VAT)),dl=vat-(+s.ads||0);s.ads=vat;s.adsChi=chi;s.lai=(+s.lai||0)-dl;s.adsApi=true})}
@@ -38,12 +57,16 @@ function tsbMergeDayd(){
 }
 async function tsbLoadMonths(force){
   if(!(typeof SV!=="undefined"&&SV.acct))return;if(TSB.months&&!force)return;
-  try{TSB.months=await tsbApi("/months");TSB.sum={};TSB.months.forEach(m=>TSB.sum[m.ky]=m.summary);if(!TSB.ky&&TSB.months.length)TSB.ky=TSB.months[TSB.months.length-1].ky;tsbAdsOverSum(await tsbAdsApi())}catch(e){TSB.months=[];TSB.err=e.message}
+  try{const R=(await tsbApi("/months?shop=all")).slice().sort((a,b)=>a.ky<b.ky?-1:a.ky>b.ky?1:0),by={};TSB.rows=R;
+    R.forEach(r=>(by[r.ky]=by[r.ky]||[]).push(r));
+    TSB.months=Object.keys(by).sort().map(ky=>{const L=by[ky];return {ky,shops:L.map(r=>r.shop),summary:tsbSumSums(L.map(r=>r.summary)),locked_at:L.every(r=>r.locked_at)?L[0].locked_at:null,updated_at:L.map(r=>r.updated_at||"").sort().pop()}});
+    TSB.sum={};TSB.months.forEach(m=>TSB.sum[m.ky]=m.summary);if(!TSB.ky&&TSB.months.length)TSB.ky=TSB.months[TSB.months.length-1].ky;tsbAdsOverSum(await tsbAdsApi())}catch(e){TSB.months=[];TSB.err=e.message}
   tsbRe();
 }
 async function tsbLoadMonth(ky){
-  if(!ky||TSB.data[ky]!==undefined)return;TSB.data[ky]=null;
-  try{const r=await tsbApi("/month/"+ky);TSB.data[ky]=r?{...r,pl:ttUnpackPL(r.data.pl)}:false}catch(e){TSB.data[ky]=false;toast(e.message)}
+  const sh=tsbShopFor(ky),B=TSB.dataBy[sh]||(TSB.dataBy[sh]={});
+  if(!ky||B[ky]!==undefined)return;B[ky]=null;
+  try{const r=await tsbApi("/month/"+ky+tsbQ(sh));B[ky]=r?{...r,pl:ttUnpackPL(r.data.pl)}:false}catch(e){B[ky]=false;toast(e.message)}
   tsbRe();
 }
 {const _l=DB.load;DB.load=async function(){const r=await _l.apply(this,arguments);try{tsbLoadAll();if(tsbAdm())tsbLoadMonths()}catch(e){}return r}}
@@ -102,20 +125,21 @@ async function tsbAdmCompute(){
   TSB.busy="";renderMain();
 }
 async function tsbSavePrev(){
-  const V=TSB.prev;if(!V)return;const cur=TSB.data[V.ky];
+  const V=TSB.prev;if(!V)return;const sh=TSB.upShop;if(!sh){toast("Chọn shop TikTok của bộ file này trước khi lưu");return}
+  const cur=(TSB.dataBy[sh]||{})[V.ky];
   if(cur&&cur.locked_at){toast("Tháng này đã khoá sổ");return}
-  const curS=(TSB.sum||{})[V.ky];
+  const curS=((TSB.rows||[]).find(r=>r.ky===V.ky&&r.shop===sh)||{}).summary;
   if(V.M.den&&curS&&!curS.den){toast("Tháng này đã có báo cáo chốt sổ đầy đủ, không thay bằng bản giữa tháng");return}
-  if(!confirm(`Lưu báo cáo TikTok ${tsbKyL(V.ky)}${V.M.den?" (giữa tháng, số đến "+tsbVn(V.M.den)+")":""}?${curS?"\n\nTháng này đã có bản lưu"+(curS.den?" đến "+tsbVn(curS.den):"")+", bản mới sẽ thay bản cũ.":""}`))return;
+  if(!confirm(`Lưu báo cáo TikTok ${tsbShopL(sh)} ${tsbKyL(V.ky)}${V.M.den?" (giữa tháng, số đến "+tsbVn(V.M.den)+")":""}?${curS?"\n\nTháng này đã có bản lưu"+(curS.den?" đến "+tsbVn(curS.den):"")+", bản mới sẽ thay bản cũ.":""}`))return;
   TSB.busy="Đang lưu…";renderMain();
   try{
     const data={ky:V.ky,M:V.M,pl:ttPackPL(V.P),todo:ttTodo(V.P),files:V.files,at:new Date().toISOString(),by:ME.name};
-    await tsbApi("/month/"+V.ky,{method:"PUT",body:JSON.stringify({data,summary:ttSummary(V.P),files:V.files})});
-    if(V.campDays){const ad={};Object.entries(V.campDays).forEach(([d,x])=>{if(d.slice(0,7)===V.ky)ad[d]=x});if(Object.keys(ad).length)await tsbApi("/days",{method:"PUT",body:JSON.stringify({src:"ads",days:ad,file:V.files.camp})})}
+    await tsbApi("/month/"+V.ky+tsbQ(sh),{method:"PUT",body:JSON.stringify({data,summary:ttSummary(V.P),files:V.files})});
+    if(V.campDays){const ad={};Object.entries(V.campDays).forEach(([d,x])=>{if(d.slice(0,7)===V.ky)ad[d]=x});if(Object.keys(ad).length)await tsbApi("/days",{method:"PUT",body:JSON.stringify({src:"ads",shop:sh,days:ad,file:V.files.camp})})}
     /* Cất file gốc + file tính toán lên Drive (bcfile.js), cùng cấu trúc Shopee: tháng › TikTok Shop › 1. File gốc | 2. File tính toán. */
     if(typeof bcSaveSet==="function"){TSB.busy="Đang lưu file lên Drive…";renderMain();let book=null;try{book=ttCalcBook(V)}catch(e){toast("Không tạo được file tính toán TikTok ("+e.message+")")}
-      const n=await bcSaveSet({ky:V.ky,kenh:"tts",nhom:"TikTok Shop",raw:V.raw||[],book});if(n)toast("TikTok: đã lưu "+n+" file lên Drive")}
-    toast("Đã lưu báo cáo "+tsbKyL(V.ky));TSB.ky=V.ky;delete TSB.data[V.ky];TSB.prev=null;TSB.up={};
+      const n=await bcSaveSet({ky:V.ky,kenh:"tts",shop:sh,nhom:tsbShopL(sh),raw:V.raw||[],book,rtype:"Báo cáo tháng",nap:"ok"});if(n)toast("TikTok: đã lưu "+n+" file lên Drive")}
+    toast("Đã lưu báo cáo "+tsbShopL(sh)+" "+tsbKyL(V.ky));TSB.ky=V.ky;delete (TSB.dataBy[sh]||{})[V.ky];TSB.prev=null;TSB.up={};
     await Promise.all([tsbLoadMonths(true),tsbLoadMonth(V.ky),tsbLoadAll(true)]);
   }catch(e){toast(e.message)}
   TSB.busy="";renderMain();
@@ -127,7 +151,7 @@ async function tsbRecalc(){
 }
 async function tsbLock(lock){
   const ky=TSB.ky;if(lock&&((TSB.sum||{})[ky]||{}).den){toast("Bản này là báo cáo giữa tháng. Sáng ngày 10 tải báo cáo chốt sổ (file income tới hết ngày 09 tháng sau) rồi mới khoá sổ.");return}if(lock&&iso(new Date())<ttKyNext(ky)+"-10"){toast(`Tháng ${tsbKyL(ky)} khoá sổ từ ngày 10/${ttKyNext(ky).slice(5)} (đợi đơn cuối tháng giao xong, quyết toán hết ngày 09).`);return}if(!confirm(lock?`Khoá sổ TikTok ${tsbKyL(ky)}? Sau khi khoá không tải lại file tháng này được nữa.`:`Mở khoá sổ ${tsbKyL(ky)}?`))return;
-  try{await tsbApi("/month/"+ky+"/lock",{method:"POST",body:JSON.stringify({lock})});toast(lock?"Đã khoá sổ":"Đã mở khoá");delete TSB.data[ky];await Promise.all([tsbLoadMonths(true),tsbLoadMonth(ky)])}catch(e){toast(e.message)}
+  const sh=tsbShopFor(ky);try{await tsbApi("/month/"+ky+"/lock"+tsbQ(sh),{method:"POST",body:JSON.stringify({lock})});toast(lock?"Đã khoá sổ":"Đã mở khoá");delete (TSB.dataBy[sh]||{})[ky];await Promise.all([tsbLoadMonths(true),tsbLoadMonth(ky)])}catch(e){toast(e.message)}
 }
 
 /* ---------- Trang quản trị ---------- */
@@ -172,7 +196,7 @@ function tsbUpAdmCard(){
   return `<section class="card"><div class="card-h"><h2>Tải file tháng (kế toán)</h2><span class="hint">đọc ngay trên máy, chỉ gửi lên web số tiền, mã sản phẩm, trạng thái, ngày</span></div>
    <ol class="lessons"><li><b>OrderSKUList</b>: TikTok Shop › Đơn hàng › Xuất, lọc theo ngày tạo đơn, từ ngày 01 của tháng (.csv hoặc .xlsx).</li><li><b>income</b>: Tài chính › Quyết toán › Chi tiết đơn hàng, <b>từ ngày 01 của tháng</b>.</li><li><b>Campaign overview</b>: Quảng cáo GMV Max › Tổng quan chiến dịch › theo ngày, từ ngày 01 của tháng.</li></ol>
    <p class="hint"><b>Tải giữa tháng</b> (agent tải mỗi ngày): xuất 3 file từ ngày 01 đến hôm nay, web tính doanh thu thực, phí sàn, quảng cáo <b>đến ngày đó</b>; đơn chưa quyết toán dùng phí ước tính. Tải lại thì bản mới thay bản cũ. <b>Chốt sổ</b>: sáng ngày 10 tháng sau, income xuất từ 01 tới hết ngày 09 tháng sau; bản này thay hết các bản giữa tháng. Số giữa tháng là <b>dự kiến</b>.</p>
-   ${tsbFileInput("tsbadm",true)}
+   ${tsbShopPick()}${tsbFileInput("tsbadm",true)}
    <div class="chips" style="margin-top:10px"><b>Đơn hàng</b>${st("orders")}<b>Quyết toán</b>${st("income")}<b>Quảng cáo</b>${st("camp")}</div>
    ${U.orders?`<div class="frm row4" style="margin-top:8px"><label class="field">Tháng báo cáo<input type="month" id="tsb-ky" value="${U.ky||""}"></label></div>`:""}
    ${TSB.busy?`<p class="note">${esc(TSB.busy)}</p>`:""}${TSB.err?`<div class="note red">${esc(TSB.err)}</div>`:""}</section>`;
@@ -205,7 +229,7 @@ function tsbAdmPage(m){
    +srcNote("File TikTok Shop do kế toán tải (OrderSKUList, income, Campaign overview). Giá vốn lấy từ Quy đổi mã các sàn và Giá vốn SKU. Quy tắc: báo cáo quản trị TikTok (skill ailla-baocao-quantri-tiktok).");
   if(typeof bcLinkBind==="function")bcLinkBind(m);
   m.querySelectorAll("[data-tsbky]").forEach(b=>b.onclick=()=>{TSB.prev=null;TSB.ky=b.dataset.tsbky;TSB.noRep="";if(SUB.bc_tiktok==="thang"||SUB.bc_tiktok==="up")SUB.bc_tiktok="pl";renderMain()});
-  tsbBindFiles("tsbadm",tsbAdmFiles);
+  tsbBindFiles("tsbadm",tsbAdmFiles);tsbShopBind(m);
   const ki=$("#tsb-ky");if(ki)ki.onchange=()=>{TSB.up.ky=ki.value;tsbAdmCompute()};
   const on=(id,f)=>{const b=$("#"+id);if(b)b.onclick=f};
   on("tsb-save",tsbSavePrev);on("tsb-cancel",()=>{TSB.prev=null;renderMain()});on("tsb-recalc",tsbRecalc);on("tsb-lock",()=>tsbLock(true));on("tsb-unlock",()=>tsbLock(false));
@@ -243,13 +267,13 @@ function tsbUpOpsCard(){
   const P=TSB.opsPrev;
   return `<section class="card"><div class="card-h"><h2>Tải số liệu TikTok</h2><span class="hint">agent tải mỗi ngày · tải lại thì ghi đè đúng ngày</span></div>
    <ol class="lessons"><li><b>Key metrics</b>: Phân tích › Tổng quan shop › Xuất (theo ngày) · ${L("km")}.</li><li><b>Live Performance Core Stats</b>: Phân tích › LIVE › Xuất · ${L("live")}.</li><li><b>Transaction Analysis</b> và <b>Creator List</b>: Tiếp thị liên kết › Phân tích › Xuất (giữ nguyên tên file TikTok đặt, trong tên có khoảng ngày).</li><li>Có thể tải thêm <b>Campaign overview</b> (Quảng cáo GMV Max theo ngày) để thấy ROAS sớm · ${L("ads")}.</li></ol>
-   ${tsbFileInput("tsbops",true)}
+   ${tsbShopPick()}${tsbFileInput("tsbops",true)}
    ${P&&P.length?`<h3>Xem trước</h3>${tbl(["File","Loại","Khoảng ngày","Nội dung",""],P.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${x.kind?esc(TT_KIND_NAME[x.kind]):pill("Không nhận ra","red")}</td><td>${x.range?esc(tsbVn(x.range.from)+" – "+tsbVn(x.range.to)):"—"}</td><td class="hint">${esc(x.note||x.err||"")}</td><td>${x.ok?pill("Sẵn sàng","grn"):pill("Bỏ qua","amb")}</td></tr>`))}<div class="acts"><button class="btn pri" id="tsb-opsave"${P.some(x=>x.ok)?"":" disabled"}>Lưu ${P.filter(x=>x.ok).length} file lên web</button><button class="btn" id="tsb-opcancel">Bỏ</button></div>`:""}
    ${TSB.opsBusy?`<p class="note">${esc(TSB.opsBusy)}</p>`:""}</section>`;
 }
 async function tsbOpsFiles(fs){
   TSB.opsBusy="Đang đọc "+fs.length+" file…";renderMain();const out=[];
-  for(const f of fs){const x={name:f.name};try{const sh=await tsbRead(f),k=ttKind(sh),a=sh[Object.keys(sh)[0]];x.kind=k;
+  for(const f of fs){const x={name:f.name,file:f};try{const sh=await tsbRead(f),k=ttKind(sh),a=sh[Object.keys(sh)[0]];x.kind=k;
     const days=o=>{const ks=Object.keys(o.days).sort();x.range={from:ks[0],to:ks[ks.length-1]};x.note=ks.length+" ngày"};
     if(k==="km"){const r=ttReadKeyMetrics(a);if(r.err)x.err=r.err;else{x.pay={src:"km",days:r.days};days(r);x.note+=" · GMV "+nf(Object.values(r.days).reduce((s,d)=>s+d.gmv,0))}}
     else if(k==="live"){const r=ttReadLive(a);if(r.err)x.err=r.err;else{x.pay={src:"live",days:r.days};days(r)}}
@@ -264,13 +288,18 @@ async function tsbOpsFiles(fs){
   TSB.opsPrev=out;TSB.opsBusy="";renderMain();
 }
 async function tsbOpsSave(){
-  const P=(TSB.opsPrev||[]).filter(x=>x.ok);if(!P.length)return;TSB.opsBusy="Đang lưu…";renderMain();const done=[];
-  try{for(const x of P){if(x.pay)await tsbApi("/days",{method:"PUT",body:JSON.stringify({...x.pay,file:x.name})});else await tsbApi("/range",{method:"PUT",body:JSON.stringify({...x.rpay,file:x.name})});done.push(x)}
+  const P=(TSB.opsPrev||[]).filter(x=>x.ok);if(!P.length)return;const sh=TSB.upShop;if(!sh){toast("Chọn shop TikTok của các file này trước khi lưu");return}
+  TSB.opsBusy="Đang lưu…";renderMain();const done=[];
+  try{for(const x of P){if(x.pay)await tsbApi("/days",{method:"PUT",body:JSON.stringify({...x.pay,shop:sh,file:x.name})});else await tsbApi("/range",{method:"PUT",body:JSON.stringify({...x.rpay,shop:sh,file:x.name})});done.push(x)}
     DB.mutate(ME.name,"tải số liệu TikTok",dt=>{dt.imports=dt.imports||[];done.forEach(x=>dt.imports.unshift({id:uid("i"),loai:"Tổng quan TikTok",kenh:TT_KIND_NAME[x.kind],at:new Date().toLocaleString("vi-VN"),by:ME.name,file:x.name,range:x.range?tsbVn(x.range.from)+" – "+tsbVn(x.range.to):"",tuan:weekOf(dt.settings.today)||1,ketQua:"Đã lưu: "+(x.note||""),sum:{chi:0,mua:0,gt:0,match:{n:0},stray:{n:0},auto:{n:0}}}))});
-    toast("Đã lưu "+done.length+" file");TSB.opsPrev=null}catch(e){toast(e.message)}
+    toast("Đã lưu "+done.length+" file");TSB.opsPrev=null;
+    /* Cất file gốc lên Drive theo shop (Nạp báo cáo, chị Hoa 08/12); chỉ CEO / kế toán được cất, lỗi chỉ báo. */
+    if(typeof bcUp==="function"&&typeof SV!=="undefined"&&SV.acct)for(const x of done){if(!x.file||!x.range)continue;
+      try{await bcUp({ky:x.range.from.slice(0,7),kenh:"tts",shop:sh,loai:"goc",name:x.name,mime:x.file.type||"application/octet-stream",data:await bcB64(x.file),rtype:TT_KIND_NAME[x.kind]||"",from:x.range.from,to:x.range.to,nap:"ok"})}catch(e){toast("Drive: "+e.message)}}
+    if(typeof BCA!=="undefined")BCA.files=null}catch(e){toast(e.message)}
   TSB.opsBusy="";await tsbLoadAll(true);renderMain();
 }
-function tsbOpsBind(m){tsbBindFiles("tsbops",tsbOpsFiles);const s=m.querySelector("#tsb-opsave");if(s)s.onclick=tsbOpsSave;const c=m.querySelector("#tsb-opcancel");if(c)c.onclick=()=>{TSB.opsPrev=null;renderMain()}}
+function tsbOpsBind(m){tsbBindFiles("tsbops",tsbOpsFiles);tsbShopBind(m);const s=m.querySelector("#tsb-opsave");if(s)s.onclick=tsbOpsSave;const c=m.querySelector("#tsb-opcancel");if(c)c.onclick=()=>{TSB.opsPrev=null;renderMain()}}
 function tsbOpsPage(m){
   if(!TSB.all){tsbLoadAll();m.innerHTML=H("Kênh TikTok Shop","Đang tải số liệu…");return}
   const last=(TSB.all.last||[]).find(r=>r.src==="km");

@@ -194,7 +194,7 @@ function tbAdmPage(m){
   const head=H("Kênh TikTok Shop",`Báo cáo quản trị${TB.noRep?" · "+tsbKyL(TB.noRep)+" · theo đơn, chưa có báo cáo quyết toán":ky?" · "+tsbKyL(ky):""}${S&&S.data.M&&S.data.M.den?" · số đến "+tsbVn(S.data.M.den):""} · chốt sổ ngày 10 tháng sau`)
    +`<div class="tb-acts">${""/* chị Hoa 18/11: bỏ nút tháng, tháng theo bộ lọc ngày trên cùng */}<span style="flex:1"></span>
      ${P?`<button class="btn sm" id="tb-dl">Kiểm dữ liệu${nViec?`<span class="tb-cnt">${nViec}</span>`:""}</button>`:""}
-     <button class="btn sm pri" data-tbv="up" title="Kế toán tải lên file báo cáo TikTok khi agent chưa tải">⬆ Nạp báo cáo</button></div>`
+     ${typeof nbBtn==="function"?nbBtn("tts"):`<button class="btn sm pri" data-tbv="up">⬆ Nạp báo cáo</button>`}</div>`
    +(TB.noRep?"":tbDenNote(ky,S&&S.data.M&&S.data.M.den));
   let body;
   if(TB.noRep)body=tbAdmDon(TB.noRep);
@@ -216,11 +216,11 @@ function tbBind(m){
 }
 
 /* ---------- Vận hành ---------- */
-async function tbOpsLoad(from,to){const k=from+"|"+to;if(TB.ops[k]!==undefined||TB.opsBusy[k])return;TB.opsBusy[k]=1;
-  try{TB.ops[k]=await tsbApi(`/ops?from=${from}&to=${to}`)}catch(e){TB.ops[k]=null}TB.opsBusy[k]=0;if(PAGE==="bc_tiktok")renderMain()}
+async function tbOpsLoad(from,to){const sh=TSB.vshop||"all",k=from+"|"+to+"|"+sh;if(TB.ops[k]!==undefined||TB.opsBusy[k])return;TB.opsBusy[k]=1;
+  try{TB.ops[k]=await tsbApi(`/ops?from=${from}&to=${to}&shop=${encodeURIComponent(sh)}`)}catch(e){TB.ops[k]=null}TB.opsBusy[k]=0;if(PAGE==="bc_tiktok")renderMain()}
 function tbOpsPage(m){
   if(!TSB.all){tsbLoadAll();m.innerHTML=H("TikTok Shop · Hiệu quả Marketing","Đang tải số liệu…");return}
-  const from=PERIOD.from,to=PERIOD.to,key=from+"|"+to;tbOpsLoad(from,to);
+  const from=PERIOD.from,to=PERIOD.to,key=from+"|"+to+"|"+(TSB.vshop||"all");tbOpsLoad(from,to);
   const OR=TB.ops[key]||{},OM=OR.months||[],S=tsbOpsAgg(from,to),K=S.km,ky=to.slice(0,7),last=(TSB.all.last||[]).find(r=>r.src==="km");
   const sum=f=>OM.reduce((a,x)=>a+(+x[f]||0),0),dtThat=OM.length?sum("dt"):null,DKs=OM.map(x=>ttbcDuKien(x,OR.closed)),duKien=OM.some(x=>x.den),dkOk=DKs.every(d=>d.dk!=null),dt=dtThat==null?null:duKien&&dkOk?DKs.reduce((a,d)=>a+d.dk,0):dtThat,denMax=OM.reduce((m,x)=>x.den&&x.den>m?x.den:m,""),don=sum("don"),mon=sum("mon"),hh=sum("hh");
   const adsV=OM.length?sum("ads"):Math.round((S.ads.chi||0)*(1+TT_ADS_VAT)),lgRate=OM.length?OM.reduce((a,x)=>a+x.lgRate*x.dt,0)/(dt||1):0;

@@ -39,15 +39,20 @@ async function makeAgent(scopes: string[]) {
 }
 
 describe('Quản lý shop', () => {
-  it('chưa sửa thì có sẵn 2 shop TikTok, 2 shop Shopee, Facebook; nhân viên đọc được nhưng không sửa được', async () => {
+  it('chưa sửa thì có sẵn 2 shop TikTok, 2 shop Shopee, Facebook; nhân viên Marketing đọc và sửa được (ngắt agent), không xoá được', async () => {
     await ctx.db
       .prepare("INSERT INTO user_permissions (user_id, permission, granted_by, created_at) VALUES ('user-thao', 'hub.access', 'user-ceo', '2026-12-08')")
       .run();
     const r = await ctx.request('/api/hub/bc-file/shops', { as: USERS.thao });
     expect(r.status).toBe(200);
     expect(r.body.data.map((s: any) => s.id)).toEqual(['aillavietnamstore', 'donnhalade', 'aillavn', 'aillavn1', 'fb']);
-    const put = await ctx.request('/api/hub/bc-file/shops', { method: 'PUT', as: USERS.thao, body: { shops: r.body.data } });
-    expect(put.status).toBe(403);
+    expect(r.body.data[0].agent).toBe(true);
+    const cut = r.body.data.map((s: any) => (s.id === 'aillavietnamstore' ? { ...s, agent: false } : s));
+    const put = await ctx.request('/api/hub/bc-file/shops', { method: 'PUT', as: USERS.thao, body: { shops: cut } });
+    expect(put.status).toBe(200);
+    expect(put.body.data[0].agent).toBe(false);
+    const del = await ctx.request('/api/hub/bc-file/shops', { method: 'PUT', as: USERS.thao, body: { shops: cut.slice(1) } });
+    expect(del.status).toBe(400);
   });
   it('CEO thêm, đổi tên, tắt shop; không xoá được; đổi tên không đổi thư mục Drive', async () => {
     const cur = (await ctx.request('/api/hub/bc-file/shops', { as: USERS.ceo })).body.data;

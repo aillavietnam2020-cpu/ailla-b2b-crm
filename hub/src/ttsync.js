@@ -21,7 +21,8 @@ const ttsLen=r=>Date.parse(r.to)-Date.parse(r.from);
 function ttsRanges(kind,from,to){
   const A=((typeof TSB!=="undefined"&&TSB.all&&TSB.all.ranges)||[]).filter(r=>r.kind===kind&&r.from<=to&&r.to>=from),IN=A.filter(r=>r.from>=from&&r.to<=to);
   const R=(IN.length?IN:A).slice().sort((a,b)=>ttsLen(b)-ttsLen(a)||b.to.localeCompare(a.to)||String(b.at||"").localeCompare(String(a.at||""))),out=[];
-  R.forEach(r=>{if(!out.some(x=>x.from<=r.to&&x.to>=r.from))out.push(r)});
+  /* nhiều shop TikTok (08/12): chỉ bỏ khoảng chồng lên khoảng đã chọn của CÙNG shop; khác shop thì cộng */
+  R.forEach(r=>{if(!out.some(x=>(x.shop||"")===(r.shop||"")&&x.from<=r.to&&x.to>=r.from))out.push(r)});
   return out.sort((a,b)=>a.from.localeCompare(b.from))}
 /* số đã gộp của một loại: videos / kocvideos (từng video cộng theo ID), koc (cộng số), creators (cộng theo @) */
 function ttsMerge(kind,from,to){
