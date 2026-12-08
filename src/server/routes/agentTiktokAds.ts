@@ -58,6 +58,8 @@ export async function readTiktokAds(c: Context<AppEnv>) {
   const conn = await connectionInfo(c.env.DB, c.env.INGEST_KEY);
   const account = (id: string) => d.advertisers.find((a) => a.id === id)?.name ?? id;
   const info = d.videoInfo as Record<string, [string, string, string]>;
+  // Shop của một dòng, như ô lọc shop trên web: theo store_id, dòng không ghi shop thì theo tài khoản gắn với shop.
+  const shop = (r: Agg) => d.stores.find((s) => (r.store_id ? s.id === r.store_id : s.accs.includes(r.advertiser_id)))?.name ?? '';
   const campaigns = group(d.campaigns, (r) => r.campaign_id, (r) => ({
     campaign_id: r.campaign_id,
     name: r.name,
@@ -84,6 +86,13 @@ export async function readTiktokAds(c: Context<AppEnv>) {
     totals: group(d.campaigns, () => 'all', () => ({}))[0] ?? null,
     campaigns,
     products: group(d.products, (r) => r.item_group_id, (r) => ({ item_group_id: r.item_group_id, name: d.productNames[r.item_group_id] ?? '' })),
+    // Như products nhưng tách theo shop, để báo cáo từng shop.
+    shop_products: group(d.products, (r) => `${shop(r)}:${r.item_group_id}`, (r) => ({
+      shop: shop(r),
+      account: account(r.advertiser_id),
+      item_group_id: r.item_group_id,
+      name: d.productNames[r.item_group_id] ?? '',
+    })),
     video_count: new Set(d.videos.map((v) => v.video_id)).size,
     videos: group(d.videos, (r) => r.video_id, (r) => {
       const i = info[r.video_id];
