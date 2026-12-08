@@ -185,7 +185,7 @@ def billing(fb, errors):
         keep = json.loads(BILL_FILE.read_text(encoding="utf-8")) if BILL_FILE.exists() else {}
     except Exception:
         keep = {}
-    for acc in ACCOUNTS:
+    for acc in ACCOUNTS + ACCOUNTS_OPT:
         try:
             rows = fb.all_pages(f"act_{acc}/activities", {"limit": 200, "fields": "event_type,event_time,extra_data,translated_event_type,object_name"})
         except BaseException as e:
@@ -257,7 +257,7 @@ def acc_info(fb, errors):
 SNAP_DIR = Path("/root/.openclaw/workspace-lead-digital-ailla/data/digital-snapshot")
 
 
-def snapshot(out, info, bills, errors):
+def snapshot(out, info, bills, errors, camp_page=None):
     """14/11: lưu số liệu 8 ngày gần nhất (Facebook theo chiến dịch + POSCake) vào thư mục của agent Lead Digital,
     để báo cáo Digital 8h20 đọc thẳng file này thay vì tự gọi lại từng API (trước bị dừng giữa chừng, thiếu tài khoản)."""
     try:
@@ -267,10 +267,12 @@ def snapshot(out, info, bills, errors):
                    "pos_revenue": round(sum(r.get("revenue", 0) for r in v["pos"])),
                    "pos_orders": round(sum(r.get("orders", 0) for r in v["pos"]))} for d, v in keep.items()}
         data = {"tao_luc": datetime.now(VN).isoformat(timespec="seconds"), "tai_khoan_quet": ACCOUNTS + ACCOUNTS_OPT,
-                "loi": list(errors), "tong_theo_ngay": tot, "ngay": keep, "acc_info": info, "billing": bills}
+                "loi": list(errors), "tong_theo_ngay": tot, "ngay": keep, "acc_info": info, "billing": bills, "camp_page": camp_page or {}}
         txt = json.dumps(data, ensure_ascii=False)
         (SNAP_DIR / (str(datetime.now(VN).date()) + ".json")).write_text(txt, encoding="utf-8")
         (SNAP_DIR / "moi-nhat.json").write_text(txt, encoding="utf-8")
+        # đủ mọi ngày đã kéo, cho công cụ tra số theo tuần/tháng (skill hoi-so-quang-cao)
+        (SNAP_DIR / "du-ngay.json").write_text(json.dumps({"tao_luc": data["tao_luc"], "ngay": out, "camp_page": camp_page or {}}, ensure_ascii=False), encoding="utf-8")
         for old in sorted(SNAP_DIR.glob("20*.json"))[:-14]:
             old.unlink()
     except Exception as e:
@@ -324,7 +326,7 @@ def main():
         except Exception as e:
             errors.append(f"Pancake {d}: {type(e).__name__} {str(e)[:120]}")
         time.sleep(0.3)
-    snapshot(out, info, bills, errors)
+    snapshot(out, info, bills, errors, camp_page)
     if dry:
         camps = {}
         fbname = {}
@@ -363,7 +365,19 @@ def main():
     req = urllib.request.Request(WEB, data=body, method="POST", headers={
         "Content-Type": "application/json", "X-Ingest-Key": KEY_FILE.read_text().strip(), "User-Agent": "ailla-ads-fb/1.0"})
     with urllib.request.urlopen(req, timeout=90) as r:
-        print(r.status, r.read().decode()[:200], "| lỗi:", errors or "không")
+        tra = r.read().decode()
+        print(r.status, tra[:200], "| lỗi:", errors or "không")
+    # trần % quảng cáo CEO nhập trên web (mục tiêu tháng), báo cáo 8h20 đọc file này
+    try:
+        j = json.loads(tra)
+        cap = j.get("adsCap") or (j.get("data") or {}).get("adsCap")
+        if isinstance(cap, dict):
+            (SNAP_DIR / "tran.json").write_text(json.dumps(cap, ensure_ascii=False), encoding="utf-8")
+        mt = j.get("adsPlan") or (j.get("data") or {}).get("adsPlan")  # mục tiêu tháng, cho báo cáo tháng
+        if isinstance(mt, dict):
+            (SNAP_DIR / "muctieu.json").write_text(json.dumps(mt, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:
+        print("Không lưu được trần quảng cáo:", e, file=sys.stderr)
 
 
 if __name__ == "__main__":
