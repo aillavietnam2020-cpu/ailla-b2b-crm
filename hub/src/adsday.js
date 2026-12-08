@@ -186,15 +186,15 @@ const ADF_MESS_PROD=Object.fromEntries(Object.entries({AIBIO:"TLG125",TLG:"TLG",
   LS:"LSCD5KG LSCD2KG LS5CDSC LS5CDHH LSCDSC2KG LSCDHH2KG LS1LCDSC LS1LCDHH LS1SC",MUOI:"M300 XM530ML",RUOI:"R300 XR",BTVN:"BTVN BTVN250"}).flatMap(([p,L])=>L.split(" ").map(c=>[c,p])));
 const adfMessProd=c=>ADF_MESS_PROD[String(c||"").toUpperCase().replace(/ /g,"")]||"INBOX";
 const adfWho=n=>{n=String(n||"").toLowerCase();return /vi[eệ]t anh/.test(n)?"Việt Anh":/th[aả]o/.test(n)?"Thảo":/du[aẩ]n/.test(n)?"Duẩn":"Chưa rõ người"};
-/* Người giữ TKQC, page chọn ở Marketing › Quản lý Kênh & TKQC (CEO duyệt 08/12): d.adsPT["tk:<tài khoản>" | "pg:<page>" | "tt:<TKQC TikTok>"]=[{tu,ai}].
-   Từ ngày "tu" số tính cho người Digital đó; trước ngày đó, hoặc người được giao không thuộc Digital, giữ cách tính cũ (tên chiến dịch, ADF_ACC, ADF_PAGE_OWNER). */
+/* Người giữ TKQC, page chọn ở Marketing › Quản lý Kênh & TKQC (CEO duyệt 08/12): d.adsPT["tk:<tài khoản>" | "pg:<page>" | "tt:<TKQC TikTok>" | "ch:<kênh>" | "shop:<shop>"]=[{ai,tu,den}] (từng đợt quản lý).
+   Trong đợt (có ghi ngày tiếp nhận "tu", tới "den" nếu đã dừng) số tính cho người Digital đó; ngoài đợt, đợt chưa ghi ngày, hoặc người được giao không thuộc Digital, giữ cách tính cũ (tên chiến dịch, ADF_ACC, ADF_PAGE_OWNER). */
 const ADF_UID={u_va:"Việt Anh",u_thao:"Thảo",u_duan:"Duẩn"};
 const adfPT=()=>{try{return D().adsPT||{}}catch(e){return {}}};
 const adfNguoi=uid=>{if(ADF_UID[uid])return ADF_UID[uid];if(!uid||uid==="u_digital")return "";const u=(D().users||[]).find(x=>x.id===uid);return u&&u.role==="digital"?u.name:""};
-const adfGiao=(key,day)=>{const e=(adfPT()[key]||[]).filter(x=>x.tu<=day).pop();return e?adfNguoi(e.ai):""};
+const adfGiao=(key,day)=>{const e=(adfPT()[key]||[]).filter(x=>x.tu&&x.tu<=day&&(!x.den||day<=x.den)).sort((a,b)=>a.tu.localeCompare(b.tu)).pop();return e?adfNguoi(e.ai):""};
 const adfPageWho=(page,day)=>adfGiao("pg:"+page,day)||ADF_PAGE_OWNER[page];
 /* Người chạy quảng cáo trên các bảng: ba bạn đang chạy + ai được giao TKQC, page */
-const adfPeople=()=>[...new Set(["Việt Anh","Thảo","Duẩn"].concat(Object.entries(adfPT()).filter(([k])=>/^(tk|pg):/.test(k)).flatMap(([,L])=>L.map(e=>adfNguoi(e.ai)).filter(Boolean))))];
+const adfPeople=()=>[...new Set(["Việt Anh","Thảo","Duẩn"].concat(Object.entries(adfPT()).filter(([k])=>/^(tk|pg):/.test(k)).flatMap(([,L])=>L.filter(e=>e.tu).map(e=>adfNguoi(e.ai)).filter(Boolean))))];
 function adfSheetMess(){
   if(typeof adlLoad!=="function")return null;adlLoad();const S=adlData();if(!S)return null;
   return {mo:S.yr+"-"+String(S.mo).padStart(2,"0"),rows:S.B.filter(b=>b.fun==="Tin nhắn"&&b.m).map(b=>({who:b.who,prod:adfSheetProd(b.id),orders:b.m.orders||[],rev:b.m.rev||[]}))};
