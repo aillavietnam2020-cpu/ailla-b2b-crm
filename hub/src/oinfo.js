@@ -12,8 +12,8 @@ function oiApply(root){
     const t=(el.innerText||"").replace(/[ \t]+/g," ").replace(/\n\s*/g,"\n").trim();if(!t){el.style.display="none";return}
     const red=!!el.querySelector(".t-red,[style*='red']")||/var\(--red\)|t-red/.test(el.className);
     const b=document.createElement("span");b.className="oi"+(red?" oi-red":"");b.tabIndex=0;b.setAttribute("role","button");b.setAttribute("aria-label",t);b.dataset.tip=t;b.textContent="i";
-    /* chữ i nằm cạnh con số (ô kpi, ô Sức khỏe công ty: chị Hoa 08/12) */
-    const v=el.parentElement&&(el.matches(".kpi .h")?el.parentElement.querySelector(":scope>.v"):el.matches(".tq2-skt small")?el.parentElement.querySelector(":scope>b"):null);
+    /* chữ i nằm cạnh con số ở mọi loại ô (ô kpi, Sức khỏe công ty, P&L, dải Tổng quan: chị Hoa 08/12) */
+    const v=el.parentElement&&el.parentElement.querySelector(el.matches(".kpi .h")?":scope>.v":el.matches(".tq2-skt small")?":scope>b":el.matches(".plc-km")?":scope>.plc-kv":el.matches(".xkm")?":scope>.xkv":":scope>.zz-none");
     if(v){b.classList.add("oi-v");v.appendChild(b);el.remove()}else el.replaceWith(b)});
 }
 let OI_POP=null;
