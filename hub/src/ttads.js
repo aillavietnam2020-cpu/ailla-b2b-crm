@@ -231,9 +231,7 @@ function ttaSaveGoals(groups,total,pct){
   /* Lưu lần lượt để lần sau không bị lần trước ghi đè. */
   const body={month:ttaMonth(),groups,total,pct};
   TTA.data.goals={groups,months:{...((TTA.data.goals||{}).months||{}),[body.month]:{total,g:pct}}};
-  TTA.savep=(TTA.savep||Promise.resolve()).then(()=>ttaPost("goals",body,"PUT")).then(r=>{TTA.data.goals=r.goals;TTA.data.goalLog=r.log;toast("Đã lưu mục tiêu");
-    /* Trần cả shop cũng là trần TikTok của tháng ở "Đặt mục tiêu tháng": ghi cùng một số. */
-    if(typeof DB!=="undefined"&&(((D().qcTran||{})[body.month]||{}).tts||0)!==(total?total/100:0))DB.mutate(ME.name,`đặt trần quảng cáo TikTok tháng ${body.month}`,d=>{d.qcTran=d.qcTran||{};const o=Object.assign({},d.qcTran[body.month]);if(total)o.tts=total/100;else delete o.tts;d.qcTran[body.month]=o})}).catch(e=>{TTA.key="";toast("Chưa lưu được: "+e.message)});
+  TTA.savep=(TTA.savep||Promise.resolve()).then(()=>ttaPost("goals",body,"PUT")).then(r=>{TTA.data.goals=r.goals;TTA.data.goalLog=r.log;toast("Đã lưu mục tiêu")}).catch(e=>{TTA.key="";toast("Chưa lưu được: "+e.message)});
 }
 function ttaTargets(){
   const D=TTA.data,groups=(D.goals||{}).groups||[],open=TTA.open||(TTA.open={});
@@ -255,7 +253,9 @@ function ttaTargets(){
     if(open._le)rows.push(...le.map(sp));
   }
   const thang=ttaMonth().slice(5)+"/"+ttaMonth().slice(0,4);
-  const tong=`<div class="tta-tong"><span>Tất cả sản phẩm, tối đa</span><span class="tta-mt">${ttaPcCell("total")}</span><span>Thực tế <b>${ttaPct(C.spend*TTA_VAT,C.revenue)}</b></span>${ttaJudge(C,G.total)}</div>`;
+  /* Trần cả shop chỉ xem ở đây; nhập ở một chỗ: Tổng quan vận hành → Đặt mục tiêu tháng (CEO 08/12). */
+  const tran=typeof adsTranKenh==="function"?+(adsTranKenh("tts",ttaMonth())*100).toFixed(2):G.total;
+  const tong=`<div class="tta-tong"><span>Tất cả sản phẩm, tối đa</span><b>${tran?ttaPc(tran):"–"}</b><span class="tta-sub">đặt ở Đặt mục tiêu tháng</span><span>Thực tế <b>${ttaPct(C.spend*TTA_VAT,C.revenue)}</b></span>${ttaJudge(C,tran)}</div>`;
   return `<div class="tta-f">${ttaShopSel(D.stores)}<span style="flex:1"></span><button class="btn" data-tta="ls">Lịch sử thay đổi</button> <button class="btn pri" data-tta="nhom" data-id="">+ Thêm nhóm</button></div>`+ttaCard("Mục tiêu chi phí quảng cáo tháng "+thang,tong+ttaTbl([["Nhóm / sản phẩm",1],["Mục tiêu %"],["Thực tế %"],["Chi QC sau thuế"],["Doanh thu"],["Đánh giá",1]],rows,"Chưa có nhóm nào. Bấm + Thêm nhóm.","tta-mt")+`<p class="tta-note">% chi phí = chi quảng cáo sau thuế ÷ doanh thu TikTok báo, tính trong khoảng thời gian chọn ở trên cùng. Bấm vào ô % để đặt, Enter là lưu.</p>`,`<button class="btn sm" data-tta="time">${ico("cal")} ${esc(pLabel())} ▾</button>`);
 }
 function ttaLog(){
