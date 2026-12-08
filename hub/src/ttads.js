@@ -186,12 +186,12 @@ const ttaSpTen=t=>t.name||(TTA.data.productNames||{})[t.gid]||"Sản phẩm …"
 function ttaLog(){
   const val=(f,v)=>!v?"—":f==="name"||f==="link"?ttaCut(String(v),"u"):ttaTV({[f]:v},f);
   const rows=(TTA.data.targetLog||[]).filter(ttaThay()).map(l=>`<tr><td class="l">${ttaTime(l.at)}</td><td class="l">${ttaCut((TTA.data.productNames||{})[l.gid]||ttaSpTen(l),"t")}</td><td class="l">${TTA_MUC[l.f]||esc(l.f)}</td><td>${val(l.f,l.from)}</td><td><b>${val(l.f,l.to)}</b></td></tr>`);
-  return ttaCard("Lịch sử thay đổi",ttaTbl([["Lúc",1],["Sản phẩm",1],["Mục",1],["Số cũ"],["Số mới"]],rows,"Chưa có lần đổi nào được ghi.","tta-5 tta-ls"));
+  return ttaTbl([["Lúc",1],["Sản phẩm",1],["Mục",1],["Số cũ"],["Số mới"]],rows,"Chưa có lần đổi nào được ghi.","tta-10 tta-ls");
 }
 function ttaSaveT(){
   const list=TTA.draft.filter(t=>t.name||t.link||t.floor||t.expect||t.budget||t.cpo).map(t=>({...t}));
   /* Lưu lần lượt để lần sau không bị lần trước ghi đè. */
-  TTA.savep=(TTA.savep||Promise.resolve()).then(()=>ttaPost("targets",{targets:list},"PUT")).then(r=>{TTA.data.targets=r.targets;TTA.data.targetLog=r.log;const ls=document.querySelector("#tta-ls");if(ls)ls.innerHTML=ttaLog();TTA.data.productNames={...TTA.data.productNames,...Object.fromEntries(r.targets.filter(t=>t.gid&&t.name).map(t=>[t.gid,t.name]))};toast("Đã lưu mục tiêu")}).catch(e=>toast("Chưa lưu được: "+e.message));
+  TTA.savep=(TTA.savep||Promise.resolve()).then(()=>ttaPost("targets",{targets:list},"PUT")).then(r=>{TTA.data.targets=r.targets;TTA.data.targetLog=r.log;TTA.data.productNames={...TTA.data.productNames,...Object.fromEntries(r.targets.filter(t=>t.gid&&t.name).map(t=>[t.gid,t.name]))};toast("Đã lưu mục tiêu")}).catch(e=>toast("Chưa lưu được: "+e.message));
 }
 function ttaTargets(){
   if(!TTA.draft){
@@ -203,7 +203,7 @@ function ttaTargets(){
   /* Lọc theo shop chỉ để xem; lưu vẫn giữ đủ mọi dòng. */
   const thay=ttaThay();
   const rows=TTA.draft.map((t,i)=>{if(!thay(t))return "";const p=got[t.gid];return `<tr><td class="l">${ttaSpCell(i)}</td><td class="l">${ttaLinkCell(i)}</td><td><b>${p?ttaRoi(p.revenue,p.spend):"–"}</b></td><td>${ttaCell(i,"floor")}</td><td>${ttaCell(i,"expect")}</td><td>${ttaCell(i,"budget")}</td><td>${ttaCell(i,"cpo")}</td></tr>`}).filter(Boolean);
-  return `<div class="tta-f">${ttaShopSel(TTA.data.stores)}<span style="flex:1"></span><button class="btn" data-tta="addsp">+ Thêm sản phẩm</button></div>`+ttaCard("Mục tiêu chi phí từng sản phẩm",ttaTbl([["Sản phẩm",1],["Link",1],["ROI đang đạt"],["Trần ROI"],["ROI kỳ vọng"],["Ngân sách/ngày (đ)"],["Chi phí/đơn tối đa (đ)"]],rows,"Chưa có sản phẩm nào. Kết nối TikTok để web tự lấy, hoặc bấm + Thêm sản phẩm.","tta-mt")+'<p class="tta-note">Dưới Trần ROI: cảnh báo. Đạt ROI kỳ vọng: đề xuất tăng ngân sách. Bấm vào ô để nhập, Enter là lưu, Esc là hủy. Đổi số đã đặt thì web hỏi lại.</p>')+`<div id="tta-ls">${ttaLog()}</div>`;
+  return `<div class="tta-f">${ttaShopSel(TTA.data.stores)}<span style="flex:1"></span><button class="btn" data-tta="ls">Lịch sử thay đổi</button> <button class="btn" data-tta="addsp">+ Thêm sản phẩm</button></div>`+ttaCard("Mục tiêu chi phí từng sản phẩm",ttaTbl([["Sản phẩm",1],["Link",1],["ROI đang đạt"],["Trần ROI"],["ROI kỳ vọng"],["Ngân sách/ngày (đ)"],["Chi phí/đơn tối đa (đ)"]],rows,"Chưa có sản phẩm nào. Kết nối TikTok để web tự lấy, hoặc bấm + Thêm sản phẩm.","tta-mt")+'<p class="tta-note">Dưới Trần ROI: cảnh báo. Đạt ROI kỳ vọng: đề xuất tăng ngân sách. Bấm vào ô để nhập, Enter là lưu, Esc là hủy. Đổi số đã đặt thì web hỏi lại.</p>');
 }
 function ttaConns(){
   const s=TTA.s;if(!s)return ttaNote("Đang tải…");
@@ -272,6 +272,7 @@ document.addEventListener("click",async e=>{
     else if(a==="gd"){TTA.gd=id;renderMain()}
     else if(a==="spname"){TTA.edit=+id;const td=b.closest("td");td.innerHTML=ttaSpCell(+id);td.querySelector("input").focus()}
     else if(a==="o"){const [i,f]=id.split("|"),td=b.parentNode;td.innerHTML=ttaInp(+i,f,ttaTV(TTA.draft[+i],f),f==="budget"||f==="cpo"?"w":"");const el=td.querySelector("input");el.focus();el.select()}
+    else if(a==="ls")crmModal("Lịch sử thay đổi mục tiêu",ttaLog(),true);
     else if(a==="giu")closeCM();
     else if(a==="doi"){const c=TTA.cho;TTA.cho=null;closeCM();if(c&&TTA.draft&&TTA.draft.includes(c.t)){c.t[c.f]=c.val;renderMain();ttaSaveT()}}
     else if(a==="vthem"){TTA.vthem=!TTA.vthem;renderMain()}
