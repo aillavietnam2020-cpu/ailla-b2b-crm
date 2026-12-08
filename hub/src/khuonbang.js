@@ -24,7 +24,7 @@ const KHB_CSS=`
 #main .khb.dai{max-height:calc(100vh - 190px);overflow:auto}
 #main .khb.dai>table>tfoot>tr>td{position:sticky;bottom:0;box-shadow:0 -1px 0 #edf0f3}
 #main .khb.gon>table>thead>tr>th,#main .khb.gon>table>tbody>tr>td,#main .khb.gon>table>tfoot>tr>td{padding-left:6px;padding-right:6px}
-#main .khb .an{display:none}
+#main .khb .an,#main .khb .khb-tat{display:none}
 #main .khb tr.mo{cursor:pointer}#main .khb tr.mo.ra>td{background:#fbfbfe}
 #main .khb-goi{margin:0;padding:8px 14px;font-size:13px;color:#6b7390}
 #main .khb tr.ct>td{background:#fbfbfe;white-space:normal;font-size:13.5px}#main .khb tr.ct span{display:inline-block;margin:0 26px 4px 0}#main .khb tr.ct i{font-style:normal;color:#6b7390;margin-right:6px}`;
@@ -55,6 +55,9 @@ function khbDeu(w,lan=0){
   th.forEach((c,i)=>{if(so[i]){c.classList.add("n");rows.forEach(r=>r.cells[i].classList.add("n"))}});
   th.forEach(c=>{if(!c.title)c.title=c.textContent.trim()});
   rows.forEach(r=>[...r.cells].forEach(c=>{const s=c.textContent.trim();if(s&&!c.title&&!c.querySelector("select,button,input"))c.title=s}));
+  rows.forEach(r=>[...r.cells].slice(0,2).forEach(c=>c.querySelectorAll("span,i,b,em,div").forEach(e=>{/* vòng chữ viết tắt (TT, V1, NQ…) đầu tên: chị Hoa bảo bỏ cho đỡ rối mắt (08/12) */
+    const x=e.textContent.trim();if(!x||x.length>3||e.children.length||e===c.firstChild&&c.childNodes.length===1)return;const st=getComputedStyle(e);
+    if(parseFloat(st.borderRadius)>=6&&e.offsetWidth>=12&&e.offsetWidth<=36&&Math.abs(e.offsetWidth-e.offsetHeight)<=6)e.classList.add("khb-tat")})));
   let hien=th.map(()=>true);
   if(!t.classList.contains("rz-fixed")){/* người dùng đã kéo cột thì giữ độ rộng đã kéo (keocot.js) */
     const khac=[...t.querySelectorAll(":scope>tbody>tr,:scope>tfoot>tr")].filter(r=>!rows.includes(r));khac.forEach(r=>r.style.display="none");w.classList.remove("gon");/* dòng gộp ô (ghi chú dài) không được làm phình cột khi đo */
