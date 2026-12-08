@@ -18,6 +18,7 @@ import { listUnmapped } from './sanpham';
 import { loadLookups, resolveLabel } from '../services/channelOut';
 import { unpack } from '../lib/pack';
 import { loadTiers as loadBonusTiers } from '../services/bonus';
+import { revenueCloseDate } from './doanhthu';
 
 /**
  * Cổng riêng cho AI agent. Agent chỉ có hai quyền: agent.read (đọc) và agent.propose (ghi đề xuất).
@@ -289,6 +290,32 @@ agentRoutes.get('/bonus-policy', requirePermission('agent.read'), async (c) => {
     .filter(([id]) => id !== '')
     .map(([id, t]) => ({ customer_id: id, customer_name: names.get(id) ?? id, MONTH: t.MONTH, YEAR: t.YEAR }));
   return ok(c, { general, overrides });
+});
+
+/**
+ * Doanh thu thực đã chốt của một tháng, chỉ Facebook và TikTok (CEO yêu cầu 08/12 để Lead Digital báo cáo ngày 10).
+ * Không trả giá vốn, phí, lãi. Tiền quảng cáo lưu trong số chốt đã gồm thuế.
+ */
+agentRoutes.get('/doanh-thu-chot', requirePermission('agent.read'), async (c) => {
+  needScope(c, 'doc_tiktok');
+  needScope(c, 'mkt_digital');
+  const ym = c.req.query('ym') ?? '';
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw badRequest('BAD_MONTH', 'Cần ym dạng YYYY-MM');
+  const rows =
+    (
+      await c.env.DB.prepare(
+        "SELECT channel, web_amount, web_orders, web_json, closed_at FROM revenue_months WHERE ym = ? AND channel IN ('fb', 'tts') AND closed_at IS NOT NULL",
+      )
+        .bind(ym)
+        .all<{ channel: string; web_amount: number | null; web_orders: number | null; web_json: string | null; closed_at: string }>()
+    ).results ?? [];
+  const kenh = (ch: string) => {
+    const r = rows.find((x) => x.channel === ch);
+    if (!r) return null;
+    const ads = (JSON.parse(r.web_json || 'null') as { ads?: number } | null)?.ads ?? null;
+    return { amount: r.web_amount, orders: r.web_orders, ads, ads_sau_thue: ads, closed_at: r.closed_at };
+  };
+  return ok(c, { ym, ngay_chot: revenueCloseDate(ym), kenh: { fb: kenh('fb'), tts: kenh('tts') } });
 });
 
 /** Công nợ toàn công ty: ?loc=vuot (vượt hạn mức) | co-no (đang nợ). Kèm tổng. */
