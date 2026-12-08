@@ -20,6 +20,7 @@ const KHB_CSS=`
 #main .khb>table>tfoot>tr>td,#main .khb>table>tbody>tr.tot>td{font-weight:600;background:#f8f9fc}
 #main .khb>table>thead>tr>th:not(:last-child)::after{content:"";position:absolute;right:0;top:30%;bottom:30%;width:1px;background:#dfe3ea}
 #main .khb>table>thead>tr>th.rz-on::after{top:0;bottom:0;right:1px;width:3px;background:#1a73e8}
+#main .khb{overflow-x:auto}
 #main .khb.dai{max-height:calc(100vh - 190px);overflow:auto}
 #main .khb.dai>table>tfoot>tr>td{position:sticky;bottom:0;box-shadow:0 -1px 0 #edf0f3}
 #main .khb.gon>table>thead>tr>th,#main .khb.gon>table>tbody>tr>td,#main .khb.gon>table>tfoot>tr>td{padding-left:6px;padding-right:6px}
@@ -76,16 +77,19 @@ function khbDeu(w,lan=0){
     let L=ha(140);
     if(tong(L)>avail){H=true;L=ha(140)}
     if(tong(L)>avail&&th.some(c=>c.classList.contains("phu"))){th.forEach((c,i)=>{if(c.classList.contains("phu"))hien[i]=false});L=ha(140)}
+    const coChu=i=>rows.some(r=>r.cells[i].textContent.trim()),chinh=th.findIndex((_,i)=>!so[i]&&!nut[i]&&rows.some(r=>r.cells[i].textContent.trim().length>2));/* chinh: cột tên chính, không bao giờ gập */
+    const gapDuoc=i=>i>0&&i!==chinh&&hien[i]&&!so[i]&&!nut[i]&&coChu(i);
+    const gap=()=>{const cu=[...hien];for(let i=n-1;i>0&&tong(L)>avail;i--)if(gapDuoc(i)){hien[i]=false;L=ha(140)}if(tong(L)>avail){hien=cu;L=ha(140)}};/* gập cột chữ từ phải sang (giữ cột đầu và cột tên), bấm dòng để xem */
+    if(tong(L)>avail){P=16;L=ha(140)}/* chật: thu lề trong ô từ 14 xuống 6 */
+    if(tong(L)>avail&&!rows.some(r=>r.parentElement.tagName==="TBODY"&&khbCoBam(r)))gap();/* dòng không có việc bấm riêng: gập cột phụ để cột tên còn đủ rộng */
     if(tong(L)>avail)L=ha(KHB.MIN);
-    if(tong(L)>avail){P=16;L=ha(KHB.MIN)}/* vẫn chật (khung hẹp): thu lề trong ô từ 14 xuống 6 trước khi phải co chữ */
-    for(let i=n-1;i>1&&tong(L)>avail;i--)if(hien[i]&&!so[i]&&!nut[i]){hien[i]=false;L=ha(KHB.MIN)}/* vẫn chật: tự gập cột chữ từ phải sang (giữ 2 cột đầu), bấm dòng để xem */
+    for(let i=n-1;i>0&&tong(L)>avail;i--)if(gapDuoc(i)){hien[i]=false;L=ha(KHB.MIN)}/* vẫn chật: gập nốt */
     w.classList.toggle("gon",P>0);
     const dat=th.map((_,i)=>can(i,L));let du=avail-tong(L);
     if(du>0){th.forEach((_,i)=>{if(hien[i]&&chu(i)){const x=Math.min(mw[i]-P-dat[i],du);dat[i]+=x;du-=x}});
       for(let k=0;k<9&&du>1;k++){const thieu=th.map((_,i)=>i).filter(i=>hien[i]&&!chu(i)&&mw[i]-P-dat[i]>.5);if(!thieu.length)break;/* còn chỗ thì chia đều cho tiêu đề cột số đang bị co */
         const ph=du/thieu.length;thieu.forEach(i=>{const x=Math.min(mw[i]-P-dat[i],ph);dat[i]+=x;du-=x})}
       const V=th.map((_,i)=>i).filter(i=>hien[i]);V.forEach(i=>dat[i]+=du/V.length)}/* phần trống chia đều cho khoảng hở */
-    const sum=th.reduce((a,_,i)=>a+(hien[i]?dat[i]:0),0);if(sum>avail)th.forEach((_,i)=>dat[i]*=avail/sum);/* khung hẹp vẫn chật: co đều mọi cột cho vừa, không để thanh cuộn ngang */
     th.forEach((c,i)=>{c.style.width=hien[i]?Math.floor(dat[i])+"px":""});
     t.style.width=Math.max(avail,th.reduce((a,_,i)=>a+(hien[i]?Math.floor(dat[i]):0),0))+"px";
   }
@@ -103,6 +107,9 @@ function khbChay(){
   if(innerWidth<=760)return;
   const m=document.getElementById("main");if(!m)return;
   m.querySelectorAll(".tbl,.pc-tw").forEach(w=>{try{khbDeu(w)}catch(e){console.error("khuonbang",e)}});
+  /* bảng tự vẽ riêng (table.tbl, .gd, .cm-t, .ql-pt…): khung là thẻ cha khi thẻ cha chỉ chứa mỗi bảng đó; bảng dựng bằng lưới (TikTok .tta-pk) giữ nguyên */
+  m.querySelectorAll("table").forEach(t=>{const w=t.parentElement;if(!w||w===m||w.matches(".tbl,.pc-tw")||w.children.length!==1||t.parentElement.closest("td"))return;
+    if(getComputedStyle(t).display!=="table")return;try{khbDeu(w)}catch(e){console.error("khuonbang",e)}});
 }
 {
   const s=document.createElement("style");s.id="khb-css";s.textContent=KHB_CSS;document.head.appendChild(s);
