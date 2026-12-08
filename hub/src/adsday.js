@@ -137,7 +137,7 @@ const adfCkTl=(acc,day)=>{const C=ADF_CK[acc];if(!C)return 1;const r=adfCkKy(acc
 function adfCkChia(acc,day){const C=ADF_CK[acc];if(!C||adfBo(acc,day))return null;const r=adfCkKy(acc,day);if(!r)return [[ADF_CK_CHUNG,1]];
   const E=Object.entries(r[2]).filter(([w])=>w!=="__NGOAI"),t=E.reduce((a,[,v])=>a+v,0);return E.map(([w,v])=>[w,t?v/t:0])}
 const ADF_ACC={"2438831049860777":"Việt Anh","1721213761771236":"Việt Anh","1340771911416054":"Thảo","187878951968758":"Thảo","1354614543145294":"Thảo"};
-const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",TLAI:"Tẩy lồng Ailla (TLAi)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng giặt (TLG)",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi",BTVN:"Bột tẩy vạn năng"};
+const ADF_PROD={LANDING:"Đơn trang bán hàng chưa gắn chiến dịch",INBOX:"Đơn chốt qua inbox (chưa chia sản phẩm)",AIBIO:"Tẩy lồng Aibio",TLG:"Tẩy lồng giặt (TLG)",TINHDAU:"Tinh dầu giặt sấy",LS:"Nước lau sàn",MUOI:"Xịt muỗi",RUOI:"Xịt ruồi",BTVN:"Bột tẩy vạn năng"};
 /* Đọc tên chiến dịch: VA-TLAi-CD-… | DUAN-TD-CD-… | TĐ - TLAi - 23.9 - … | MESS - … (không ghi người: lấy theo tài khoản). */
 function adfParse(name,account){
   const raw=String(name||""),n=raw.toUpperCase().replace(/Đ/g,"D"),tk=n.split(/[^A-Z0-9]+/).filter(Boolean);
@@ -149,7 +149,8 @@ function adfParse(name,account){
   else if(tk.includes("DUAN"))owner="Duẩn";
   if(!owner)owner=ADF_ACC[account]||"Chưa rõ người";
   const has=f=>rest.some(f);let prod="";
-  if(has(t=>t==="TLAI"))prod="TLAI";else if(has(t=>t.includes("AIBIO")))prod="AIBIO";else if(has(t=>t==="TLG"||t.startsWith("TLG")))prod="TLG";
+  /* TLAi gộp vào Aibio (chị Hoa 08/12): đơn của các chiến dịch này đến từ trang bán tẩy lồng Aibio */
+  if(has(t=>t==="TLAI"||t.includes("AIBIO")))prod="AIBIO";else if(has(t=>t==="TLG"||t.startsWith("TLG")))prod="TLG";
   else if(has(t=>t==="TD"||t==="TINHDAU"))prod="TINHDAU";else if(has(t=>t==="LS"||t==="LAUSAN"))prod="LS";
   else if(has(t=>t==="XM"||t==="MUOI"))prod="MUOI";else if(has(t=>t==="XR"||t==="RUOI"))prod="RUOI";
   else if(has(t=>t==="BT"||t==="BTVN"))prod="BTVN";

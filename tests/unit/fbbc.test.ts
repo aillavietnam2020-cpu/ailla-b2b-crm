@@ -30,19 +30,19 @@ describe('fbbc: lãi sau quảng cáo theo nhóm hàng', () => {
       { n: 'Nồi điện mini', g: 'Hàng thương mại', q: 1, dt: 5e6, gv: 6e6 },
     ];
     const camps = [
-      { prod: 'TLAI', spend: 138e6, rev: 361e6 }, { prod: 'AIBIO', spend: 28e6, rev: 76e6 }, { prod: 'TLG', spend: 52e6, rev: 112e6 },
+      { prod: 'AIBIO', spend: 138e6, rev: 361e6 }, { prod: 'AIBIO', spend: 28e6, rev: 76e6 }, { prod: 'TLG', spend: 52e6, rev: 112e6 },
       { prod: 'TINHDAU', spend: 152e6, rev: 250e6 }, { prod: '', spend: 50e6, rev: 73e6 }, { prod: 'LANDING', spend: 0, rev: 113e6 },
     ];
     const R = T.fbbcLines({ prods, camps, tax: 1.1, ship: 0.117 });
-    // Tẩy lồng giặt tách Ailla (TLAi, TLG) và AiBio (AIBIO), chị Hoa 14/11
+    // Tẩy lồng giặt tách Ailla (TLG) và AiBio (AIBIO, gồm cả chiến dịch TLAi từ 08/12)
     const tl = R.lines.find((x: { k: string }) => x.k === 'TL');
     expect(tl.dt).toBe(66e6);
-    expect(tl.spend).toBe(190e6);
-    expect(tl.roas).toBeCloseTo(473 / 190, 6);
+    expect(tl.spend).toBe(52e6);
+    expect(tl.roas).toBeCloseTo(112 / 52, 6);
     const tb = R.lines.find((x: { k: string }) => x.k === 'TB');
     expect(tb.dt).toBe(538e6);
-    expect(tb.spend).toBe(28e6);
-    expect(tb.roas).toBeCloseTo(76 / 28, 6);
+    expect(tb.spend).toBe(166e6);
+    expect(tb.roas).toBeCloseTo(437 / 166, 6);
     expect(tb.dg).toBe('Gánh được ads');
     const td = R.lines.find((x: { k: string }) => x.k === 'TD');
     expect(td.dg).toBe('Dưới hòa vốn');
