@@ -229,6 +229,20 @@ function adfAgg(D,days){
   const links={};days.forEach(k=>((D.days[k]||{}).link||[]).forEach(l=>{const key=l.name||"(trang chưa có tên)";const t=links[key]||(links[key]={name:key,orders:0,rev:0});t.orders+=l.orders||0;t.rev+=l.revenue||0}));
   return {C:Object.values(C),unmatched,unOrders,unSrc:Object.values(US).sort((a,b)=>b.rev-a.rev),links:Object.values(links).sort((a,b)=>b.rev-a.rev)};
 }
+/* Doanh số từng người theo NGUỒN ĐƠN (chị Hoa chốt 09/12, khớp Pancake): đơn trang bán hàng tính cho người có tên trên trang (tên nguồn đơn);
+   đơn nguồn Facebook (đơn mess) tính cho người phụ trách page (adsPT theo đợt tiếp nhận, rồi ADF_PAGE_OWNER). Nguồn khác, chưa gán được ai: "Chưa rõ người".
+   rev = doanh số xác nhận; real = doanh số thực (delivered_rev, đã không gồm hoàn, không trừ thêm). Chi QC, chỉ số chiến dịch giữ theo adfAgg.
+   tam = true khi có ngày chưa tới mùng 10 tháng sau (đơn chưa phát hết, hoàn chưa lên trạng thái). */
+function adfNguon(D,days){
+  const P={},td=iso(new Date());let tam=false,tR=0,tO=0,tD=0,aR=0,aO=0,aD=0;
+  const add=(w,r,o,d)=>{const x=P[w]||(P[w]={rev:0,orders:0,real:0});x.rev+=r;x.orders+=o;x.real+=d;aR+=r;aO+=o;aD+=d};
+  days.forEach(k=>{const d=D.days[k]||{};
+    const y=+k.slice(0,4),m=+k.slice(5,7),fin=iso(new Date(m===12?y+1:y,m===12?0:m,10));if(td<fin)tam=true;
+    (d.link||[]).forEach(l=>{const w=ADF_LINK_OWNER[l.link]||adfLinkWho(l.name);if(w)add(w,l.revenue||0,Math.max(0,(l.orders||0)-(l.canceled||0)),l.delivered_rev||0)});
+    (d.pos||[]).forEach(p=>{tR+=p.revenue||0;tO+=Math.max(0,(p.orders||0)-(p.canceled||0));tD+=p.delivered_rev||0;
+      if(p.source!=="Facebook")return;const w=adfPageWho(p.page,k);if(w)add(w,p.revenue||0,Math.max(0,(p.orders||0)-(p.canceled||0)),p.delivered_rev||0)})});
+  P["Chưa rõ người"]={rev:Math.max(0,tR-aR),orders:Math.max(0,tO-aO),real:Math.max(0,tD-aD)};
+  return {by:P,tam,tot:{rev:tR,orders:tO,real:tD}}}
 const adfSum=L=>{const s=L.reduce((a,x)=>({spend:a.spend+x.spend,msgs:a.msgs+x.msgs,orders:a.orders+x.orders,rev:a.rev+x.rev}),{spend:0,msgs:0,orders:0,rev:0});
   return Object.assign(s,{giaMsg:s.msgs?s.spend/s.msgs:0,cpo:s.orders?s.spend/s.orders:0,pct:s.rev?s.spend*1.1/s.rev:0,roas:s.spend?s.rev/s.spend:0})};
 /* Tổng quan Digital: số tự động theo kỳ chị chọn ở thanh trên (PERIOD). Trả về null nếu chưa có số tự động. */

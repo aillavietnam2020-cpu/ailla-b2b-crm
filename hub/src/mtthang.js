@@ -25,8 +25,8 @@ async function mtqKpp(ch,ym){const k=ch+"|"+ym,c=MTQ.kpp[k];if(c&&(c.busy||Date.
 function mtqRe(){if((PAGE==="exec"||MTQ_PG[PAGE]||PAGE==="cv_hs")&&!svTyping())renderMain()}
 /* Digital: cùng nguồn với bảng xếp hạng nhân sự ở trang Hiệu quả Ads Facebook (adsday.js), tính cả tháng ym */
 function mtqDgRows(ym){if(typeof adfLive!=="function")return null;const D_=adfLive();if(!D_)return null;
-  const [y,m]=ym.split("-").map(Number),e=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"),{C}=adfAgg(D_,D_.keys.filter(k=>k>=ym+"-01"&&k<=e));
-  return adfPeople().map(w=>({id:w,n:w,t:+adfTarget(w,ym)||0,a:adfSum(C.filter(x=>x.owner===w)).rev||0}))}
+  const [y,m]=ym.split("-").map(Number),e=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"),ks=D_.keys.filter(k=>k>=ym+"-01"&&k<=e),{C}=adfAgg(D_,ks),NG=adfNguon(D_,ks);/* mục tiêu, % CP theo doanh số chốt; real = doanh thu thực để tính lương, thưởng (CEO 09/12) */
+  return adfPeople().map(w=>({id:w,n:w,t:+adfTarget(w,ym)||0,a:adfSum(C.filter(x=>x.owner===w)).rev||0,real:(NG.by[w]||{}).real||0}))}
 /* Các phòng: rows = [{id, n (tên), t (mục tiêu), a (đã đạt)}] ; u: "d" đồng, "v" video */
 function mtqDeps(ym,only){
   const d=D(),L=[],w=k=>!only||only.includes(k);
@@ -193,8 +193,8 @@ function mtpGetP(k,ym,id,m){const d=D(),mp=mtpMp(ym,k,d);
   const v=((mp.ppl||{})[id]||{})[m];return v==null?null:v}
 /* số đã đạt trong tháng: {team:{m}, ppl:{id:{m}}}; null = chưa có số tự động */
 function mtpAct(k,ym){const T={},P={},d=D();
-  try{if(k==="dg"&&typeof adfLive==="function"){const D_=adfLive();if(D_){const [y,mo]=ym.split("-").map(Number),e=ym+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0"),{C}=adfAgg(D_,D_.keys.filter(x=>x>=ym+"-01"&&x<=e));
-      mtpPeople("dg",ym).forEach(p=>{const s=adfSum(C.filter(x=>x.owner===p.id));P[p.id]={rev:s.rev,budget:s.spend}});
+  try{if(k==="dg"&&typeof adfLive==="function"){const D_=adfLive();if(D_){const [y,mo]=ym.split("-").map(Number),e=ym+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0"),{C}=adfAgg(D_,D_.keys.filter(x=>x>=ym+"-01"&&x<=e)),NG=adfNguon(D_,D_.keys.filter(x=>x>=ym+"-01"&&x<=e));
+      mtpPeople("dg",ym).forEach(p=>{const s=adfSum(C.filter(x=>x.owner===p.id));P[p.id]={rev:s.rev,real:(NG.by[p.id]||{}).real||0,budget:s.spend}});
       T.rev=Object.values(P).reduce((s,x)=>s+x.rev,0);T.budget=Object.values(P).reduce((s,x)=>s+x.budget,0);T.cap=T.rev?T.budget/T.rev:null}}
     if(k==="sl"&&typeof fbsPeople==="function"){const L=fbsPeople(mtqDays(ym));if(L){let tao=0,huy=0,rev=0;L.list.forEach(x=>{P[x.n]={rev:x.dt,don:x.tao-x.huy};tao+=x.tao;huy+=x.huy;rev+=x.dt});T.rev=rev;T.don=tao-huy;T.huy=tao?huy/tao:null}}
     if(k==="pp"||k==="oem"){const o=MTQ.kpp[k+"|"+ym];if(o&&o.staff){o.staff.forEach(s=>P[s.id]={rev:+s.revenue||0,kh:+s.new_first||0});T.rev=o.staff.reduce((s,x)=>s+(+x.revenue||0),0);T.kh=o.staff.reduce((s,x)=>s+(+x.new_first||0),0);if(o.col!=null)T.thu=o.col}}

@@ -32,10 +32,18 @@ function drpOpen(anchor,cur,presets,onApply){
   const draw=()=>{
     const m2=new Date(st.m.getFullYear(),st.m.getMonth()+1,1);
     el.innerHTML=`<div class="drpl">${presets.map(([k,t])=>`<button type="button" data-p="${k}" class="${st.preset===k?"on":""}">${t}</button>`).join("")}</div>
-    <div class="drpr"><div class="drpi"><span class="${st.pick===0&&!st.from?"f":""}">${st.from?drpVn(st.from):"Ngày bắt đầu"}</span><i>→</i><span>${st.to?drpVn(st.to):"Ngày kết thúc"}</span></div>
-    <div class="drpn"><button type="button" data-n="-12">«</button><button type="button" data-n="-1">‹</button><span></span><button type="button" data-n="1">›</button><button type="button" data-n="12">»</button></div>
+    <div class="drpr"><div class="drpi"><input type="text" inputmode="numeric" data-t="from" placeholder="dd/mm/yyyy" value="${st.from?drpVn(st.from):""}"><i>→</i><input type="text" inputmode="numeric" data-t="to" placeholder="dd/mm/yyyy" value="${st.to?drpVn(st.to):""}"></div>
+    <div class="drpn"><button type="button" data-n="-12" title="Năm trước">«</button><button type="button" data-n="-1" title="Tháng trước">&lt;</button><span></span><button type="button" data-n="1" title="Tháng sau">&gt;</button><button type="button" data-n="12" title="Năm sau">»</button></div>
     <div class="drpm">${month(st.m)}${month(m2)}</div>
     <div class="drpf"><button type="button" class="btn sm" id="drp-x">Đóng</button><button type="button" class="btn sm pri" id="drp-ok">Áp dụng</button></div></div>`;
+    /* gõ ngày vào hai ô: dd/mm/yyyy, nhập xong bấm Enter hoặc bấm ra ngoài */
+    el.querySelectorAll("[data-t]").forEach(inp=>{
+      inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();inp.blur()}};
+      inp.onchange=()=>{const v=inp.value.trim();if(!v){st[inp.dataset.t]="";draw();return}
+        const m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(v),d=m&&new Date(+m[3],+m[2]-1,+m[1]);
+        if(!m||d.getMonth()!==+m[2]-1){toast("Nhập ngày theo dạng dd/mm/yyyy, ví dụ 01/10/2026");draw();return}
+        st[inp.dataset.t]=drpIso(d);st.preset="";if(st.from&&st.to&&st.from>st.to){const x=st.from;st.from=st.to;st.to=x}
+        st.pick=st.from&&st.to?2:0;st.m=new Date(d.getFullYear(),d.getMonth(),1);draw()}});
     el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const f=presets.find(x=>x[0]===b.dataset.p);if(!f)return;const r=f[2]();drpClose();onApply({preset:f[0],from:r.from,to:r.to})});
     el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{st.m=new Date(st.m.getFullYear(),st.m.getMonth()+(+b.dataset.n),1);draw()});
     el.querySelectorAll("[data-d]").forEach(b=>{
