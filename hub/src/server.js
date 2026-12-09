@@ -388,7 +388,7 @@ function svLoadUsers(){return svApi("/api/admin/users").then(r=>{SV_CRMUSERS=r||
 function svAccessMsg(a){if(!a)return "";if(a.ok)return ` · đã cập nhật cửa vanhanh.ailla.vn (${a.count} email)`;return a.error==="chưa cấu hình"?" · cửa vanhanh.ailla.vn chưa nối tự động":" · cửa vanhanh.ailla.vn: "+a.error}
 const SV_TEAMS=[["","Tự theo vai trò"],["content","Content"],["koc","Booking KOC"],["live","Livestream"],["ads","Digital Marketing"],["all","Xem tất cả"]];
 /* CEO 05/12: bảng gọn một trang (chỉ chữ), bấm vào người nào thì mở cửa sổ nổi chi tiết để sửa chức vụ, phòng ban, tài khoản, trạng thái, quyền. */
-const NS_OPEN=new Set();
+const NS_OPEN=new Set();let SV_ADD_MA=null;
 function pNhanSuSV(m){
   const U=D().users,ed=can(ME,"nhansu.quanly"),crm=SV.perms.includes("user.manage");
   if(SV_CRMUSERS===null&&crm){SV_CRMUSERS=[];svLoadUsers()}
@@ -415,6 +415,8 @@ function pNhanSuSV(m){
   const pbN=k=>(D().departments.find(p=>p.k===k)||{n:"—"}).n;
   const L=U.filter(u=>(!F.pb||u.phongBan===F.pb)&&(!F.tt||ttOf(u)===F.tt)&&(!F.q||foldName(u.name+" "+(u.title||"")).includes(foldName(F.q)))).sort((a,b)=>(ttOf(a)==="nghi")-(ttOf(b)==="nghi"));
   const cnt=k=>U.filter(u=>(!F.pb||u.phongBan===F.pb)&&(!k||ttOf(u)===k)).length;
+  /* CEO 09/12: người HCNS thêm ở Nhân sự mà chưa có tài khoản thì vẫn hiện ở đây, bấm vào là mở ô tạo tài khoản điền sẵn */
+  const SO=ed&&!F.tt?(D().staff||[]).filter(r=>!nsdbLeft(r.tt)&&!U.some(u=>u.maNS===r.ma)&&(!F.pb||r.pb===F.pb)&&(!F.q||foldName(r.ten+" "+(r.viTri||"")).includes(foldName(F.q)))):[];
   const ttPill=k=>({lam:pill("Đang làm","grn"),thuviec:pill("Thử việc","amb"),phep:pill("Nghỉ phép","amb"),thaisan:pill("Nghỉ thai sản","blu"),nghi:pill("Đã nghỉ việc","gry")})[k];
   m.innerHTML=H("Tài khoản & phân quyền","Nhân sự, tài khoản đăng nhập và quyền")+`
   <div class="filters nsf">${ed?`<button class="btn pri" id="ns-add">+ Thêm nhân sự</button>`:""}
@@ -422,7 +424,7 @@ function pNhanSuSV(m){
    <select id="ns-pb">${opt([["","Tất cả phòng ban"]].concat(D().departments.map(p=>[p.k,p.n])),F.pb)}</select>
    <span class="nschips">${[["","Tất cả"]].concat(TT).map(([k,n])=>`<button class="nschip${F.tt===k?" on":""}" data-nstt="${k}">${n} <small>${cnt(k)}</small></button>`).join("")}</span>
    ${crm&&gate?`<span class="sp"></span><button class="btn sm" id="acsync" title="Cập nhật danh sách email được vào vanhanh.ailla.vn">Đồng bộ cửa vào vanhanh</button>`:""}</div>
-  <section class="card flush">${L.length?tbl(["Họ tên","Chức vụ","Phòng ban","Tài khoản đăng nhập","Trạng thái"],L.map(u=>{const a0=acc(u.crm),op=NS_OPEN.has(u.id);return `<tr class="nsrow${ttOf(u)==="nghi"?" mut":""}${op?" on":""}" data-nsopen="${u.id}" style="cursor:pointer"><td><b>${esc(u.name)}</b></td><td>${esc(u.title||ROLES[u.role]||"—")}</td><td>${esc(pbN(u.phongBan))}</td><td class="hint">${a0?(/^chua-email/i.test(a0.email||"")?"Chưa cấp tài khoản":esc(a0.email)):"—"}</td><td>${ttPill(ttOf(u))}</td></tr>`})):`<p class="hint pad">Không có nhân sự nào khớp bộ lọc.</p>`}</section>
+  <section class="card flush">${L.length||SO.length?tbl(["Họ tên","Chức vụ","Phòng ban","Tài khoản đăng nhập","Trạng thái"],SO.map(r=>`<tr class="nsrow" data-nsnew="${esc(r.ma)}" style="cursor:pointer"><td><b>${esc(r.ten)}</b></td><td>${esc(r.viTri||"—")}</td><td>${esc(pbN(r.pb))}</td><td><span class="t-red">Chưa có tài khoản · bấm để tạo</span></td><td>${pill(r.tt||"Mới thêm","amb")}</td></tr>`).concat(L.map(u=>{const a0=acc(u.crm),op=NS_OPEN.has(u.id);return `<tr class="nsrow${ttOf(u)==="nghi"?" mut":""}${op?" on":""}" data-nsopen="${u.id}" style="cursor:pointer"><td><b>${esc(u.name)}</b></td><td>${esc(u.title||ROLES[u.role]||"—")}</td><td>${esc(pbN(u.phongBan))}</td><td class="hint">${a0?(/^chua-email/i.test(a0.email||"")?"Chưa cấp tài khoản":esc(a0.email)):"—"}</td><td>${ttPill(ttOf(u))}</td></tr>`}))):`<p class="hint pad">Không có nhân sự nào khớp bộ lọc.</p>`}</section>
   ${(()=>{const u=L.find(x=>NS_OPEN.has(x.id))||U.find(x=>NS_OPEN.has(x.id));if(!u)return "";return `<div class="nspop" data-nsclose style="position:fixed;inset:0;z-index:58;background:rgba(20,20,40,.35);display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" data-nsin style="width:min(560px,100%);max-height:90vh;overflow:auto;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.25)"><div class="card-h"><h2>${esc(u.name)}</h2><button class="btn sm" data-nsclose>Đóng ✕</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end">
      <label class="field" style="margin:0">Chức vụ<br>${u.id===ME.id||!ed||u.role==="admin"?esc(u.title||ROLES[u.role]):`<select data-ucv="${u.id}" style="min-width:11em" title="Quyền theo vai trò: ${esc(ROLES[u.role]||"")}">${opt(svCvOpts(u),u.title||"")}</select>`}</label><label class="field" style="margin:0">Phòng ban<br>${ed&&u.id!==ME.id?`<select data-upb="${u.id}" style="min-width:10em">${opt([["","—"]].concat(D().departments.map(p=>[p.k,p.n])),u.phongBan||"")}</select>`:esc(pbN(u.phongBan))}</label><label class="field" style="margin:0">Tài khoản đăng nhập<br>${accCell(u)}</label><label class="field" style="margin:0">Trạng thái<br>${u.id===ME.id||!ed?ttPill(ttOf(u)):`<select data-utt="${u.id}" style="min-width:8.5em">${opt(TT,ttOf(u))}</select>`}</label><div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap">${ed?`<button class="btn sm" data-pp="${u.id}">Phân quyền</button>`:""}${crm&&acc(u.crm)&&u.id!==ME.id?(/^chua-email/i.test(acc(u.crm).email||"")?` <button class="btn sm pri" data-acap="${u.crm}">Cấp tài khoản</button>`:` <button class="btn sm" data-aem="${u.crm}">Đổi email</button> <button class="btn sm" data-pw="${u.crm}">Cấp lại mật khẩu</button>`):""}${ed&&!u.active&&u.id!==ME.id&&u.role!=="admin"?` <button class="btn sm danger" data-udel="${u.id}">Xóa</button>`:""}</div></div></div></div>`})()}
   ${crm?`<details class="card nsacc"><summary>Danh sách tài khoản đăng nhập (xóa tài khoản nhập nhầm) (${A.length} tài khoản)</summary>
@@ -431,13 +433,15 @@ function pNhanSuSV(m){
   let nsT=0;$("#ns-q").oninput=e=>{F.q=e.target.value;clearTimeout(nsT);nsT=setTimeout(()=>{renderMain();const q=$("#ns-q");if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},250)};
   $("#ns-pb").onchange=e=>{F.pb=e.target.value;renderMain()};
   m.querySelectorAll("[data-nstt]").forEach(b=>b.onclick=()=>{F.tt=b.dataset.nstt;renderMain()});
-  if($("#ns-add"))$("#ns-add").onclick=()=>{openDrawerHTML(`<h2>Thêm nhân sự</h2><p class="hint">Điền một lần: web tạo luôn tài khoản đăng nhập (email + mật khẩu), gắn phòng ban và quyền theo vai trò${gate?", mở cửa vào vanhanh.ailla.vn":""}. Lần đầu đăng nhập, nhân sự phải đổi sang mật khẩu của riêng họ.</p>
+  if($("#ns-add"))$("#ns-add").onclick=()=>{SV_ADD_MA=null;openDrawerHTML(`<h2>Thêm nhân sự</h2><p class="hint">Điền một lần: web tạo luôn tài khoản đăng nhập (email + mật khẩu), gắn phòng ban và quyền theo vai trò${gate?", mở cửa vào vanhanh.ailla.vn":""}. Lần đầu đăng nhập, nhân sự phải đổi sang mật khẩu của riêng họ.</p>
    <form class="frm" id="uf"><div class="row4"><label class="field">Họ tên<input id="u-n" required></label><label class="field">Chức vụ<select id="u-t">${opt(svCvOpts(null),"")}</select></label><label class="field">Phòng ban<select id="u-pb">${opt(D().departments.map(p=>[p.k,p.n]),F.pb||"")}</select></label></div>
    <label class="sw-t"><input type="checkbox" id="u-tv" checked> Đang thử việc ở chức vụ này</label>
    ${crm?`<div class="row4"><label class="field">Email đăng nhập<input id="u-e" type="email" placeholder="ten@gmail.com" autocomplete="off"></label><label class="field">Mật khẩu ban đầu<input id="u-p" type="text" autocomplete="off" placeholder="ít nhất 8 ký tự, có chữ và số"></label></div>
    <details><summary class="hint">Người này đã có tài khoản đăng nhập từ trước?</summary><p class="hint">Bỏ trống email, mật khẩu và chọn tài khoản ở đây: <select id="u-c">${opt([["","—"]].concat(A.filter(a=>!used(a.id)).map(a=>[a.id,a.display_name+" · "+a.email])),"")}</select></p></details>`:""}
    <p class="hint">Quyền Kế toán, Kho, vào CRM Kênh phân phối: thêm xong bấm <b>Phân quyền</b> ở dòng của người đó.</p>
    <div class="acts"><button class="btn pri" id="u-go">Thêm nhân sự</button></div></form>`);bindAdd()};
+  m.querySelectorAll("[data-nsnew]").forEach(tr=>tr.onclick=()=>{const r=(D().staff||[]).find(x=>x.ma===tr.dataset.nsnew);if(!r||!$("#ns-add"))return;$("#ns-add").onclick();SV_ADD_MA=r.ma;
+    const set=(id,v)=>{const e=$(id);if(e&&v!=null&&[...(e.options||[{value:v}])].some(o=>o.value===v))e.value=v};$("#u-n").value=r.ten||"";set("#u-t",r.viTri||"");set("#u-pb",r.pb||"");$("#u-tv").checked=r.tt==="Thử việc"});
   /* Xóa hẳn một người đã khóa: chỉ khi họ chưa gắn với việc, thẻ video, lô nào (xóa sẽ làm tên trống ở các chỗ đó). Còn dính thì chỉ ẩn. */
   m.querySelectorAll("[data-udel]").forEach(b=>b.onclick=()=>{
     const id=b.dataset.udel,u=userBy(id);if(!u)return;
@@ -537,7 +541,7 @@ function pNhanSuSV(m){
       const res=await svApi("/api/admin/users",{method:"POST",body:JSON.stringify({email:em,display_name:n,role:"EMPLOYEE",password:pw})});c=res.id;note=svAccessMsg(res.access);}
       if(!ex)await svApi(`/api/admin/users/${c}/marketing`,{method:"POST",body:JSON.stringify({mode:"only"})})}
     const un=foldName(n).replace(/[^a-z0-9]+/g,".").replace(/^\.|\.$/g,"")||"nv",tv=$("#u-tv").checked;
-    DB.mutate(ME.name,"thêm nhân sự "+n,d=>{const id=uid("u_");d.users.push({id,username:un,name:n,role:r,title:$("#u-t").value,phongBan:$("#u-pb").value,team:"",active:true,crm:c,perms:ROLE_PRESET[r].slice()});const k=nsdbFromUser(d,id,null,hrNow().iso);if(k&&(k.created||tv))k.r.tt=tv?"Thử việc":"Chính thức"});
+    DB.mutate(ME.name,"thêm nhân sự "+n,d=>{const id=uid("u_");d.users.push(Object.assign({id,username:un,name:n,role:r,title:$("#u-t").value,phongBan:$("#u-pb").value,team:"",active:true,crm:c,perms:ROLE_PRESET[r].slice()},SV_ADD_MA&&(d.staff||[]).some(x=>x.ma===SV_ADD_MA)&&!d.users.some(x=>x.maNS===SV_ADD_MA)?{maNS:SV_ADD_MA}:{}));const k=nsdbFromUser(d,id,null,hrNow().iso);if(k&&(k.created||tv))k.r.tt=tv?"Thử việc":"Chính thức"});
     closeDrawer();toast("Đã thêm "+n+(em?". Gửi cho họ email + mật khẩu ban đầu để đăng nhập":"")+note);if(crm)await svLoadUsers();renderMain()})}}
 }
 PAGES.nhansu=pNhanSuSV;
