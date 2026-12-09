@@ -187,6 +187,13 @@ cskhRoutes.get('/today', async (c) => {
   return ok(c, { rows: out.slice(0, 8000), more: Math.max(0, out.length - 8000), calledToday: done?.n ?? 0, chotToday: done?.chot ?? 0, called });
 });
 
+/* ------------------------------------------------------------------ danh sách sản phẩm khách đã mua, cho ô lọc Sản phẩm (CEO 09/12) */
+cskhRoutes.get('/sp', async (c) => {
+  await who(c);
+  const r = await c.env.DB.prepare("SELECT last_product AS p, COUNT(*) AS n FROM cskh_customers WHERE last_product IS NOT NULL AND last_product <> '' GROUP BY last_product ORDER BY n DESC LIMIT 400").all<{ p: string; n: number }>();
+  return ok(c, { rows: r.results ?? [] });
+});
+
 /* ------------------------------------------------------------------ danh sách + tìm */
 cskhRoutes.get('/list', async (c) => {
   const me = await who(c);
@@ -238,6 +245,12 @@ cskhRoutes.get('/list', async (c) => {
   } else if (goi === 'chua') {
     where.push('(last_call IS NULL OR last_call < ?)');
     binds.push(today);
+  }
+  // Lọc theo sản phẩm khách mua trước đó (CEO 09/12)
+  const sp = str(c.req.query('sp'), 200);
+  if (sp) {
+    where.push('last_product = ?');
+    binds.push(sp);
   }
   const stf = str(c.req.query('state'), 10);
   if (stf === 'ngung') where.push("stop_reason <> ''");
