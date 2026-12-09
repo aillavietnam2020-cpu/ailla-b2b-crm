@@ -167,8 +167,13 @@ export async function refreshAggregates(db: D1Database, phones: string[]): Promi
     const now = nowIso();
     const st = (agg.results ?? []).map((r) =>
       db
-        .prepare('UPDATE cskh_customers SET order_count = ?, total_spent = ?, first_order_day = ?, last_order_day = ?, last_product = ?, updated_at = ? WHERE phone = ?')
-        .bind(r.n, r.t ?? 0, r.f, r.l, lp.get(r.phone) ?? '', now, r.phone),
+        // Đơn CSKH vừa tạo trên web ghi ngày mua mới hơn đơn đã giao: giữ ngày đó tới khi đơn giao xong (CEO 09/12).
+        .prepare(
+          `UPDATE cskh_customers SET order_count = ?, total_spent = ?, first_order_day = ?,
+             last_product = CASE WHEN last_order_day > ? THEN last_product ELSE ? END,
+             last_order_day = CASE WHEN last_order_day > ? THEN last_order_day ELSE ? END, updated_at = ? WHERE phone = ?`,
+        )
+        .bind(r.n, r.t ?? 0, r.f, r.l, lp.get(r.phone) ?? '', r.l, r.l, now, r.phone),
     );
     if (st.length) await db.batch(st);
   }

@@ -618,6 +618,11 @@ cskhRoutes.post('/order', async (c) => {
       ),
     );
   }
+  // Tạo đơn là khách vừa mua (CEO 09/12): ngày mua gần nhất = ngày tạo đơn, sản phẩm = món giá cao nhất, bỏ hẹn gọi, khách rời danh sách cần gọi.
+  const top = items.slice().sort((x, y) => y.q * y.price - x.q * x.price)[0];
+  st.push(
+    c.env.DB.prepare('UPDATE cskh_customers SET last_order_day = ?, last_product = ?, next_call = NULL, updated_at = ? WHERE phone = ?').bind(today, top.n, now, phone),
+  );
   // CSKH gọi bằng máy riêng rồi chốt đơn (CEO 09/12): tạo đơn là khách đã được gọi và chốt, tự ghi kết quả 'Đã chốt đơn' nếu hôm nay chưa ghi.
   const chot = await c.env.DB.prepare("SELECT 1 AS x FROM cskh_logs WHERE phone = ? AND day = ? AND result = 'Đã chốt đơn' LIMIT 1").bind(phone, today).first();
   if (!chot) {
