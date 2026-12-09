@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSeeTeam, desiredGrants, fileKind, folderIdFrom, locate, normalizeConfig, planSync, rootsFor, teamsFor, type DriveMeta } from '../../src/server/lib/driveAccess';
+import { canSeeTeam, desiredGrants, fileKind, folderIdFrom, linkInput, linksFor, locate, normalizeConfig, planSync, rootsFor, teamsFor, type DriveMeta } from '../../src/server/lib/driveAccess';
 
 const ID_CM = '1AbCdEfGhIjKlMnOpQrStUv';
 const ID_ADS = '1ZyXwVuTsRqPoNmLkJiHgFe';
@@ -176,5 +176,24 @@ describe('20/11: mở lại Thư mục làm việc cho mọi nhân sự', () => 
     expect(tmAllowed({ role: 'nhanvien', phongBan: 'SX', active: false }, false)).toBe(false);
     expect(tmAllowed(null, false)).toBe(false);
     expect(tmAllowed(null, true)).toBe(true);
+  });
+});
+
+describe('tài liệu tham khảo', () => {
+  it('chỉ nhận link http/https, có tên và có người xem', () => {
+    expect(linkInput({ name: 'A', url: 'javascript:alert(1)', viewers: ['all'] })).toMatch(/Link/);
+    expect(linkInput({ name: ' ', url: 'https://x.vn/a', viewers: ['all'] })).toMatch(/tên/);
+    expect(linkInput({ name: 'A', url: 'https://x.vn/a', viewers: ['xau'] })).toMatch(/được xem/);
+    expect(linkInput({ name: 'A', url: 'https://x.vn/a', viewers: ['pb:CM', 'all'] })).toEqual({ name: 'A', url: 'https://x.vn/a', viewers: ['all'] });
+  });
+  it('mỗi phòng chỉ thấy link của mình, CEO thấy hết', () => {
+    const links = [
+      { id: '1', name: 'CM', url: 'https://x.vn/1', viewers: ['pb:CM'], at: '' },
+      { id: '2', name: 'Chung', url: 'https://x.vn/2', viewers: ['all'], at: '' },
+    ];
+    expect(linksFor(links, { phongBan: 'CM' }, false).map((l) => l.id)).toEqual(['1', '2']);
+    expect(linksFor(links, { phongBan: 'KV' }, false).map((l) => l.id)).toEqual(['2']);
+    expect(linksFor(links, null, false)).toEqual([]);
+    expect(linksFor(links, null, true)).toHaveLength(2);
   });
 });

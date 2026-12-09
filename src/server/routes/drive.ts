@@ -6,12 +6,15 @@ import { unpack } from '../lib/pack';
 import {
   fileKind,
   folderIdFrom,
+  linkInput,
+  linksFor,
   locate,
   normalizeConfig,
   rootsFor,
   teamsFor as teamsForAll,
   tmScope,
   type DriveConfig,
+  type DriveLink,
   type DriveUser,
 } from '../lib/driveAccess';
 import { ancestors, children, createFolder, driveName, download, fileInfo, meta, moveItem, recentFiles, saKey, streamVideo, thumbnail, type DriveFile } from '../services/gdrive';
@@ -477,4 +480,51 @@ driveRoutes.put('/sync-pause', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { paused?: boolean };
   await setSyncPaused(c.env.DB, !!body.paused, auth.user.id);
   return ok(c, { paused: !!body.paused });
+});
+
+/* ---------- Tài liệu tham khảo: danh sách link, cất ở hub_blobs 'drive_links'. Chỉ CEO thêm / sửa / gỡ. ---------- */
+const LINKS_KEY = 'drive_links';
+async function loadLinks(db: D1Database): Promise<DriveLink[]> {
+  const row = await db.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(LINKS_KEY).first<{ data: string }>();
+  return row ? ((JSON.parse(row.data) as { links?: DriveLink[] }).links ?? []) : [];
+}
+async function saveLinks(db: D1Database, links: DriveLink[], actorId: string) {
+  await db
+    .prepare(
+      `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    )
+    .bind(LINKS_KEY, JSON.stringify({ links }), nowIso(), actorId)
+    .run();
+}
+
+driveRoutes.get('/links', async (c) => {
+  const { me, ceo, depts } = await who(c);
+  const list = tmScope(me, ceo) === 'all' ? linksFor(await loadLinks(c.env.DB), me, ceo) : [];
+  return ok(c, { can_manage: ceo, depts: ceo ? depts : [], links: ceo ? list : list.map((l) => ({ ...l, viewers: [] })) });
+});
+
+/** Thêm link mới, hoặc sửa link có sẵn (gửi kèm id). */
+driveRoutes.post('/links', async (c) => {
+  const { auth, ceo } = await who(c);
+  if (!ceo) throw forbidden('Chỉ CEO thêm tài liệu tham khảo.');
+  const body = (await c.req.json().catch(() => null)) as { id?: string } | null;
+  const input = linkInput(body);
+  if (typeof input === 'string') throw badRequest('INVALID', input);
+  const links = await loadLinks(c.env.DB);
+  if (body?.id) {
+    const old = links.find((l) => l.id === body.id);
+    if (!old) throw notFound('Link này không còn, tải lại trang.');
+    Object.assign(old, input);
+  } else links.unshift({ id: crypto.randomUUID(), ...input, at: nowIso() });
+  await saveLinks(c.env.DB, links, auth.user.id);
+  return ok(c, { links });
+});
+
+driveRoutes.delete('/links/:id', async (c) => {
+  const { auth, ceo } = await who(c);
+  if (!ceo) throw forbidden('Chỉ CEO gỡ tài liệu tham khảo.');
+  const links = (await loadLinks(c.env.DB)).filter((l) => l.id !== c.req.param('id'));
+  await saveLinks(c.env.DB, links, auth.user.id);
+  return ok(c, { links });
 });

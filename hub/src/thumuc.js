@@ -8,7 +8,7 @@
    - Tài liệu chuẩn (quy trình, biểu mẫu) để ở Thư viện tài liệu của khu Đào tạo; trang này chỉ cho file làm hằng ngày.
    - Nhãn trên màn hình theo vai trò, không ghi tên người (chị Hoa 02/11).
    ===================================================================== */
-const TM={teams:null,err:"",pb:"",folder:"",busy:false,q:"",find:null,findKey:"",tab:"thumuc",sub:"",inq:"",kf:"",menu:"",mv:null,mto:null,mq:"",mvBusy:false,file:null,fl:{},ov:null,ovErr:"",view:(()=>{try{return localStorage.getItem("tmView")||"bang"}catch(e){return "bang"}})(),open:new Set(),tt:"",cfg:null,cfgErr:"",saving:false,sync:null};
+const TM={teams:null,err:"",pb:"",folder:"",busy:false,q:"",find:null,findKey:"",tab:"thumuc",sub:"",inq:"",kf:"",menu:"",mv:null,mto:null,mq:"",mvBusy:false,file:null,fl:{},ov:null,ovErr:"",view:(()=>{try{return localStorage.getItem("tmView")||"bang"}catch(e){return "bang"}})(),open:new Set(),tt:"",cfg:null,cfgErr:"",saving:false,sync:null,ref:null,refErr:""};
 /* nút ghim */if(typeof document!=="undefined"){const st=document.createElement("style");st.textContent=".tm-pin{border:0;background:none;cursor:pointer;font-size:13px;opacity:.35;padding:2px 4px;filter:grayscale(1)}.tm-pin:hover,.tm-pin.on{opacity:1;filter:none}";document.head.appendChild(st)}
 ICONS.folder='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 const TM_KIND={sheet:["Bảng tính","XLS","grn"],doc:["Tài liệu","DOC","blu"],slide:["Trình chiếu","PPT","amb"],pdf:["PDF","PDF","gry"],vid:["Video","MP4","pnk"],img:["Ảnh","IMG","amb"],link:["Lối tắt","↗","gry"],other:["Khác","FILE","gry"]};
@@ -393,11 +393,12 @@ function pThuMuc(m){
   if(TM.folder){const R=TM.fl[TM.pb];const s=R&&R.subs?R.subs.find(x=>x.id===TM.folder):null;if(s||R&&R.subs){TM.sub=s?s.n:"";TM.folder=""}}
   const tab=TM.tab||"thumuc",bt=(k,l,x="")=>`<button class="btn sm${tab===k?" pri":""}" data-tmt="${k}">${l}${x}</button>`;
   const td=TM.ov.todo.filter(x=>tmVisible().some(t=>t.pb===x.pb)).length;
-  const tabs=`<div class="filters tm-tabs">${bt("thumuc","Thư mục")}${bt("dash","Bảng điều khiển")}${bt("find","Tìm file")}${bt("todo","Việc cần xử lý",td?` <span class="pill p-red" style="margin-left:4px">${td}</span>`:"")}${ceo?bt("rep","Báo cáo"):""}${emb&&TM.sopOld?bt("sop","Mẫu tài liệu & SOP"):""}<span class="sp"></span>${ceo&&!adm?`<button class="btn sm" data-tmt="gan">Gán thư mục cho phòng ban</button>`:""}</div>`;
+  const tabs=`<div class="filters tm-tabs">${bt("thumuc","Thư mục")}${bt("dash","Bảng điều khiển")}${bt("find","Tìm file")}${bt("ref","Tài liệu tham khảo")}${bt("todo","Việc cần xử lý",td?` <span class="pill p-red" style="margin-left:4px">${td}</span>`:"")}${ceo?bt("rep","Báo cáo"):""}${emb&&TM.sopOld?bt("sop","Mẫu tài liệu & SOP"):""}<span class="sp"></span>${ceo&&!adm?`<button class="btn sm" data-tmt="gan">Gán thư mục cho phòng ban</button>`:""}</div>`;
   let body;
   if(tab==="sop"&&emb&&TM.sopOld)body=`<div id="tm-sop"></div>`;
   else if(tab==="dash")body=tmDashView();
   else if(tab==="find")body=tmFindView();
+  else if(tab==="ref")body=tmRefView();
   else if(tab==="todo")body=tmTodoView();
   else if(tab==="rep"&&ceo)body=tmRepView();
   else if(TM.file)body=tmFileView();
@@ -405,7 +406,7 @@ function pThuMuc(m){
   else if(TM.pb&&tmVisible().some(t=>t.pb===TM.pb))body=tmFolderView();
   else body=tmCardsView();
   m.innerHTML=tmCss+head+tabs+`<div class="tm-wrap">${body}</div>`+tmMoveView();
-  tmBind(m);
+  tmBind(m);tmRefBind(m);
   /* Tab Mẫu tài liệu & SOP: vẽ trang phòng cũ (khonggian.js) rồi chỉ giữ ô Mẫu & SOP và dải chọn phòng */
   const sp=m.querySelector("#tm-sop");if(sp){if(typeof KPB!=="undefined"&&(!KPB.doc||KPB.doc==="tpl"))KPB.doc="sop";TM.sopOld(sp);
     sp.querySelectorAll(".kgk,[data-kgdt=\"tpl\"]").forEach(x=>x.remove());
@@ -442,6 +443,48 @@ function tmBind(m){
   keep("#tm-inq",v=>TM.inq=v,250);keep("#tm-q",v=>TM.q=v,400);keep("#tm-mq",v=>TM.mq=v,200);
 }
 
+/* ---------- Tài liệu tham khảo (CEO 09/12/2026): link tài liệu được tặng / ở ngoài, CEO thêm và chọn phòng được xem ---------- */
+async function tmRefLoad(){TM.ref={loading:true};try{TM.ref=await svApi("/api/drive/links");TM.refErr=""}catch(e){TM.ref=null;TM.refErr=e.message||"Không tải được"}tmRedraw()}
+const tmRefKind=u=>/canva\.com/i.test(u)?["Canva","#0f9fb0"]:/docs\.google\.com/i.test(u)?["Docs","#1a73e8"]:/drive\.google\.com/i.test(u)?["Drive","#188038"]:["Web","#5f6368"];
+function tmRefView(){
+  if(!TM.ref){if(TM.refErr)return `<div class="note red">${esc(TM.refErr)}</div>`;tmRefLoad();return `<p class="hint">Đang tải…</p>`}
+  if(TM.ref.loading)return `<p class="hint">Đang tải…</p>`;
+  const R=TM.ref,ceo=R.can_manage,dn=k=>(R.depts.find(d=>d.k===k)||{}).n||k;
+  const who=w=>w.includes("all")?"Cả công ty":w.map(v=>dn(v.slice(3))).join(", ");
+  const rows=R.links.map(l=>{const k=tmRefKind(l.url);return `<tr><td><span class="tm-rk" style="background:${k[1]}">${k[0]}</span><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(l.name)}</b> ↗</a></td>${ceo?`<td>${esc(who(l.viewers))}</td>`:""}<td>${tmTime(l.at)}</td>${ceo?`<td><button class="btn sm" data-tmredit="${esc(l.id)}">Sửa</button> <button class="btn sm" data-tmrdel="${esc(l.id)}">Gỡ</button></td>`:""}</tr>`});
+  return `<style>.tm-rk{display:inline-block;width:52px;text-align:center;border-radius:6px;font-size:11px;font-weight:700;padding:1px 0;margin-right:10px;color:#fff}</style>
+  <div class="tm-hd"><h2>Tài liệu tham khảo</h2>${ceo?`<button class="btn pri sm" id="tm-radd">+ Thêm link</button>`:""}</div>
+  ${rows.length?`<section class="card flush">${tbl(ceo?["Tên tài liệu","Ai được xem","Ngày thêm",""]:["Tên tài liệu","Ngày thêm"],rows)}</section>`:`<div class="note">Chưa có tài liệu tham khảo nào.</div>`}`;
+}
+/* Biểu mẫu gắn thẳng vào body: trang có tự vẽ lại thì chữ đang gõ không mất. */
+function tmRefForm(link){
+  const l=link||{name:"",url:"",viewers:[]},box=document.createElement("div");
+  const ck=(v,n)=>`<label style="display:flex;gap:7px;align-items:center;font-size:13px"><input type="checkbox" style="width:auto" value="${esc(v)}"${l.viewers.includes(v)?" checked":""}> ${esc(n)}</label>`;
+  box.innerHTML=tmCss+`<div class="tm-mask"><div class="tm-modal" role="dialog" aria-modal="true" aria-label="${link?"Sửa link":"Thêm link"}">
+   <div class="mh"><b>${link?"Sửa link":"Thêm link"}</b></div>
+   <div class="ml" style="padding:0 18px 10px">
+    <label style="display:block;margin-bottom:10px">Link tài liệu (Drive, Docs, Canva, trang web…)<input data-f="url" placeholder="Dán link vào đây" value="${esc(l.url)}"></label>
+    <label style="display:block;margin-bottom:10px">Tên hiện trên web<input data-f="name" maxlength="120" value="${esc(l.name)}"></label>
+    <div style="margin-bottom:6px">Ai được xem</div>${ck("all","Cả công ty")}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin-top:6px">${TM.ref.depts.map(d=>ck("pb:"+d.k,d.n)).join("")}</div></div>
+   <div class="nt">Nhân viên chỉ mở được nếu tài liệu để “Bất kỳ ai có đường liên kết đều xem được”. Nên mở link bằng cửa sổ ẩn danh để thử.</div>
+   <div class="mf"><button class="btn sm" data-x>Hủy</button><button class="btn sm pri" data-ok>Lưu</button></div></div></div>`;
+  document.body.appendChild(box);
+  const q=s=>box.querySelector(s);
+  q("[data-x]").onclick=()=>box.remove();
+  q("[data-ok]").onclick=async e=>{const b=e.currentTarget;b.disabled=true;
+    const body={id:link?link.id:undefined,url:q('[data-f="url"]').value.trim(),name:q('[data-f="name"]').value.trim(),viewers:[...box.querySelectorAll("input[type=checkbox]:checked")].map(c=>c.value)};
+    try{TM.ref.links=(await svApi("/api/drive/links",{method:"POST",body:JSON.stringify(body)})).links;box.remove();toast("Đã lưu link");tmRedraw()}
+    catch(err){b.disabled=false;toast(err.message||"Không lưu được")}};
+  q('[data-f="url"]').focus();
+}
+function tmRefBind(m){
+  const find=id=>TM.ref.links.find(l=>l.id===id);
+  const add=m.querySelector("#tm-radd");if(add)add.onclick=()=>tmRefForm(null);
+  m.querySelectorAll("[data-tmredit]").forEach(b=>b.onclick=()=>tmRefForm(find(b.dataset.tmredit)));
+  m.querySelectorAll("[data-tmrdel]").forEach(b=>b.onclick=async()=>{const l=find(b.dataset.tmrdel);if(!l||!confirm("Gỡ “"+l.name+"” khỏi web? Tài liệu gốc vẫn còn nguyên."))return;
+    try{TM.ref.links=(await svApi("/api/drive/links/"+encodeURIComponent(l.id),{method:"DELETE"})).links;toast("Đã gỡ link");tmRedraw()}catch(e){toast(e.message||"Không gỡ được")}});
+}
 /* ---------- Gán thư mục cho phòng ban (CEO) ---------- */
 async function tmCfgLoad(){TM.cfg={loading:true};try{TM.cfg=await svApi("/api/drive/config");TM.cfgErr=""}catch(e){TM.cfg=null;TM.cfgErr=e.message||"Không tải được"}tmRedraw()}
 function tmCfgHtml(){

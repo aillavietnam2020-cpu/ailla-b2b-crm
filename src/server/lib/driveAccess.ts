@@ -134,6 +134,24 @@ export async function locate(
   return walk(id, 0, new Set());
 }
 
+/* ---------- Tài liệu tham khảo (CEO 09/12/2026): link tài liệu được tặng / ở ngoài Drive công ty, chọn phòng được xem ---------- */
+export type DriveLink = { id: string; name: string; url: string; viewers: string[]; at: string };
+
+/** Chỉ nhận link http/https (chặn "javascript:"), có tên và ít nhất một nơi được xem. Sai thì trả câu báo lỗi. */
+export function linkInput(raw: unknown): { name: string; url: string; viewers: string[] } | string {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { name?: unknown; url?: unknown; viewers?: unknown };
+  const name = String(r.name ?? '').trim().slice(0, 120);
+  const url = String(r.url ?? '').trim();
+  const viewers = Array.isArray(r.viewers) ? [...new Set(r.viewers.map(String).filter((v) => /^(all|pb:[A-Za-z0-9_-]{1,20})$/.test(v)))] : [];
+  if (!/^https?:\/\/[^\s"<>]+$/i.test(url) || url.length > 2000) return 'Link không đúng. Link phải bắt đầu bằng https://';
+  if (!name) return 'Chưa đặt tên tài liệu.';
+  if (!viewers.length) return 'Chưa chọn ai được xem.';
+  return { name, url, viewers: viewers.includes('all') ? ['all'] : viewers };
+}
+
+export const linksFor = (links: DriveLink[], user: DriveUser | null, isCeo: boolean) =>
+  links.filter((l) => canSeeTeam({ pb: '', folderId: '', viewers: l.viewers }, user, isCeo));
+
 /** Nhóm loại file để hiện biểu tượng và lọc. */
 export function fileKind(mime: string, name = ''): 'folder' | 'sheet' | 'doc' | 'slide' | 'pdf' | 'vid' | 'img' | 'link' | 'other' {
   const m = mime || '';
