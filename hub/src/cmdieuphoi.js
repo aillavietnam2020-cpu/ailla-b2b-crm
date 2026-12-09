@@ -88,6 +88,65 @@ function dpxAdd(){const mon=cmMon(),K=cmTT(),me=ME.id,ng=DPX.ng&&cmEd()?(D().use
 function dpxDel(id){const c=D().cards.find(x=>x.id===id);if(!c)return;if(["dang","xong"].includes(c.step)){toast("Video đã duyệt / đã đăng thì không xóa ở đây");return}
  if(!confirm("Xóa dòng video "+id+"? Số đếm tự trừ."))return;DB.mutate(ME.name,"xóa dòng video "+id,d=>{d.cards=d.cards.filter(x=>x.id!==id)});toast("Đã xóa dòng "+id);renderMain()}
 
+/* ---------- Lịch quay (CEO 09/12): order quay ngay ở Điều phối, dùng chung d.shoots nên việc "Đi quay", chấm công ngoài, mượn đồ vẫn nhận ra buổi quay.
+   s.day là số ngày tính từ ngày 1 tháng đang chạy (qua tháng sau thì lớn hơn số ngày của tháng). */
+const dpxqDay=iso=>{const [y,m,d]=String(iso).split("-").map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(MONTH.year,MONTH.mon-1,1))/864e5)+1};
+const dpxqIso=day=>new Date(Date.UTC(MONTH.year,MONTH.mon-1,day)).toISOString().slice(0,10);
+const DPXQ_ST={"Đã quay":["#16a34a","Đã quay"],"Đã hủy":["#6b7280","Đã hủy"]};
+function dpxqCard(){const d=D(),lead=dpxLead(),L=(d.shoots||[]).slice().sort((a,b)=>a.day-b.day||String(a.gio||"").localeCompare(String(b.gio||""))),n=L.filter(s=>!DPXQ_ST[s.trangThai]).length;
+ const rows=L.map(s=>{const st=DPXQ_ST[s.trangThai]||["#5b4bd5","Đã lên lịch"],ng=(s.nguoi||[]).map(userName).join(", "),vd=(s.vd||[]).filter(id=>d.cards.some(c=>c.id===id)).length;
+  return `<tr class="clk" data-dpq="${s.id}"><td class="${!DPXQ_ST[s.trangThai]&&s.day<d.settings.today?"t-red":""}"><b>${dd(s.day)}</b></td><td>${esc([s.buoi,s.gio].filter(Boolean).join(" "))}</td><td><span class="dpxq-cut" title="${esc(s.diaDiem||"")}">${esc(s.diaDiem||"—")}</span></td><td><span class="dpxq-cut w" title="${esc(ng)}">${esc(ng||"—")}</span></td><td>${vd?vd+" video":"—"}</td><td><span class="dpx-pl" style="color:${st[0]};background:${st[0]}1f">${st[1]}</span></td><td class="n">${lead&&!DPXQ_ST[s.trangThai]?`<button type="button" class="btn sm" data-dpqdone="${s.id}">Đã quay xong</button>`:""}</td></tr>`}).join("");
+ return `<section class="card"><div class="dpx-gh"><b>Lịch quay</b><small class="hint">${n} buổi sắp quay</small><span class="sp"></span>${lead?`<button type="button" class="btn sm pri" id="dpqadd">＋ Order quay</button>`:""}</div>
+ <div class="dpxq-tw"><table class="dpx-t dpxq-t"><thead><tr><th>Ngày</th><th>Buổi, giờ</th><th>Địa điểm</th><th>Người đi quay</th><th>Video cần quay</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="hint">Chưa có buổi quay nào</td></tr>'}</tbody></table></div></section>`}
+function dpxqStatus(id,st){const s=(D().shoots||[]).find(x=>x.id===id);if(!s)return;
+ DB.mutate(ME.name,(st==="Đã hủy"?"hủy buổi quay ":"chốt buổi quay ")+dd(s.day),dt=>{const x=dt.shoots.find(y=>y.id===id);if(!x)return;x.trangThai=st;sqSync(dt,x);if(st==="Đã hủy"&&typeof notifyU==="function")notifyU(dt,(x.nguoi||[]).filter(u=>u!==ME.id),"Buổi quay "+dd(x.day)+" đã hủy","")});
+ toast(st==="Đã hủy"?"Đã hủy buổi quay, đã báo người đi quay":"Đã chốt buổi quay, việc Đi quay của mọi người tự xong")}
+function dpxqForm(id){document.getElementById("dpqmd")?.remove();const d=D(),old=id&&(d.shoots||[]).find(x=>x.id===id);if(id&&!old)return;
+ const lead=dpxLead(),s=old?JSON.parse(JSON.stringify(old)):{day:d.settings.today+1,buoi:"Sáng",nguoi:[],vd:[]},ng=(s.nguoi||[]).slice(),vd=new Set(s.vd||[]),src=((s.srcLinks||[])[0]||{}).u||"",canSrc=!!old&&(lead||ng.includes(ME.id)),dis=lead?"":" disabled";
+ const U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),R=dpxRows().filter(r=>!r.ton&&(["lam","sua"].includes(r.st)||vd.has(r.id)));
+ const md=document.createElement("div");md.id="dpqmd";md.className="dpx-mbg";
+ md.innerHTML=`<div class="dpxq-box"><div class="dpx-gh"><b>${old?"Buổi quay "+dd(s.day):"Order quay"}</b></div>
+ <div class="dpxq-3"><label>Ngày quay<input type="date" id="dpqd" min="${MONTH.key}-01" value="${dpxqIso(s.day)}"${dis}></label><label>Buổi<select id="dpqb"${dis}>${["Sáng","Chiều","Cả ngày"].map(x=>`<option${x===s.buoi?" selected":""}>${x}</option>`).join("")}</select></label><label>Giờ<input type="time" id="dpqg" value="${esc(/^\d{1,2}:\d{2}$/.test(s.gio||"")?s.gio.padStart(5,"0"):"")}"${dis}></label></div>
+ <label>Địa điểm<input id="dpqp" value="${esc(s.diaDiem||"")}" placeholder="Văn phòng Ailla, nhà máy…"${dis}></label>
+ <label>Người đi quay</label><div class="dpxq-chips" id="dpqchips"></div>${lead?`<input id="dpqq" placeholder="Gõ tên rồi bấm Thêm" autocomplete="off"><div class="dpxq-sug" id="dpqsug" hidden></div>`:""}
+ <label>Video cần quay</label><div class="dpxq-vd" id="dpqvd"></div>
+ <label>Đạo cụ, người mẫu, lưu ý<textarea id="dpqgc" rows="2"${dis}>${esc(s.ghiChu||"")}</textarea></label>
+ <label>Cảnh trám, review cần quay thêm<textarea id="dpqtr" rows="2"${dis}>${esc(s.tram||"")}</textarea></label>
+ ${old?`<label>Link thư mục source đã quay<input type="url" id="dpqsrc" value="${esc(src)}" placeholder="Dán link Drive"${canSrc?"":" disabled"}></label>`:""}
+ <div class="dpxq-f">${old&&lead&&!DPXQ_ST[s.trangThai]?`<button type="button" class="btn dpx-no" id="dpqhuy">Hủy buổi quay</button>`:""}<span class="sp"></span><button type="button" class="btn" id="dpqx">Đóng</button>${lead||canSrc?`<button type="button" class="btn pri" id="dpqok">${old?"Lưu":"Đặt lịch"}</button>`:""}</div></div>`;
+ document.body.appendChild(md);
+ const $q=k=>md.querySelector("#"+k),close=()=>md.remove(),key=t=>String(t).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"d").toLowerCase();
+ const veVd=()=>{const L=R.slice().sort((a,b)=>(vd.has(b.id)-vd.has(a.id))||(ng.includes(b.uid)-ng.includes(a.uid))||a.ng.localeCompare(b.ng)||a.sp.localeCompare(b.sp));
+  $q("dpqvd").innerHTML=L.map(r=>`<label><input type="checkbox" data-v="${r.id}"${vd.has(r.id)?" checked":""}${dis}> ${esc([r.ten||r.id,r.sp,r.ng].filter(Boolean).join(" · "))}</label>`).join("")||'<span class="hint">Không còn video nào chờ làm trong tháng này.</span>';
+  $q("dpqvd").querySelectorAll("[data-v]").forEach(x=>x.onchange=()=>x.checked?vd.add(x.dataset.v):vd.delete(x.dataset.v))};
+ const veChip=()=>{$q("dpqchips").innerHTML=ng.map(u=>`<span data-u="${u}">${esc(userName(u))}${lead?" ✕":""}</span>`).join("");if(lead)$q("dpqchips").querySelectorAll("[data-u]").forEach(c=>c.onclick=()=>{ng.splice(ng.indexOf(c.dataset.u),1);veChip();veVd()})};
+ veChip();veVd();
+ if(lead)$q("dpqq").oninput=()=>{const q=key($q("dpqq").value.trim()),box=$q("dpqsug");box.hidden=!q;if(!q)return;
+  box.innerHTML=U.filter(u=>!ng.includes(u.id)&&(" "+key(u.name)).includes(" "+q)).map(u=>`<div data-a="${u.id}"><span>${esc(u.name)}</span><b>Thêm</b></div>`).join("")||'<div>Không có ai tên này</div>';
+  box.querySelectorAll("[data-a]").forEach(x=>x.onclick=()=>{ng.push(x.dataset.a);$q("dpqq").value="";box.hidden=true;veChip();veVd()})};
+ $q("dpqx").onclick=close;md.onmousedown=e=>{if(e.target===md)close()};
+ if($q("dpqhuy"))$q("dpqhuy").onclick=()=>{if(!confirm("Hủy buổi quay "+dd(s.day)+"?"))return;dpxqStatus(id,"Đã hủy");close();renderMain()};
+ if($q("dpqok"))$q("dpqok").onclick=()=>{const iso=$q("dpqd").value,link=$q("dpqsrc")?$q("dpqsrc").value.trim():"";
+  if(lead&&(!iso||iso<MONTH.key+"-01"||!ng.length)){toast("Chọn ngày quay (từ tháng này) và ít nhất một người");return}
+  if(link&&!/^https?:\/\//i.test(link)){toast("Link phải bắt đầu bằng https://");return}
+  const day=lead?dpxqDay(iso):s.day,moved=old&&day!==old.day,v=lead?{day,buoi:$q("dpqb").value,gio:$q("dpqg").value,diaDiem:$q("dpqp").value.trim(),nguoi:ng,vd:[...vd],ghiChu:$q("dpqgc").value.trim(),tram:$q("dpqtr").value.trim()}:{};
+  if(link!==src)v.srcLinks=(link?[{u:link,n:"",by:ME.name}]:[]).concat((s.srcLinks||[]).slice(1));
+  DB.mutate(ME.name,old?"sửa buổi quay "+dd(day):"order quay "+dd(day),dt=>{dt.shoots=dt.shoots||[];let x=old&&dt.shoots.find(y=>y.id===id);if(!x){if(old)return;x={id:uid("sq"),trangThai:"Đã lên lịch",tram:""};dt.shoots.push(x)}Object.assign(x,v);if(lead)sqSync(dt,x)});
+  toast(!old?"Đã đặt lịch, việc Đi quay đã về Công việc của "+ng.map(userName).join(", "):moved?"Đã dời sang "+dd(day)+", đã báo người đi quay":"Đã lưu");close();renderMain()}}
+function dpxqBind(m){const a=m.querySelector("#dpqadd");if(a)a.onclick=()=>dpxqForm();
+ m.querySelectorAll("tr[data-dpq]").forEach(r=>r.onclick=e=>{if(e.target.closest("button"))return;dpxqForm(r.dataset.dpq)});
+ m.querySelectorAll("[data-dpqdone]").forEach(b=>b.onclick=()=>{dpxqStatus(b.dataset.dpqdone,"Đã quay");renderMain()})}
+(function(){const s=document.createElement("style");s.textContent=`
+.dpxq-tw{overflow-x:auto;max-height:260px}.dpxq-t{width:100%}.dpxq-t td,.dpxq-t th{border-top:1px solid #eef0f4;text-align:left;padding:5px 10px}.dpxq-t td.n{text-align:right}.dpxq-t tr.clk{cursor:pointer}
+.dpxq-cut{display:inline-block;max-width:200px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.dpxq-cut.w{max-width:420px}
+.dpxq-box{background:#fff;border-radius:12px;padding:16px 18px;width:620px;max-width:94vw;max-height:90vh;overflow:auto;margin:auto}
+.dpxq-box>label,.dpxq-3 label{display:block;font-size:13px;color:#6b7280;margin-top:8px}.dpxq-box input:not([type=checkbox]),.dpxq-box select,.dpxq-box textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px}
+.dpxq-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.dpxq-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}.dpxq-chips span{background:#eeecff;color:#3b32a8;border-radius:20px;padding:2px 10px;font-size:13px;cursor:pointer}
+.dpxq-sug{border:1px solid #e5e7eb;border-radius:8px;max-height:150px;overflow:auto;margin-top:4px}.dpxq-sug div{display:flex;justify-content:space-between;padding:5px 10px;cursor:pointer}.dpxq-sug div:hover{background:#f5f3ff}.dpxq-sug b{color:#5b4bd5}.dpxq-sug[hidden]{display:none}
+.dpxq-vd{border:1px solid #e5e7eb;border-radius:8px;max-height:130px;overflow:auto;padding:4px 10px;margin-top:3px;font-size:13px}.dpxq-vd label{display:flex;gap:8px;padding:3px 0;white-space:nowrap}
+.dpxq-f{display:flex;gap:8px;margin-top:12px}.dpxq-f .sp{flex:1}`;document.head.appendChild(s)})();
+
 PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=dpxLead()||cmEd(),RA=dpxRows(),R0=RA.filter(r=>!r.ton),TON=RA.filter(r=>r.ton),mon=cmMon();
  const NG1=lead?DPX.ng:(ME.name||""),f0=r=>(!DPX.ng||r.ng===DPX.ng)&&(!DPX.k||r.k===DPX.k)&&(!DPX.sp||r.sp===DPX.sp),base=R0.filter(f0),L=DPX.st==="ton"?TON.filter(f0):base.filter(r=>(!DPX.st||r.st===DPX.st)&&(!DPX.late||dpxLate(r)));
  const P=(D().cmPlan||{})[mon],chi=P?cmSum((P.nsp||[]).filter(r=>(!NG1||r.nguoi===NG1)&&(!DPX.k||r.kenh===DPX.k)&&(!DPX.sp||r.sp===DPX.sp))):0,mine=r=>!NG1||r.ng===NG1,ton=TON.filter(f0).filter(mine),lt=base.filter(mine).filter(dpxLate).length;
@@ -121,7 +180,7 @@ PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=d
   <td>${ed?`<label class="dpx-d"><span>${c.cmLam?cmDM(c.cmLam):"chọn ngày"}</span><input type="date" data-dpf="lam" data-id="${r.id}" value="${esc(c.cmLam||"")}"></label>`:cmDM(c.cmLam)}</td><td>${lead?`<label class="dpx-d${dpxLate(r)?" late":""}"><span>${r.han?cmDM(r.han):"chọn ngày"}</span><input type="date" data-dpf="han" data-id="${r.id}" value="${esc(r.han)}"></label>`:`<span class="${dpxLate(r)?"t-red":""}">${cmDM(r.han)}</span>`}</td>
   <td><span class="dpx-stw">${dpxPill(r.st,`data-dpm="${r.id}"`)}<span class="dpx-mn" hidden>${dpxActs(r).map(([a,t,off])=>`<div data-dpa="${a}" data-id="${r.id}" class="${off?"off":""}">${t}${off?` <small>(${off})</small>`:""}</div>`).join("")}<div data-dpo="${r.id}">Xem chi tiết…</div></span></span>${r.st==="sua"&&(c.gopy||[]).length?`<span class="dpx-gyn" title="${esc(c.gopy[c.gopy.length-1].note)}">💬</span>`:""}${!r.ton&&!r.c.cmPk?`<span class="dpx-tag" title="Sản xuất ngoài chỉ tiêu: dùng trong tháng, chưa đăng thì tháng sau thành video phát sinh">làm vượt</span>`:""}${r.ton?`<span class="dpx-tag" title="Video phát sinh, không tính vào chỉ tiêu tháng này">${dpxTon(r.c)?"phát sinh · kho":"phát sinh · T"+(+String(r.c.thang||"").slice(5))}</span>`:""}</td>
   <td>${(lead||(r.them&&mine))&&!["cd","dang"].includes(r.st)?`<button type="button" class="dpx-x" data-dpdel="${r.id}" title="Xóa dòng">×</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="12" class="hint" style="text-align:center;padding:16px">Không có video nào theo bộ lọc này.</td></tr>`;
- return cmH("TikTok · Điều phối "+cmMonL(mon),"Mỗi video một dòng, tự sinh theo Chỉ tiêu từng người ở Kế hoạch tháng. Dán link Drive là gửi Lead duyệt.")+duyet
+ return cmH("TikTok · Điều phối "+cmMonL(mon),"Mỗi video một dòng, tự sinh theo Chỉ tiêu từng người ở Kế hoạch tháng. Dán link Drive là gửi Lead duyệt.")+duyet+dpxqCard()
   +`<section class="card"><div class="dpx-gh"><b>Tổng quan</b><small class="hint">bấm một ô hoặc một người để lọc bảng bên dưới</small></div>${strip}</section>`
   +`<section class="card"><div class="dpx-gh"><b>${!lead?"Của tôi · theo sản phẩm":DPX.ng?esc(DPX.ng)+" · theo sản phẩm":"Theo người làm"}</b><small class="hint">chỉ đếm video đã gửi duyệt trong tháng (có link), sản phẩm / kênh nào cũng tính, kể cả Ads order · video phát sinh không tính${lead&&!DPX.ng?" · bấm tên một người để xem theo sản phẩm":""}</small></div><div class="dpx-ptw">${ppl}</div></section>`
   +`<section class="card"><div class="dpx-gh"><b>Danh sách video</b><small class="hint">sửa thẳng trên dòng · dán link Drive là web tự lấy đúng tên file và gửi Lead duyệt · bấm tên video để xem nhanh</small></div>
@@ -162,6 +221,7 @@ function dpxModal(){document.getElementById("dpxmd")?.remove();const r=DPX.open&
  md.querySelectorAll("[data-dpgy]").forEach(b=>b.onclick=()=>{if(b.dataset.dpgy==="1")dpxSua(r.id,md.querySelector("#dpxgy").value);else{DPX.gy=0;dpxModal()}});
  const g=md.querySelector("#dpxgy");if(g){g.scrollIntoView({block:"center"});g.focus()}}
 CM_B.cm_dp=m=>{
+ dpxqBind(m);
  m.querySelectorAll("[data-dpk]").forEach(b=>b.onclick=()=>{const k=b.dataset.dpk;if(k==="late"){DPX.late=DPX.late?0:1;DPX.st=""}else{DPX.st=DPX.st===k?"":k;DPX.late=0}renderMain()});
  m.querySelectorAll("[data-dpn]").forEach(b=>b.onclick=()=>{DPX.ng=DPX.ng===b.dataset.dpn?"":b.dataset.dpn;renderMain()});
  m.querySelectorAll("[data-dpflt]").forEach(s=>s.onchange=()=>{DPX[s.dataset.dpflt]=s.value;if(s.dataset.dpflt==="st")DPX.late=0;renderMain()});
