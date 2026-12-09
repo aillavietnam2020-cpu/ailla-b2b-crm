@@ -20,7 +20,7 @@ const csPh=p=>{p=String(p||"");return p.length===10?p.slice(0,4)+" "+p.slice(4,7
 const csTierTop=t=>{const T=(CSK.me&&CSK.me.settings&&CSK.me.settings.tiers)||[];return T.some(x=>x.n===t)};
 const csTier=c=>c.tier?pill(c.tier,csTierTop(c.tier)?(((CSK.me.settings.tiers[0]||{}).n===c.tier)?"pnk":"vio"):"gry"):"";
 const csStP=s=>{const x=CS_ST[s]||["",""];return x[0]?pill(x[0],x[1]):""};
-const csContact=c=>`<div class="cs-ct"><b><button type="button" class="lnk" data-cscall="${esc(c.phone)}" title="Chép số, mở Poscake để gọi">📞 ${esc(csPh(c.phone))}</button>${c.phone2?" · "+esc(c.phone2):""}</b><span>📍 ${esc(csAddr(c))||"<i>chưa có địa chỉ</i>"}</span></div>`;
+const csContact=c=>`<div class="cs-ct"><b><button type="button" class="lnk" data-cscall="${esc(c.phone)}" title="Gọi khách">📞 ${esc(csPh(c.phone))}</button>${c.phone2?" · "+esc(c.phone2):""}</b><span>📍 ${esc(csAddr(c))||"<i>chưa có địa chỉ</i>"}</span></div>`;
 const csCyc=p=>{const s=CSK.me&&CSK.me.settings;return s?(s.cycles[p]||s.defaultCycle):30};
 function csGoiY(c){const p=c.last_product,d=c.last_order_day;if(!d)return "Khách chưa có đơn: hỏi nhu cầu, giới thiệu sản phẩm";const used=csDiff(csToday(),d),cy=csCyc(p);
   if(used>=cy-5)return `${p} mua ${used} ngày trước, thường dùng ${cy} ngày: hỏi đã gần hết chưa, mời mua lại`;
@@ -110,12 +110,12 @@ function csBind(m){
     gq.onkeydown=e=>{if(e.key==="Escape"){CSK.gq="";CSK.gres=null;renderMain()}}}
   csBind2(m);
 }
-/* Gọi qua Poscake (cách tạm, chị Hoa 16/11, chờ ITY cấp kết nối tổng đài): Poscake không nhận số qua đường dẫn nên chép số rồi mở trang Đơn hàng. Bắt ở cả cửa sổ xem nhanh. */
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cscall]");if(!b)return;e.stopPropagation();e.preventDefault();const t=b.dataset.cscall,shop=CSK.me&&CSK.me.posShop;
+/* Nút gọi: chỉ gọi qua tổng đài ITY (CEO 09/12: bấm gọi không được mở trang đơn hàng Poscake). Tổng đài chưa nối thì báo lý do và thử nối lại. */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cscall]");if(!b)return;e.stopPropagation();e.preventDefault();const t=b.dataset.cscall;
     if(ITY.st==="on"){csItyCall(t);return}
-    const w=shop?window.open("https://pos.pancake.vn/shop/"+encodeURIComponent(shop)+"/order","_blank"):null;if(w)try{w.opener=null}catch(er){}
-    const msg=(w||!shop?"":"Trình duyệt chặn mở tab mới. ")+"Đã chép số "+t+". Bên Poscake: bấm ô Tìm đơn hàng, Ctrl+V, Enter rồi bấm vào số khách để gọi.";
-    try{navigator.clipboard.writeText(t).then(()=>toast(msg),()=>toast("Số khách: "+t))}catch(er){toast("Số khách: "+t)}},true);
+    if(!ITY.cfg||!ITY.cfg.pass){toast(csLead()?"Chưa cài tổng đài ITY: vào Cài đặt CSKH › Tổng đài ITY":"Chưa cài tổng đài ITY, báo Lead Sale");return}
+    const why=ITY.st==="wait"?"Đang nối tổng đài, bấm lại sau vài giây":ITY.why==="Rejected"?"Tổng đài ITY từ chối máy nhánh "+ITY.cfg.ext+" (sai mật khẩu hoặc ITY chưa cho gọi trên web). Lead Sale dán lại mật khẩu ở Cài đặt CSKH › Tổng đài ITY":"Chưa nối được tổng đài"+(ITY.why?" ("+ITY.why+")":"")+", đang thử nối lại";
+    toast(why);if(ITY.st!=="wait"){try{ITY.ua&&ITY.ua.stop()}catch(er){}ITY.ua=null;ITY.st="";ITY.cfg=null;csItyStart()}},true);
 function csBind2(root){
   root.querySelectorAll("[data-csgo]").forEach(b=>b.onclick=()=>{CSK.open=null;PAGE=b.dataset.csgo;try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}window.RM_TOP=true;render()});
   root.querySelectorAll("[data-csquick]").forEach(b=>b.onclick=e=>{if(e.target.closest("button"))return;e.stopPropagation();csQuick(b.dataset.csquick)});
