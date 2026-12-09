@@ -17,9 +17,9 @@ import {
   type DriveLink,
   type DriveUser,
 } from '../lib/driveAccess';
-import { ancestors, children, createFolder, driveName, download, fileInfo, meta, moveItem, recentFiles, saKey, streamVideo, thumbnail, type DriveFile } from '../services/gdrive';
+import { ancestors, children, createFolder, driveName, download, fileInfo, meta, moveItem, recentFiles, saKey, streamVideo, thumbnail, uploadFile, type DriveFile } from '../services/gdrive';
 import { setSyncPaused, syncDrivePermissions, syncPaused } from '../services/driveSync';
-import { addSubToIdx, moveInIdx, searchIdx, todoFor, weekStats, type IdxFile, type TodoItem } from '../lib/driveIndex';
+import { addFileToIdx, addSubToIdx, moveInIdx, searchIdx, todoFor, weekStats, type IdxFile, type TodoItem } from '../lib/driveIndex';
 import { isStale, loadIdx, refreshIdx, saveIdx } from '../services/driveIndex';
 
 /**
@@ -471,6 +471,35 @@ driveRoutes.post('/folder', async (c) => {
   if (!r.ok || !r.file) throw driveErr(r.status, 'tạo thư mục');
   await saveIdx(c.env.DB, addSubToIdx(idx, { id: r.file.id, n: r.file.name }));
   return ok(c, { id: r.file.id, name: r.file.name });
+});
+
+/** Tải một file từ máy lên thư mục (gốc hoặc thư mục con cấp 1). Thân yêu cầu là chính file. ?pb=&sub=&name= */
+const MAX_UPLOAD = 90 * 1024 * 1024; // Cloudflare chặn yêu cầu trên 100 MB
+driveRoutes.post('/upload', async (c) => {
+  const pb = c.req.query('pb') ?? '', sub = c.req.query('sub') ?? '';
+  const name = (c.req.query('name') ?? '').trim().slice(0, 200);
+  const size = Number(c.req.header('content-length') ?? 0);
+  if (!pb || !name) throw badRequest('INVALID', 'Dữ liệu gửi lên không đúng.');
+  const { team, idx } = await editable(c, pb);
+  if (size > MAX_UPLOAD) throw badRequest('TOO_BIG', 'File lớn hơn 90 MB, bấm "Mở trên Drive" rồi kéo file vào.');
+  const body = c.req.raw.body;
+  if (!size || !body) throw badRequest('INVALID', 'File rỗng.');
+  const target = sub ? idx.subs.find((x) => x.n === sub)?.id : team.folderId;
+  if (!target) throw badRequest('INVALID', 'Không thấy thư mục này, bấm Tải lại rồi thử lại.');
+  const mime = c.req.header('content-type') || 'application/octet-stream';
+  const r = await uploadFile(needKey(c.env), name, target, mime, size, body);
+  const f = r.file;
+  if (!r.ok || !f) throw driveErr(r.status, 'tải file lên');
+  const now = nowIso();
+  await saveIdx(
+    c.env.DB,
+    addFileToIdx(idx, {
+      i: f.id, n: f.name, k: fileKind(f.mimeType, f.name), s: sub, w: sub,
+      m: f.modifiedTime ?? now, c: f.createdTime ?? now, b: '', z: f.size ? Number(f.size) : size,
+      l: f.webViewLink ?? `https://drive.google.com/open?id=${f.id}`, d: true, t: !!f.hasThumbnail,
+    }),
+  );
+  return ok(c, { id: f.id, name: f.name });
 });
 
 /** Tạm dừng / bật lại tự cấp quyền mỗi giờ (CEO). */

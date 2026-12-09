@@ -8,7 +8,7 @@
    - Tài liệu chuẩn (quy trình, biểu mẫu) để ở Thư viện tài liệu của khu Đào tạo; trang này chỉ cho file làm hằng ngày.
    - Nhãn trên màn hình theo vai trò, không ghi tên người (chị Hoa 02/11).
    ===================================================================== */
-const TM={teams:null,err:"",pb:"",folder:"",busy:false,q:"",find:null,findKey:"",tab:"thumuc",sub:"",inq:"",kf:"",menu:"",mv:null,mto:null,mq:"",mvBusy:false,file:null,fl:{},ov:null,ovErr:"",view:(()=>{try{return localStorage.getItem("tmView")||"bang"}catch(e){return "bang"}})(),open:new Set(),tt:"",cfg:null,cfgErr:"",saving:false,sync:null,ref:null,refErr:""};
+const TM={teams:null,err:"",pb:"",folder:"",busy:false,q:"",find:null,findKey:"",tab:"thumuc",sub:"",inq:"",kf:"",menu:"",mv:null,mto:null,mq:"",mvBusy:false,file:null,fl:{},ov:null,ovErr:"",view:(()=>{try{return localStorage.getItem("tmView")||"bang"}catch(e){return "bang"}})(),open:new Set(),tt:"",cfg:null,cfgErr:"",saving:false,sync:null,ref:null,refErr:"",up:""};
 /* nút ghim */if(typeof document!=="undefined"){const st=document.createElement("style");st.textContent=".tm-pin{border:0;background:none;cursor:pointer;font-size:13px;opacity:.35;padding:2px 4px;filter:grayscale(1)}.tm-pin:hover,.tm-pin.on{opacity:1;filter:none}";document.head.appendChild(st)}
 ICONS.folder='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 const TM_KIND={sheet:["Bảng tính","XLS","grn"],doc:["Tài liệu","DOC","blu"],slide:["Trình chiếu","PPT","amb"],pdf:["PDF","PDF","gry"],vid:["Video","MP4","pnk"],img:["Ảnh","IMG","amb"],link:["Lối tắt","↗","gry"],other:["Khác","FILE","gry"]};
@@ -48,6 +48,18 @@ async function tmOv(force){
   TM.ovBusy=false;tmRedraw();
   /* Thư mục chưa đếm xong (máy chủ đang quét ngầm): hỏi lại sau ít giây. */
   if(TM.ov&&TM.ov.teams.some(t=>t.total==null&&!t.direct)&&!TM.ovRetry){TM.ovRetry=setTimeout(()=>{TM.ovRetry=0;if(tmOn())tmOv(true)},8000)}
+}
+/* Tải file từ máy lên đúng thư mục đang mở, từng file một. */
+async function tmUpload(files,pb,sub){
+  if(!files.length||TM.up)return;let done=0;const err=[];
+  for(const [i,f] of files.entries()){
+    TM.up=`Đang tải ${i+1}/${files.length}…`;tmRedraw();
+    if(f.size>90*1024*1024){err.push(f.name+": lớn hơn 90 MB, kéo thẳng vào Drive");continue}
+    try{await svApi("/api/drive/upload?"+new URLSearchParams({pb,sub,name:f.name}),{method:"POST",body:f,headers:{"Content-Type":f.type||"application/octet-stream"}});done++}
+    catch(e){err.push(f.name+": "+(e.message||"không tải được"))}
+  }
+  TM.up="";delete TM.fl[pb];if(done)tmOv(true);tmRedraw();
+  if(err.length)alert((done?"Đã tải "+done+" file. ":"")+"Chưa tải được:\n"+err.join("\n"));else toast("Đã tải "+done+" file lên Drive");
 }
 async function tmLoadFiles(pb,fresh){
   const k=pb;if(!fresh&&TM.fl[k]&&!TM.fl[k].err)return;TM.fl[k]={loading:true};
@@ -292,7 +304,7 @@ function tmFolderView(){
   return tmDeptStrip()+`<div class="tm-crumbs"><span class="tm-cr" data-tmhome="1">‹ Tất cả thư mục</span><span class="tm-cr${cur?"":" cur"}" data-tmsub="">${esc(t.name)}</span>${cur?`<span class="tm-cr cur">${esc(cur)}</span>`:""}</div>
   <div class="tm-hd"><div><h2>${esc(cur||t.name)}</h2><p>${n==null?"Đang đếm file":n.toLocaleString("vi-VN")+" file"}${cur?" · trong "+esc(t.name):" · "+subs.length+" thư mục con"}${R.at?" · cập nhật "+tmTime(R.at):""}${R.edit===false?" · chỉ xem":""}</p></div>
    <div class="act">${tmFvBar()}${root?`<a class="btn sm" href="https://drive.google.com/drive/folders/${esc(root.folder_id)}" target="_blank" rel="noopener">Mở trên Drive ↗</a>`:""}<button class="btn sm" id="tm-re">Tải lại</button></div></div>
-  <div class="tm-box"><div class="tm-tbar"><label class="tm-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS.search}</svg><input id="tm-inq" placeholder="Tìm tên file, người sửa trong thư mục này (không cần dấu)" value="${esc(TM.inq||"")}" aria-label="Tìm trong thư mục"></label>${!cur&&tmCanMove(TM.pb)?`<span style="flex:1"></span><button class="btn sm" id="tm-newf">＋ Thư mục mới</button>`:""}</div>
+  <div class="tm-box"><div class="tm-tbar"><label class="tm-srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS.search}</svg><input id="tm-inq" placeholder="Tìm tên file, người sửa trong thư mục này (không cần dấu)" value="${esc(TM.inq||"")}" aria-label="Tìm trong thư mục"></label>${tmCanMove(TM.pb)?`<span style="flex:1"></span>${cur?"":`<button class="btn sm" id="tm-newf">＋ Thư mục mới</button>`}<button class="btn sm pri" id="tm-upb"${TM.up?" disabled":""}>${TM.up?esc(TM.up):"＋ Tải file lên"}</button><input type="file" id="tm-upf" multiple hidden>`:""}</div>
   ${R.loading?`<div class="tm-empty">Đang mở thư mục… (lần đầu web đếm file có thể mất vài chục giây)</div>`:R.err?`<div class="note red" style="margin:12px">${esc(R.err)}</div>`:(()=>{
     /* Ở gốc, không tìm, không lọc: thư mục con + file nằm ngay gốc. Lọc theo loại: file loại đó trong cả phạm vi đang xem. */
     const sb=!cur&&!TM.inq?subs:[];
@@ -436,6 +448,7 @@ function tmBind(m){
   m.querySelectorAll("[data-tmfile]").forEach(b=>b.onclick=e=>{if(e.target.closest(".gd-dl,.tm-xem,[data-tmmv],[data-tmdots],.tm-menu,.tm-mbk"))return;const f=tmFindFile(b.dataset.tmfile);if(f){TM.tab="thumuc";TM.file=f;go()}});
   m.querySelectorAll("[data-tmtodo]").forEach(b=>b.onclick=()=>{TM.tab="thumuc";TM.pb=b.dataset.tmtodo;TM.sub=b.dataset.tmsubgo||"";TM.inq=b.dataset.tmq||"";TM.file=null;go()});
   m.querySelectorAll("[data-tmtt]").forEach(b=>b.onclick=()=>{TM.tt=b.dataset.tmtt;renderMain()});
+  const ub=m.querySelector("#tm-upb"),uf=m.querySelector("#tm-upf");if(ub&&uf){ub.onclick=()=>uf.click();uf.onchange=()=>tmUpload([...uf.files],TM.pb,TM.sub&&((TM.fl[TM.pb]||{}).subs||[]).some(s=>s.n===TM.sub)?TM.sub:"")}
   const bk=m.querySelector("#tm-back");if(bk)bk.onclick=()=>{TM.scope="";MOD="cv";PAGE="cv_pb";render()};
   const re=m.querySelector("#tm-re");if(re)re.onclick=()=>{tmLoadFiles(TM.pb,true);renderMain()};
   const cp=m.querySelector("#tm-cplink");if(cp)cp.onclick=()=>{const l=TM.file&&TM.file.link;try{navigator.clipboard.writeText(l).then(()=>toast("Đã chép link file"),()=>toast(l))}catch(e){toast(l)}};

@@ -39,3 +39,14 @@ describe('/api/drive/links', () => {
     expect((await ctx.request('/api/drive/links/' + id, { method: 'DELETE', as: USERS.ceo })).body.data.links).toHaveLength(1);
   });
 });
+
+describe('/api/drive/upload', () => {
+  it('nhân viên không tải được vào thư mục phòng khác hay thư mục chung', async () => {
+    await ctx.db
+      .prepare("INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('drive_teams', ?, 1, ?, 'user-ceo')")
+      .bind(JSON.stringify({ teams: [{ pb: 'KV', folderId: '1ZyXwVuTsRqPoNmLkJiHgFe', viewers: ['all'] }] }), NOW)
+      .run();
+    const r = await ctx.request('/api/drive/upload?pb=KV&name=a.txt', { method: 'POST', body: { a: 1 }, as: 'nv@ailla.vn' });
+    expect(r.status).toBe(403);
+  });
+});

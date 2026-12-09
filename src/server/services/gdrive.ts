@@ -223,6 +223,23 @@ export async function moveItem(key: SaKey, id: string, from: string[], to: strin
   return { ok: r.ok, status: r.status, reason: ((r.json as { error?: { errors?: { reason?: string }[] } } | null)?.error?.errors?.[0]?.reason) ?? '' };
 }
 
+/** Tải file lên thư mục `parent`: xin một đường tải của Google rồi đẩy thẳng luồng dữ liệu qua, không giữ cả file trong máy chủ. */
+export async function uploadFile(key: SaKey, name: string, parent: string, mime: string, size: number, body: ReadableStream) {
+  const start = await fetch(`${API.replace('/drive/v3', '/upload/drive/v3')}/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,modifiedTime,createdTime,size,webViewLink,hasThumbnail`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await accessToken(key, SCOPE_SHARE)}`, 'Content-Type': 'application/json', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) },
+    body: JSON.stringify({ name, parents: [parent] }),
+  });
+  const to = start.headers.get('Location');
+  if (!start.ok || !to) {
+    console.error('[drive upload] start', start.status);
+    return { ok: false as const, status: start.status, file: null };
+  }
+  const r = await fetch(to, { method: 'PUT', headers: { 'Content-Type': mime, 'Content-Length': String(size) }, body, duplex: 'half' } as RequestInit);
+  if (!r.ok) console.error('[drive upload] put', r.status);
+  return { ok: r.ok, status: r.status, file: r.ok ? ((await r.json()) as DriveFile) : null };
+}
+
 /** Tạo thư mục mới trong thư mục `parent`. */
 export async function createFolder(key: SaKey, name: string, parent: string) {
   const r = await shareCall(key, 'POST', `${API}/files?supportsAllDrives=true&fields=id,name`, { name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] });
