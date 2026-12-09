@@ -141,12 +141,17 @@ function spcComboLite(C){
 }
 function splComboOpen(c,C){
   const nm=code=>{const it=SPCB.items.get(spcLow(code));return it?it.name:""},x=C.g?spcCost(c.parts,C.g):null,st=spcStatus(c,C.items,C.g);
-  const rows=c.parts.map(p=>{const gv=C.g&&C.g[spcLow(p.code)];return `<tr><td class="mono">${p.kind==="skip"?"":esc(p.code)}</td><td>${p.kind==="skip"?`<span class="hint">không trừ kho</span>`:esc(nm(p.code)||p.label)}</td><td>${esc((SPC_KOPT.find(k=>k[0]===p.kind)||["",""])[1])}</td><td class="n">${p.qty}</td>${C.g?`<td class="n">${p.kind==="skip"?"":gv?nf(gv.u*p.qty):`<span class="t-amb">chưa có</span>`}</td>`:""}</tr>`});
+  /* CEO 09/12 (Kế toán trưởng): món chưa có giá vốn thì điền luôn ở đây (giá 1 cái, tháng này), như ở hồ sơ sản phẩm gốc. */
+  const ed=!!SPCB.can&&!!C.g;
+  const rows=c.parts.map(p=>{const gv=C.g&&C.g[spcLow(p.code)];return `<tr><td class="mono">${p.kind==="skip"?"":esc(p.code)}</td><td>${p.kind==="skip"?`<span class="hint">không trừ kho</span>`:esc(nm(p.code)||p.label)}</td><td>${esc((SPC_KOPT.find(k=>k[0]===p.kind)||["",""])[1])}</td><td class="n">${p.qty}</td>${C.g?`<td class="n">${p.kind==="skip"?"":gv?nf(gv.u*p.qty):ed?`<input class="spl-gv" data-c="${esc(p.code)}" data-n="${esc(nm(p.code)||p.label)}" inputmode="numeric" placeholder="giá vốn 1 cái" style="width:130px;text-align:right">`:`<span class="t-amb">chưa có</span>`}</td>`:""}</tr>`});
   openDrawerHTML(`<h2 class="mono" style="margin:0 0 4px">${esc(c.sku)}</h2><p class="hint">${esc(SPC_CHN(c.ch))}${c.variant?" · "+esc(c.variant):""}${c.orders?" · "+nf(c.orders)+" đơn":""} · ${pill(st[1],st[0])}</p>
     <p class="hint">${c.ch==="FACEBOOK"?"Nguồn":"Shop"}: ${esc(c.shops.join(", ")||"—")}${c.cur&&c.cur.from?" · áp dụng từ "+spcDd(c.cur.from)+"/"+c.cur.from.slice(0,4):""}</p>
     ${tbl(["Mã kho","Tên sản phẩm","Loại","SL / 1 combo"].concat(C.g?["Giá vốn"]:[]),rows)}
     ${C.g?`<p style="text-align:right;margin:10px 0">Giá vốn 1 combo: <b>${x.u==null?"chưa tính được":nf(x.u)+"đ"}</b></p>${x.miss.length?`<p class="hint t-amb">Thiếu giá vốn: ${esc(x.miss.join(", "))}</p>`:""}`:""}
+    ${ed&&x&&x.miss.length?`<div class="acts" style="justify-content:flex-end"><button class="btn pri" id="spl-gvsave">Lưu giá vốn</button></div>`:""}
     <p class="hint">Sửa combo ở web vận hành › Cấu hình › Sản phẩm và combo.</p>`);
+  const b=$("#spl-gvsave");if(b)b.onclick=()=>{let n=0;document.querySelectorAll(".spl-gv").forEach(i=>{const v=+String(i.value||"").replace(/[^0-9]/g,"")||0;if(v>0&&spcSetGv(i.dataset.c,i.dataset.n,v))n++});
+    if(!n){toast("Nhập giá vốn 1 cái (lớn hơn 0)");return}toast("Đã lưu giá vốn "+n+" món");renderMain();splComboOpen(c,spcCtx())};
 }
 function spcProdLite(C,L){
   const rows=L.slice(0,400).map(p=>`<tr data-splp="${esc(p.code)}"${p.active?"":' class="muted"'}><td class="mono">${esc(p.code)}</td><td title="${esc(p.name)}">${esc(p.name)}</td><td>${esc(p.unit||"")}</td><td>${p.cls==="TP"?"Thành phẩm":"Hàng hóa / quà"}</td>${C.g?`<td class="n" title="${esc(p.gv?p.gv.src:"")}">${p.gv?nf(p.gv.u):`<span class="t-amb">chưa có</span>`}</td>`:""}<td class="n">${p.used||""}</td></tr>`);
