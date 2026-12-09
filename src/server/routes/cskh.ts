@@ -618,6 +618,24 @@ cskhRoutes.post('/order', async (c) => {
       ),
     );
   }
+  // CSKH gọi bằng máy riêng rồi chốt đơn (CEO 09/12): tạo đơn là khách đã được gọi và chốt, tự ghi kết quả 'Đã chốt đơn' nếu hôm nay chưa ghi.
+  const chot = await c.env.DB.prepare("SELECT 1 AS x FROM cskh_logs WHERE phone = ? AND day = ? AND result = 'Đã chốt đơn' LIMIT 1").bind(phone, today).first();
+  if (!chot) {
+    st.push(
+      c.env.DB.prepare("INSERT INTO cskh_logs (phone, by_id, by_name, day, at, result, reason, note, question, next_call) VALUES (?, ?, ?, ?, ?, 'Đã chốt đơn', '', ?, '', NULL)").bind(
+        phone,
+        me.id,
+        me.name,
+        today,
+        now,
+        `Tạo đơn ${id} trên web`,
+      ),
+      c.env.DB.prepare(
+        `UPDATE cskh_customers SET next_call = NULL, last_call = ?, last_result = 'Đã chốt đơn',
+           owner_id = COALESCE(owner_id, ?), owner_name = CASE WHEN owner_id IS NULL THEN ? ELSE owner_name END, updated_at = ? WHERE phone = ?`,
+      ).bind(today, me.id, me.name, now, phone),
+    );
+  }
   await c.env.DB.batch(st);
   return ok(c, { id, pos_id: sent.pos_id, error: sent.error, total });
 });
