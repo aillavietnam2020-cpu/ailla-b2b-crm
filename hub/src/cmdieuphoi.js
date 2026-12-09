@@ -94,15 +94,15 @@ const dpxqDay=iso=>{const [y,m,d]=String(iso).split("-").map(Number);return Math
 const dpxqIso=day=>new Date(Date.UTC(MONTH.year,MONTH.mon-1,day)).toISOString().slice(0,10);
 const DPXQ_ST={"Đã quay":["#16a34a","Đã quay"],"Đã hủy":["#6b7280","Đã hủy"]};
 function dpxqCard(){const d=D(),lead=dpxLead(),L=(d.shoots||[]).slice().sort((a,b)=>a.day-b.day||String(a.gio||"").localeCompare(String(b.gio||""))),n=L.filter(s=>!DPXQ_ST[s.trangThai]).length;
- const rows=L.map(s=>{const st=DPXQ_ST[s.trangThai]||["#5b4bd5","Đã lên lịch"],ng=(s.nguoi||[]).map(userName).join(", "),vd=(s.vd||[]).filter(id=>d.cards.some(c=>c.id===id)).length;
-  return `<tr class="clk" data-dpq="${s.id}"><td class="${!DPXQ_ST[s.trangThai]&&s.day<d.settings.today?"t-red":""}"><b>${dd(s.day)}</b></td><td>${esc([s.buoi,s.gio].filter(Boolean).join(" "))}</td><td><span class="dpxq-cut" title="${esc(s.diaDiem||"")}">${esc(s.diaDiem||"—")}</span></td><td><span class="dpxq-cut w" title="${esc(ng)}">${esc(ng||"—")}</span></td><td>${vd?vd+" video":"—"}</td><td><span class="dpx-pl" style="color:${st[0]};background:${st[0]}1f">${st[1]}</span></td><td class="n">${lead&&!DPXQ_ST[s.trangThai]?`<button type="button" class="btn sm" data-dpqdone="${s.id}">Đã quay xong</button>`:""}</td></tr>`}).join("");
+ const rows=L.map(s=>{const st=DPXQ_ST[s.trangThai]||["#5b4bd5","Đã lên lịch"],ng=(s.nguoi||[]).map(userName).join(", "),vd=(s.vd||[]).filter(id=>d.cards.some(c=>c.id===id)).length,cb=s.cb||[],ok=cb.filter(x=>x.ok).length;
+  return `<tr class="clk" data-dpq="${s.id}"><td class="${!DPXQ_ST[s.trangThai]&&s.day<d.settings.today?"t-red":""}"><b>${dd(s.day)}</b></td><td>${esc([s.buoi,s.gio].filter(Boolean).join(" "))}</td><td><span class="dpxq-cut" title="${esc(s.diaDiem||"")}">${esc(s.diaDiem||"—")}</span></td><td><span class="dpxq-cut w" title="${esc(ng)}">${esc(ng||"—")}</span></td><td>${vd?vd+" video":"—"}</td><td>${!cb.length?"—":ok===cb.length?`<span class="dpx-pl" style="color:#16a34a;background:#16a34a1f">Đủ ${ok} món</span>`:`<span class="dpx-pl" style="color:#b45309;background:#b453091f">Xong ${ok}/${cb.length}</span>`}</td><td><span class="dpx-pl" style="color:${st[0]};background:${st[0]}1f">${st[1]}</span></td><td class="n">${lead&&!DPXQ_ST[s.trangThai]?`<button type="button" class="btn sm" data-dpqdone="${s.id}">Đã quay xong</button>`:""}</td></tr>`}).join("");
  return `<section class="card"><div class="dpx-gh"><b>Lịch quay</b><small class="hint">${n} buổi sắp quay</small><span class="sp"></span>${lead?`<button type="button" class="btn sm pri" id="dpqadd">＋ Order quay</button>`:""}</div>
- <div class="dpxq-tw"><table class="dpx-t dpxq-t"><thead><tr><th>Ngày</th><th>Buổi, giờ</th><th>Địa điểm</th><th>Người đi quay</th><th>Video cần quay</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="hint">Chưa có buổi quay nào</td></tr>'}</tbody></table></div></section>`}
+ <div class="dpxq-tw"><table class="dpx-t dpxq-t"><thead><tr><th>Ngày</th><th>Buổi, giờ</th><th>Địa điểm</th><th>Người đi quay</th><th>Video cần quay</th><th>Đạo cụ, chuẩn bị</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="hint">Chưa có buổi quay nào</td></tr>'}</tbody></table></div></section>`}
 function dpxqStatus(id,st){const s=(D().shoots||[]).find(x=>x.id===id);if(!s)return;
  DB.mutate(ME.name,(st==="Đã hủy"?"hủy buổi quay ":"chốt buổi quay ")+dd(s.day),dt=>{const x=dt.shoots.find(y=>y.id===id);if(!x)return;x.trangThai=st;sqSync(dt,x);if(st==="Đã hủy"&&typeof notifyU==="function")notifyU(dt,(x.nguoi||[]).filter(u=>u!==ME.id),"Buổi quay "+dd(x.day)+" đã hủy","")});
  toast(st==="Đã hủy"?"Đã hủy buổi quay, đã báo người đi quay":"Đã chốt buổi quay, việc Đi quay của mọi người tự xong")}
 function dpxqForm(id){document.getElementById("dpqmd")?.remove();const d=D(),old=id&&(d.shoots||[]).find(x=>x.id===id);if(id&&!old)return;
- const lead=dpxLead(),s=old?JSON.parse(JSON.stringify(old)):{day:d.settings.today+1,buoi:"Sáng",nguoi:[],vd:[]},ng=(s.nguoi||[]).slice(),vd=new Set(s.vd||[]),src=((s.srcLinks||[])[0]||{}).u||"",canSrc=!!old&&(lead||ng.includes(ME.id)),dis=lead?"":" disabled";
+ const lead=dpxLead(),s=old?JSON.parse(JSON.stringify(old)):{day:d.settings.today+1,buoi:"Sáng",nguoi:[],vd:[]},ng=(s.nguoi||[]).slice(),vd=new Set(s.vd||[]),src=((s.srcLinks||[])[0]||{}).u||"",cb=(s.cb||[]).map(x=>Object.assign({},x)),canSrc=!!old&&(lead||ng.includes(ME.id)||cb.some(x=>x.ai===ME.id)),dis=lead?"":" disabled";
  const U=d.users.filter(u=>u.active!==false&&u.role!=="admin"),R=dpxRows().filter(r=>!r.ton&&(["lam","sua"].includes(r.st)||vd.has(r.id)));
  const md=document.createElement("div");md.id="dpqmd";md.className="dpx-mbg";
  md.innerHTML=`<div class="dpxq-box"><div class="dpx-gh"><b>${old?"Buổi quay "+dd(s.day):"Order quay"}</b></div>
@@ -110,7 +110,8 @@ function dpxqForm(id){document.getElementById("dpqmd")?.remove();const d=D(),old
  <label>Địa điểm<input id="dpqp" value="${esc(s.diaDiem||"")}" placeholder="Văn phòng Ailla, nhà máy…"${dis}></label>
  <label>Người đi quay</label><div class="dpxq-chips" id="dpqchips"></div>${lead?`<input id="dpqq" placeholder="Gõ tên rồi bấm Thêm" autocomplete="off"><div class="dpxq-sug" id="dpqsug" hidden></div>`:""}
  <label>Video cần quay</label><div class="dpxq-vd" id="dpqvd"></div>
- <label>Đạo cụ, người mẫu, lưu ý<textarea id="dpqgc" rows="2"${dis}>${esc(s.ghiChu||"")}</textarea></label>
+ <label>Đạo cụ, chuẩn bị (tích khi đã có)</label><div id="dpqcb"></div>${lead?'<button type="button" class="btn sm" id="dpqcbadd" style="margin-top:6px">＋ Thêm món</button>':""}
+ <label>Lưu ý khác<textarea id="dpqgc" rows="2"${dis}>${esc(s.ghiChu||"")}</textarea></label>
  <label>Cảnh trám, review cần quay thêm<textarea id="dpqtr" rows="2"${dis}>${esc(s.tram||"")}</textarea></label>
  ${old?`<label>Link thư mục source đã quay<input type="url" id="dpqsrc" value="${esc(src)}" placeholder="Dán link Drive"${canSrc?"":" disabled"}></label>`:""}
  <div class="dpxq-f">${old&&lead&&!DPXQ_ST[s.trangThai]?`<button type="button" class="btn dpx-no" id="dpqhuy">Hủy buổi quay</button>`:""}<span class="sp"></span><button type="button" class="btn" id="dpqx">Đóng</button>${lead||canSrc?`<button type="button" class="btn pri" id="dpqok">${old?"Lưu":"Đặt lịch"}</button>`:""}</div></div>`;
@@ -120,7 +121,11 @@ function dpxqForm(id){document.getElementById("dpqmd")?.remove();const d=D(),old
   $q("dpqvd").innerHTML=L.map(r=>`<label><input type="checkbox" data-v="${r.id}"${vd.has(r.id)?" checked":""}${dis}> ${esc([r.ten||r.id,r.sp,r.ng].filter(Boolean).join(" · "))}</label>`).join("")||'<span class="hint">Không còn video nào chờ làm trong tháng này.</span>';
   $q("dpqvd").querySelectorAll("[data-v]").forEach(x=>x.onchange=()=>x.checked?vd.add(x.dataset.v):vd.delete(x.dataset.v))};
  const veChip=()=>{$q("dpqchips").innerHTML=ng.map(u=>`<span data-u="${u}">${esc(userName(u))}${lead?" ✕":""}</span>`).join("");if(lead)$q("dpqchips").querySelectorAll("[data-u]").forEach(c=>c.onclick=()=>{ng.splice(ng.indexOf(c.dataset.u),1);veChip();veVd()})};
- veChip();veVd();
+ const veCb=()=>{$q("dpqcb").innerHTML=cb.map((x,k)=>`<div class="dpxq-cb"><input type="checkbox" data-k="${k}" data-f="ok"${x.ok?" checked":""}${canSrc||lead?"":" disabled"}><input data-k="${k}" data-f="mon" value="${esc(x.mon||"")}" placeholder="Món cần chuẩn bị"${dis}><input type="number" min="1" data-k="${k}" data-f="sl" value="${esc(x.sl||"")}" placeholder="Số lượng"${dis}><select data-k="${k}" data-f="ai"${dis}><option value="">Ai chuẩn bị?</option>${U.map(u=>`<option value="${u.id}"${u.id===x.ai?" selected":""}>${esc(u.name)}</option>`).join("")}</select>${lead?`<button type="button" class="btn sm" data-bo="${k}">✕</button>`:"<span></span>"}</div>`).join("")||(lead?"":'<span class="hint">Chưa có món nào</span>');
+  $q("dpqcb").querySelectorAll("[data-f]").forEach(el=>el.oninput=el.onchange=()=>{cb[el.dataset.k][el.dataset.f]=el.type==="checkbox"?el.checked:el.value});
+  $q("dpqcb").querySelectorAll("[data-bo]").forEach(el=>el.onclick=()=>{cb.splice(+el.dataset.bo,1);veCb()})};
+ if($q("dpqcbadd"))$q("dpqcbadd").onclick=()=>{cb.push({mon:"",sl:"",ai:"",ok:false});veCb();$q("dpqcb").lastElementChild.querySelector('[data-f="mon"]').focus()};
+ veChip();veVd();veCb();
  if(lead)$q("dpqq").oninput=()=>{const q=key($q("dpqq").value.trim()),box=$q("dpqsug");box.hidden=!q;if(!q)return;
   box.innerHTML=U.filter(u=>!ng.includes(u.id)&&(" "+key(u.name)).includes(" "+q)).map(u=>`<div data-a="${u.id}"><span>${esc(u.name)}</span><b>Thêm</b></div>`).join("")||'<div>Không có ai tên này</div>';
   box.querySelectorAll("[data-a]").forEach(x=>x.onclick=()=>{ng.push(x.dataset.a);$q("dpqq").value="";box.hidden=true;veChip();veVd()})};
@@ -130,8 +135,9 @@ function dpxqForm(id){document.getElementById("dpqmd")?.remove();const d=D(),old
   if(lead&&(!iso||iso<MONTH.key+"-01"||!ng.length)){toast("Chọn ngày quay (từ tháng này) và ít nhất một người");return}
   if(link&&!/^https?:\/\//i.test(link)){toast("Link phải bắt đầu bằng https://");return}
   const day=lead?dpxqDay(iso):s.day,moved=old&&day!==old.day,v=lead?{day,buoi:$q("dpqb").value,gio:$q("dpqg").value,diaDiem:$q("dpqp").value.trim(),nguoi:ng,vd:[...vd],ghiChu:$q("dpqgc").value.trim(),tram:$q("dpqtr").value.trim()}:{};
+  v.cb=cb.filter(x=>String(x.mon||"").trim());
   if(link!==src)v.srcLinks=(link?[{u:link,n:"",by:ME.name}]:[]).concat((s.srcLinks||[]).slice(1));
-  DB.mutate(ME.name,old?"sửa buổi quay "+dd(day):"order quay "+dd(day),dt=>{dt.shoots=dt.shoots||[];let x=old&&dt.shoots.find(y=>y.id===id);if(!x){if(old)return;x={id:uid("sq"),trangThai:"Đã lên lịch",tram:""};dt.shoots.push(x)}Object.assign(x,v);if(lead)sqSync(dt,x)});
+  DB.mutate(ME.name,old?"sửa buổi quay "+dd(day):"order quay "+dd(day),dt=>{dt.shoots=dt.shoots||[];let x=old&&dt.shoots.find(y=>y.id===id);if(!x){if(old)return;x={id:uid("sq"),trangThai:"Đã lên lịch",tram:""};dt.shoots.push(x)}Object.assign(x,v);if(lead)sqSync(dt,x);else sqCbSync(dt,x)});
   toast(!old?"Đã đặt lịch, việc Đi quay đã về Công việc của "+ng.map(userName).join(", "):moved?"Đã dời sang "+dd(day)+", đã báo người đi quay":"Đã lưu");close();renderMain()}}
 function dpxqBind(m){const a=m.querySelector("#dpqadd");if(a)a.onclick=()=>dpxqForm();
  m.querySelectorAll("tr[data-dpq]").forEach(r=>r.onclick=e=>{if(e.target.closest("button"))return;dpxqForm(r.dataset.dpq)});
@@ -145,6 +151,7 @@ function dpxqBind(m){const a=m.querySelector("#dpqadd");if(a)a.onclick=()=>dpxqF
 .dpxq-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}.dpxq-chips span{background:#eeecff;color:#3b32a8;border-radius:20px;padding:2px 10px;font-size:13px;cursor:pointer}
 .dpxq-sug{border:1px solid #e5e7eb;border-radius:8px;max-height:150px;overflow:auto;margin-top:4px}.dpxq-sug div{display:flex;justify-content:space-between;padding:5px 10px;cursor:pointer}.dpxq-sug div:hover{background:#f5f3ff}.dpxq-sug b{color:#5b4bd5}.dpxq-sug[hidden]{display:none}
 .dpxq-vd{border:1px solid #e5e7eb;border-radius:8px;max-height:130px;overflow:auto;padding:4px 10px;margin-top:3px;font-size:13px}.dpxq-vd label{display:flex;align-items:center;gap:8px;padding:3px 0;white-space:nowrap}.dpxq-vd input{width:auto;flex:none;margin:0}
+.dpxq-cb{display:grid;grid-template-columns:auto 1fr 90px 190px auto;gap:8px;align-items:center;margin-top:6px}.dpxq-box .dpxq-cb input:not([type=checkbox]),.dpxq-box .dpxq-cb select{margin:0;min-width:0}.dpxq-cb input[type=checkbox]{width:auto;margin:0}
 .dpxq-f{display:flex;gap:8px;margin-top:12px}.dpxq-f .sp{flex:1}`;document.head.appendChild(s)})();
 
 PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=dpxLead()||cmEd(),RA=dpxRows(),R0=RA.filter(r=>!r.ton),TON=RA.filter(r=>r.ton),mon=cmMon();

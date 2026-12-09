@@ -163,7 +163,14 @@ function xvTuan(b,o){
 /* Sang đúng bước, chọn sẵn sản phẩm × kênh và loại video */
 /* Lịch quay → việc "Đi quay" cho từng người quay (chị Hoa 11/11): người quay nhận thông báo và thấy việc trong Cần làm như mọi việc khác.
    Đồng bộ khi tạo, sửa người / ngày / giờ, dời, hủy, chốt đã quay. Chạy TRONG DB.mutate. */
-function sqSync(dt,s){if(!s)return;dt.tasks=dt.tasks||[];const td=dt.settings.today,ng=s.nguoi||[],off=["Đã hủy","Đã quay"].includes(s.trangThai),lb=(dd(s.day)||"")+(s.buoi?" · "+s.buoi:"")+(s.gio?" "+s.gio:""),ten="Đi quay · "+lb+(s.diaDiem?" · "+s.diaDiem:""),at=new Date().toLocaleString("vi-VN");
+/* Đạo cụ, chuẩn bị (CEO 09/12): mỗi người được giao món có một việc, hạn trước ngày quay một ngày; đủ món hoặc buổi quay đóng thì việc tự xong. */
+function sqCbSync(dt,s){dt.tasks=dt.tasks||[];const td=dt.settings.today,off=["Đã hủy","Đã quay"].includes(s.trangThai),L=s.cb||[],at=new Date().toLocaleString("vi-VN"),han=Math.max(s.day-1,td),ten="Chuẩn bị đạo cụ · buổi quay "+dd(s.day);
+  const mine=dt.tasks.filter(t=>t.cbId===s.id);
+  [...new Set(L.map(x=>x.ai).filter(Boolean).concat(mine.map(t=>t.nguoi)))].forEach(u=>{const I=L.filter(x=>x.ai===u),need=!off&&I.some(x=>!x.ok),moTa=I.map(x=>x.mon+(x.sl?" x"+x.sl:"")).join(", ");let t=mine.find(y=>y.nguoi===u);
+    if(!t){if(!need)return;t={id:uid("cv"),ten,moTa,team:"content",da:"",nguoi:u,phoi:[],han,bd:td,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",tao:ME.id,cbId:s.id,log:[]};dt.tasks.push(t);if(typeof tkLog==="function")tkLog(t,"Tự giao từ Lịch quay");if(typeof notifyU==="function"&&u!==ME.id)notifyU(dt,[u],`Bạn cần chuẩn bị đạo cụ cho buổi quay ${dd(s.day)}: ${moTa}`,"task:"+t.id);return}
+    if(need){if(t.st==="done"){if(t.stBy!=="Hệ thống")return;t.st="todo";delete t.xongNgay}if(t.ten!==ten&&typeof notifyU==="function")notifyU(dt,[u],"Buổi quay dời sang "+dd(s.day)+", hạn chuẩn bị đạo cụ đổi theo","task:"+t.id);if(t.ten!==ten)t.han=han;t.ten=ten;t.moTa=moTa}
+    else if(t.st!=="done"){t.st="done";t.stAt=at;t.stBy="Hệ thống";t.xongNgay=td}})}
+function sqSync(dt,s){if(!s)return;sqCbSync(dt,s);dt.tasks=dt.tasks||[];const td=dt.settings.today,ng=s.nguoi||[],off=["Đã hủy","Đã quay"].includes(s.trangThai),lb=(dd(s.day)||"")+(s.buoi?" · "+s.buoi:"")+(s.gio?" "+s.gio:""),ten="Đi quay · "+lb+(s.diaDiem?" · "+s.diaDiem:""),at=new Date().toLocaleString("vi-VN");
   const mine=dt.tasks.filter(t=>t.quayId===s.id);
   mine.forEach(t=>{if(t.st==="done")return;if(off||!ng.includes(t.nguoi)){t.st="done";t.stAt=at;t.stBy="Hệ thống";t.xongNgay=td;if(typeof tkLog==="function")tkLog(t,s.trangThai==="Đã quay"?"Buổi quay đã chốt":off?"Buổi quay đã hủy":"Không còn trong danh sách quay");return}
     const ch=t.han!==s.day;t.ten=ten;t.han=s.day;t.moTa=(s.mucTieu||s.ghiChu||"");if(/^\d{1,2}:\d{2}$/.test(String(s.gio||"").trim()))t.gio=s.gio.trim();if(ch&&typeof notifyU==="function")notifyU(dt,[t.nguoi],`Buổi quay dời sang ${lb}`,"task:"+t.id)});
