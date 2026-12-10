@@ -124,7 +124,7 @@ function ttaCamps(camps,viec,done){
   const foot=list.length?`<tfoot><tr><td class="l">Tổng</td>${cols.slice(1).map(k=>`<td>${tong[k[0]]||""}</td>`).join("")}</tr></tfoot>`:"";
   const loai=[["","Tất cả",all.length],["no","Chưa đạt",all.filter(x=>dat(x)==="no").length],["ok","Đạt",all.filter(x=>dat(x)==="ok").length]];
   const nutLoc=gmv?loai.map(([v,t,so])=>`<button class="btn sm ${loc===v?"pri":""}" data-tta="dat" data-id="${v}">${t} ${so}</button>`).join(""):"";
-  return `<section class="card flush tta-card"><div class="tta-h"><h2>Báo cáo chiến dịch</h2>${nutLoc}<span class="sp"></span><button class="btn sm" data-tta="time">${ico("cal")} ${esc(pLabel())} ▾</button><button class="btn sm ${gmv?"pri":""}" data-tta="type" data-id="gmvmax">GMV Max</button><button class="btn sm ${gmv?"":"pri"}" data-tta="type" data-id="ads">Quảng cáo thường</button></div>
+  return `<section class="card flush tta-card"><div class="tta-h"><h2>Báo cáo chiến dịch</h2>${nutLoc}<span class="sp"></span><button class="btn sm ${gmv?"pri":""}" data-tta="type" data-id="gmvmax">GMV Max</button><button class="btn sm ${gmv?"":"pri"}" data-tta="type" data-id="ads">Quảng cáo thường</button></div>
   <div class="tta-pks"><table class="tta-pk" style="--n:${cols.length-1}"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${rows}</tbody>${foot}</table></div>
   <p class="tta-note">Chấm cạnh tên: xanh là đang chạy, đỏ là dừng. Tiền tính bằng đồng.${gmv?" Màu ROI: xanh là đạt, vàng là thiếu dưới 10%, đỏ là thiếu nhiều hơn; ROI mục tiêu là số đang đặt trên TikTok. Bấm nút ở cột Nên làm để xem lời khuyên (web không tự chỉnh quảng cáo).":""} Bấm tiêu đề cột để sắp xếp. Chiến dịch livestream TikTok không trả Hiển thị, Tỉ lệ bấm.</p></section>`;
 }
@@ -197,7 +197,7 @@ function ttaMoney(){
   const rows=l.slice(0,400).map(r=>`<tr><td class="l">${esc(r.at.slice(0,16))}</td><td class="l">${esc(TTA_TX[r.type]||r.type)}</td><td class="l">${ttaCut(ttaTxName(M,r))}</td><td>${tien(r,dau)}</td>${thue?`<td>${r.tax?ttaN(r.tax):"–"}</td><td class="l">${esc(r.id)}</td>`:""}</tr>`);
   const chan=l.length?`<td class="l" colspan="3">Tổng ${l.length} giao dịch</td><td>${dau}${ttaD(cx(l))}</td>${thue?`<td>${ttaN(l.reduce((x,r)=>x+(r.tax||0),0))}</td><td></td>`:""}`:"";
   const the=(k,ten,so)=>`<button class="btn ${(k==="cong")===thue?"pri":""}" data-tta="gd" data-id="${k}">${ten} · ${so}</button>`;
-  const tx=`<section class="card flush tta-card"><div class="tta-h">${the("cong","Giao dịch cộng","+"+ttaD(cx(cong)))}${the("tru","Giao dịch trừ","−"+ttaD(cx(tru)))}<span class="sp"></span><span class="hint">mục ${thue?"Transactions":"Costs"} trên TikTok${l.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span><button class="btn sm" data-tta="time">${ico("cal")} ${esc(pLabel())} ▾</button></div>${ttaTbl(head,rows,"Chưa có giao dịch nào trong kỳ đang chọn.","tta-10",chan)}</section>`;
+  const tx=`<section class="card flush tta-card"><div class="tta-h">${the("cong","Giao dịch cộng","+"+ttaD(cx(cong)))}${the("tru","Giao dịch trừ","−"+ttaD(cx(tru)))}<span class="sp"></span><span class="hint">mục ${thue?"Transactions":"Costs"} trên TikTok${l.length>400?" · hiện 400 dòng đầu, tải Excel để lấy đủ":""}</span></div>${ttaTbl(head,rows,"Chưa có giao dịch nào trong kỳ đang chọn.","tta-10",chan)}</section>`;
   return f+k+tx+acc+huong;
 }
 function ttaCsv(){
@@ -256,7 +256,7 @@ function ttaTargets(){
   /* Trần cả shop chỉ xem ở đây; nhập ở một chỗ: Tổng quan vận hành → Đặt mục tiêu tháng (CEO 08/12). */
   const tran=typeof adsTranKenh==="function"?+(adsTranKenh("tts",ttaMonth())*100).toFixed(2):G.total;
   const tong=`<div class="tta-tong"><span>Tất cả sản phẩm, tối đa (trước thuế)</span><b>${tran?ttaPc(tran):"–"}</b><span class="tta-sub">đặt ở Đặt mục tiêu tháng</span><span>Thực tế <b>${ttaPct(C.spend,C.revenue)}</b></span>${ttaJudge(C,tran)}</div>`;
-  return `<div class="tta-f">${ttaShopSel(D.stores)}<span style="flex:1"></span><button class="btn" data-tta="ls">Lịch sử thay đổi</button> <button class="btn pri" data-tta="nhom" data-id="">+ Thêm nhóm</button></div>`+ttaCard("Mục tiêu chi phí quảng cáo tháng "+thang,tong+ttaTbl([["Nhóm / sản phẩm",1],["Mục tiêu %"],["Thực tế %"],["Chi QC trước thuế"],["Doanh thu"],["Đánh giá",1]],rows,"Chưa có nhóm nào. Bấm + Thêm nhóm.","tta-mt")+`<p class="tta-note">% chi phí = chi quảng cáo trước thuế ÷ doanh thu TikTok báo, tính trong khoảng thời gian chọn ở trên cùng. Bấm vào ô % để đặt, Enter là lưu.</p>`,`<button class="btn sm" data-tta="time">${ico("cal")} ${esc(pLabel())} ▾</button>`);
+  return `<div class="tta-f">${ttaShopSel(D.stores)}<span style="flex:1"></span><button class="btn" data-tta="ls">Lịch sử thay đổi</button> <button class="btn pri" data-tta="nhom" data-id="">+ Thêm nhóm</button></div>`+ttaCard("Mục tiêu chi phí quảng cáo tháng "+thang,tong+ttaTbl([["Nhóm / sản phẩm",1],["Mục tiêu %"],["Thực tế %"],["Chi QC trước thuế"],["Doanh thu"],["Đánh giá",1]],rows,"Chưa có nhóm nào. Bấm + Thêm nhóm.","tta-mt")+`<p class="tta-note">% chi phí = chi quảng cáo trước thuế ÷ doanh thu TikTok báo, tính trong khoảng thời gian chọn ở trên cùng. Bấm vào ô % để đặt, Enter là lưu.</p>`,"");
 }
 function ttaLog(){
   const rows=(TTA.data.goalLog||[]).map(l=>`<tr><td class="l">${ttaTime(l.at)}</td><td class="l">${ttaCut(l.what,"t")}</td><td>${esc(l.from)}</td><td><b>${esc(l.to)}</b></td></tr>`);
