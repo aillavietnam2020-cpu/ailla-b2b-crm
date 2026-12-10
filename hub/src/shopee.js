@@ -120,7 +120,10 @@ async function speSave(){
   for(const x of done){SPE.busy=`Đang lưu file ${speShopL(x.shop)} lên Drive…`;renderMain();let book=null;if(!x.adsOnly)try{book=speCalcBook(x)}catch(e){toast(`${speShopL(x.shop)}: không tạo được file tính toán (${e.message})`)}
     const n=await bcSaveSet({ky:x.ky,kenh:"spe",shop:x.shop,nhom:speShopL(x.shop),raw:x.raw||[],book,rtype:"Báo cáo tháng",nap:"ok"});if(n)toast(`${speShopL(x.shop)}: đã lưu ${n} file lên Drive`)}
   if(done.length)toast("Đã lưu "+done.map(x=>speShopL(x.shop)).join(", "));
-  SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.busy="";await speLoad(true);renderMain();
+  SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.busy="";await speLoad(true);
+  /* 10/12: lưu xong chuyển ô thời gian sang tháng vừa lưu (để "Tháng này" thì trang hiện tháng mới, chưa có báo cáo, nên trông như chưa lưu). */
+  const k=done.length&&done[0].ky;if(k&&typeof setPeriod==="function"&&PERIOD.from.slice(0,7)!==k){const e=new Date(+k.slice(0,4),+k.slice(5,7),0).getDate();setPeriod({k:"c",from:k+"-01",to:k+"-"+String(e).padStart(2,"0"),label:"Tháng "+k.slice(5)+"/"+k.slice(0,4)})}
+  if(done.length)SUB.bc_shopee="tong";renderMain();
 }
 
 /* ---------- Giao diện ---------- */
