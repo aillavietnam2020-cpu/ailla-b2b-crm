@@ -23,6 +23,9 @@ const TT_NG=TT_FEE_GROUPS.length;
 /* 5 làn doanh thu (cột trong file Shop Analytics › Key metrics) */
 const TT_LANES=[["vInh","Video inhouse","GMV nhờ video của tài khoản kết nối"],["vKoc","Video KOC","GMV đến từ video liên kết"],["the","Thẻ sản phẩm","GMV thẻ sản phẩm"],["lShop","LIVE người bán","GMV nhờ buổi LIVE của tài khoản kết nối"],["lKoc","LIVE KOC","GMV nhờ buổi LIVE của nhà sáng tạo"]];
 
+/* File Key metrics cả tháng ghi cột video KOC bằng tên khác (thấy ở file 01–30/11, 10/12) */
+const TT_LANE_ALIAS={vKoc:["GMV nhờ video của nhà sáng tạo"]};
+
 /* ---------- Đọc số, ngày, CSV ---------- */
 function ttNum(v){
   if(v==null||v==="")return 0;if(typeof v==="number")return Number.isFinite(v)?v:0;
@@ -138,7 +141,7 @@ function ttReadKeyMetrics(aoa){
   const I=H.ix,g=(a,k)=>k in I?ttNum(a[I[k]]):0,days={};
   for(let r=H.at+1;r<aoa.length;r++){const a=aoa[r];if(!a)continue;const d=ttIsoDay(ttCell(a[I["Ngày"]]));if(!d)continue;
     const o={gmv:g(a,"GMV"),don:g(a,"Đơn hàng"),khach:g(a,"Khách hàng"),mon:g(a,"Số món bán ra"),hoan:g(a,"Hoàn tiền"),dtTong:g(a,"Tổng doanh thu"),xem:g(a,"Lượt xem trang"),truyCap:g(a,"Khách truy cập"),hienThi:g(a,"Lượt hiển thị sản phẩm"),nhap:g(a,"Lượt nhấp vào sản phẩm")};
-    TT_LANES.forEach(([k,,c])=>o[k]=g(a,c));days[d]=o}
+    TT_LANES.forEach(([k,,c])=>o[k]=g(a,c in I?c:(TT_LANE_ALIAS[k]||[]).find(x=>x in I)||c));days[d]=o}
   if(!Object.keys(days).length)return {err:"File Key metrics không có dòng ngày nào."};
   return {days};
 }
