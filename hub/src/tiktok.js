@@ -268,11 +268,13 @@ function tsbUpOpsCard(){
   return `<section class="card"><div class="card-h"><h2>Tải số liệu TikTok</h2><span class="hint">agent tải mỗi ngày · tải lại thì ghi đè đúng ngày</span></div>
    <ol class="lessons"><li><b>Key metrics</b>: Phân tích › Tổng quan shop › Xuất (theo ngày) · ${L("km")}.</li><li><b>Live Performance Core Stats</b>: Phân tích › LIVE › Xuất · ${L("live")}.</li><li><b>Transaction Analysis</b> và <b>Creator List</b>: Tiếp thị liên kết › Phân tích › Xuất (giữ nguyên tên file TikTok đặt, trong tên có khoảng ngày).</li><li>Có thể tải thêm <b>Campaign overview</b> (Quảng cáo GMV Max theo ngày) để thấy ROAS sớm · ${L("ads")}.</li></ol>
    ${tsbShopPick()}${tsbFileInput("tsbops",true)}
-   ${P&&P.length?`<h3>Xem trước</h3>${tbl(["File","Loại","Khoảng ngày","Nội dung",""],P.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${x.kind?esc(TT_KIND_NAME[x.kind]):pill("Không nhận ra","red")}</td><td>${x.range?esc(tsbVn(x.range.from)+" – "+tsbVn(x.range.to)):"—"}</td><td class="hint">${esc(x.note||x.err||"")}</td><td>${x.ok?pill("Sẵn sàng","grn"):pill("Bỏ qua","amb")}</td></tr>`))}<div class="acts"><button class="btn pri" id="tsb-opsave"${P.some(x=>x.ok)?"":" disabled"}>Lưu ${P.filter(x=>x.ok).length} file lên web</button><button class="btn" id="tsb-opcancel">Bỏ</button></div>`:""}
+   ${P&&P.length?`<h3>Xem trước</h3>${tbl(["File","Loại","Khoảng ngày","Nội dung",""],P.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${x.kind?esc(TT_KIND_NAME[x.kind]):pill("Không nhận ra","red")}</td><td>${x.range?esc(tsbVn(x.range.from)+" – "+tsbVn(x.range.to)):"—"}</td><td class="hint">${esc(x.note||x.err||"")}</td><td>${x.ok?pill("Sẵn sàng","grn"):x.thang?pill("File chốt tháng","blu"):pill("Không lưu được","red")}</td></tr>`))}
+   ${P.some(x=>x.thang)?`<div class="note" style="font-size:15px;margin:10px 0;padding:12px 14px;border:1px solid #9cc0f0;background:#eef5ff;border-radius:10px"><b>${P.filter(x=>x.thang).length} file chốt tháng chưa được lưu ở đây</b> (Đơn hàng, Quyết toán). File chốt tháng chỉ lưu ở web quản trị: bấm nút dưới, rồi kéo lại các file này (kèm file Quảng cáo Campaign) vào ô Tải file tháng.<div style="margin-top:8px"><a class="btn pri" href="${esc((typeof ADMIN_URL!=="undefined"&&ADMIN_URL||"").replace(/\/$/,"")+"/hub/#go=bc_tiktok&sub=up")}" target="_blank" rel="noopener" style="text-decoration:none">Mở trang nạp file tháng ↗</a></div></div>`:""}
+   <div class="acts">${P.some(x=>x.ok)?`<button class="btn pri" id="tsb-opsave">Lưu ${P.filter(x=>x.ok).length} file theo ngày lên web</button>`:""}<button class="btn" id="tsb-opcancel">${P.some(x=>x.ok)?"Bỏ":"Đóng"}</button></div>`:""}
    ${TSB.opsBusy?`<p class="note">${esc(TSB.opsBusy)}</p>`:""}</section>`;
 }
 async function tsbOpsFiles(fs){
-  TSB.opsBusy="Đang đọc "+fs.length+" file…";renderMain();const out=[];
+  TSB.opsBusy="Đang đọc "+fs.length+" file…";renderMain();const out=[],thang=[];
   for(const f of fs){const x={name:f.name,file:f};try{const sh=await tsbRead(f),k=ttKind(sh),a=sh[Object.keys(sh)[0]];x.kind=k;
     const days=o=>{const ks=Object.keys(o.days).sort();x.range={from:ks[0],to:ks[ks.length-1]};x.note=ks.length+" ngày"};
     if(k==="km"){const r=ttReadKeyMetrics(a);if(r.err)x.err=r.err;else{x.pay={src:"km",days:r.days};days(r);x.note+=" · GMV "+nf(Object.values(r.days).reduce((s,d)=>s+d.gmv,0))}}
@@ -282,9 +284,13 @@ async function tsbOpsFiles(fs){
     else if(k==="creators"){const r=ttReadCreators(a,f.name);if(r.err)x.err=r.err;else{x.rpay={kind:"creators",from:r.range.from,to:r.range.to,data:{n:r.n,nCo:r.nCo,gmv:r.gmv,top:r.top}};x.range=r.range;x.note=nf(r.nCo)+" người có doanh số, giữ "+r.top.length+" người cao nhất"}}
     else if(k==="vdays"){const r=ttReadVideoDays(a);if(r.err)x.err=r.err;else{x.pay={src:"video",days:r.days};days(r);x.note+=" · GMV video "+nf(Object.values(r.days).reduce((s,d)=>s+d.gmv,0))}}
     else if(k==="videos"){const r=ttReadVideoList(a);if(r.err)x.err=r.err;else{const {range,top,...S}=r;x.rpay={kind:"videos",from:range.from,to:range.to,data:{...S,top}};x.range=range;x.note=nf(r.n)+" video có lượt xem · "+nf(r.nDang)+" video đăng trong kỳ · "+nf(r.nCoDon)+" video ra đơn"}}
-    else if(k==="orders"||k==="income")x.err="File của kế toán: tải ở trang quản trị › Doanh thu › TikTok.";
+    else if(k==="orders"||k==="income"){x.thang=true;x.err="File chốt tháng: lưu ở phần Tải file tháng (web quản trị)"}
     else x.err="Không nhận ra loại file TikTok.";
-    x.ok=!!(x.pay||x.rpay)}catch(e){x.err=e.message}out.push(x)}
+    x.ok=!!(x.pay||x.rpay);if(k==="orders"||k==="income"||k==="camp")thang.push(f)}catch(e){x.err=e.message}out.push(x)}
+  /* 10/12 CEO: kế toán kéo file tháng nhầm vào ô theo ngày, web ghi "Bỏ qua · Lưu 0 file" nên tưởng lỗi, nạp 2 lần.
+     Web quản trị: file tháng tự chuyển sang Tải file tháng. Web vận hành (máy chủ chỉ cho lưu số tháng ở quản trị): báo to + nút mở đúng chỗ. */
+  if(out.some(x=>x.thang)&&tsbAdm()){TSB.opsPrev=null;TSB.opsBusy="";if(typeof UPD!=="undefined")UPD.k="";try{closeDrawer()}catch(e){}
+    PAGE="bc_tiktok";SUB.bc_tiktok="up";toast("Đã chuyển "+thang.length+" file chốt tháng sang phần Tải file tháng");render();await tsbAdmFiles(thang);return}
   TSB.opsPrev=out;TSB.opsBusy="";renderMain();
 }
 async function tsbOpsSave(){
