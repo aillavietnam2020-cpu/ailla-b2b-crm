@@ -233,6 +233,8 @@ tr.sub td:first-child{padding-left:28px;font-weight:400}.src{margin:4px 2px 18px
 @media (max-width:900px){.ppm{grid-template-columns:1fr;right:-60px}.pps{flex-direction:row;flex-wrap:wrap;border-right:0}}
 @media (max-width:1280px){.crumb.sm{display:none}}
 .crumb.sm{white-space:nowrap}
+/* CEO 10/12: tên trang trên thanh trên cùng trùng tiêu đề trang, bỏ */
+.topbar .crumb.sm{display:none}
 
 /* ---- Công việc & dự án ---- */
 .cvhero{display:flex;justify-content:space-between;gap:20px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 24px;margin-bottom:14px;flex-wrap:wrap}.cvhero h1{margin:4px 0;font-size:26px}.cvhero p{margin:0 0 12px;font-size:15.5px}
