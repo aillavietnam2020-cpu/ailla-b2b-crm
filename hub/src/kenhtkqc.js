@@ -290,21 +290,21 @@ const kqCeo=()=>!!ME&&ME.role==="admin";
 const KQ_CH={tts:"TIKTOK",spe:"SHOPEE",fb:"FACEBOOK"};
 function kqStores(){if(KQ.stores||KQ.stBusy||!kqCeo())return;KQ.stBusy=1;svApi("/api/hub/kho/online/stores").then(L=>{KQ.stores=Array.isArray(L)?L:[]}).catch(()=>{KQ.stores=[]}).finally(()=>{KQ.stBusy=0;renderMain()})}
 const kqStoreN=id=>((KQ.stores||[]).find(x=>x.store===id)||{}).name||("cửa hàng "+id);
-function kqPosCell(s){kqStores();if(!s.pos)return pill("Chưa nối: kho chưa trừ đơn shop này","red");
-  return `${pill("Pancake: "+kqStoreN(s.pos.store),"grn")} <small class="hint">· ${s.pos.acc?"mã shop "+esc(s.pos.acc):"cả cửa hàng"}</small>`}
+function kqPosCell(s){kqStores();if(!s.pos)return `<span title="Kho chưa trừ đơn của shop này">${pill("Chưa nối","red")}</span>`;
+  return `<span title="${esc(s.pos.acc?"Mã shop trên Pancake: "+s.pos.acc:"Cả cửa hàng")}">${pill("Pancake: "+kqStoreN(s.pos.store),"grn")}</span>`}
 function kqPos(id){const s=(BCS.list||[]).find(x=>x.id===id);if(!s)return;const ch=KQ_CH[s.kenh],L=(KQ.stores||[]).filter(x=>x.channel===ch),P=s.pos||{};
   openDrawerHTML(`<h2>Nguồn đơn · ${esc(s.ten)}</h2><p class="hint">Mỗi sáng web đọc đơn đã gửi của shop này trên Pancake để trừ tồn kho, xuất bán lẻ và nhận hàng hoàn. Web chỉ đọc, không sửa gì trên Pancake.</p>
     <div class="frm"><label class="field">Cửa hàng Pancake chứa đơn của shop này<select id="kp-st"><option value="">Chọn…</option>${L.map(x=>`<option value="${esc(x.store)}"${P.store===x.store?" selected":""}>${esc(x.name)} (${esc(x.store)})</option>`).join("")}<option value="new">＋ Cửa hàng Pancake mới…</option></select></label>
     <div id="kp-new" style="display:none"><label class="field">Mã cửa hàng Pancake<input id="kp-id" inputmode="numeric" placeholder="dãy số trên địa chỉ trang Pancake, ví dụ 1635334048"></label>
       <label class="field">Mã API<input id="kp-key" type="password" autocomplete="off" placeholder="Dán mã API của cửa hàng"><small class="hint">Web cất kín, không hiện lại. Lấy trong cửa hàng trên Pancake: Cấu hình › Nâng cao › Tích hợp bên thứ 3 › Webhook/API.</small></label>
       <button class="btn sm" id="kp-chk">Kiểm tra</button></div>
-    <div id="kp-acc" class="field"></div></div>
+    </div><div id="kp-acc" style="margin:4px 0 8px"></div>
     <div class="acts">${s.pos?`<button class="btn" id="kp-off" style="color:#b42318;margin-right:auto">Gỡ nối</button>`:""}<button class="btn" id="kp-no">Hủy</button><button class="btn pri" id="kp-ok">Lưu</button></div>`);
   const w=$("#drawerIn"),q=x=>w.querySelector(x);let st=P.store||"",acc=P.acc,busy=0;
   const accs=(A,sto)=>{const taken=a=>(BCS.list||[]).find(x=>x.id!==id&&x.pos&&x.pos.store===sto&&(x.pos.acc===a||!x.pos.acc||!a));
     if(acc==null)acc=(A.find(a=>!taken(a.acc))||{}).acc;
     q("#kp-acc").innerHTML=!A.length?`<p class="hint">7 ngày qua cửa hàng này chưa có đơn đã gửi nào. Kiểm lại đã nối đúng shop trên Pancake chưa.</p>`
-      :`<div class="hint" style="margin-bottom:4px">7 ngày qua cửa hàng có các shop sau. Chọn shop đúng:</div>${A.map(a=>{const t=taken(a.acc);return `<label style="display:flex;gap:8px;align-items:center;padding:6px 4px"><input type="radio" name="kp-a" value="${esc(a.acc)}"${a.acc===acc?" checked":""}${t?" disabled":""}> <b>${esc(a.name||"Shop "+a.acc)}</b> <span class="hint">· ${nf(a.orders)} đơn${t?" · đang nối cho "+esc(t.ten):""}</span></label>`}).join("")}${A.length>1?`<label style="display:flex;gap:8px;align-items:center;padding:6px 4px"><input type="radio" name="kp-a" value=""${acc===""?" checked":""}> <span>Cả cửa hàng (mọi shop trong cửa hàng)</span></label>`:""}`;
+      :`<div class="hint" style="margin-bottom:4px">7 ngày qua cửa hàng có các shop sau. Chọn shop đúng:</div>${A.map(a=>{const t=taken(a.acc);return `<label style="display:flex;gap:8px;align-items:center;padding:6px 4px;white-space:nowrap"><input type="radio" style="width:auto;margin:0" name="kp-a" value="${esc(a.acc)}"${a.acc===acc?" checked":""}${t?" disabled":""}> <b>${esc(a.name||"Shop "+a.acc)}</b> <span class="hint">· ${nf(a.orders)} đơn${t?" · đang nối cho "+esc(t.ten):""}</span></label>`}).join("")}${A.length>1?`<label style="display:flex;gap:8px;align-items:center;padding:6px 4px;white-space:nowrap"><input type="radio" style="width:auto;margin:0" name="kp-a" value=""${acc===""?" checked":""}${taken("")?" disabled":""}> <span>Cả cửa hàng (mọi shop trong cửa hàng)</span></label>`:""}`;
     w.querySelectorAll('[name="kp-a"]').forEach(r=>r.onchange=()=>{acc=r.value})};
   const load=sto=>{q("#kp-acc").innerHTML=`<p class="hint">Đang đọc đơn trên Pancake…</p>`;svApi("/api/hub/kho/online/store-accounts?store="+encodeURIComponent(sto)).then(A=>{if(st===sto)accs(A||[],sto)}).catch(e=>{q("#kp-acc").innerHTML=`<p class="t-red">${esc(e.message)}</p>`})};
   q("#kp-st").onchange=()=>{const v=q("#kp-st").value;q("#kp-new").style.display=v==="new"?"block":"none";st=v==="new"?"":v;acc=null;q("#kp-acc").innerHTML="";if(st)load(st)};
