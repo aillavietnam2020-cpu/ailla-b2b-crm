@@ -145,14 +145,14 @@ function tbAdmTong(ky,P,shops){
    ;
   const d1=v=>(v*100).toFixed(1).replace(".",",")+"đ";
   /* Nhiều shop: mỗi nguồn ghi tên shop; shop chưa có số theo ngày (Key metrics) thì ghi một dòng "chưa có số nguồn" */
-  const lanesV=multi&&perShop.some(x=>x.lanes)?(()=>{const H=perShop.filter(x=>x.lanes),tot=H.reduce((a,x)=>a+x.lanes.tot,0),rows=[];H.forEach(x=>x.lanes.rows.forEach(r=>{if(r.gmv)rows.push({...r,n:r.n+" · "+x.s.ten,ty:tot?r.gmv/tot:0})}));rows.sort((a,b)=>b.gmv-a.gmv);
+  const lanesV=multi&&perShop.some(x=>x.lanes)?(()=>{const H=perShop.filter(x=>x.lanes),tot=H.reduce((a,x)=>a+x.lanes.tot,0),rows=[];H.forEach(x=>x.lanes.rows.forEach(r=>{if(r.gmv)rows.push({...r,sh:x.s.ten,ty:tot?r.gmv/tot:0})}));
       const ads=H.reduce((a,x)=>a+x.lanes.ads,0);return {rows,tot,ads,ads100:tot?ads/tot:null,thieu:perShop.filter(x=>!x.lanes).map(x=>x.s.ten)}})():lanes;
   const co=lanesV?(()=>{const lanes=lanesV;let acc=0;const cg=lanes.rows.map(r=>{const a=acc;acc+=r.ty*100;return `${r.c} ${a}% ${acc}%`}).join(",");
     const cpTxt=r=>r.cp==null?`<span class="hint">${r.key==="vInh"?"lương content":"chi phí live"}</span>`:r.cp?tr(r.cp)+" hoa hồng":`<span class="hint">không có</span>`;
     return `<section class="card"><div class="tb2-h"><h2>Cơ cấu doanh thu</h2><span class="hint" title="TikTok chỉ chia nguồn theo GMV">theo GMV (trước hủy/hoàn)</span></div>
      <div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">GMV<b>${tr(lanes.tot)}</b></div></div>
      <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">GMV</th><th class="n">Tỷ trọng</th><th class="n">Chi phí riêng · /100đ</th></tr></thead><tbody>
-     ${lanes.rows.map(r=>`<tr><td><span class="tb-dot" style="background:${r.c}"></span>${esc(r.n)}</td><td class="n">${tr(r.gmv)}</td><td class="n">${tbP(r.ty,1)}</td><td class="n">${cpTxt(r)}${r.cp100==null?"":" · "+d1(r.cp100)}</td></tr>`).join("")}
+     ${lanes.rows.map((r,i)=>(r.sh&&r.sh!==(lanes.rows[i-1]||{}).sh?`<tr class="dim"><td colspan="4"><b>${esc(r.sh)}</b></td></tr>`:"")+`<tr><td><span class="tb-dot" style="background:${r.c}"></span>${esc(r.n)}</td><td class="n">${tr(r.gmv)}</td><td class="n">${tbP(r.ty,1)}</td><td class="n">${cpTxt(r)}${r.cp100==null?"":" · "+d1(r.cp100)}</td></tr>`).join("")}
      ${(lanes.thieu||[]).map(n=>`<tr class="dim"><td colspan="4">${esc(n)}: chưa có số theo nguồn (chưa nạp Key metrics)</td></tr>`).join("")}
      <tr class="dim"><td title="đẩy cả shop, không chia theo nguồn"><span class="tb-dot" style="background:#e2494a"></span>GMV Max (cả shop)</td><td class="n">—</td><td class="n">—</td><td class="n t-red">${tr(lanes.ads)} · ${d1(lanes.ads100)}</td></tr></tbody></table></div></section>`})():`<section class="card"><div class="tb2-h"><h2>Cơ cấu doanh thu</h2></div><p class="empty">Tháng này team chưa tải file Key metrics nên chưa chia được doanh thu theo nguồn.</p></section>`;
   const cost=`<section class="card"><div class="tb2-h"><h2>Cơ cấu chi phí</h2><span class="hint">trên doanh thu thực ${tr(dt)}</span></div>
