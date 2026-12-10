@@ -399,7 +399,7 @@ function khoSheetView(V,S,runs,ch,X){
   const vn=s=>s?new Date(Date.parse(s)+7*3600e3).toISOString().slice(11,16):"";
   const un=s=>String(s).startsWith("[Chưa quy đổi]")||!!(X.noMisa&&X.noMisa.has(s));
   let body="",note="";
-  const sw=(st==="daily"||st==="raw"||st==="orders")?`<div class="pad" style="padding-bottom:0">Xem: ${[["daily","Theo sản phẩm lẻ"],["orders",ch==="FACEBOOK"?"Theo nguồn đơn":"Theo shop"],["raw","Theo đơn"]].map(([v,t])=>`<a href="#" data-dv="${v}" style="${st===v?"font-weight:700;text-decoration:none":""}">${t}</a>`).join(" · ")}</div>`:"";
+  const sw=(st==="daily"||st==="raw"||st==="orders")?`<div class="kodv"><span class="hint">Xem theo</span><span class="kodvs">${[["daily","Sản phẩm lẻ"],["orders",ch==="FACEBOOK"?"Nguồn đơn":"Shop"],["raw","Đơn"]].map(([v,t])=>`<button type="button" data-dv="${v}" class="${st===v?"on":""}">${t}</button>`).join("")}</span></div>`:"";
   if(!(V.lines||[]).length&&!(V.daily||[]).length){const sd=V.start_day;return `${nav}<section class="card flush">${head}<p class="pad">${sd?`Chưa có số. ${KHO_CH[ch]} chỉ tính từ <b>${kDd(sd)}</b>: trước ngày đó Poscake đã đồng bộ lại toàn bộ đơn nên giờ gửi hàng của đơn cũ không còn đúng. Mỗi sáng 7 giờ web tự kéo ngày hôm trước, nên số ngày ${kDd(sd)} sẽ có vào sáng hôm sau. Số các ngày trước đó vẫn lấy từ Sheet cũ.`:"Chưa có đơn trong khoảng ngày này."}</p></section>`}
   if(st==="raw"){
     const q=kfold(S.rq||"").trim(),L=(V.lines||[]).filter(l=>!q||kfold(l.order_id+" "+l.sku+" "+l.variant+" "+l.name).includes(q));
@@ -1151,7 +1151,18 @@ function khoTidyOnline(m){
   if(flt){flt.classList.add("kg2r");const csv=flt.querySelector("#rc-csv");if(csv){csv.textContent="CSV ↓";csv.title="Tải tab này (CSV)";csv.setAttribute("aria-label","Tải tab này (CSV)")}sub.appendChild(flt)}
   if(head)head.remove();
   if(viewNav)viewNav.classList.add("uline")}
-{const _o=PAGES.kho_online;PAGES.kho_online=m=>{_o(m);khoTidyOnline(m)}}
+/* Xuất bán lẻ một hàng (chị Hoa duyệt mẫu 10/12): tab kênh | tab nội dung ... nút Tải CSV góc phải; bỏ tiêu đề khung thừa. */
+function khoOneRow(m){
+  const navs=[...m.querySelectorAll("nav.settabs")],ch=navs.find(n=>n.querySelector("[data-ont]")),vw=navs.find(n=>n.querySelector("[data-st]"));
+  if(!ch||!vw||ch.parentElement.classList.contains("korow"))return;
+  if(!document.getElementById("korow-css")){const c=document.createElement("style");c.id="korow-css";c.textContent=`.korow{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}.korow>nav.settabs{margin:0}.korow .kodiv{width:1px;height:22px;background:#dfe3ea}.korow .sp{flex:1}
+.korow nav.kovw button{background:none!important;border:0;border-radius:0;box-shadow:none!important;padding:8px 6px;font-weight:500;color:#4b5167;border-bottom:2px solid transparent}.korow nav.kovw button.on{color:#4b54d1;font-weight:600;border-bottom-color:#4b54d1}
+.kodv{display:flex;align-items:center;gap:10px;padding:12px 16px 8px}.kodvs{display:inline-flex;border:1px solid #dfe3ea;border-radius:8px;overflow:hidden}.kodvs button{border:0;border-left:1px solid #dfe3ea;padding:6px 14px;font:inherit;font-size:13px;background:#fff;color:#4b5167;cursor:pointer}.kodvs button:first-child{border-left:0}.kodvs button.on{background:#eef0ff;color:#4b54d1;font-weight:600}`;document.head.appendChild(c)}
+  const row=document.createElement("div");row.className="korow";ch.before(row);const dv=document.createElement("span");dv.className="kodiv";vw.classList.add("kovw");row.append(ch,dv,vw);
+  const csv=m.querySelector("#rc-csv"),hd=csv&&csv.closest(".card-h");
+  if(csv){const sp=document.createElement("span");sp.className="sp";csv.textContent="Tải CSV ↓";csv.title="Tải tab này (CSV)";row.append(sp,csv)}
+  if(hd)hd.remove()}
+{const _o=PAGES.kho_online;PAGES.kho_online=m=>{_o(m);khoTidyOnline(m);khoOneRow(m)}}
 
 /* Lọc bảng Bán theo ngày theo khoảng ngày và tải báo cáo xuất (Excel): tổng hợp từng ngày + chi tiết từng dòng của các phiếu XL-<kênh>-<ngày>. */
 async function khoOnRangeLoad(from,to){
