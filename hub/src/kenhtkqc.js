@@ -201,7 +201,7 @@ function ncDup(x){if(x.f&&x.f._bcId)return "";const D=(BCA.files||[]).filter(g=>
   return ""}
 function ncHtml(){const G=ncGroups(),bad=(NC.L||[]).filter(x=>x.err),adm=nbAdmHost(),tien=G.tts.concat(G.spe,G.fb),tts1=bcShops("tts"),needShop=(G.ngay.length||G.tts.length)&&tts1.length>1;
   if(!needShop&&tts1.length===1)NC.shop=tts1[0].id;
-  const vao=x=>x.ngay?"Số theo ngày TikTok"+(x.ngay.range?" · "+tsbVn(x.ngay.range.from)+" – "+tsbVn(x.ngay.range.to):""):adm?"Số tháng "+KQ_KENH[x.nen]+" (xem số trước rồi lưu)":"Web quản trị (kế toán lưu số tiền)";
+  const vao=x=>x.ngay?"Số theo ngày TikTok"+(x.ngay.range?" · "+tsbVn(x.ngay.range.from)+" – "+tsbVn(x.ngay.range.to):""):adm?"Số tháng "+KQ_KENH[x.nen]+" (xem số trước rồi lưu)":"Drive · chờ quản trị đối chiếu";
   return (NC.busy?`<p class="note">${esc(NC.busy)}</p>`:"")
    +(NC.done?`<div class="note" style="background:#e3f5ea;border:1px solid #b9e3c8;color:#1b7a43;font-size:16px;font-weight:600">✓ ${esc(NC.done)}</div>`:"")
    +(bad.length?`<div class="note red" style="font-size:15px">${bad.map(x=>`<div style="margin:4px 0">✗ <b>${esc(x.name)}</b>: ${esc(x.err)}<br><span style="font-size:14px">Cần làm: ${esc(x.todo||"")}</span></div>`).join("")}</div>`:"")
