@@ -189,7 +189,7 @@ function pDtDoiChieu(m){
   const ym=plYmNow(),st=dtTrangThai(ym,t);if(typeof bcLoad==="function")bcLoad(ym);
   const S=dtShownMonth(ym),L=dtLiveMonth(ym),ceo=typeof isCeo==="function"&&isCeo();
   /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
-  const tabs=[`<button class="on">Tháng ${dtYmVN(ym)}</button>`];
+  /* 10/12 CEO: bỏ dòng tab tháng, trùng ô thời gian */
   /* Chị Hoa 18/11 duyệt demo: bảng gọn (Kênh · Doanh thu web · Số đơn · Số kế toán MISA · Lệch), bấm dòng mở cửa sổ chi tiết
      (số web + Chốt lại, so file nguồn, nhập số kế toán, file Drive, từng ngày/từng đơn). */
   const tot={w:0,k:0,hasK:false};
@@ -205,7 +205,7 @@ function pDtDoiChieu(m){
       <td class="n">${dtDiffK(r.dt,K?K.v:null)}</td>
       <td><a class="link" style="white-space:nowrap">Chi tiết ›</a></td></tr>`}).join("");
   m.innerHTML=H("Đối chiếu doanh thu",`Doanh thu thực từng kênh theo tháng · so số web với số kế toán đã chốt sổ MISA · chốt số ngày 10 tháng sau`)+`
-  <div class="tabs" style="margin-bottom:10px">${tabs.join("")}</div>
+  
   <div class="note ${st==="chot"?"":"amb"}">Tháng ${dtYmVN(ym)}: ${st==="chot"?`<b>đã chốt ngày ${dtVN(dtNgayChot(ym))}</b>.`:`<b>chưa chốt, đang là số dự kiến</b>. Số tự lưu (đóng băng) từ ngày ${dtVN(dtNgayChot(ym))}.`} Bấm vào một kênh để xem chi tiết, nhập số kế toán, mở file trên Drive.${DTS.err?` <span class="t-red">Lỗi tải số chốt: ${esc(DTS.err)}</span>`:""}</div>
   <section class="card flush"><div class="tbl"><table><thead><tr><th>Kênh</th><th>Trạng thái</th><th class="n">Doanh thu web</th><th class="n">Số đơn</th><th class="n">Số kế toán (MISA)</th><th class="n">Lệch</th><th></th></tr></thead><tbody>${body}
    <tr class="tot"><td><b>Cộng các kênh</b></td><td></td><td class="n"><b>${nf(tot.w)}</b></td><td></td><td class="n">${tot.hasK?nf(tot.k):"—"}</td><td class="n">${tot.hasK?dtDiffK(tot.w,tot.k):""}</td><td></td></tr></tbody></table></div>
