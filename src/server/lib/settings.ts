@@ -103,7 +103,8 @@ export async function loadConfig(db: D1Database): Promise<AppConfig> {
       map.get('reconciliation.baseline'),
       DEFAULTS.reconciliationBaseline,
     ),
-    authSessionHours: parseJson(map.get('auth.session_hours'), DEFAULTS.authSessionHours),
+    // Dòng cài đặt cũ (12 tiếng, từ 16/08) đè mức 30 ngày nên nhân viên phải đăng nhập mỗi sáng (CEO 10/12): không giữ dưới 30 ngày.
+    authSessionHours: Math.max(DEFAULTS.authSessionHours, parseJson(map.get('auth.session_hours'), DEFAULTS.authSessionHours)),
     authMaxFailedLogins: parseJson(map.get('auth.max_failed_logins'), DEFAULTS.authMaxFailedLogins),
     authLockMinutes: parseJson(map.get('auth.lock_minutes'), DEFAULTS.authLockMinutes),
     commissionPercent: parseJson(map.get('commission.percent'), DEFAULTS.commissionPercent),
