@@ -1231,7 +1231,7 @@ table.rz-fixed td,table.rz-fixed th{overflow:hidden;text-overflow:ellipsis}
 /* Quy tắc trình bày (chị Hoa 10/12, trang Kênh TikTok Shop): thanh trên đã có tên trang thì không hiện tên lặp; ô chọn shop cùng kiểu ô thời gian; chữ phụ ô số một dòng */
 @media (min-width:761px){
   .topbar:has(.tbslot h1) .crumb:not(.sm){display:none}
-  body .topbar .tb2-shopsel,body .ph .tb2-shopsel{height:38px;padding:0 30px 0 12px;border:1px solid #e3e6ee;border-radius:10px;background-color:#fff;color:#1f2937;font-size:14px;font-weight:500;outline:none;box-shadow:none}
-  body .topbar .tb2-shopsel:focus,body .ph .tb2-shopsel:focus{border-color:#4b54d1}
+  body .topbar .tb2-shopsel,body .ph .tb2-shopsel,body .dt-ban .tb2-shopsel{height:36px;padding:0 30px 0 12px;border:1px solid #e3e6ee;border-radius:10px;background-color:#fff;color:#1f2937;font-size:14px;font-weight:500;outline:none;box-shadow:none}
+  body .topbar .tb2-shopsel:focus,body .ph .tb2-shopsel:focus,body .dt-ban .tb2-shopsel:focus{border-color:#4b54d1}
   body .tb2-k .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
