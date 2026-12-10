@@ -199,7 +199,8 @@ function pDtDoiChieu(m){
   const tot={w:0,k:0,hasK:false};
   const body=DT_KENH.map(([ch,n])=>{const K=dtKt(ym,ch),snap=dtSnap(ym,ch),r0=S[ch]||{dt:null},r=r0.dt==null&&snap?{...r0,dt:snap.dt,don:snap.don}:r0,l=L[ch]||{};/* kênh CRM tải chậm: tạm hiện số đã chốt */
     if(r.dt!=null)tot.w+=+r.dt||0;if(K){tot.k+=K.v;tot.hasK=true}
-    const drift=snap&&l.dt!=null&&Math.abs(l.dt-snap.dt)>=1000;
+    /* 10/12: so cả quảng cáo, lãi (file nạp lại sau lúc chốt làm đổi quảng cáo mà doanh thu giữ nguyên, như Shopee Mall T11) */
+    const lch=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)>=1000,drift=snap&&(lch(l.dt,snap.dt)||lch(l.ads,snap.ads)||lch(l.lai,snap.lai));
     const lab=ch==="cskh"&&r.dt==null?pill("chưa chạy","gry"):st==="chot"?(snap?(drift?pill("số mới khác số chốt","amb"):pill("đã chốt","grn")):pill("chưa lưu số chốt","gry")):pill("dự kiến","amb");
     const don=r.don!=null?r.don:snap&&snap.don!=null?snap.don:null;
     return `<tr class="clk" data-dtopen="${ch}"><td style="white-space:nowrap"><b>${n}</b></td><td style="white-space:nowrap">${lab}</td>
