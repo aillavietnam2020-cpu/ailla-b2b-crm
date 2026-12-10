@@ -403,7 +403,7 @@ window.NO_PP=window.NO_PP||new Set();["kq_kenh","kq_nap"].forEach(k=>window.NO_P
 
 /* Menu web vận hành: Marketing › nhóm "Kênh & TKQC" (cuối danh sách nhóm Marketing). */
 /* 08/12 chị Hoa: "Kênh & TKQC" là mục cha bấm sổ ra như Content, Booking KOC (không phải dòng chữ in hoa) */
-PAGE_SETS.push({n:"Kênh & TKQC",ids:["kq_kenh","kq_nap"],labels:["Quản lý Kênh & TKQC","Nạp báo cáo"],acc:true,noBar:true});
+/* 10/12 chị Hoa: "Nạp báo cáo là riêng, không nằm trong Kênh & TKQC": hai mục đứng riêng trong Marketing, bỏ nhóm cha */
 {const mk=MODULES.find(x=>x.k==="mkt");
   if(mk){const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i&&i[0]==="kq_kenh")))return r;
     return r.concat([["",[MI("kq_kenh","Quản lý Kênh & TKQC",u=>!!u&&u.role!=="sx"),MI("kq_nap","Nạp báo cáo",u=>!!u&&u.role!=="sx"&&(!nbAdmHost()||u.role==="admin"||(typeof SV!=="undefined"&&!!SV.acct)))]]])}}}
