@@ -1226,3 +1226,5 @@ table.rz-fixed td,table.rz-fixed th{overflow:hidden;text-overflow:ellipsis}
 .subnav button.kidh.kg .car2{margin-left:auto;font-style:normal;opacity:.6;transition:transform .15s}
 .subnav button.kidh.kg.open .car2{transform:rotate(90deg)}
 .subnav .mi.kid[hidden]{display:none}
+/* Trang không đưa tên lên thanh trên (ô tbslot trống, ví dụ Tổng quan công ty bên quản trị): tên trang nằm góc trái thanh trên, cỡ như tên trang khác (chị Hoa 10/12) */
+@media (min-width:761px){.topbar:has(.tbslot:empty) .crumb:not(.sm){order:-1;font-size:18px;font-weight:600;color:#1d3266}}
