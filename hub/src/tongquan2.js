@@ -144,7 +144,7 @@ function tq2Page(m){
   m.querySelectorAll("[data-tq2sub]").forEach(b=>b.onclick=()=>hubTab("exec",b.dataset.tq2sub));
   /* chị Hoa 10/12: Thiết lập mở cửa sổ ngay trên trang, không ra tab mới */
   m.querySelectorAll("[data-tq2cd]").forEach(b=>b.onclick=()=>tq2CaiDat());
-  {const pc=document.querySelector("#popIn .tq2-cd"),pw=document.getElementById("pop");if(pc&&pw&&!pw.hidden&&!pc.contains(document.activeElement))tq2CaiDat()}
+  {const pc=document.querySelector("#popIn .tq2-cd"),pw=document.getElementById("pop");if(pc&&pw&&!pw.hidden&&!(pc.contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)))tq2CaiDat()}
   m.querySelectorAll("[data-tq2h]").forEach(b=>b.onclick=()=>tq2Go(HL[+b.dataset.tq2h].go));
   m.querySelectorAll(".tq2-note").forEach(n=>n.onclick=()=>n.classList.toggle("open"));
   m.querySelectorAll("[data-tq2w]").forEach(b=>b.onclick=()=>{try{W[+b.dataset.tq2w][4]()}catch(e){}});
