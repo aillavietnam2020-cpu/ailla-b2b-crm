@@ -35,7 +35,7 @@
     const S={
       tq:[["",[["exec","Tổng quan công ty"]]],
         ["Kênh bán hàng",[["kq_nap","Nạp & kiểm báo cáo"],["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cskh_cu","CSKH cũ"],["bc_b2b","Kênh phân phối"],["bc_gc","Kênh OEM"],["bc_tong","So sánh kênh"],["dt_dc","Đối chiếu doanh thu"]]], /* chị Hoa 10/12: nạp và kiểm báo cáo sàn một chỗ, đầu nhóm */
-        ["Kế hoạch & KPI",[["muctieu","Kế hoạch doanh thu"]]],
+        /* chị Hoa 10/12: bỏ nhóm Kế hoạch & KPI (Kế hoạch doanh thu) khỏi menu; mục tiêu tháng đặt ở Tổng quan vận hành */
         ["Cảnh báo",[["soat_sl","Máy soát số liệu"]]]], /* chị Hoa 18/11: Ngưỡng cảnh báo là cấu hình, chuyển sang Cấu hình › Quy tắc */
       tc:[["Lãi lỗ",[["pl","P&L công ty"],["dutru","Dự trù giá bán"]]],
         /* Chị Hoa 28/10: Mua hàng về lại kế toán, trong Thu chi. Trang mh_po gồm đơn mua, nhận hàng, chứng từ, trả tiền NCC (bấm vào từng đơn). */
@@ -60,7 +60,7 @@
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */
       agt:[["",["agentchat","hoithoaiagent","huanluyenagent",["ai","Trợ lý AI"]]]]};
     /* Chuyển hẳn sang web vận hành (đã có ở đó): sản xuất, kho, quy chuẩn, agent điều hành, bot. */
-    const DROP=["phongban","kenhban","ngan_sach","pheduyet","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
+    const DROP=["muctieu","phongban","kenhban","ngan_sach","pheduyet","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
     const Q=SRC.filter(m=>m.adm).map(m=>m.k);
     USED=Object.values(S).flatMap(ids);
     NEW=[mod("q_tq","home","Điều hành CEO","",S.tq,[],DROP),
