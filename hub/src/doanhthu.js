@@ -183,7 +183,7 @@ function dtChiTiet(ch,ym){
 /* Nhiều shop (chị Hoa duyệt 10/12): dưới TikTok, Shopee có từ 2 shop thì mỗi shop một dòng để thấy shop nào chưa nạp báo cáo. Số MISA vẫn nhập một số cho cả kênh. */
 function dtShopRows(ch,ym,dt,don){if((ch!=="tts"&&ch!=="spe")||dt==null||typeof tqShopSplit!=="function")return "";
   const R=plRange(ym),X=tqShopSplit({k:ch,dt,don},R.from,R.to);if(!X)return "";
-  return X.map(x=>`<tr class="kvs"><td>${esc(x.n)}</td><td style="white-space:nowrap">${x.co?pill("đủ báo cáo","grn"):pill("chưa có báo cáo","gry")}</td><td class="n">${x.co?nf(Math.round(x.dt)):`<span class="hint">—</span>`}</td><td class="n">${x.don?nf(Math.round(x.don)):`<span class="hint">—</span>`}</td><td></td><td></td><td></td></tr>`).join("")}
+  return X.map(x=>`<tr class="kvs"><td class="kvs-n">${esc(x.n)}</td><td style="white-space:nowrap">${x.co?pill("đủ báo cáo","grn"):pill("chưa có báo cáo","gry")}</td><td class="n">${x.co?nf(Math.round(x.dt)):`<span class="hint">—</span>`}</td><td class="n">${x.don?nf(Math.round(x.don)):`<span class="hint">—</span>`}</td><td></td><td></td><td></td></tr>`).join("")}
 function pDtDoiChieu(m){
   if(!dtOk()){m.innerHTML=H("Đối chiếu doanh thu","")+`<div class="note">Trang này chỉ dành cho CEO và kế toán.</div>`;return}
   dtEnsure();if(typeof dhLoad==="function")dhLoad();if(typeof fbcLoad==="function")fbcLoad();if(typeof adfLoad==="function"){adfLoad();adfMergeDays()}if(typeof tsbLoadAll==="function")tsbLoadAll();
