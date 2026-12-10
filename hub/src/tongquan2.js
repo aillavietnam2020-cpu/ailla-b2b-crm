@@ -13,6 +13,9 @@ const TQ2={open:{}};
 try{for(let i=TQ_TABS.length-1;i>=0;i--){if(TQ_TABS[i][0]==="kenh"||TQ_TABS[i][0]==="thang")TQ_TABS.splice(i,1);else if(TQ_TABS[i][0]==="homnay")TQ_TABS[i]=["homnay","‹ Tổng quan"]}}catch(e){}
 const tq2P=v=>(Math.round(v*1000)/10).toLocaleString("vi-VN");
 const tq2Strip=s=>String(s==null?"":s).replace(/<[^>]+>/g,"");
+/* Cửa sổ Thiết lập (ngưỡng cảnh báo, tỷ lệ tạm tính, lương team theo kênh): cùng nội dung, cùng nút lưu với thẻ Thiết lập cũ. Lưu xong trang vẽ lại thì cửa sổ cũng vẽ lại. */
+function tq2CaiDat(){let h="";try{h=dhTabCaiDat()}catch(e){h=`<div class="note red">Lỗi: ${esc(e.message)}</div>`}
+  openPop(`<div class="tq2-cd"><h2 style="margin:4px 0 12px;font-size:17px">Thiết lập</h2>${h}</div>`);const p=document.getElementById("popIn");if(p)try{dhBind(p,"caidat")}catch(e){}}
 const tq2Go=(pg,sub)=>{if(sub){SUB.exec=sub;PAGE="exec"}else PAGE=pg;try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}renderMain();scrollTo(0,0)};
 /* Kênh bán lẻ theo đơn đã lên trong khoảng ngày: Facebook doanh thu đơn chốt (Pancake), TikTok GMV (Key metrics agent nạp), Shopee báo cáo theo ngày
    (chưa có thì đếm đơn xuất kho Poscake). Quảng cáo: Facebook cả kỳ gồm thuế, TikTok GMV Max gồm VAT, Shopee Ads theo báo cáo. */
@@ -127,7 +130,7 @@ function tq2Page(m){
      ${go?`<div class="tq2-gl"><div class="tq2-glh"><b>${esc(go.title)}</b><span class="hint">${esc(go.sub)}${!go.team&&typeof vcWho==="function"?" · "+tq2Strip(vcWho(go.items[0])).replace("Người làm: ","người làm: "):""}</span><span class="sp"></span>${go.team?"":`<button type="button" class="btn sm" data-tq2give="${vg}">Giao việc</button>`}</div><div class="tq2-gls"><table>${go.items.map((x,i)=>`<tr><td>${x.t}</td><td class="hint">${x.s}</td><td class="n">${x.han?"hạn "+esc(mhDM(x.han)):""}</td><td class="n">${x.over>0?`<b class="t-red">quá ${x.over} ngày</b>`:""}</td><td class="n"><button type="button" class="btn sm" data-tq2open="${vg}|${i}">${esc(x.btn||"Mở")}</button></td></tr>`).join("")}</table></div></div>`:""}`:`<p class="hint">Không có việc nào.</p>`}</section>`;
   const warn=`<section class="card"><div class="tq2-ch"><h2>Cảnh báo & đề xuất</h2><span class="hint">xếp theo mức ảnh hưởng tới tiền và lãi · bấm để mở trang liên quan</span></div>${W.length?`<div class="tq2-wa">${W.map(([c,b,s,de],i)=>`<div class="tq2-w ${c}" data-tq2w="${i}"><b>${esc(b)}</b><span>${esc(s)}</span>${de?`<i>${esc(de)}</i>`:""}</div>`).join("")}</div>`:`<p class="hint">Không có cảnh báo.</p>`}</section>`;
   const html=`<div class="tq2"><!-- chị Hoa 10/12 (theo mẫu): hàng thẻ thay 4 nút; Tổng quan ở đây, các thẻ khác mở tab mới -->
-    <div class="tq2-tabs"><button type="button" class="on">Tổng quan</button><button type="button" data-tq2go="pl">Lãi lỗ<i>↗</i></button><button type="button" data-tq2go="tien_lich">Dòng tiền<i>↗</i></button><button type="button" data-tq2sub="gia">Giá thành & cảnh báo<i>↗</i></button><button type="button" class="sp" data-tq2sub="caidat">⚙ Thiết lập<i>↗</i></button></div>
+    <div class="tq2-tabs"><button type="button" class="on">Tổng quan</button><button type="button" data-tq2go="pl">Lãi lỗ<i>↗</i></button><button type="button" data-tq2go="tien_lich">Dòng tiền<i>↗</i></button><button type="button" data-tq2sub="gia">Giá thành & cảnh báo<i>↗</i></button><button type="button" data-tq2cd>⚙ Thiết lập</button></div>
     <div class="tq2-head"><!-- tên trang đã ở thanh trên (chị Hoa 10/12: bên dưới không cần) --><span class="tq2-tag ${chot?"ok":""}">Tháng ${vn} · ${chot?"đã chốt":"dự kiến · chốt ngày 10/"+plYmAdd(N.ym,1).slice(5,7)}</span>
      </div>
     <section class="card"><div class="tq2-ch"><h2>Sức khỏe công ty</h2><span class="hint">xanh: ổn · vàng: cần để ý · đỏ: cần xử lý · xám: chưa có số · bấm ô để xem chi tiết</span></div>
@@ -139,6 +142,9 @@ function tq2Page(m){
   m.querySelectorAll(".tq2-tabs [data-tq2go]").forEach(b=>b.onclick=()=>hubTab(b.dataset.tq2go));
   m.querySelectorAll("[data-tq2go]:not(.tq2-tabs *)").forEach(b=>b.onclick=()=>tq2Go(b.dataset.tq2go));
   m.querySelectorAll("[data-tq2sub]").forEach(b=>b.onclick=()=>hubTab("exec",b.dataset.tq2sub));
+  /* chị Hoa 10/12: Thiết lập mở cửa sổ ngay trên trang, không ra tab mới */
+  m.querySelectorAll("[data-tq2cd]").forEach(b=>b.onclick=()=>tq2CaiDat());
+  {const pc=document.querySelector("#popIn .tq2-cd"),pw=document.getElementById("pop");if(pc&&pw&&!pw.hidden&&!pc.contains(document.activeElement))tq2CaiDat()}
   m.querySelectorAll("[data-tq2h]").forEach(b=>b.onclick=()=>tq2Go(HL[+b.dataset.tq2h].go));
   m.querySelectorAll(".tq2-note").forEach(n=>n.onclick=()=>n.classList.toggle("open"));
   m.querySelectorAll("[data-tq2w]").forEach(b=>b.onclick=()=>{try{W[+b.dataset.tq2w][4]()}catch(e){}});
