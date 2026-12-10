@@ -26,3 +26,15 @@ function czRun(root){
   const scan=n=>{if(n.nodeType!==1)return;if(n.matches("input[type=date]"))ngVn(n);else n.querySelectorAll("input[type=date]").forEach(ngVn)};
   new MutationObserver(L=>L.forEach(m=>m.addedNodes.forEach(scan))).observe(document.documentElement,{childList:true,subtree:true});
   scan(document.documentElement)}
+/* Dòng shop trong bảng kênh (tr.kvs: TikTok, Shopee nhiều shop) gập sẵn; bấm ô đầu của dòng kênh mới sổ ra (chị Hoa 10/12: "bấm vào tiktok shopee là sổ ra").
+   Áp cho mọi bảng có dòng kvs (Lãi lỗ, Tổng quan, So sánh kênh, Đối chiếu doanh thu). Nhớ dòng đang mở theo tên kênh. */
+{const KV_OPEN=new Set();
+ const kvRun=()=>{const m=document.getElementById("main");if(!m)return;
+  m.querySelectorAll("tr.kvs:not([data-kv])").forEach(r=>{let p=r.previousElementSibling;while(p&&p.classList.contains("kvs"))p=p.previousElementSibling;r.setAttribute("data-kv","");if(!p)return;
+    if(!p.classList.contains("kvp")){p.classList.add("kvp");const c=p.querySelector("td");if(!c)return;const key=(p.textContent||"").trim().split(/\s+/).slice(0,3).join(" ");p.dataset.kvk=key;
+      c.insertAdjacentHTML("afterbegin",'<span class="kvcar">▶</span>');if(KV_OPEN.has(key))p.classList.add("open");
+      c.addEventListener("click",e=>{e.stopPropagation();const on=!p.classList.contains("open");p.classList.toggle("open",on);on?KV_OPEN.add(key):KV_OPEN.delete(key);
+        let n=p.nextElementSibling;while(n&&n.classList.contains("kvs")){n.classList.toggle("kvh",!on);n=n.nextElementSibling}},true)}
+    r.classList.toggle("kvh",!p.classList.contains("open"))})};
+ const st=document.createElement("style");st.textContent="tr.kvs.kvh{display:none}tr.kvp>td:first-child{cursor:pointer;position:relative}.kvcar{position:absolute;left:0;top:50%;margin-top:-7px;line-height:14px;color:#98a2b3;font-size:9px;transition:transform .15s}tr.kvp.open .kvcar{transform:rotate(90deg)}";document.head.appendChild(st);
+ let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;kvRun()})}).observe(document.body,{childList:true,subtree:true})}
