@@ -144,8 +144,9 @@ function tbAdmTong(ky,P,shops){
   const kp=`<div class="tb2-k">${dtC}${c1("GMV",S.nKm?tr(K.gmv||0):"—",S.nKm?nf(K.don||0)+" đơn · trước hủy/hoàn":"chưa có Key metrics")}${c1("Giá vốn",tr(P.gv),P.dtUocGv?tbP(P.gv,dt-P.dtUocGv)+" doanh thu có giá vốn":tbP(P.gv,dt)+" doanh thu")}${c1("Phí sàn",tr(-P.phi),tbP(-P.phi,dt)+" doanh thu")}${c1("Quảng cáo (đã VAT)",tr(P.ads),tbP(P.ads/(1+TT_ADS_VAT),dt)+" trước thuế · ngưỡng "+tbP(adsMax,1))}${c1("Lãi đóng góp kênh",`<span class="up">${tr(P.lai)}</span>`,tbP(P.lai,dt)+" · trước chi chung")}${c1("Lợi nhuận ròng kênh",C.ln==null?"chưa có số":`<span class="up">${tr(C.ln)}</span>`,C.ln==null?"chờ Sổ chi phí đủ số":tbP(C.ln,dt)+" · sau chi chung",C.ln==null?"na":"")}</div>`
    ;
   const d1=v=>(v*100).toFixed(1).replace(".",",")+"đ";
-  /* Nhiều shop: mỗi nguồn ghi tên shop; shop chưa có số theo ngày (Key metrics) thì ghi một dòng "chưa có số nguồn" */
-  const lanesV=multi&&perShop.some(x=>x.lanes)?(()=>{const H=perShop.filter(x=>x.lanes),tot=H.reduce((a,x)=>a+x.lanes.tot,0),rows=[];H.forEach(x=>x.lanes.rows.forEach(r=>{if(r.gmv)rows.push({...r,sh:x.s.ten,ty:tot?r.gmv/tot:0})}));
+  /* Nhiều shop: cộng theo nguồn (10/12; trước đây mỗi nguồn ghi tên shop); shop chưa có số theo ngày (Key metrics) thì ghi một dòng "chưa có số nguồn" */
+  const lanesV=multi&&perShop.some(x=>x.lanes)?(()=>{const H=perShop.filter(x=>x.lanes),tot=H.reduce((a,x)=>a+x.lanes.tot,0),rows=[];/* chị Hoa 10/12: cộng các shop theo từng nguồn, không tách dòng theo shop */
+      H.forEach(x=>x.lanes.rows.forEach(r=>{if(!r.gmv)return;let o=rows.find(y=>y.key===r.key&&y.n===r.n);if(!o){o={...r,gmv:0,cp:r.cp==null?null:0};rows.push(o)}o.gmv+=r.gmv;if(r.cp!=null)o.cp=(o.cp||0)+r.cp}));rows.forEach(o=>{o.ty=tot?o.gmv/tot:0;o.cp100=o.cp==null?null:o.gmv?o.cp/o.gmv:null});
       const ads=H.reduce((a,x)=>a+x.lanes.ads,0);return {rows,tot,ads,ads100:tot?ads/tot:null,thieu:perShop.filter(x=>!x.lanes).map(x=>x.s.ten)}})():lanes;
   const co=lanesV?(()=>{const lanes=lanesV;let acc=0;const cg=lanes.rows.map(r=>{const a=acc;acc+=r.ty*100;return `${r.c} ${a}% ${acc}%`}).join(",");
     const cpTxt=r=>r.cp==null?`<span class="hint">${r.key==="vInh"?"lương content":"chi phí live"}</span>`:r.cp?tr(r.cp)+" hoa hồng":`<span class="hint">không có</span>`;
