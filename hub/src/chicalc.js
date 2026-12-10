@@ -15,10 +15,16 @@ function scChungNkc(nkc,ym,loOf){
    Kiểm soát (Kế toán trưởng 27/10): tổng sau chia = tổng trước chia; khoản chưa "Ổn" (cần rà, chờ duyệt) không đem chia;
    tỷ lệ cộng quá 100% thì không chia; tỷ lệ dưới 100% thì phần còn lại để ở chi chung; thiếu doanh thu kênh nào thì không chia theo doanh thu.
    ===================================================================== */
-const SC_KCOT=["TikTok","Shopee Mall","Shopee thường","Facebook","NPP","Gia công","Sản xuất","Chung","Chờ xác định","Không tính"];
-const SC_KMAP=[[/tiktok/i,"TikTok"],[/aillavn1|shopee th/i,"Shopee thường"],[/shopee|aillavn/i,"Shopee Mall"],[/facebook|pancake/i,"Facebook"],[/b2b|đại lý|npp|phân phối/i,"NPP"],[/gia công|oem/i,"Gia công"]];
+/* Nhiều shop (chị Hoa duyệt 10/12): Sổ chi phí ghi theo kênh, Shopee một cột, ô "Shop" (để trống = web chia theo doanh thu shop).
+   Khoản cũ "Shopee Mall" / "Shopee thường" giữ nguyên trong sổ, khi đọc hiểu là kênh Shopee + shop Mall (aillavn) / VN1 (aillavn1). */
+const SC_SHOP_CU={"Shopee Mall":"aillavn","Shopee thường":"aillavn1"};
+const scKc=k=>SC_SHOP_CU[k]?"Shopee":k;
+const scShopOf=x=>x?(x.shop||SC_SHOP_CU[x.k]||""):"";
+const scKcRow=x=>x&&SC_SHOP_CU[x.k]?{...x,k:"Shopee",shop:x.shop||SC_SHOP_CU[x.k]}:x;
+const SC_KCOT=["TikTok","Shopee","Facebook","NPP","Gia công","Sản xuất","Chung","Chờ xác định","Không tính"];
+const SC_KMAP=[[/tiktok/i,"TikTok"],[/shopee|aillavn/i,"Shopee"],[/facebook|pancake/i,"Facebook"],[/b2b|đại lý|npp|phân phối/i,"NPP"],[/gia công|oem/i,"Gia công"]];
 /* Tên kênh ở bảng lương / Kênh bán & phí ("TikTok Shop", "Facebook / Pancake"…) → cột kênh của Sổ chi phí; không nhận ra thì "". */
-function scKenhChuan(k){const s=String(k||"");if(SC_KCOT.includes(s))return s;const m=SC_KMAP.find(x=>x[0].test(s));return m?m[1]:""}
+function scKenhChuan(k){const s=String(k||"");if(SC_SHOP_CU[s])return "Shopee";if(SC_KCOT.includes(s))return s;const m=SC_KMAP.find(x=>x[0].test(s));return m?m[1]:""}
 function scChiaChung(rows,rules,DT){
   const out={kenh:{},con:[],truoc:0,sau:0,loi:[]},R=(rules||[]).filter(z=>z&&z.on!==false),dt=DT||{};
   const add=(k,g,v)=>{if(!v)return;const o=out.kenh[k]||(out.kenh[k]={});o[g]=(o[g]||0)+v};
@@ -26,10 +32,10 @@ function scChiaChung(rows,rules,DT){
   Object.keys(by).sort().forEach(g=>{const t=by[g],r=R.find(z=>z.g===g)||R.find(z=>z.g==="*");
     if(!r||!r.cach||r.cach==="giu"){out.con.push({g,t,why:"giữ ở chi chung"});return}
     const w={};
-    if(r.cach==="tl"){const E=Object.entries(r.tl||{}).filter(e=>+e[1]>0),s=E.reduce((a,e)=>a+ +e[1],0);
+    if(r.cach==="tl"){const tl={};Object.entries(r.tl||{}).forEach(([k,p])=>{const c=scKc(k);tl[c]=(tl[c]||0)+(+p||0)});const E=Object.entries(tl).filter(e=>+e[1]>0),s=E.reduce((a,e)=>a+ +e[1],0);
       if(s>100.0001){out.loi.push(g+": tỷ lệ cộng "+s+"%, quá 100%");out.con.push({g,t,why:"tỷ lệ cộng quá 100%"});return}
       if(!E.length){out.con.push({g,t,why:"chưa đặt tỷ lệ"});return}E.forEach(([k,p])=>w[k]=+p/100)}
-    else if(r.cach==="dt"){const ks=r.ks||[],miss=ks.filter(k=>dt[k]==null),s=ks.reduce((a,k)=>a+(+dt[k]||0),0);
+    else if(r.cach==="dt"){const ks=[...new Set((r.ks||[]).map(scKc))],miss=ks.filter(k=>dt[k]==null),s=ks.reduce((a,k)=>a+(+dt[k]||0),0);
       if(!ks.length||miss.length||!s){out.loi.push(g+": chưa có doanh thu thực "+(miss.join(", ")||"các kênh nhận"));out.con.push({g,t,why:"thiếu doanh thu "+(miss.join(", ")||"")});return}
       ks.forEach(k=>{if(+dt[k]>0)w[k]=+dt[k]/s})}
     else{out.con.push({g,t,why:"cách chia không rõ"});return}

@@ -110,7 +110,7 @@ function dtTruSoCp(rows,from,to){const S=dtSoCp(from,to);if(!S)return;rows.forEa
   r.src=(r.src?r.src+" · ":"")+`đã trừ ${tr(v)} chi phí Sổ chi phí bổ về kênh (${S.n[k]} dòng)`})}
 /* Lương làm riêng cho kênh (bảng lương đã chốt) trừ ở lãi đóng góp; chi chung được chia theo Quy tắc phân bổ ghi ở r.chia cho dòng Lãi sau phân bổ.
    Hàm scPLKenh (scphanbo.js, chat Sổ chi phí) chỉ tính theo tháng nên chỉ áp khi kỳ nằm trong một tháng. Nó tự gọi lại doanh thu: cờ DTS.inPB chặn vòng lặp. */
-const DT_SC_K={tts:["TikTok"],spe:["Shopee Mall","Shopee thường"],fb:["Facebook"],B2B:["NPP"],GIA_CONG:["Gia công"]};
+const DT_SC_K={tts:["TikTok"],spe:["Shopee","Shopee Mall","Shopee thường"],fb:["Facebook"],B2B:["NPP"],GIA_CONG:["Gia công"]};
 /* scPLKenh nặng (tính lại doanh thu, chia chi chung) mà tqKenhRows gọi nhiều lần mỗi lần vẽ trang: nhớ kết quả 20 giây theo tháng (chị báo quản trị lag 28/10). */
 const DT_PBC={},DT_PBC_CLR=()=>{for(const k in DT_PBC)delete DT_PBC[k]};
 function dtPB(ym){if(DTS.inPB||typeof scPLKenh!=="function")return null;const c=DT_PBC[ym];if(c&&Date.now()-c.t<20000)return c.v;

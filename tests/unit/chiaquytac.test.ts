@@ -5,14 +5,15 @@ import { describe, expect, it } from 'vitest';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const C: any = new Function(`${readFileSync('hub/src/chicalc.js', 'utf8')}\nreturn {scChiaChung, scKenhChuan};`)();
 const r = (g: string, t: number, st = 'Ổn') => ({ g, t, k: 'Chung', st });
-const DT = { TikTok: 600, 'Shopee Mall': 300, Facebook: 100 };
+// 10/12: Sổ chi phí một cột Shopee; quy tắc cũ ghi 'Shopee Mall' vẫn nhận là Shopee
+const DT = { TikTok: 600, Shopee: 300, Facebook: 100 };
 const tong = (o: Record<string, Record<string, number>>) => Object.values(o).reduce((a, x) => a + Object.values(x).reduce((b, v) => b + v, 0), 0);
 
 describe('Quy tắc phân bổ chi chung', () => {
   it('chia theo doanh thu, tổng sau chia bằng tổng trước (cả khi lẻ tiền)', () => {
     const o = C.scChiaChung([r('G13', 1000001)], [{ g: '*', cach: 'dt', ks: ['TikTok', 'Shopee Mall', 'Facebook'] }], DT);
     expect(o.kenh.TikTok.G13).toBe(600001);
-    expect(o.kenh['Shopee Mall'].G13).toBe(300000);
+    expect(o.kenh.Shopee.G13).toBe(300000);
     expect(o.kenh.Facebook.G13).toBe(100000);
     expect(o.sau).toBe(o.truoc);
     expect(o.con).toHaveLength(0);
@@ -52,8 +53,9 @@ describe('Quy tắc phân bổ chi chung', () => {
     expect(C.scKenhChuan('TikTok Shop')).toBe('TikTok');
     expect(C.scKenhChuan('Facebook / Pancake')).toBe('Facebook');
     expect(C.scKenhChuan('B2B / Đại lý (CRM)')).toBe('NPP');
-    expect(C.scKenhChuan('Shopee')).toBe('Shopee Mall');
-    expect(C.scKenhChuan('Shopee Aillavn1')).toBe('Shopee thường');
+    expect(C.scKenhChuan('Shopee')).toBe('Shopee');
+    expect(C.scKenhChuan('Shopee Mall')).toBe('Shopee');
+    expect(C.scKenhChuan('Shopee Aillavn1')).toBe('Shopee');
     expect(C.scKenhChuan('Website')).toBe('');
   });
 });

@@ -11,7 +11,7 @@
    Nạp số: file sổ cái TK 642 xuất từ MISA, hoặc file Google Sheet có tab NHẬT KÝ CHI.
    ===================================================================== */
 const SC_DM0=[["G01","Quảng cáo Facebook (tiền nạp)","6421","A - Trực tiếp kênh",0,"Ghi theo lúc nạp tiền vào tài khoản QC, chưa phải số đã tiêu"],["G02","Quảng cáo TikTok (tiền nạp)","6421","A - Trực tiếp kênh",0,"Gồm nạp tay trong tháng và bút toán nạp cuối tháng"],["G03","Quảng cáo Shopee (tiền nạp)","6421","A - Trực tiếp kênh",0,"Shopee Mall và Shopee thường nạp 5,4 triệu/lần"],["G04","Phí sàn (TikTok, Shopee)","6421","A - Trực tiếp kênh",0,"Phí sàn đã có trong báo cáo sàn; đối chiếu để tránh ghi trùng"],["G05","Vận chuyển đơn hàng (SPX, Best, J&T)","6421","A - Trực tiếp kênh",0,"Cần xác định gửi cho kênh nào"],["G06","Hoa hồng vận hành TikTok","6421","A - Trực tiếp kênh",0,"Trả bên vận hành TikTok"],["G07","Lương - thưởng","CHIA","B - Phòng ban",1,"Chia lương xưởng/sale/văn phòng theo bảng lương"],["G08","Bảo hiểm","CHIA","B - Phòng ban",1,"Chia theo người thuộc phòng nào"],["G09","Cước xe giao hàng NPP","6421","A - Trực tiếp kênh",0,"Cước xe là của NPP"],["G10","Đóng gói bán lẻ (băng dính, chống sốc)","6421","A - Trực tiếp kênh",0,"Đóng đơn B2C lẻ"],["G11","Công cụ Marketing (CapCut)","6421","B - Phòng ban",1,"Team MKT"],["G12","Điện thoại sale + tổng đài (hỗ trợ ads FB)","6421","A - Trực tiếp kênh",0,"Hỗ trợ ads Facebook"],["G13","Điện, mạng, VPS văn phòng","6422","C - Chi chung",1,"Chia theo doanh thu thực"],["G14","Phân bổ CCDC (gồm thuê VP/xưởng)","CHIA","C - Chi chung",1,"TK 242 phân bổ hàng tháng; chia xưởng/văn phòng"],["G15","Thiết bị xưởng/kho (nồi, quạt, máy tít đơn)","CHIA","B - Phòng ban",0,"Đúng ra vào CCDC (TK 242) rồi phân bổ dần"],["G16","Vật tư, sửa chữa, đồ dùng xưởng","154","B - Phòng ban",0,"Chi phí chung của xưởng, tính vào giá thành"],["G17","Cước vật tư đầu vào (hóa chất AOS, HDSD)","152","Giá vốn",0,"Là chi phí mua hàng, cộng vào giá vốn nguyên vật liệu"],["G18","Dịch vụ chuyên môn (kế toán thuế, tuyển dụng)","6422","C - Chi chung",1,"Chia theo doanh thu thực"],["G19","Hoàn/bù khách (đơn thiếu, vỡ, rách)","6421","A - Trực tiếp kênh",0,"Cần ghi rõ đơn của kênh nào"],["G20","Chuyển nhầm / thu nhầm (không phải chi phí)","138","Không tính",0,"Phải thu hồi hoặc trả lại, không được vào chi phí"],["G21","Văn phòng, lễ, phúc lợi, đối ngoại","6422","C - Chi chung",1,"Kiểm tra hóa đơn đầu vào"],["G22","Tiền VAT trả theo số hóa đơn","6422","C - Chi chung",0,"Cần rà bản chất"],["G23","Ghi chung chung \"Chi phí\"","6422","Chờ xác định",0,"Chưa biết chi cho việc gì"],["G24","Mẫu thử, nghiên cứu sản phẩm","6422","C - Chi chung",0,"Chi phí phát triển sản phẩm"],["G25","Chi phí sản xuất thành phẩm","154.1","Giá vốn",0,"TK 154.1 Giá thành thành phẩm: vào giá thành, không chia kênh"],["G26","Chi phí sản xuất bán thành phẩm","154.2","Giá vốn",0,"TK 154.2 Giá thành bán thành phẩm: vào giá thành, không chia kênh"],["G27","Khấu hao tài sản cố định","CHIA","B - Phòng ban",1,"Web tự cộng hằng tháng từ trang Tài sản cố định (Có TK 2141); phần xưởng vào 154.1 / 154.2"],["G28","Mua tài sản cố định / công cụ dụng cụ","211","Không tính",0,"Tiền mua tài sản, công cụ: không vào chi phí tháng, chỉ phần khấu hao / phân bổ từng tháng mới vào"]].map(r=>({g:r[0],n:r[1],tk:r[2],lo:r[3],cd:r[4],gc:r[5]}));
-const SC_KENH=["TikTok","Shopee Mall","Shopee thường","Facebook","NPP","Gia công"],SC_COLS=SC_KENH.concat(["Sản xuất","Chung","Chờ xác định","Không tính"]);
+const SC_KENH=["TikTok","Shopee","Facebook","NPP","Gia công"],SC_COLS=SC_KENH.concat(["Sản xuất","Chung","Chờ xác định","Không tính"]);
 /* Công ty hạch toán theo Thông tư 133 (chị Huệ 27/10): không có TK 641, 627; chi phí bán hàng là 6421, quản lý là 6422, sản xuất chung vào 154.
    Danh mục cũ đã lưu còn mã 641/642/627 thì tự đổi khi đọc. */
 const SC_TK133={"641":"6421","642":"6422","627":"154"};
@@ -39,7 +39,7 @@ const scChiDoiChieu=x=>{if(!scLaKhauHaoMisa(x))return false;const r=scTsThang(St
 /* Tạm ứng lương (chị Hoa 18/11): phiếu chi lương lập khi duyệt đề nghị tạm ứng. Là tiền trả trước lương, chi phí lương đã lấy cả tháng từ bảng lương chốt,
    nên chỉ hiện ở Nhật ký chi và Dòng tiền, không cộng vào chi phí (cũng không làm mất dòng lương tự cộng từ bảng lương). */
 const scLaTamUng=x=>!!x&&x.src==="tamung";
-const scRows=()=>((scFin().nkc)||[]).filter(scInP).filter(x=>!scChiDoiChieu(x)&&!scLaTamUng(x));
+const scRows=()=>((scFin().nkc)||[]).filter(scInP).filter(x=>!scChiDoiChieu(x)&&!scLaTamUng(x)).map(scKcRow);/* 10/12: khoản cũ Shopee Mall / thường đọc là Shopee + shop */
 const scCho=()=>(D().pcCho||[]);
 /* Phiếu chi vận chuyển tính vào đâu theo đơn được gắn (chị Hoa 29/10; chở gộp chỉ gộp đơn cùng kênh):
    đơn mua (PM…) → cước mua hàng, vào giá thành (G17, không phải chi phí bán hàng); đơn bán của khách gia công → Kênh OEM;
@@ -117,6 +117,11 @@ function scImport(){
 }
 /* ---------- Phiếu chi: chị Thảo ghi, chị Huệ duyệt ---------- */
 function scSoPhieu(ngay){const ym=ngay.slice(0,7),n=((scFin().nkc)||[]).concat(scCho()).filter(x=>String(x.ct||"").startsWith("PC-"+ym)).length+1;return "PC-"+ym+"-"+String(n).padStart(4,"0")}
+/* Ô Shop (chị Hoa duyệt 10/12): chỉ hiện khi kênh có từ 2 shop ở Quản lý shop; để trống = web chia theo doanh thu shop. */
+const SC_KSHOP={TikTok:"tts",Shopee:"spe"};
+const scShopsK=k=>{const kk=SC_KSHOP[k];if(!kk||typeof bcShops!=="function")return [];const L=bcShops(kk,true);return L.length>1?L:[]};
+const scShopSel=(id,k,cur)=>{const L=scShopsK(k);return `<select id="${id}"${L.length?"":" hidden"}><option value="">Để trống · web tự chia theo doanh thu</option>${L.map(s=>`<option value="${esc(s.id)}"${s.id===cur?" selected":""}>${esc(s.ten)}</option>`).join("")}</select>`};
+const scShopTen=id=>{if(!id)return "";const s=typeof BCS!=="undefined"&&(BCS.list||[]).find(z=>z.id===id);return s?s.ten:id};
 function scForm(){
   const today=mhToday(),dm=scDM(),bps=(D().departments||[]).map(p=>p.n);
   openDrawerHTML(`<h2>Ghi phiếu chi</h2><p class="hint">Một khoản chi = một phiếu. Quản lý ghi, Kế toán duyệt rồi mới vào sổ và nhập MISA. <button type="button" class="lnk" id="scf-thu">Ghi phiếu thu thay vì phiếu chi</button></p>
@@ -126,7 +131,7 @@ function scForm(){
    <div id="scf-ck" class="row4"><label class="field">Chi từ tài khoản công ty<select id="scf-from"><option value="">Đang tải…</option></select></label><label class="field">Chuyển đến (ngân hàng · số tài khoản)<input id="scf-to" placeholder="Ví dụ: MB · 0929927999"></label></div>
    <label class="field" id="scf-fxw" hidden>Tài khoản chi khác<input id="scf-fx" placeholder="Ngân hàng · số tài khoản · tên chủ tài khoản"></label>
    <label class="field">Nội dung chi (ghi rõ chi cho việc gì)<input id="scf-dg" required placeholder="Ví dụ: Cước xe giao hàng NPP Hải Dương"></label>
-   <div class="row4"><label class="field">Nhóm chi phí<select id="scf-g">${opt(dm.map(x=>[x.g,x.g+" · "+x.n]),"")}</select></label><label class="field">Bổ vào (kênh / nơi chịu)<select id="scf-k">${opt(SC_COLS.slice(0,8).map(x=>[x,x]),"Chung")}</select></label></div><label class="field" id="scf-pow" hidden>Thuộc đơn mua (phí vận chuyển, lắp đặt… của đơn nào; không thuộc thì để trống)<select id="scf-po">${scDonOpt("")}</select></label><div id="scf-pog" class="hint" hidden></div><div id="scf-pon" class="note" hidden></div><div id="scf-tsn" class="note" hidden>Mua máy móc, thiết bị, công cụ: chọn nhóm <b>G28 · Mua tài sản cố định / công cụ dụng cụ</b> (không tính vào chi phí tháng). Lưu phiếu xong, mở lại phiếu và bấm <b>"Ghi tăng tài sản / công cụ"</b> để vào sổ Công cụ dụng cụ / Tài sản cố định; chi phí sẽ được phân bổ, khấu hao dần hằng tháng.</div>
+   <div class="row4"><label class="field">Nhóm chi phí<select id="scf-g">${opt(dm.map(x=>[x.g,x.g+" · "+x.n]),"")}</select></label><label class="field">Bổ vào (kênh / nơi chịu)<select id="scf-k">${opt(SC_COLS.slice(0,7).map(x=>[x,x]),"Chung")}</select></label><label class="field" id="scf-shw" hidden>Shop${scShopSel("scf-sh","Chung","")}</label></div><label class="field" id="scf-pow" hidden>Thuộc đơn mua (phí vận chuyển, lắp đặt… của đơn nào; không thuộc thì để trống)<select id="scf-po">${scDonOpt("")}</select></label><div id="scf-pog" class="hint" hidden></div><div id="scf-pon" class="note" hidden></div><div id="scf-tsn" class="note" hidden>Mua máy móc, thiết bị, công cụ: chọn nhóm <b>G28 · Mua tài sản cố định / công cụ dụng cụ</b> (không tính vào chi phí tháng). Lưu phiếu xong, mở lại phiếu và bấm <b>"Ghi tăng tài sản / công cụ"</b> để vào sổ Công cụ dụng cụ / Tài sản cố định; chi phí sẽ được phân bổ, khấu hao dần hằng tháng.</div>
    <div class="row4"><label class="field">Số tiền (đ)<input type="number" id="scf-t" min="1" required></label><label class="field">Chứng từ kèm (hóa đơn, ảnh chuyển khoản)<input type="file" id="scf-f" multiple accept="image/*,application/pdf"></label></div>
    <label class="field">Ghi chú<input id="scf-gc"></label><div id="scf-e"></div>
    <button class="btn pri">${scCanDuyet()?"Ghi vào sổ":"Gửi Kế toán duyệt"}</button></form>
@@ -142,7 +147,8 @@ function scForm(){
   if(typeof mhLoad==="function"&&!MH.orders)mhLoad().then(()=>{const s=document.getElementById("scf-po");if(s&&!s.value)s.innerHTML=scDonOpt("")}).catch(()=>{});
   $("#scf-po").onchange=()=>{const id=$("#scf-po").value,n=$("#scf-pon"),ts=!!id&&typeof tsDonTaiSan==="function"&&tsDonTaiSan(id);n.hidden=!ts;
     if(ts){$("#scf-g").value="G28";n.innerHTML="Đơn mua tài sản / công cụ: khoản này cộng vào nguyên giá khi ghi tăng (nhóm <b>G28</b>, không tính vào chi phí tháng).";tsn()}};
-  const sug=()=>{const v=$("#scf-dg").value;if(v.length<3)return;const de=scDeXuat(v);$("#scf-g").value=de.g;if(SC_COLS.includes(de.k))$("#scf-k").value=de.k;tsn()};
+  const shw=()=>{const k=$("#scf-k").value;$("#scf-shw").hidden=!scShopsK(k).length;$("#scf-shw").innerHTML="Shop"+scShopSel("scf-sh",k,"")};$("#scf-k").addEventListener("change",shw);
+  const sug=()=>{const v=$("#scf-dg").value;if(v.length<3)return;const de=scDeXuat(v);$("#scf-g").value=de.g;if(SC_COLS.includes(scKc(de.k)))$("#scf-k").value=scKc(de.k);shw();tsn()};
   /* Chị Hoa 28/10 "thế có tự động không?": web tự chọn đơn mua khớp (tên nhà cung cấp / hàng trong người nhận, nội dung; số tiền; ngày gần đơn) như Ghi tăng (tsTimDon).
      Người ghi chọn tay thì thôi tự chọn. */
   /* Chị Hoa 29/10: ô "Thuộc đơn mua" chỉ hiện ở nhóm mua hàng / tài sản / cước (SC_NHOM_DON), phiếu quảng cáo… không hiện cho đỡ rối. */
@@ -164,7 +170,7 @@ function scForm(){
     if(ckOn&&!fromAcc){$("#scf-e").innerHTML=`<div class="note red">Chuyển khoản: chọn tài khoản công ty chi tiền (hoặc ghi tài khoản khác).</div>`;return}
     let dd=null;if(typeof ddPcRead==="function"){try{dd=ddPcRead()}catch(er){$("#scf-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`;return}}
     const btn=e.submitter;if(btn)btn.disabled=true;
-    const ngay=$("#scf-d").value,row={id:uid("pc"),tkc:fromAcc,tkn:ckOn?$("#scf-to").value.trim():"",d:ngay,ct:scSoPhieu(ngay),lct:"Phiếu chi",dg,tk:$("#scf-ht").value==="Tiền mặt"?"1111":"1121",t,g:$("#scf-g").value,k:$("#scf-g").value==="G28"?"Không tính":$("#scf-k").value,gc:$("#scf-gc").value.trim(),dn:$("#scf-dn").value.trim(),bp:$("#scf-bp").value,nn:$("#scf-nn").value.trim(),ht:$("#scf-ht").value,src:"phieu",by:ME.name,at:Date.now(),...($("#scf-po").value&&!$("#scf-pow").hidden?{po:$("#scf-po").value}:{})};
+    const ngay=$("#scf-d").value,row={id:uid("pc"),tkc:fromAcc,tkn:ckOn?$("#scf-to").value.trim():"",d:ngay,ct:scSoPhieu(ngay),lct:"Phiếu chi",dg,tk:$("#scf-ht").value==="Tiền mặt"?"1111":"1121",t,g:$("#scf-g").value,k:$("#scf-g").value==="G28"?"Không tính":$("#scf-k").value,...($("#scf-sh")&&!$("#scf-shw").hidden&&$("#scf-g").value!=="G28"&&$("#scf-sh").value?{shop:$("#scf-sh").value}:{}),gc:$("#scf-gc").value.trim(),dn:$("#scf-dn").value.trim(),bp:$("#scf-bp").value,nn:$("#scf-nn").value.trim(),ht:$("#scf-ht").value,src:"phieu",by:ME.name,at:Date.now(),...($("#scf-po").value&&!$("#scf-pow").hidden?{po:$("#scf-po").value}:{})};
     if(dd)row.dd=dd;
     /* Từ ngưỡng chi (mặc định 5 triệu, chị Hoa chốt 27/10/2026): kế toán ghi cũng phải chờ chị Hoa duyệt mới vào sổ. */
     const lenCeo=scCanDuyet()&&scCanCeo(row.t);
@@ -188,13 +194,15 @@ function scTuChoi(id,ly){const p=scCho().find(x=>x.id===id);if(!p)return;if(p.ce
     /* giữ lại phiếu bị trả để người lập thấy ở Công việc › Chờ duyệt › Tôi gửi (Cần sửa + lý do) */
     if(r){dt.pcTra=(dt.pcTra||[]).filter(x=>x.id!==id);dt.pcTra.unshift({...r,st:"Cần sửa",traBy:ME.name,traAt:Date.now(),lyDo:ly||""});dt.pcTra=dt.pcTra.slice(0,100)}});toast("Đã trả lại "+p.ct);closeDrawer();renderMain()}
 /* Sửa ngày chi (chị Hoa 18/11: phiếu Thảo nhập không đổi được ngày). Ô trống hoặc sai dạng thì giữ ngày cũ. */
+/* Ô Shop trong cửa sổ phiếu: kênh không có từ 2 shop thì bỏ shop; khoản cũ Shopee Mall / thường lưu lại thành Shopee + shop. */
+const scShopV=x=>{const e=$("#scp-sh");if(!e)return {};const v=!e.hidden?e.value:"";return v?{shop:v}:(x.shop?{shop:""}:{})};
 const scNgay=x=>{const e=$("#scp-d"),v=e&&e.value;return v&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==x.d?{d:v}:{}};
-function scPhieu(x,cho){
+function scPhieu(x,cho){x=scKcRow(x);
   spLoadFiles();const nf=(SOCP.files||{})[x.id]||0,ed=scCanDuyet()&&!cho,ec=!!cho&&(scCanDuyet()||scCanGhi());
   openDrawerHTML(`<h2>Phiếu chi ${esc(x.ct||"")}</h2><p class="hint">${esc(scDd(x.d))}/${esc(String(x.d).slice(0,4))} · ${esc(x.lct||"")}${x.by?" · ghi bởi "+esc(x.by):""}${x.duyet?" · duyệt: "+esc(x.duyet):""}</p>
    <div class="tbl"><table><tbody>${x.chuaChac?`<tr><td class="hint">Chỗ agent chưa chắc</td><td><div class="note red">${ec?`<textarea id="scp-cc" rows="2" style="width:100%">${esc(x.chuaChac)}</textarea><div class="hint">Đã kiểm xong thì xóa chữ ở ô này rồi bấm Lưu sửa.</div>`:esc(x.chuaChac)}</div></td></tr>`:""}<tr><td class="hint">Nội dung chi</td><td>${ec?`<input id="scp-dg" value="${esc(x.dg||"")}" style="width:100%">`:`<b>${esc(x.dg)}</b>`}</td></tr><tr><td class="hint">Số tiền</td><td>${ec?`<input id="scp-t" inputmode="numeric" value="${esc(String(x.t||0))}" style="width:160px"> đ`:`<b>${scNf(x.t)} đ</b>`}</td></tr>${(ed||ec)&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.d||""))?`<tr><td class="hint">Ngày chi</td><td><input id="scp-d" type="date" value="${esc(x.d)}" style="width:170px"></td></tr>`:""}
    <tr><td class="hint">Nhóm chi phí</td><td>${ed||ec?`<select id="scp-g">${opt(scDM().map(y=>[y.g,y.g+" · "+y.n]),x.g)}</select>`:esc(x.g+" · "+scG(x.g).n)}</td></tr>
-   <tr><td class="hint">Bổ vào</td><td>${ed||ec?`<select id="scp-k">${opt(SC_COLS.map(y=>[y,y]),x.k)}</select>`:esc(x.k)}</td></tr>
+   <tr><td class="hint">Bổ vào</td><td>${ed||ec?`<select id="scp-k">${opt(SC_COLS.map(y=>[y,y]),x.k)}</select><span id="scp-shw">${scShopSel("scp-sh",x.k,x.shop||"")}</span>`:esc(x.k)+(x.shop?" · "+esc(scShopTen(x.shop)):"")}</td></tr>
    <tr><td class="hint">TK đề xuất / đối ứng</td><td>${esc(scG(x.g).tk)} / ${esc(x.tk||"—")}</td></tr><tr><td class="hint">Loại</td><td>${scLoP(scG(x.g).lo)}</td></tr>
    <tr><td class="hint">Tình trạng</td><td>${ed?`<select id="scp-st">${opt([["Ổn","Ổn"],["Cần rà","Cần rà"]],x.st)}</select>`:scStP(x.st)}</td></tr>
    <tr><td class="hint">Ghi chú rà soát</td><td>${ed?`<input id="scp-gc" value="${esc(x.gc||"")}" style="width:100%">`:esc(x.gc||"—")}</td></tr>
@@ -209,11 +217,12 @@ function scPhieu(x,cho){
   if($("#scp-ok"))$("#scp-ok").onclick=()=>{const h=$("#scp-ht");if(h&&h.value!==x.ht)DB.mutate(ME.name,"chọn hình thức chi "+x.ct,dt=>{const r=(dt.pcCho||[]).find(y=>y.id===x.id);if(r){r.ht=h.value;r.tk=h.value==="Tiền mặt"?"1111":"1121"}});scDuyet(x.id)};if($("#scp-tl"))$("#scp-tl").onclick=()=>scTuChoi(x.id);
   if($("#scp-luuc"))$("#scp-luuc").onclick=()=>{const t=Math.round(Number(String($("#scp-t").value).replace(/[^\d]/g,"")));const dg=$("#scp-dg").value.trim();
     if(!t||t<1){toast("Số tiền phải lớn hơn 0");return}if(dg.length<3){toast("Ghi rõ chi cho việc gì");return}
-    const v={dg,t,dn:$("#scp-dn").value.trim(),bp:$("#scp-bp").value.trim(),nn:$("#scp-nn").value.trim(),g:$("#scp-g")?$("#scp-g").value:x.g,k:$("#scp-k")?$("#scp-k").value:x.k,chuaChac:$("#scp-cc")?$("#scp-cc").value.trim():"",...scNgay(x)};
+    const v={dg,t,dn:$("#scp-dn").value.trim(),bp:$("#scp-bp").value.trim(),nn:$("#scp-nn").value.trim(),g:$("#scp-g")?$("#scp-g").value:x.g,k:$("#scp-k")?$("#scp-k").value:x.k,...scShopV(x),chuaChac:$("#scp-cc")?$("#scp-cc").value.trim():"",...scNgay(x)};
     if(!v.nn){toast("Ghi người nhận tiền");return}
     DB.mutate(ME.name,"sửa phiếu chi chờ duyệt "+(x.ct||""),dt=>{const r=(dt.pcCho||[]).find(y=>y.id===x.id);if(!r)return;if(r.t!==v.t||r.dg!==v.dg||r.nn!==v.nn){r.sua=ME.name;r.suaAt=Date.now()}Object.assign(r,v);if(!v.chuaChac)delete r.chuaChac});
     toast("Đã lưu sửa");closeDrawer();renderMain()};
-  if($("#scp-luu"))$("#scp-luu").onclick=()=>{const v={g:$("#scp-g").value,k:$("#scp-k").value,st:$("#scp-st").value,gc:$("#scp-gc").value.trim(),...($("#scp-po")&&$("#scp-po").value!==(x.po||"")?{po:$("#scp-po").value}:{}),...scNgay(x)};
+  if($("#scp-k")&&$("#scp-shw"))$("#scp-k").onchange=()=>{$("#scp-shw").innerHTML=scShopSel("scp-sh",$("#scp-k").value,"")};
+  if($("#scp-luu"))$("#scp-luu").onclick=()=>{const v={g:$("#scp-g").value,k:$("#scp-k").value,...scShopV(x),st:$("#scp-st").value,gc:$("#scp-gc").value.trim(),...($("#scp-po")&&$("#scp-po").value!==(x.po||"")?{po:$("#scp-po").value}:{}),...scNgay(x)};
     DB.mutate(ME.name,"sửa dòng sổ chi "+(x.ct||""),dt=>{const r=((dt.fin||{}).nkc||[]).find(y=>y.id===x.id);if(r){if(r.k0==null&&r.k!==v.k)r.k0=r.k;Object.assign(r,v)}(dt.fin.cpRule=dt.fin.cpRule||{})[scKey(x.dg)]={g:v.g,k:v.k,st:v.st}});toast("Đã lưu");closeDrawer();renderMain()};
   if($("#scp-xoa"))$("#scp-xoa").onclick=()=>{$("#scp-cf").innerHTML=`<div class="note red">Xóa dòng ${esc(x.ct||"")} (${scNf(x.t)} đ) khỏi sổ? <button class="btn sm danger" id="scp-xoa2">Xóa</button></div>`;
     $("#scp-xoa2").onclick=()=>{DB.mutate(ME.name,"xóa dòng sổ chi "+(x.ct||""),dt=>{dt.fin.nkc=(dt.fin.nkc||[]).filter(y=>y.id!==x.id)});toast("Đã xóa");closeDrawer();renderMain()}};
@@ -239,7 +248,7 @@ function scViecHtml(all,title){const L=scViec(all);if(!L.length)return "";const 
 function scViecOpen(key){
   const v=scViec(scRows()).find(x=>x.key===key);
   if(!v){closeDrawer();toast("Việc này đã xử lý xong");renderMain();return}
-  const ed=scCanDuyet(),gOpt=g=>scDM().map(x=>`<option value="${x.g}"${x.g===g?" selected":""}>${x.g} · ${esc(x.n)}</option>`).join(""),kOpt=k=>SC_COLS.map(c=>`<option value="${c}"${c===k?" selected":""}>${esc(SC_TEN(c))}</option>`).join("");
+  const ed=scCanDuyet(),gOpt=g=>scDM().map(x=>`<option value="${x.g}"${x.g===g?" selected":""}>${x.g} · ${esc(x.n)}</option>`).join(""),kOpt=k=>SC_COLS.map(c=>`<option value="${c}"${c===scKc(k)?" selected":""}>${esc(SC_TEN(c))}</option>`).join("");
   openDrawerHTML(`<h2>Việc cần xử lý</h2><p class="hint">${esc(v.t)}</p>
    <div class="tbl"><table><thead><tr><th>Ngày</th><th>Số CT</th><th>Diễn giải</th><th class="n">Số tiền</th><th>Nhóm chi phí</th><th>Kênh / nơi chịu</th><th></th></tr></thead><tbody>
    ${v.rows.map(x=>`<tr><td>${scDd(x.d)}</td><td class="mono">${esc(x.ct||"")}</td><td>${esc(x.dg)}</td><td class="n"><b>${scNf(x.t)}</b></td>
@@ -296,14 +305,14 @@ function scExt(){
       if(!z.t||z.d<PERIOD.from)return;
       R.push({id:"x-ts-"+ym+"-"+j,ext:{src:"ts",id:"ts-"+ym,g:z.g,k:z.k},d:z.d>PERIOD.to?PERIOD.to:z.d,ky:false,ct:z.ct||"",dg:z.dg||("Khấu hao / phân bổ · "+(z.ten||z.ma||"")),sub:[z.ma,z.ten,"Nợ "+(z.tk||"")+" / Có "+(z.tkc||"")].filter(Boolean).join(" · "),t:+z.t,nhom:scG(z.g).n,k:z.k,st:"Ổn",nguon:"Khấu hao / phân bổ"})});
     const [y,m]=ym.split("-").map(Number);ym=m===12?(y+1)+"-01":y+"-"+String(m+1).padStart(2,"0")}}catch(e){}
-  /* Nhiều shop 10/12: quảng cáo Shopee ghi theo từng shop (aillavn1 vào cột Shopee thường), trước đây ghi hết vào Shopee Mall. */
+  /* Nhiều shop 10/12: quảng cáo Shopee ghi theo từng shop (kênh Shopee, ô shop), trước đây ghi hết vào Shopee Mall. */
   try{const C=execNums(PERIOD.from,PERIOD.to).C||{};if(C.adsSPE>0){const B=(typeof tqShopBase==="function"&&tqShopBase("spe",PERIOD.from,PERIOD.to))||[],ta=B.reduce((a,x)=>a+x.ads,0),P=ta>0?B.filter(x=>x.ads>0):[];
-    (P.length?P.map(x=>({id:x.id,n:x.n,t:C.adsSPE*x.ads/ta})):[{id:"",n:"",t:C.adsSPE}]).forEach(x=>R.push({id:"x-ads-spe"+(x.id?"-"+x.id:""),ext:{src:"ads",id:"ads-spe"},d:PERIOD.to,ky:true,ct:"",dg:"Quảng cáo Shopee"+(x.n?" · "+x.n:""),sub:"từ báo cáo lãi lỗ Shopee của tháng",t:Math.round(x.t),nhom:"Marketing",k:x.id==="aillavn1"?"Shopee thường":"Shopee Mall",st:"Ổn",nguon:SC_NGUON.ads}))}}catch(e){}
+    (P.length?P.map(x=>({id:x.id,n:x.n,t:C.adsSPE*x.ads/ta})):[{id:"",n:"",t:C.adsSPE}]).forEach(x=>R.push({id:"x-ads-spe"+(x.id?"-"+x.id:""),ext:{src:"ads",id:"ads-spe"},d:PERIOD.to,ky:true,ct:"",dg:"Quảng cáo Shopee"+(x.n?" · "+x.n:""),sub:"từ báo cáo lãi lỗ Shopee của tháng",t:Math.round(x.t),nhom:"Marketing",k:"Shopee",...(x.id?{shop:x.id}:{}),st:"Ổn",nguon:SC_NGUON.ads}))}}catch(e){}
   return R}
 /* Chỉ số có nhưng chưa tải báo cáo hoặc chưa nhập số thì ghi "chưa có số", không đoán, không để 0 (chị Hoa 27/10). */
 function scThieu(){const L=[],nk=scRows(),has=g=>nk.some(x=>x.g===g),th=m=>m.slice(5)+"/"+m.slice(0,4);
   if(!has("G02")){const m=scTTAds().L.filter(x=>x.v==null).map(x=>th(x.k));if(m.length)L.push({g:"G02",k:"TikTok",t:"Quảng cáo TikTok "+m.join(", "),why:"Quảng cáo TikTok tháng "+m.join(", ")+": chưa tải báo cáo TikTok (Doanh thu › TikTok Shop › Tải file tháng)."})}
-  if(!has("G03")){let c=0;try{c=+(execNums(PERIOD.from,PERIOD.to).C||{}).adsSPE||0}catch(e){}if(!c)L.push({g:"G03",k:"Shopee Mall",t:"Quảng cáo Shopee",why:"Quảng cáo Shopee: web chưa có số từ báo cáo Shopee. Ghi phiếu chi hoặc nạp sổ nhóm G03."})}
+  if(!has("G03")){let c=0;try{c=+(execNums(PERIOD.from,PERIOD.to).C||{}).adsSPE||0}catch(e){}if(!c)L.push({g:"G03",k:"Shopee",t:"Quảng cáo Shopee",why:"Quảng cáo Shopee: web chưa có số từ báo cáo Shopee. Ghi phiếu chi hoặc nạp sổ nhóm G03."})}
   if(!has("G07")){let lg=null;try{lg=cpLuongAuto()}catch(e){}if(!(lg&&lg.chot))L.push({g:"G07",k:"Chung",t:"Lương (bảng lương chưa chốt)",why:"Lương: bảng lương tháng chưa chốt (Nhân sự › Bảng lương), hoặc ghi phiếu chi nhóm G07."})}
   return L}
 /* Một dòng gọn (chị Hoa 28/10): tên khoản thiếu, rê chuột vào để xem cách bổ sung. */
@@ -318,8 +327,8 @@ function scAuto(){
     else if(s==="luong"){g="G07";if(has(g))return;k=scKenhChuan(k)||"Chung"}
     else if(s==="vc"){if(nk.some(y=>y.g==="G09"&&y.src!=="phieu"))return;const r=scVcKenh(x.ext);if(r.skip)return;g=r.g;k=r.k}
     else if(s==="san"){g="G04";if(has(g))return}
-    else if(s==="ts"){g=x.ext.g;k=SC_COLS.includes(x.ext.k)?x.ext.k:"Chung"}
-    if(!g)return;R.push({...x,g,k,tk:scG(g).tk,nhom:scG(g).n,auto:1})});
+    else if(s==="ts"){g=x.ext.g;k=SC_COLS.includes(scKc(x.ext.k))?scKc(x.ext.k):"Chung"}
+    k=scKc(k);if(!g)return;R.push({...x,g,k,...(SC_SHOP_CU[x.k]||(s==="ts"&&SC_SHOP_CU[x.ext.k])?{shop:SC_SHOP_CU[x.k]||SC_SHOP_CU[x.ext.k]}:{}),tk:scG(g).tk,nhom:scG(g).n,auto:1})});
   return R}
 /* Mua TSCĐ / CCDC (G28) không phải chi phí tháng: chỉ phần khấu hao / phân bổ từ trang Tài sản mới vào. */
 const scPBRows=()=>scRows().filter(x=>x.g!=="G28").concat(scAuto());
@@ -367,7 +376,7 @@ function scNK(){
    chưa có hàm đó thì lấy execNums như trước. Shopee là số chung 2 shop nên Mall / thường vẫn nhập tay. */
 function scAutoDT(ym){const o={};
   /* Chỉ lấy số thật: kênh còn tạm tính hoặc báo cáo chưa phủ đủ tháng thì để trống cho chị nhập (chị Hoa 27/10). */
-  try{if(typeof dtShownMonth==="function"){const r=dtShownMonth(ym),v=x=>x&&x.dt!=null&&+x.dt>0&&!x.tam&&!x.thieu?+x.dt:0;o["TikTok"]=v(r.tts);o["Facebook"]=v(r.fb);o["NPP"]=v(r.b2b);o["Gia công"]=v(r.gc)}}catch(e){}
+  try{if(typeof dtShownMonth==="function"){const r=dtShownMonth(ym),v=x=>x&&x.dt!=null&&+x.dt>0&&!x.tam&&!x.thieu?+x.dt:0;o["TikTok"]=v(r.tts);o["Shopee"]=v(r.spe);o["Facebook"]=v(r.fb);o["NPP"]=v(r.b2b);o["Gia công"]=v(r.gc)}}catch(e){}
   return o}
 /* =====================================================================
    PHÂN BỔ THEO KÊNH dạng bảng điều hành (chị Hoa 27/10): mỗi kênh có chi phí gì, cơ cấu ra sao, so cùng kỳ tháng trước,
@@ -397,7 +406,9 @@ function scPrev(){
 const scAgg=rows=>{const A={};SC_COLS.forEach(c=>A[c]={});rows.forEach(x=>{const c=SC_COLS.includes(x.k)?x.k:"Chờ xác định";A[c][x.g]=(A[c][x.g]||0)+(+x.t||0)});return A};
 const scSum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
 function scDtThang(){const ym=PERIOD.from.slice(0,7),auto=scAutoDT(ym),saved=((scFin().cpDT||{})[ym])||{},DT={},thieu=[];
-  SC_KENH.forEach(k=>{if(saved[k]!=null&&saved[k]!=="")DT[k]=+saved[k];else if(auto[k])DT[k]=auto[k];else{DT[k]=null;thieu.push(k)}});return {DT,thieu,auto,saved}}
+  SC_KENH.forEach(k=>{const sv=scSaved(saved,k);if(sv!=null&&sv!=="")DT[k]=+sv;else if(auto[k])DT[k]=auto[k];else{DT[k]=null;thieu.push(k)}});return {DT,thieu,auto,saved}}
+/* Doanh thu chia chi chung đã nhập tay trước 10/12 cho "Shopee Mall" / "Shopee thường": cộng vào kênh Shopee. */
+const scSaved=(sv,k)=>{if(sv[k]!=null&&sv[k]!=="")return sv[k];if(k!=="Shopee")return sv[k];const L=Object.keys(SC_SHOP_CU).filter(c=>sv[c]!=null&&sv[c]!=="");return L.length?L.reduce((a,c)=>a+(+sv[c]||0),0):sv[k]};
 const SC_TEN=k=>k==="Chung"?"Chi chung công ty":k==="Sản xuất"?"Sản xuất":k==="NPP"?"Kênh phân phối":k==="Gia công"?"Kênh OEM":k==="Shopee Mall"?"Shopee Aillavn":k==="Shopee thường"?"Shopee Aillavn1":k;
 /* Mở thẳng tab Tổng quan / Phân bổ: tự tải mua hàng, vận chuyển, doanh thu thực (dtEnsure của trang Doanh thu) rồi vẽ lại khi có số. */
 function scNap(){try{mhLoad();mhLoadPay();spLoadShip();if(typeof gcLoad==="function"&&!GC.orders&&!GC.busy)gcLoad().then(()=>{if(PAGE==="so_cp")renderMain()})}catch(e){}
@@ -409,11 +420,14 @@ function scPBBang(){
   const TH=scThieu(),thK=(g,c)=>TH.some(x=>x.g===g&&x.k===c),thC=c=>TH.some(x=>x.k===c),CS='<span class="hint">chưa có số</span>';
   const gs=[...new Set(rows.map(x=>x.g).concat(TH.map(x=>x.g)))].sort(),M={};gs.forEach(g=>{M[g]={};SC_COLS.forEach(c=>M[g][c]=0)});rows.forEach(x=>{const c=SC_COLS.includes(x.k)?x.k:"Chờ xác định";M[x.g][c]+=x.t});
   const colT=c=>gs.reduce((t,g)=>t+M[g][c],0),chung=colT("Chung"),ym=PERIOD.from.slice(0,7),oneM=PERIOD.to.slice(0,7)===ym;
-  const auto=scAutoDT(ym),saved=((scFin().cpDT||{})[ym])||{},DT={};SC_KENH.forEach(k=>DT[k]=saved[k]!=null&&saved[k]!==""?+saved[k]:(auto[k]||0));
+  /* Nhiều shop 10/12: khoản có ghi shop hiện thêm dòng shop thụt vào dưới nhóm chi phí (số nằm ở cột kênh của shop) */
+  const SH={};rows.forEach(x=>{const sh=scShopOf(x);if(sh&&SC_KSHOP[x.k]){const o=SH[x.g]||(SH[x.g]={}),key=x.k+"|"+sh;o[key]=(o[key]||0)+(+x.t||0)}});
+  const subR=g=>Object.entries(SH[g]||{}).filter(e=>Math.round(e[1])).map(([key,v])=>{const [k,sh]=key.split("|");return `<tr class="kvs"><td class="kvs-n">${esc(scShopTen(sh))}</td><td></td>${SC_COLS.map(c=>`<td class="n">${c===k?scNf(v):""}</td>`).join("")}<td></td></tr>`}).join("");
+  const auto=scAutoDT(ym),saved=((scFin().cpDT||{})[ym])||{},DT={};SC_KENH.forEach(k=>{const sv=scSaved(saved,k);DT[k]=sv!=null&&sv!==""?+sv:(auto[k]||0)});
   const dts=SC_KENH.reduce((t,k)=>t+DT[k],0),f=v=>v?scNf(v):'<span class="hint">—</span>',ed=scCanDuyet()&&oneM;
-  const DTthieu=SC_KENH.filter(k=>!(saved[k]!=null&&saved[k]!=="")&&!auto[k]),CH=scChiaPB(rows),shK=k=>Object.values(CH.kenh[k]||{}).reduce((a,b)=>a+b,0),conT=CH.con.reduce((a,x)=>a+x.t,0);
+  const DTthieu=SC_KENH.filter(k=>{const sv=scSaved(saved,k);return !(sv!=null&&sv!=="")&&!auto[k]}),CH=scChiaPB(rows),shK=k=>Object.values(CH.kenh[k]||{}).reduce((a,b)=>a+b,0),conT=CH.con.reduce((a,x)=>a+x.t,0);
   return `<section class="card flush"><div class="sch pad"><h2>Phân bổ theo kênh</h2><span class="hint">hàng = nhóm chi phí · cột = kênh / nơi chịu · gồm cả quảng cáo, lương đã chốt, vận chuyển · đổi chỗ bổ ở tab Nhật ký chi</span></div><div class="tbl"><table class="scpbt"><colgroup><col class="c-n"><col class="c-tk">${SC_COLS.map(()=>`<col class="c-v">`).join("")}<col class="c-t"></colgroup><thead><tr><th>Nhóm chi phí</th><th>TK</th>${SC_COLS.map(c=>`<th class="n">${esc(SC_TEN(c))}</th>`).join("")}<th class="n">Tổng</th></tr></thead><tbody>
-  ${gs.map(g=>`<tr><td><span class="mono">${esc(g)}</span> ${esc(scG(g).n)}</td><td>${esc(scG(g).tk)}</td>${SC_COLS.map(c=>`<td class="n">${!M[g][c]&&thK(g,c)?CS:f(M[g][c])}</td>`).join("")}<td class="n"><b>${(()=>{const v=SC_COLS.reduce((t,c)=>t+M[g][c],0);return !v&&TH.some(x=>x.g===g)?CS:scNf(v)})()}</b></td></tr>`).join("")}
+  ${gs.map(g=>`<tr><td><span class="mono">${esc(g)}</span> ${esc(scG(g).n)}</td><td>${esc(scG(g).tk)}</td>${SC_COLS.map(c=>`<td class="n">${!M[g][c]&&thK(g,c)?CS:f(M[g][c])}</td>`).join("")}<td class="n"><b>${(()=>{const v=SC_COLS.reduce((t,c)=>t+M[g][c],0);return !v&&TH.some(x=>x.g===g)?CS:scNf(v)})()}</b></td></tr>`+subR(g)).join("")}
   <tr class="tot"><td colspan="2">Tổng cộng</td>${SC_COLS.map(c=>`<td class="n">${f(colT(c))}${thC(c)?'<div class="hint">còn thiếu số</div>':""}</td>`).join("")}<td class="n">${scNf(scS(rows))}${TH.length?'<div class="hint">còn thiếu số</div>':""}</td></tr></tbody></table></div>${scThieuHtml()}</section>
   <section class="card pad"><div class="sch"><h2>Chia chi chung về kênh theo quy tắc phân bổ</h2><span class="hint">${CH.chot?"tháng đã chốt (bản "+CH.chot.v+")":"chưa chốt, đang dùng quy tắc hiện tại"}</span>${ed?`<span class="sp"></span><button class="btn sm" id="scdt-ed">Sửa doanh thu thực</button>`:""}</div><div class="tbl"><table><thead><tr><th>Kênh</th><th class="n">Doanh thu thực</th><th class="n">Chi ghi thẳng</th><th class="n">Chi chung được chia</th><th class="n">Tổng sau phân bổ</th><th class="n">% doanh thu</th></tr></thead><tbody>
   ${SC_KENH.map(k=>{const sh=shK(k),tt=colT(k)+sh;return `<tr><td><b>${esc(SC_TEN(k))}</b></td><td class="n">${DTthieu.includes(k)?CS:scNf(DT[k])}${saved[k]==null&&auto[k]?' <span class="hint">tự lấy</span>':""}</td><td class="n">${f(colT(k))}</td><td class="n">${f(sh)}</td><td class="n"><b>${f(tt)}</b></td><td class="n">${!DTthieu.includes(k)&&DT[k]?scPc(tt,DT[k]):CS}</td></tr>`}).join("")}
@@ -490,7 +504,7 @@ function pSoChi(m){
   on("scdt-ed2",()=>{const b=document.getElementById("scdt-ed");if(b)b.click()});
   m.querySelectorAll("[data-pbk]").forEach(el=>el.onclick=()=>{const go=!el.closest(".scpills");SC.pbk=el.dataset.pbk;renderMain();if(go){const c=document.getElementById("scpk");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})}});
   on("scdt-ed",()=>{const ym=PERIOD.from.slice(0,7),sv=((scFin().cpDT||{})[ym])||{},auto=scAutoDT(ym);
-    openDrawerHTML(`<h2>Doanh thu thực tháng ${ym.slice(5)}/${ym.slice(0,4)}</h2><p class="hint">Dùng để chia chi chung về kênh. Để trống thì web tự lấy số thật (không lấy số tạm tính) (TikTok, Facebook, NPP, Gia công).</p><form class="frm" id="scdt">${SC_KENH.map(k=>`<label class="field">${k} (đ)${auto[k]?` <span class="hint">· web tự lấy ${scNf(auto[k])}</span>`:""}<input type="number" min="0" data-dtk="${k}" value="${sv[k]!=null?sv[k]:""}"></label>`).join("")}<button class="btn pri">Lưu</button></form>`);
+    openDrawerHTML(`<h2>Doanh thu thực tháng ${ym.slice(5)}/${ym.slice(0,4)}</h2><p class="hint">Dùng để chia chi chung về kênh. Để trống thì web tự lấy số thật (không lấy số tạm tính) (TikTok, Shopee, Facebook, NPP, Gia công).</p><form class="frm" id="scdt">${SC_KENH.map(k=>`<label class="field">${k} (đ)${auto[k]?` <span class="hint">· web tự lấy ${scNf(auto[k])}</span>`:""}<input type="number" min="0" data-dtk="${k}" value="${scSaved(sv,k)!=null?scSaved(sv,k):""}"></label>`).join("")}<button class="btn pri">Lưu</button></form>`);
     $("#scdt").onsubmit=e=>{e.preventDefault();const o={};document.querySelectorAll("[data-dtk]").forEach(i=>{if(i.value!=="")o[i.dataset.dtk]=+i.value});DB.mutate(ME.name,"nhập doanh thu thực "+ym,dt=>{dt.fin=dt.fin||{};(dt.fin.cpDT=dt.fin.cpDT||{})[ym]=o});closeDrawer();renderMain()}});
 }
 /* Người không xem được sổ (chị Thảo nếu không có quyền kế toán): chỉ thấy phiếu mình đã gửi chờ duyệt. */

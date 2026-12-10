@@ -515,10 +515,14 @@ function tqShopBase(k,from,to){
   return null}
 function tqShopSplit(r,from,to){const B=tqShopBase(r.k,from,to);if(!B||r.dt==null)return null;
   const T=B.reduce((a,s)=>a+s.dt,0),sum=f=>B.reduce((a,s)=>a+s[f],0);
-  return B.map(s=>{const w=T?s.dt/T:1/B.length,o={id:s.id,n:s.n,dt:s.dt+((r.dt||0)-T)*w,co:s.co};
+  const X=B.map(s=>{const w=T?s.dt/T:1/B.length,o={id:s.id,n:s.n,dt:s.dt+((r.dt||0)-T)*w,co:s.co};
     ["gv","phi","ads","don"].forEach(f=>o[f]=r[f]==null?s[f]:s[f]+((+r[f]||0)-sum(f))*w);
     o.lai=r.lai==null?null:s.lai+(r.lai-sum("lai"))*w;o.cpk=(r.cpk||0)*w;o.luong=(r.luong||0)*w;o.chia=(r.chia||0)*w;o.ngv=(r.ngv||0)*w;o.w=w;
-    o.gvThieu=o.dt>0&&o.gv/o.dt<0.05;return o})}
+    o.gvThieu=o.dt>0&&o.gv/o.dt<0.05;return o});
+  /* 10/12: khoản Sổ chi phí ghi thẳng cho một shop (ô Shop) tính hết cho shop đó, phần còn lại của kênh mới chia theo doanh thu */
+  try{if(r._cpk&&typeof dtSoCp==="function"){const S=dtSoCp(from,to),d=id=>(S&&S.sh&&S.sh[id])||0,Dt=X.reduce((a,o)=>a+d(o.id),0);
+    if(Dt)X.forEach(o=>{const c=d(o.id)-Dt*o.w;o.cpk+=c;if(o.lai!=null)o.lai-=c})}}catch(e){}
+  return X}
 {const _k=tqKenhRows;tqKenhRows=function(){const rows=_k.apply(this,arguments);
   try{rows.forEach(r=>{if(r.k==="tts"||r.k==="spe"){const S=tqShopSplit(r,PERIOD.from,PERIOD.to);if(S)r.shops=S;else delete r.shops}})}catch(e){}
   return rows}}

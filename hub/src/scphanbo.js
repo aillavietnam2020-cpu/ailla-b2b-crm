@@ -9,7 +9,7 @@
    ===================================================================== */
 /* Chị Hoa 28/10: bỏ dòng "Mặc định". Nhóm chưa đặt quy tắc = chi phí chung, trừ chung ở cấp công ty, không chia xuống kênh.
    Quy tắc đặt ngay ở Danh mục chi phí (cột "Phân bổ xuống kênh"); dòng "*" lưu từ trước bị bỏ qua. */
-const SC_QT0=[],SC_KALL=["TikTok","Shopee Mall","Shopee thường","Facebook","NPP","Gia công"];
+const SC_QT0=[],SC_KALL=["TikTok","Shopee","Facebook","NPP","Gia công"];
 const scQTnow=()=>{const q=scFin().pbqt;return Array.isArray(q)?q.filter(z=>z&&z.g!=="*"):SC_QT0};
 function scQT(ym){const V=((scFin().pbchot||{})[ym])||[];return V.length?{qt:(V[V.length-1].qt||[]).filter(z=>z.g!=="*"),chot:V[V.length-1],n:V.length}:{qt:scQTnow(),chot:null,n:0}}
 /* Chỉ chia đúng phần P&L tính là chi chung (cùng luật scChungNkc): nhóm loại B/C, trừ quảng cáo, phí sàn, vận chuyển.
