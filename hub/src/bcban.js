@@ -4,7 +4,7 @@
 [["bc_tiktok","tts"],["bc_shopee","spe"],["bc_fb","fb"]].forEach(([id,k])=>{const _p=PAGES[id];if(typeof _p!=="function")return;
   PAGES[id]=function(m){const x=_p.apply(this,arguments);try{const b=m.querySelector(".dt-ban");if(b){const r=tqKenhRows().find(z=>z.k===k);if(r)b.outerHTML=bcbLine(r)}bcbShopDown(m)}catch(e){}return x}});
 /* chị Hoa 10/12: ô chọn shop xuống đầu dòng này (bên trái), chữ diễn giải ngắn sang góc phải. Gọi cả ở kenhtkqc.js vì TikTok chèn ô shop sau. */
-function bcbShopDown(m){const b=m.querySelector(".dt-ban"),s=m.querySelector(".tb2-shopsel");if(b&&s&&s.parentElement!==b)b.prepend(s)}
+function bcbShopDown(m){const b=m.querySelector(".dt-ban"),s=m.querySelector(".tb2-shopsel");if(b&&s&&s.parentElement!==b){b.prepend(s);s.insertAdjacentHTML("beforebegin",'<span style="font-weight:500;color:#4b5563;white-space:nowrap">Phân tích kênh</span>')}}
 function bcbLine(r){
   const P=String(r.src||"").split(" · ").map(s=>s.trim()).filter(Boolean),dau=(P.shift()||"").replace(/^chưa chốt – /,"").replace(/^đã chốt /,"chốt ngày "),
     chot=r.chot==="chot"&&r.frozen,

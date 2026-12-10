@@ -12,7 +12,7 @@ const SPB={shop:"all",al:"tuan",ky:"",rows:{},busy:{},ops:{},opsBusy:{}};
 const spbShops=()=>SPB.shop==="all"?speShopsAll():[SPB.shop];
 const spbAdsMax=ky=>adsTranKenh("spe",ky);
 /* CEO 06/12: lọc shop là ô chọn xổ danh sách, không bày hàng nút */
-const spbChips=()=>speShopsAll().length<2?"":`<select class="tb2-sel tb2-shopsel" data-spbsel title="Chọn shop"><option value="all">Cả ${speShopsAll().length} shop</option>${speShopsAll().map(s=>`<option value="${esc(s)}"${SPB.shop===s?" selected":""}>${esc(speShopL(s))}</option>`).join("")}</select>`;
+const spbChips=()=>speShopsAll().length<2?"":`<select class="tb2-sel tb2-shopsel" data-spbsel title="Chọn shop"><option value="all">Tất cả</option>${speShopsAll().map(s=>`<option value="${esc(s)}"${SPB.shop===s?" selected":""}>${esc(speShopL(s))}</option>`).join("")}</select>`;
 
 async function spbLoadRows(ky,shop){const k=ky+"|"+shop;if(SPB.rows[k]!==undefined||SPB.busy[k])return;SPB.busy[k]=1;
   try{const r=await speApi(`/month/${ky}/${encodeURIComponent(shop)}`);SPB.rows[k]=r&&r.data?r.data.rows||[]:null}catch(e){SPB.rows[k]=null}

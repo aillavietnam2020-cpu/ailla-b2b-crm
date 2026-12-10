@@ -32,7 +32,7 @@ function tsbViewOf(sh){const R=TSB.raw||{byShop:{},ranges:[],last:[]},rows=(TSB.
 const TSB_ALLDATA=typeof Proxy==="function"?new Proxy({},{get:(_,k)=>typeof k==="string"?(TSB.dataBy[tsbShopFor(k)]||{})[k]:undefined,
   set:(_,k,v)=>{const s=tsbShopFor(k);(TSB.dataBy[s]=TSB.dataBy[s]||{})[k]=v;return true},deleteProperty:(_,k)=>{const s=tsbShopFor(k);if(TSB.dataBy[s])delete TSB.dataBy[s][k];return true}}):null;
 const tsbShopsOfKy=ky=>[...new Set((TSB.rows||[]).filter(r=>r.ky===ky).map(r=>r.shop))];
-function tsbSel(){const L=bcShops("tts");if(L.length<2)return "";return `<select class="tb2-sel tb2-shopsel" data-ttsel title="Chọn shop"><option value="all">Cả ${L.length} shop</option>${L.map(s=>`<option value="${esc(s.id)}"${TSB.vsel===s.id?" selected":""}>${esc(s.ten)}</option>`).join("")}</select>`}
+function tsbSel(){const L=bcShops("tts");if(L.length<2)return "";return `<select class="tb2-sel tb2-shopsel" data-ttsel title="Chọn shop"><option value="all">Tất cả</option>${L.map(s=>`<option value="${esc(s.id)}"${TSB.vsel===s.id?" selected":""}>${esc(s.ten)}</option>`).join("")}</select>`}
 /* Gộp báo cáo tháng của nhiều shop thành một (xem "Cả N shop" vẫn đủ trang, chị Hoa duyệt bản mẫu 10/12).
    Cộng số, nối dòng SKU (ghi shop), gộp sản phẩm cùng tên, tính lại tỷ lệ và đánh giá theo ngưỡng quảng cáo chung. */
 function tsbMergePL(L){if(L.length===1)return L[0].P;const o={ky:L[0].P.ky,extra:[],rows:[],fees:L[0].P.fees.map(f=>[f[0],0,f[2]]),days:{},_nu:1};
