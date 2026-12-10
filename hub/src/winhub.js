@@ -35,7 +35,24 @@ const hyTaskOf=id=>(D().tasks||[]).find(x=>x.hy===id);
 const hyCanT=t=>hyCan()||((t.payload||{}).owner===ME.id);
 const hyAnalyses=()=>HYW.tasks.filter(t=>t.kind==="win_analyze"&&!((DB.data&&D().hyHidden)||[]).includes(t.id));
 const hyFor=ref=>hyAnalyses().find(t=>t.ref===ref);
-function hyBtn(ref){const t=hyFor(ref);if(t&&t.status==="error"&&hyCan())return `<button class="btn sm" data-hyopen="${t.id}">Lỗi · xem</button> <button class="btn sm pri" data-hy="${esc(ref)}">Phân tích lại</button>`;if(t)return `<button class="btn sm" data-hyopen="${t.id}">${esc((HY_ST[t.status]||[t.status])[0])}</button>`;return ""}
+function hyBtn(ref){const t=hyFor(ref);if(t&&t.status==="error"&&hyCan())return `<button class="btn sm" data-hyopen="${t.id}">Lỗi · xem</button> <button class="btn sm pri" data-hy="${esc(ref)}">Phân tích lại</button>`;if(t)return `<button class="btn sm" data-hyopen="${t.id}">${esc((HY_ST[t.status]||[t.status])[0])}</button>`+winGiaoBtn(ref);return winGiaoBtn(ref)}
+/* Giao nhân bản video win (CEO 10/12): giao thêm ngoài kế hoạch, tính như video phát sinh (người làm được cộng sản lượng, làm vượt KPI), số kế hoạch tháng giữ nguyên.
+   Mỗi bản là một thẻ dạng "Nhân bản winner" bên Xưởng sản xuất video, video gốc nằm ở ô Video tham khảo. */
+const winGiaoCards=ref=>D().cards.filter(c=>c.winGiao===ref);
+function winGiaoBtn(ref){const cs=winGiaoCards(ref);return (cs.length?`<small class="nbi" title="Đã giao nhân bản tháng này">${cs.length} bản · ${cs.filter(c=>c.step==="xong").length} đã đăng</small> `:"")+(hyCan()?`<button class="btn sm" data-nbgiao="${esc(ref)}">Giao nhân bản</button>`:"")}
+function winGiaoForm(ref){const s=winSources().find(x=>x.ref===ref);if(!s)return;const d=D(),td=d.settings.today;
+  const ppl=d.users.filter(u=>u.active&&["lead","content","truongphong","nhanvien"].includes(u.role)),kenhs=CHANNELS.filter(c=>c.needId).map(c=>[c.k,c.short]);
+  const k0=(s.kenh&&chOf(s.kenh).needId?s.kenh:s.sku&&typeof ktKenhs==="function"?ktKenhs(s.sku).find(k=>chOf(k).needId):"")||kenhs[0][0];
+  openDrawerHTML(`<h2>Giao nhân bản video win</h2><p><b>${esc(s.ten)}</b><br><span class="hint">${esc(s.nguon)}${s.don?` · ${nf(s.don)} đơn`:""}${s.link?` · <a href="${esc(s.link)}" target="_blank" rel="noopener">▶ Xem video</a>`:""}</span></p>
+  <form class="frm" id="nbf"><div class="row4"><label class="field">Người làm<select id="nb-u" required>${opt([["","— chọn người"]].concat(ppl.map(u=>[u.id,u.name])),"")}</select></label><label class="field">Số bản<input id="nb-n" type="number" min="1" max="10" value="3"></label></div>
+  <div class="row4"><label class="field">Sản phẩm<select id="nb-s" required>${opt([["","— chọn"]].concat(prods().map(p=>[p.k,p.n])),s.sku||"")}</select></label><label class="field">Kênh đăng<select id="nb-k">${opt(kenhs,k0)}</select></label><label class="field">Hạn xong (ngày trong tháng)<input id="nb-h" type="number" min="1" max="${MONTH.ndays}" value="${Math.min(MONTH.ndays,td+5)}"></label></div>
+  <p class="hint">Giao thêm ngoài kế hoạch, tính là video phát sinh: người làm được cộng sản lượng, kế hoạch tháng giữ nguyên. Video gốc nằm sẵn ở ô Video tham khảo của mỗi bản.</p><button class="btn pri big">Giao việc</button></form>`);
+  $("#nbf").onsubmit=e=>{e.preventDefault();const u=$("#nb-u").value,sku=$("#nb-s").value,kenh=$("#nb-k").value,n=Math.max(1,Math.min(10,+$("#nb-n").value||1)),han=Math.max(1,Math.min(MONTH.ndays,+$("#nb-h").value||td));
+    if(!u){toast("Chọn người làm");return}if(!sku){toast("Chọn sản phẩm");return}
+    const ten=String(s.ten||"").slice(0,60);DB.mutate(ME.name,"giao "+n+" bản nhân video win cho "+userName(u),dt=>{const ids=[];
+      for(let i=0;i<n;i++){const c=newCard(dt,Object.assign({},BV_BY.nhanban,{sku,kenh,day:han,han,mix:"nhanban",phatSinh:true,winGiao:ref,linkMau:s.link||"",yTuong:"Nhân bản: "+ten+" (bản "+(i+1)+"/"+n+")",nguoi:u,giao:u,nguoiKB:u,nguoiEdit:u,step:"kb"}));dt.cards.push(c);ids.push(c.id)}
+      notifyU(dt,[u],ME.name+" giao "+n+" video nhân bản: "+esc(ten),ids[0])});
+    closeDrawer();toast("Đã giao "+n+" bản nhân cho "+userName(u)+", việc hiện ở Xưởng sản xuất video");renderMain()}}
 
 /* Video của KOC (không phải kênh shop): lấy đúng link kênh KOC, không ghép vào @aillavietnamstore. */
 function hyKocLink(d,id){const r=(d.winResearch||[]).find(x=>x.kocId===id&&x.link);if(r)return r.link;const v=(d.kocVideos||[]).find(x=>String(x.id)===id);return v&&typeof kocLink==="function"?kocLink(v):""}
@@ -131,6 +148,7 @@ function hyBind(m){
   m.querySelectorAll("[data-hydel]").forEach(b=>b.onclick=()=>{if(!confirm("Xóa thẻ Hypit bị lỗi này khỏi danh sách?"))return;const id=b.dataset.hydel;DB.mutate(ME.name,"xóa thẻ Hypit lỗi "+id,dt=>{dt.hyHidden=(dt.hyHidden||[]).concat(id).slice(-300)});toast("Đã xóa");renderMain()});
   m.querySelectorAll("[data-hy]").forEach(b=>b.onclick=()=>hyAnalyzeForm(b.dataset.hy));
   m.querySelectorAll("[data-hyopen]").forEach(b=>b.onclick=()=>hyWin(b.dataset.hyopen));
+  m.querySelectorAll("[data-nbgiao]").forEach(b=>b.onclick=()=>winGiaoForm(b.dataset.nbgiao));
   if($("#wrf"))$("#wrf").onsubmit=e=>{e.preventDefault();const t=new Date(),at=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")} ${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}`;
     const r={id:"VW-"+Date.now().toString(36).toUpperCase(),link:$("#wr-l").value.trim(),ten:$("#wr-t").value.trim(),nguon:$("#wr-n").value.trim(),sp:$("#wr-s").value,soLieu:$("#wr-v").value.trim(),lyDo:$("#wr-y").value.trim(),by:ME.id,byName:ME.name,at};
     DB.mutate(ME.name,"thêm video win nghiên cứu: "+(r.ten||r.link).slice(0,40),d=>{d.winResearch=d.winResearch||[];d.winResearch.push(r)});toast("Đã lưu video win");renderMain()};

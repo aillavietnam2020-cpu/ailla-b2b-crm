@@ -303,8 +303,8 @@ const bvFreeTay=c=>["cg","kb","worker"].includes(c.step)&&!c.nhapExcel&&!c.nhapT
 /* dọn dòng thừa. mode "tay": nút bấm tay, bỏ cả dòng chưa hook ở bước Worker và việc nhân bản chưa làm. mode "tu": tự chạy khi mở Điều phối, chỉ bỏ dòng chưa ai bắt đầu (Cần làm, hoặc Viết hook mà chưa giao người, chưa có hook / link) */
 function bvDonPlan(d,mode){
   const tay=mode!=="tu",out=[],tks=[],sum2={},rows=[],ORD=["nhanban","outsource","worker","reup","kichban","oneshot","ton"],STO={cg:0,kb:1,worker:2};
-  const free=c=>(tay?["cg","kb","worker"]:["cg","kb"]).includes(c.step)&&(tay||c.step==="cg"||!c.nguoiKB)&&!c.nhapExcel&&!c.nhapTay&&!String(c.hookText||"").trim()&&!c.linkVideo&&!c.linkFinal&&!c.linkDang&&!c.repostOf&&!c.wkDone;
-  const isT=c=>c.nguon!=="Order Digital"&&(BV_RT.includes(mixOf(c))||mixOf(c)==="ton"),keys=new Set(),TK=tay?(d.tasks||[]).filter(z=>z.mix==="nhanban"&&z.st==="todo"&&z.sku&&z.kenh&&chOf(z.kenh).needId):[];
+  const free=c=>!c.winGiao&&(tay?["cg","kb","worker"]:["cg","kb"]).includes(c.step)&&(tay||c.step==="cg"||!c.nguoiKB)&&!c.nhapExcel&&!c.nhapTay&&!String(c.hookText||"").trim()&&!c.linkVideo&&!c.linkFinal&&!c.linkDang&&!c.repostOf&&!c.wkDone;
+  const isT=c=>!c.winGiao&&c.nguon!=="Order Digital"&&(BV_RT.includes(mixOf(c))||mixOf(c)==="ton"),keys=new Set(),TK=tay?(d.tasks||[]).filter(z=>z.mix==="nhanban"&&z.st==="todo"&&z.sku&&z.kenh&&chOf(z.kenh).needId):[];
   d.cards.forEach(c=>{if(chOf(c.kenh).needId&&isT(c))keys.add(c.sku+"|"+c.kenh)});TK.forEach(z=>keys.add(z.sku+"|"+z.kenh));
   keys.forEach(k=>{const [sku,kenh]=k.split("|"),cs=d.cards.filter(c=>c.sku===sku&&c.kenh===kenh&&isT(c)),tk=TK.filter(z=>z.sku===sku&&z.kenh===kenh),kpi=sum(ptPairs().filter(x=>x.sku===sku&&x.kenh===kenh&&knShown(d,x)),x=>+x.sl||0);
     /* tự dọn khi mở trang (20/11): chỉ bỏ dòng trống vượt đúng số chia của TỪNG dạng; không so với KPI tổng (video tồn, Worker… làm vượt tổng rồi xóa mất dòng Lead vừa thêm) */
