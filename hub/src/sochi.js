@@ -221,18 +221,37 @@ function scPhieu(x,cho){
 /* ---------- Các tab ---------- */
 /* Việc cần xử lý trước khi chốt tháng: web tự tính từ nhật ký, giống mục 5 của file phân bổ. */
 function scViec(all){
-  const S=scS,L=[],tr=v=>(v/1e6).toLocaleString("vi-VN",{maximumFractionDigits:2})+" triệu",so=all.filter(x=>x.src!=="phieu");
-  const t641=S(so.filter(x=>scG(x.g).tk==="6421")),q642=S(so.filter(x=>scG(x.g).tk==="6422"));
-  if(t641)L.push([`Ghi quảng cáo, phí sàn, vận chuyển đơn, hoa hồng vào tiểu khoản 6421 (chi phí bán hàng, ${tr(t641)}). Khi gộp chung, chi phí quản lý (6422) hiện ${tr(S(so))}, cao hơn thực tế; số thực khoảng ${tr(q642)}.`,t641,{}]);
-  const g23=all.filter(x=>x.g==="G23"&&!x.xn),g20=all.filter(x=>x.g==="G20");
-  if(g23.length||g20.length)L.push([`Hỏi người chi ${g23.length?g23.length+` dòng ghi mỗi chữ "Chi phí" (${tr(S(g23))})`:""}${g23.length&&g20.length?" và ":""}${g20.length?g20.length+` dòng chuyển nhầm (${tr(S(g20))})`:""} để ghi đúng chỗ.`,S(g23)+S(g20),{g:g23.length?"G23":"G20"}]);
-  const vat=all.filter(x=>x.g==="G22");if(vat.length)L.push([`Rà ${vat.length} dòng "Tiền VAT" (${tr(S(vat))}): bản chất, chứng từ, hóa đơn tháng trước ghi vào tháng này. VAT đầu vào hợp lệ vào TK 133, không vào chi phí.`,S(vat),{g:"G22"}]);
-  const tt=all.filter(x=>/\b([2-9]|\d{2,})\s*th[aá]ng\b|c[oọ]c\b/i.test(x.dg)&&!/th[aá]ng\s*\d{1,2}[.\/]\d{4}/i.test(x.dg));if(tt.length)L.push([`Các khoản trả trước ghi hết một lần: ${tt.slice(0,4).map(x=>x.dg).join("; ")}. Chuyển sang phân bổ (TK 242) hoặc trả trước.`,S(tt),{q:""}]);
-  const lg=all.filter(x=>["G07","G08"].includes(x.g)&&["Chờ xác định","Chung"].includes(x.k));if(lg.length)L.push([`Chia lương, thưởng, bảo hiểm (${tr(S(lg))}) theo bộ phận và kênh thay vì dồn hết vào quản lý.`,S(lg),{g:"G07"}]);
-  const kp=all.filter(x=>x.src!=="phieu");if(kp.length)L.push([`${kp.length} khoản chưa có phiếu chi (người đề nghị, kênh, chứng từ, người duyệt). Từ nay mọi khoản chi ghi bằng nút "＋ Ghi phiếu chi".`,S(kp),{}]);
+  /* CEO 10/12: mỗi việc phải bấm ra đúng các khoản cần xử lý, sửa và đánh dấu xong ngay tại đó. Khoản đã bấm "Đã xử lý" (vx[key]) không còn tính vào việc đó. */
+  const S=scS,L=[],tr=v=>(v/1e6).toLocaleString("vi-VN",{maximumFractionDigits:2})+" triệu",nx=k=>x=>!(x.vx&&x.vx[k]);
+  const so=all.filter(x=>x.src!=="phieu");
+  const r641=so.filter(x=>scG(x.g).tk==="6421").filter(nx("t641")),q642=S(so.filter(x=>scG(x.g).tk==="6422"));
+  if(r641.length)L.push({key:"t641",t:`Ghi quảng cáo, phí sàn, vận chuyển đơn, hoa hồng vào tiểu khoản 6421 (chi phí bán hàng, ${tr(S(r641))}). Khi gộp chung, chi phí quản lý (6422) hiện ${tr(S(so))}, cao hơn thực tế; số thực khoảng ${tr(q642)}.`,rows:r641});
+  const g23=all.filter(x=>x.g==="G23"&&!x.xn).filter(nx("g23")),g20=all.filter(x=>x.g==="G20").filter(nx("g23"));
+  if(g23.length||g20.length)L.push({key:"g23",t:`Hỏi người chi ${g23.length?g23.length+` dòng ghi mỗi chữ "Chi phí" (${tr(S(g23))})`:""}${g23.length&&g20.length?" và ":""}${g20.length?g20.length+` dòng chuyển nhầm (${tr(S(g20))})`:""} để ghi đúng chỗ.`,rows:g23.concat(g20)});
+  const vat=all.filter(x=>x.g==="G22").filter(nx("vat"));if(vat.length)L.push({key:"vat",t:`Rà ${vat.length} dòng "Tiền VAT" (${tr(S(vat))}): bản chất, chứng từ, hóa đơn tháng trước ghi vào tháng này. VAT đầu vào hợp lệ vào TK 133, không vào chi phí.`,rows:vat});
+  const tt=all.filter(x=>/\b([2-9]|\d{2,})\s*th[aá]ng\b|c[oọ]c\b/i.test(x.dg)&&!/th[aá]ng\s*\d{1,2}[.\/]\d{4}/i.test(x.dg)).filter(nx("tt"));if(tt.length)L.push({key:"tt",t:`${tt.length} khoản trả trước ghi hết một lần (${tr(S(tt))}): ${tt.slice(0,3).map(x=>x.dg).join("; ")}${tt.length>3?"…":""}. Chuyển sang phân bổ (TK 242) hoặc trả trước.`,rows:tt});
+  const lg=all.filter(x=>["G07","G08"].includes(x.g)&&["Chờ xác định","Chung"].includes(x.k)).filter(nx("lg"));if(lg.length)L.push({key:"lg",t:`Chia lương, thưởng, bảo hiểm (${tr(S(lg))}) theo bộ phận và kênh thay vì dồn hết vào quản lý.`,rows:lg});
+  const kp=so.filter(nx("kp"));if(kp.length)L.push({key:"kp",t:`${kp.length} khoản chưa có phiếu chi (người đề nghị, kênh, chứng từ, người duyệt). Từ nay mọi khoản chi ghi bằng nút "＋ Ghi phiếu chi".`,rows:kp});
   return L}
 function scViecHtml(all,title){const L=scViec(all);if(!L.length)return "";const mark="①②③④⑤⑥⑦⑧";
-  return `<section class="card pad"><h2>${title}</h2>${L.map(([t,v,f],i)=>`<div class="scviec${i%2?"":" od"}"><span>${mark[i]||i+1}</span><span>${esc(t)}</span>${f.g?`<button class="btn sm" data-go-g="${esc(f.g)}">Xem dòng</button>`:"<span></span>"}</div>`).join("")}</section>`}
+  return `<section class="card pad"><h2>${title}</h2>${L.map((v,i)=>`<div class="scviec${i%2?"":" od"}"><span>${mark[i]||i+1}</span><span>${esc(v.t)}</span><button class="btn sm" data-viec="${esc(v.key)}">Xử lý (${v.rows.length})</button></div>`).join("")}</section>`}
+/* Cửa sổ xử lý một việc: từng khoản một dòng, đổi nhóm / kênh tự lưu, mở phiếu để sửa đủ, "✓ Đã xử lý" thì khoản rời việc này. Hết khoản thì việc tự mất. */
+function scViecOpen(key){
+  const v=scViec(scRows()).find(x=>x.key===key);
+  if(!v){closeDrawer();toast("Việc này đã xử lý xong");renderMain();return}
+  const ed=scCanDuyet(),gOpt=g=>scDM().map(x=>`<option value="${x.g}"${x.g===g?" selected":""}>${x.g} · ${esc(x.n)}</option>`).join(""),kOpt=k=>SC_COLS.map(c=>`<option value="${c}"${c===k?" selected":""}>${esc(SC_TEN(c))}</option>`).join("");
+  openDrawerHTML(`<h2>Việc cần xử lý</h2><p class="hint">${esc(v.t)}</p>
+   <div class="tbl"><table><thead><tr><th>Ngày</th><th>Số CT</th><th>Diễn giải</th><th class="n">Số tiền</th><th>Nhóm chi phí</th><th>Kênh / nơi chịu</th><th></th></tr></thead><tbody>
+   ${v.rows.map(x=>`<tr><td>${scDd(x.d)}</td><td class="mono">${esc(x.ct||"")}</td><td>${esc(x.dg)}</td><td class="n"><b>${scNf(x.t)}</b></td>
+    <td>${ed?`<select data-vg="${esc(x.id)}" style="max-width:200px">${gOpt(x.g)}</select>`:esc(scG(x.g).n)}</td><td>${ed?`<select data-vk="${esc(x.id)}">${kOpt(x.k)}</select>`:esc(SC_TEN(x.k))}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-vp="${esc(x.id)}">Mở phiếu</button>${ed?` <button class="btn sm pri" data-vx="${esc(x.id)}" title="Đã xử lý xong khoản này cho việc này">✓ Đã xử lý</button>`:""}</td></tr>`).join("")}</tbody></table></div>`);
+  const dr=document.querySelector(".drawer")||document;
+  const upd=(id,f,lbl)=>{DB.mutate(ME.name,lbl,dt=>{const r=((dt.fin||{}).nkc||[]).find(y=>y.id===id);if(r)f(r)});renderMain();scViecOpen(key)};
+  dr.querySelectorAll("[data-vg]").forEach(s=>s.onchange=()=>upd(s.dataset.vg,r=>{r.g=s.value},"đổi nhóm khoản chi"));
+  dr.querySelectorAll("[data-vk]").forEach(s=>s.onchange=()=>upd(s.dataset.vk,r=>{if(r.k0==null)r.k0=r.k;r.k=s.value},"đổi kênh khoản chi"));
+  dr.querySelectorAll("[data-vx]").forEach(b=>b.onclick=()=>upd(b.dataset.vx,r=>{(r.vx=r.vx||{})[key]=1},"xử lý xong khoản chi"));
+  dr.querySelectorAll("[data-vp]").forEach(b=>b.onclick=()=>{const r=scRows().find(y=>y.id===b.dataset.vp);if(r)scPhieu(r)});
+}
 /* Nhật ký chi đủ MỌI khoản tiền chi ra (chị Hoa 27/10): ngoài phiếu chi của sổ còn hiện chung một bảng
    các khoản đã nhập ở chỗ khác (spRows ở socp.js): chi phí nhập ở trang chi phí cũ, trả nhà cung cấp, phiếu chi vận chuyển,
    quảng cáo từng kênh (một dòng mỗi kênh, bấm ra chi tiết theo ngày), lương theo bảng lương.
@@ -401,6 +420,8 @@ function scPBBang(){
   <tr><td>Còn ở chi chung công ty</td><td></td><td></td><td class="n">${f(conT)}</td><td class="n">${f(conT)}</td><td></td></tr>
   <tr class="tot"><td>Tổng</td><td class="n">${DTthieu.length?'<span class="hint">chưa đủ</span>':scNf(dts)}</td><td class="n">${scNf(SC_KENH.reduce((t,k)=>t+colT(k),0))}</td><td class="n">${scNf(CH.truoc)}</td><td class="n">${scNf(SC_KENH.reduce((t,k)=>t+colT(k),0)+CH.truoc)}</td><td></td></tr></tbody></table></div>
   <p class="hint">Kiểm tra: chi chung trước chia ${scNf(CH.truoc)} đ, sau chia ${scNf(CH.sau)} đ ${Math.abs(CH.truoc-CH.sau)<1?"✓ khớp":"✗ lệch, báo kế toán"}. ${CH.loi.length?"Chưa chia được: "+esc(CH.loi.join("; "))+". ":""}Cách chia từng nhóm đặt ở tab "Quy tắc phân bổ". Shopee Aillavn, Aillavn1 Kế toán nhập doanh thu thực (bấm "Sửa doanh thu thực"). Không chia: "Chờ xác định" ${scNf(colT("Chờ xác định"))} đ (phải rà), "Sản xuất" ${scNf(colT("Sản xuất"))} đ (vào giá thành), "Không tính" ${scNf(colT("Không tính"))} đ.</p></section>`}
+/* Số trên tab Chờ xử lý = đúng số việc + số khoản hiện trong tab (10/12: tab ghi 14 mà mở ra không thấy gì) */
+const scRsN=()=>{try{const rows=scRows();return scViec(rows).length+rows.filter(x=>x.st!=="Ổn"||x.k==="Chờ xác định").length+scCho().filter(scInP).length}catch(e){return 0}};
 function scRS(){
   const rows=scRows(),ra=rows.filter(x=>x.st!=="Ổn"),cxd=rows.filter(x=>x.k==="Chờ xác định"),cho=scCho().filter(scInP);
   const by={};ra.forEach(x=>{const o=by[x.g]||(by[x.g]={n:0,t:0,gc:new Set()});o.n++;o.t+=x.t;if(x.gc)o.gc.add(x.gc)});const G=Object.entries(by).sort((a,b)=>b[1].t-a[1].t);
@@ -445,7 +466,7 @@ function pSoChi(m){
   if(!document.getElementById("sc-css")){const s=document.createElement("style");s.id="sc-css";s.textContent=SC_CSS;document.head.appendChild(s)}
   const sec=scSecret(),ghi=scCanGhi(),duyet=scCanDuyet(),choN=scCho().length;
   /* Chị Hoa 28/10: Nhật ký chi đứng đầu; Phân bổ, Quy tắc phân bổ, Danh mục chi phí gộp một tab "Phân bổ", bấm từng phần bên trong. */
-  const rsN=sec?scChoN():0,PBG=["pb","qt","dm"],TABS=sec?[["nk","Nhật ký chi"+(choN?" ("+choN+" chờ duyệt)":"")],["tq","Tổng quan"],["cn","Theo chức năng"],["kenh","Theo kênh"],["pb","Phân bổ"],["rs","Chờ xử lý"+(rsN?" ("+rsN+")":"")]]:[["nk","Phiếu chi đã gửi"+(choN?" ("+choN+")":"")]];
+  const rsN=sec?scRsN():0,PBG=["pb","qt","dm"],TABS=sec?[["nk","Nhật ký chi"+(choN?" ("+choN+" chờ duyệt)":"")],["tq","Tổng quan"],["cn","Theo chức năng"],["kenh","Theo kênh"],["pb","Phân bổ"],["rs","Chờ xử lý"+(rsN?" ("+rsN+")":"")]]:[["nk","Phiếu chi đã gửi"+(choN?" ("+choN+")":"")]];
   if(!TABS.some(t=>t[0]===SC.tab)&&!(sec&&PBG.includes(SC.tab)))SC.tab=TABS[0][0];
   const body=!sec?scMine():(PBG.includes(SC.tab)?scBCcss()+`<div class="scpills" role="tablist" style="margin:0 0 12px">${[["pb","Kết quả phân bổ"],["qt","Quy tắc phân bổ & chia lương"],["dm","Danh mục chi phí"]].map(([k,t])=>`<button type="button" role="tab" aria-selected="${SC.tab===k}" class="${SC.tab===k?"on":""}" data-sct="${k}">${t}</button>`).join("")}</div>`:"")+{tq:scTQ2,cn:scCN,kenh:scKenh,nk:scNK,pb:scPBV,qt:scQTtab,rs:()=>scPLTab()+scRS(),dm:scDMtab}[SC.tab]();
   m.innerHTML=`<div class="sochi">${H("Sổ chi phí",pLabel()+(sec?" · hạch toán theo Thông tư 133 · nguồn: sổ cái TK 642 (MISA), phiếu chi và các khoản tự cộng":""))}
@@ -463,6 +484,7 @@ function pSoChi(m){
   m.querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick=e=>{if(e.target.closest("select,button,input"))return;const id=tr.dataset.id,c=scCho().find(x=>x.id===id);if(c)scPhieu(c,true);else{const r=findR(id);if(r)scPhieu(r,false)}});
   m.querySelectorAll("select[data-bv]").forEach(s=>s.onchange=()=>{const id=s.dataset.bv,v=s.value;DB.mutate(ME.name,"đổi nơi chịu khoản chi",dt=>{const r=((dt.fin||{}).nkc||[]).find(y=>y.id===id);if(!r)return;if(r.k0==null)r.k0=r.k;r.k=v;if(v!=="Chờ xác định"&&r.st==="Cần rà"&&!r.gc)r.st="Ổn";(dt.fin.cpRule=dt.fin.cpRule||{})[scKey(r.dg)]={g:r.g,k:v,st:r.st}});renderMain()});
   m.querySelectorAll("[data-dm]").forEach(el=>el.onchange=()=>{const i=+el.dataset.dm,f=el.dataset.f,v=f==="cd"?+el.value:el.value;DB.mutate(ME.name,"sửa danh mục chi phí",dt=>{dt.fin=dt.fin||{};if(!dt.fin.cpdm||!dt.fin.cpdm.length||!dt.fin.cpdm[i])dt.fin.cpdm=JSON.parse(JSON.stringify(scDM()));dt.fin.cpdm[i][f]=v});toast("Đã lưu danh mục");renderMain()});
+  m.querySelectorAll("[data-viec]").forEach(b=>b.onclick=()=>scViecOpen(b.dataset.viec));
   m.querySelectorAll("[data-go-st],[data-go-k],[data-go-g]").forEach(b=>b.onclick=()=>{Object.assign(SC,{tab:"nk",st:b.dataset.goSt||"",k:b.dataset.goK||"",g:b.dataset.goG||"",q:"",fn:"",xl:""});if(b.dataset.goG)SC.st="Cần rà";renderMain()});
   scQTbind(m);scBCbind(m);scPLbind(m);gdBind(m);if(SC.nkp)gdChanBind(m,"nk",SC.nkp,renderMain);
   on("scdt-ed2",()=>{const b=document.getElementById("scdt-ed");if(b)b.click()});
