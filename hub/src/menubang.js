@@ -34,7 +34,7 @@
   if(ADMH){
     const S={
       tq:[["",[["exec","Tổng quan công ty"]]],
-        ["Kênh bán hàng",[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cskh_cu","CSKH cũ"],["bc_b2b","Kênh phân phối"],["bc_gc","Kênh OEM"],["bc_tong","So sánh kênh"],["dt_dc","Đối chiếu doanh thu"]]],
+        ["Kênh bán hàng",[["kq_nap","Nạp & kiểm báo cáo"],["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cskh_cu","CSKH cũ"],["bc_b2b","Kênh phân phối"],["bc_gc","Kênh OEM"],["bc_tong","So sánh kênh"],["dt_dc","Đối chiếu doanh thu"]]], /* chị Hoa 10/12: nạp và kiểm báo cáo sàn một chỗ, đầu nhóm */
         ["Kế hoạch & KPI",[["muctieu","Kế hoạch doanh thu"]]],
         ["Cảnh báo",[["soat_sl","Máy soát số liệu"]]]], /* chị Hoa 18/11: Ngưỡng cảnh báo là cấu hình, chuyển sang Cấu hình › Quy tắc */
       tc:[["Lãi lỗ",[["pl","P&L công ty"],["dutru","Dự trù giá bán"]]],
