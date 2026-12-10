@@ -151,6 +151,8 @@ async function tsbSavePrev(){
       const n=await bcSaveSet({ky:V.ky,kenh:"tts",shop:sh,nhom:tsbShopL(sh),raw:V.raw||[],book,rtype:"Báo cáo tháng",nap:"ok"});if(n)toast("TikTok: đã lưu "+n+" file lên Drive")}
     toast("Đã lưu báo cáo "+tsbShopL(sh)+" "+tsbKyL(V.ky));TSB.ky=V.ky;delete (TSB.dataBy[sh]||{})[V.ky];TSB.prev=null;TSB.up={};
     await Promise.all([tsbLoadMonths(true),tsbLoadMonth(V.ky),tsbLoadAll(true)]);
+    /* 10/12: lưu xong chuyển ô thời gian và shop sang đúng tháng, shop vừa lưu (trước vẫn để "Tháng này" nên kế toán thấy như chưa lưu). */
+    TSB.vsel=sh;if(typeof setPeriod==="function"&&!(PERIOD.from<=V.ky+"-01"&&PERIOD.to>=V.ky+"-28"&&PERIOD.from.slice(0,7)===V.ky))setPeriod({k:"c",from:V.ky+"-01",to:V.ky+"-"+String(ttKyDays(V.ky)).padStart(2,"0"),label:"Tháng "+V.ky.slice(5)+"/"+V.ky.slice(0,4)});
   }catch(e){toast(e.message)}
   TSB.busy="";renderMain();
 }
