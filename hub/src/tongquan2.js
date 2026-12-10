@@ -126,16 +126,18 @@ function tq2Page(m){
       return `<button type="button" class="tq2-vt${gi===vg?" on":""}" data-tq2g="${esc(g.k)}" title="${esc(g.title)}"><i style="background:${c}"></i><span class="k" style="color:${c}">${esc(g.k)}</span><span class="t">${esc(g.title)}</span>${g.over&&!g.team?`<span class="o">trễ ${g.over} ngày</span>`:""}</button>`}).join("")}</div>
      ${go?`<div class="tq2-gl"><div class="tq2-glh"><b>${esc(go.title)}</b><span class="hint">${esc(go.sub)}${!go.team&&typeof vcWho==="function"?" · "+tq2Strip(vcWho(go.items[0])).replace("Người làm: ","người làm: "):""}</span><span class="sp"></span>${go.team?"":`<button type="button" class="btn sm" data-tq2give="${vg}">Giao việc</button>`}</div><div class="tq2-gls"><table>${go.items.map((x,i)=>`<tr><td>${x.t}</td><td class="hint">${x.s}</td><td class="n">${x.han?"hạn "+esc(mhDM(x.han)):""}</td><td class="n">${x.over>0?`<b class="t-red">quá ${x.over} ngày</b>`:""}</td><td class="n"><button type="button" class="btn sm" data-tq2open="${vg}|${i}">${esc(x.btn||"Mở")}</button></td></tr>`).join("")}</table></div></div>`:""}`:`<p class="hint">Không có việc nào.</p>`}</section>`;
   const warn=`<section class="card"><div class="tq2-ch"><h2>Cảnh báo & đề xuất</h2><span class="hint">xếp theo mức ảnh hưởng tới tiền và lãi · bấm để mở trang liên quan</span></div>${W.length?`<div class="tq2-wa">${W.map(([c,b,s,de],i)=>`<div class="tq2-w ${c}" data-tq2w="${i}"><b>${esc(b)}</b><span>${esc(s)}</span>${de?`<i>${esc(de)}</i>`:""}</div>`).join("")}</div>`:`<p class="hint">Không có cảnh báo.</p>`}</section>`;
-  const html=`<div class="tq2"><div class="tq2-head"><!-- tên trang đã ở thanh trên (chị Hoa 10/12: bên dưới không cần) --><span class="tq2-tag ${chot?"ok":""}">Tháng ${vn} · ${chot?"đã chốt":"dự kiến · chốt ngày 10/"+plYmAdd(N.ym,1).slice(5,7)}</span>
-     <div class="tq2-links"><button type="button" class="btn sm" data-tq2go="pl">Lãi lỗ P&L ›</button><button type="button" class="btn sm" data-tq2go="tien_lich">Dòng tiền ›</button><button type="button" class="btn sm" data-tq2sub="gia">Giá thành & cảnh báo ›</button><button type="button" class="btn sm" data-tq2sub="caidat">Thiết lập ›</button></div></div>
+  const html=`<div class="tq2"><!-- chị Hoa 10/12 (theo mẫu): hàng thẻ thay 4 nút; Tổng quan ở đây, các thẻ khác mở tab mới -->
+    <div class="tq2-tabs"><button type="button" class="on">Tổng quan</button><button type="button" data-tq2go="pl">Lãi lỗ<i>↗</i></button><button type="button" data-tq2go="tien_lich">Dòng tiền<i>↗</i></button><button type="button" data-tq2sub="gia">Giá thành & cảnh báo<i>↗</i></button><button type="button" class="sp" data-tq2sub="caidat">⚙ Thiết lập<i>↗</i></button></div>
+    <div class="tq2-head"><!-- tên trang đã ở thanh trên (chị Hoa 10/12: bên dưới không cần) --><span class="tq2-tag ${chot?"ok":""}">Tháng ${vn} · ${chot?"đã chốt":"dự kiến · chốt ngày 10/"+plYmAdd(N.ym,1).slice(5,7)}</span>
+     </div>
     <section class="card"><div class="tq2-ch"><h2>Sức khỏe công ty</h2><span class="hint">xanh: ổn · vàng: cần để ý · đỏ: cần xử lý · xám: chưa có số · bấm ô để xem chi tiết</span></div>
      <div class="tq2-sk">${HL.map((x,i)=>`<button type="button" class="tq2-skt s-${x.st}" data-tq2h="${i}"><span>${esc(x.l)}</span><b>${esc(x.v)}</b><small>${esc(x.sub)}</small></button>`).join("")}</div></section>
     <div class="tq2-blks">${blk("Kênh bán lẻ","bc_tong",bLe)}${blk("Kênh phân phối","bc_b2b",bPp)}${blk("Content & Media","bang_video",bCt)}${blk("Sản xuất & kho","sx_tq",bKho)}</div>
     ${vc}${warn}</div>`;
   m.innerHTML=html;
   /* chị Hoa 10/12: 4 nút đầu trang mở trang ở tab mới, Tổng quan vẫn giữ nguyên ở tab cũ */
-  m.querySelectorAll(".tq2-links [data-tq2go]").forEach(b=>b.onclick=()=>hubTab(b.dataset.tq2go));
-  m.querySelectorAll("[data-tq2go]:not(.tq2-links *)").forEach(b=>b.onclick=()=>tq2Go(b.dataset.tq2go));
+  m.querySelectorAll(".tq2-tabs [data-tq2go]").forEach(b=>b.onclick=()=>hubTab(b.dataset.tq2go));
+  m.querySelectorAll("[data-tq2go]:not(.tq2-tabs *)").forEach(b=>b.onclick=()=>tq2Go(b.dataset.tq2go));
   m.querySelectorAll("[data-tq2sub]").forEach(b=>b.onclick=()=>hubTab("exec",b.dataset.tq2sub));
   m.querySelectorAll("[data-tq2h]").forEach(b=>b.onclick=()=>tq2Go(HL[+b.dataset.tq2h].go));
   m.querySelectorAll(".tq2-note").forEach(n=>n.onclick=()=>n.classList.toggle("open"));
@@ -151,7 +153,8 @@ function tq2Page(m){
   if(on&&(SUB.exec||"homnay")==="homnay"){try{tq2Page(m)}catch(e){console.error("Tổng quan mới lỗi, giữ trang cũ:",e)}}
   return r}}
 (function(){if(typeof document==="undefined"||document.getElementById("tq2-css"))return;const s=document.createElement("style");s.id="tq2-css";s.textContent=`
-.tq2{font-size:12.5px}.tq2 .hint{font-size:11.5px}.tq2 .card{margin:0 0 10px;padding:10px 12px}
+.tq2{font-size:12.5px}.tq2 .hint{font-size:11.5px}
+.tq2-tabs{display:flex;gap:2px;border-bottom:1px solid #e3e6ee;margin:-2px 0 12px}.tq2-tabs button{border:0;background:none;padding:9px 14px;font:inherit;font-size:14px;font-weight:500;color:#4b5563;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}.tq2-tabs button.on{color:#4b54d1;border-color:#4b54d1;cursor:default}.tq2-tabs button:not(.on):hover{color:#4b54d1}.tq2-tabs .sp{margin-left:auto}.tq2-tabs i{font-style:normal;font-size:11px;color:#98a2b3;margin-left:4px}.tq2 .card{margin:0 0 10px;padding:10px 12px}
 .tq2-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 10px}.tq2-head h1{font-size:19px;font-weight:800;margin:0;color:#1d3266}
 .tq2-tag{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600;background:#fff3df;color:#c2810f}.tq2-tag.ok{background:#e2f5ec;color:#17915f}
 .tq2-links{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
