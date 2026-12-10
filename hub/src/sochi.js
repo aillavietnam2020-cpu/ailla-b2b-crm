@@ -277,7 +277,9 @@ function scExt(){
       if(!z.t||z.d<PERIOD.from)return;
       R.push({id:"x-ts-"+ym+"-"+j,ext:{src:"ts",id:"ts-"+ym,g:z.g,k:z.k},d:z.d>PERIOD.to?PERIOD.to:z.d,ky:false,ct:z.ct||"",dg:z.dg||("Khấu hao / phân bổ · "+(z.ten||z.ma||"")),sub:[z.ma,z.ten,"Nợ "+(z.tk||"")+" / Có "+(z.tkc||"")].filter(Boolean).join(" · "),t:+z.t,nhom:scG(z.g).n,k:z.k,st:"Ổn",nguon:"Khấu hao / phân bổ"})});
     const [y,m]=ym.split("-").map(Number);ym=m===12?(y+1)+"-01":y+"-"+String(m+1).padStart(2,"0")}}catch(e){}
-  try{const C=execNums(PERIOD.from,PERIOD.to).C||{};if(C.adsSPE>0)R.push({id:"x-ads-spe",ext:{src:"ads",id:"ads-spe"},d:PERIOD.to,ky:true,ct:"",dg:"Quảng cáo Shopee",sub:"từ báo cáo lãi lỗ Shopee của tháng",t:C.adsSPE,nhom:"Marketing",k:"Shopee Mall",st:"Ổn",nguon:SC_NGUON.ads})}catch(e){}
+  /* Nhiều shop 10/12: quảng cáo Shopee ghi theo từng shop (aillavn1 vào cột Shopee thường), trước đây ghi hết vào Shopee Mall. */
+  try{const C=execNums(PERIOD.from,PERIOD.to).C||{};if(C.adsSPE>0){const B=(typeof tqShopBase==="function"&&tqShopBase("spe",PERIOD.from,PERIOD.to))||[],ta=B.reduce((a,x)=>a+x.ads,0),P=ta>0?B.filter(x=>x.ads>0):[];
+    (P.length?P.map(x=>({id:x.id,n:x.n,t:C.adsSPE*x.ads/ta})):[{id:"",n:"",t:C.adsSPE}]).forEach(x=>R.push({id:"x-ads-spe"+(x.id?"-"+x.id:""),ext:{src:"ads",id:"ads-spe"},d:PERIOD.to,ky:true,ct:"",dg:"Quảng cáo Shopee"+(x.n?" · "+x.n:""),sub:"từ báo cáo lãi lỗ Shopee của tháng",t:Math.round(x.t),nhom:"Marketing",k:x.id==="aillavn1"?"Shopee thường":"Shopee Mall",st:"Ổn",nguon:SC_NGUON.ads}))}}catch(e){}
   return R}
 /* Chỉ số có nhưng chưa tải báo cáo hoặc chưa nhập số thì ghi "chưa có số", không đoán, không để 0 (chị Hoa 27/10). */
 function scThieu(){const L=[],nk=scRows(),has=g=>nk.some(x=>x.g===g),th=m=>m.slice(5)+"/"+m.slice(0,4);

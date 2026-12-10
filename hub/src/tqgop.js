@@ -16,9 +16,8 @@ const tqMonths=(from,to)=>{const ms=[];for(let d=pdate(from.slice(0,7)+"-01");is
 /* Doanh thu thực + lãi đóng góp từng kênh Kênh bán lẻ trong khoảng ngày. N = số gốc của execNums (trước khi đổi). */
 /* Quảng cáo Shopee Ads theo ngày: summary.days[ngày][5] của báo cáo Shopee tải lên (migration 0180), mọi shop. */
 function tqSpeAds(from,to){if(typeof SPE==="undefined"||!SPE.sums)return 0;return SPE.sums.reduce((a,s)=>a+Object.entries(s.days||{}).reduce((b,[d,x])=>d>=from&&d<=to?b+(+(x||[])[5]||0):b,0),0)}
-function tqRevB2C(N,from,to){
-  const ms=tqMonths(from,to),full=ms.every(k=>fullMonth(k,from,to)),S=(typeof TSB!=="undefined"&&TSB.sum)||{},rs=(i,src)=>rSum(src,i,from,to).v,co=tqCo(from,to)||{};
-  const out={};
+/* Doanh thu thực TikTok của một khoảng ngày từ tóm tắt tháng S (S[ky] = summary). Dùng cho cả kênh (TSB.sum) và từng shop (nhiều shop 10/12). */
+function tqTtsCalc(S,from,to){const ms=tqMonths(from,to);
   /* TikTok: từng tháng trong kỳ, CHỈ lấy doanh thu thực từ báo cáo đã tải (chốt sổ hoặc giữa tháng "đến ngày X"; tải hàng tuần).
      Ngày sau lần tải gần nhất để trống, ghi "chờ tải báo cáo" — không ước từ Poscake (chị Hoa 27/10: không lấy số ước). */
   {const vn=d=>d.slice(8,10)+"/"+d.slice(5,7);
@@ -35,8 +34,12 @@ function tqRevB2C(N,from,to){
      const ta=upto?iso(addD(pdate(upto),1)):a,today=iso(new Date()),tb=b<today?b:today;
      if(ta<=tb)cho.push(ta===tb?vn(ta):`${vn(ta)}–${vn(tb)}`)});
    const choTxt=cho.length?` · chờ tải báo cáo ngày ${cho.join(", ")}`:"";
-   if(got)out.tts={dt,gv,phi,ads,khac,lai,don,tam:false,den,thieu:cho.length>0,src:"doanh thu thuần · "+parts.join(" · ")+(den?` · có số đến ngày ${vn(den)} từ báo cáo tải lên`:"")+choTxt};
-   else out.tts={dt:null,lai:null,don:null,src:"chờ tải báo cáo TikTok"+(cho.length?" ngày "+cho.join(", "):"")+" (Tổng quan › Doanh thu › TikTok Shop › Tải file tháng)"}}
+   if(got)return {dt,gv,phi,ads,khac,lai,don,tam:false,den,thieu:cho.length>0,src:"doanh thu thuần · "+parts.join(" · ")+(den?` · có số đến ngày ${vn(den)} từ báo cáo tải lên`:"")+choTxt};
+   return {dt:null,lai:null,don:null,src:"chờ tải báo cáo TikTok"+(cho.length?" ngày "+cho.join(", "):"")+" (Tổng quan › Doanh thu › TikTok Shop › Tải file tháng)"}}
+}
+function tqRevB2C(N,from,to){
+  const ms=tqMonths(from,to),S=(typeof TSB!=="undefined"&&TSB.sum)||{},rs=(i,src)=>rSum(src,i,from,to).v,co=tqCo(from,to)||{};
+  const out={};out.tts=tqTtsCalc(S,from,to);
   /* Facebook: giao thành công */
   {const dtG=rs(5,"fb"),dtC=rs(6,"fb"),giao=rs(4,"fb"),chot=rs(1,"fb"),hoan=rs(3,"fb"),gvC=rs(7,"fb");
    if(dtG>0){const Dd=(typeof KDX!=="undefined"&&KDX.fbDash)||{},pr=Dd.dt>0?(-(+Dd.vc||0)-(+Dd.hoan||0))/Dd.dt+0.015:0.015,GR=typeof fbvGvCa==='function'?fbvGvCa(from,to):null,gv=GR?GR.gv:dtC?gvC*dtG/dtC:0,/* GR.gv null: chưa có giá vốn thật, không ước */ads=rAds(0,from,to)*(1+(typeof FB_ADS_TAX!=="undefined"?FB_ADS_TAX:0.1)),phi=GR&&GR.ship!=null?GR.ship+dtG*0.015:dtG*pr;/* ship thật theo đơn đã gửi (phí hãng vận chuyển) + thuế 1,5% */
@@ -200,7 +203,8 @@ function pMucTieu(m){
   <section class="card flush"><div class="card-h pad"><h2>Nhập kế hoạch (đ, doanh thu thực)</h2><span class="hint">TikTok, Shopee: doanh thu thuần sau hủy hoàn · Facebook: giao thành công · Kênh phân phối, Kênh OEM: đơn đã xuất kho</span></div>
    <div class="tbl"><table><thead><tr><th>Tháng</th>${PLK.map(([,n])=>`<th class="n">${n}</th>`).join("")}<th class="n">Cộng</th></tr></thead><tbody>
    ${ms.map(k2=>{const KH=mtGet(k2);return `<tr class="${k2===ym?"sel":""}"><td><b>${vn(k2)}</b></td>${PLK.map(([k])=>`<td class="n">${inp(k2,k)}</td>`).join("")}<td class="n"><b>${KH?tr(KH.tong):"—"}</b></td></tr>`}).join("")}</tbody></table></div>
-   <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>`;
+   <div class="acts pad"><button class="btn pri" id="mt-save">Lưu kế hoạch</button><span class="hint">Để trống nếu kênh đó chưa đặt.</span></div></section>
+`;
   /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
   m.querySelectorAll("[data-mt-k]").forEach(i=>i.onblur=()=>{const v=+String(i.value).replace(/\D/g,"");i.value=v?nf(v):""});
   m.querySelector("#mt-save").onclick=()=>{const V={};m.querySelectorAll("[data-mt-k]").forEach(i=>{const v=+String(i.value).replace(/\D/g,"")||0;(V[i.dataset.mtYm]=V[i.dataset.mtYm]||{})[i.dataset.mtK]=v});

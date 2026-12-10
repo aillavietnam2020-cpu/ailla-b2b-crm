@@ -180,6 +180,10 @@ function dtChiTiet(ch,ym){
     return `<div class="tbl"><table><thead><tr><th>Mã đơn</th><th>Ngày xuất kho</th><th>Ngày đơn</th><th>Khách</th><th class="n">Doanh thu (sau chiết khấu, trừ thưởng)</th></tr></thead><tbody>${L.map(o=>`<tr><td>${esc(o.order_no)}</td><td>${vn(String(o.ship_day||"").slice(0,10))}</td><td>${vn(String(o.order_date).slice(0,10))}</td><td>${esc(o.customer)}</td><td class="n">${nf(o.revenue)}</td></tr>`).join("")}
       <tr class="tot"><td colspan="3">Cộng ${nf(L.length)} đơn</td><td class="n">${nf(L.reduce((a,o)=>a+(+o.revenue||0),0))}</td></tr></tbody></table></div>`}
   return `<p class="hint pad">Mảng CSKH cũ chưa chạy nên chưa có số.</p>`}
+/* Nhiều shop (chị Hoa duyệt 10/12): dưới TikTok, Shopee có từ 2 shop thì mỗi shop một dòng để thấy shop nào chưa nạp báo cáo. Số MISA vẫn nhập một số cho cả kênh. */
+function dtShopRows(ch,ym,dt,don){if((ch!=="tts"&&ch!=="spe")||dt==null||typeof tqShopSplit!=="function")return "";
+  const R=plRange(ym),X=tqShopSplit({k:ch,dt,don},R.from,R.to);if(!X)return "";
+  return X.map(x=>`<tr class="kvs"><td>${esc(x.n)}</td><td style="white-space:nowrap">${x.co?pill("đủ báo cáo","grn"):pill("chưa có báo cáo","gry")}</td><td class="n">${x.co?nf(Math.round(x.dt)):`<span class="hint">—</span>`}</td><td class="n">${x.don?nf(Math.round(x.don)):`<span class="hint">—</span>`}</td><td></td><td></td><td></td></tr>`).join("")}
 function pDtDoiChieu(m){
   if(!dtOk()){m.innerHTML=H("Đối chiếu doanh thu","")+`<div class="note">Trang này chỉ dành cho CEO và kế toán.</div>`;return}
   dtEnsure();if(typeof dhLoad==="function")dhLoad();if(typeof fbcLoad==="function")fbcLoad();if(typeof adfLoad==="function"){adfLoad();adfMergeDays()}if(typeof tsbLoadAll==="function")tsbLoadAll();
@@ -203,7 +207,7 @@ function pDtDoiChieu(m){
       <td class="n">${don==null?`<span class="hint">—</span>`:nf(don)}</td>
       <td class="n">${ch==="cskh"?`<span class="hint">—</span>`:K?nf(K.v):`<span class="hint">chưa nhập</span>`}</td>
       <td class="n">${dtDiffK(r.dt,K?K.v:null)}</td>
-      <td><a class="link" style="white-space:nowrap">Chi tiết ›</a></td></tr>`}).join("");
+      <td><a class="link" style="white-space:nowrap">Chi tiết ›</a></td></tr>`+dtShopRows(ch,ym,r.dt,don)}).join("");
   m.innerHTML=H("Đối chiếu doanh thu",`Doanh thu thực từng kênh theo tháng · so số web với số kế toán đã chốt sổ MISA · chốt số ngày 10 tháng sau`)+`
   
   <div class="note ${st==="chot"?"":"amb"}">Tháng ${dtYmVN(ym)}: ${st==="chot"?`<b>đã chốt ngày ${dtVN(dtNgayChot(ym))}</b>.`:`<b>chưa chốt, đang là số dự kiến</b>. Số tự lưu (đóng băng) từ ngày ${dtVN(dtNgayChot(ym))}.`} Bấm vào một kênh để xem chi tiết, nhập số kế toán, mở file trên Drive.${DTS.err?` <span class="t-red">Lỗi tải số chốt: ${esc(DTS.err)}</span>`:""}</div>

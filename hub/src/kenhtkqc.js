@@ -496,3 +496,28 @@ window.NO_PP=window.NO_PP||new Set();["kq_kenh","kq_nap"].forEach(k=>window.NO_P
 {const mk=MODULES.find(x=>x.k==="mkt");
   if(mk){const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i&&i[0]==="kq_kenh")))return r;
     return r.concat([["",[MI("kq_kenh","Quản lý Kênh & TKQC",u=>!!u&&u.role!=="sx"),MI("kq_nap","Nạp báo cáo",u=>!!u&&u.role!=="sx"&&(!nbAdmHost()||u.role==="admin"||(typeof SV!=="undefined"&&!!SV.acct)))]]])}}}
+
+/* =====================================================================
+   NHIỀU SHOP ĐỢT 3 (chị Hoa duyệt 10/12): mỗi kênh TikTok, Shopee có từ 2 shop trở lên thì gắn r.shops = số từng shop
+   cho Tổng quan › Lãi theo kênh, P&L công ty, Đối chiếu doanh thu.
+   Số gốc mỗi shop lấy từ báo cáo của shop đó. Phần chênh giữa số kênh và tổng các shop (chi phí Sổ chi phí bổ về kênh,
+   lương làm riêng cho kênh, số chốt sổ...) chia cho các shop theo tỷ lệ doanh thu, nên cộng các shop luôn bằng dòng kênh.
+   ===================================================================== */
+function tqShopBase(k,from,to){
+  const ms=tqMonths(from,to);
+  if(k==="tts"){if(typeof TSB==="undefined"||!TSB.rows)return null;const R=TSB.rows.filter(r=>ms.includes(r.ky)&&r.summary),ids=[...new Set(R.map(r=>r.shop))];if(ids.length<2)return null;
+    return ids.map(id=>{const S={};R.filter(r=>r.shop===id).forEach(r=>S[r.ky]=r.summary);const x=tqTtsCalc(S,from,to);return {id,n:tsbShopL(id),dt:x.dt||0,gv:x.gv||0,phi:x.phi||0,ads:x.ads||0,lai:x.lai||0,don:x.don||0,co:x.dt!=null}})}
+  if(k==="spe"){if(typeof SPE==="undefined"||!SPE.sums)return null;const L=SPE.sums.filter(s=>ms.includes(s.ky)),ids=[...new Set(L.map(s=>s.shop))];if(ids.length<2)return null;
+    return ids.map(id=>{const M=L.filter(s=>s.shop===id),D=speDayd(M),o=[0,0,0,0,0];let ads=0;
+      Object.entries(D).forEach(([d,x])=>{if(d>=from&&d<=to)x.forEach((v,i)=>o[i]+=v)});M.forEach(s=>Object.entries(s.days||{}).forEach(([d,x])=>{if(d>=from&&d<=to)ads+=+(x||[])[5]||0}));
+      const dt=o[0],gv=o[2],phi=-o[1];return {id,n:bcShopL(id),dt,gv,phi,ads,lai:dt-gv-phi-ads,don:o[4],co:dt>0}})}
+  return null}
+function tqShopSplit(r,from,to){const B=tqShopBase(r.k,from,to);if(!B||r.dt==null)return null;
+  const T=B.reduce((a,s)=>a+s.dt,0),sum=f=>B.reduce((a,s)=>a+s[f],0);
+  return B.map(s=>{const w=T?s.dt/T:1/B.length,o={id:s.id,n:s.n,dt:s.dt+((r.dt||0)-T)*w,co:s.co};
+    ["gv","phi","ads","don"].forEach(f=>o[f]=r[f]==null?s[f]:s[f]+((+r[f]||0)-sum(f))*w);
+    o.lai=r.lai==null?null:s.lai+(r.lai-sum("lai"))*w;o.cpk=(r.cpk||0)*w;o.luong=(r.luong||0)*w;o.chia=(r.chia||0)*w;o.ngv=(r.ngv||0)*w;o.w=w;
+    o.gvThieu=o.dt>0&&o.gv/o.dt<0.05;return o})}
+{const _k=tqKenhRows;tqKenhRows=function(){const rows=_k.apply(this,arguments);
+  try{rows.forEach(r=>{if(r.k==="tts"||r.k==="spe"){const S=tqShopSplit(r,PERIOD.from,PERIOD.to);if(S)r.shops=S;else delete r.shops}})}catch(e){}
+  return rows}}
