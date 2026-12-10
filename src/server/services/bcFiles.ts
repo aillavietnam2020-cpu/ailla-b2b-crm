@@ -34,7 +34,8 @@ export type BcFile = {
   rtype?: string;
   from?: string;
   to?: string;
-  nap?: 'ok' | 'no' | 'loi';
+  /** cho: web vận hành chỉ cất file tháng, chờ quản trị mở file rà số rồi lưu (chị Hoa 10/12). */
+  nap?: 'ok' | 'no' | 'loi' | 'cho';
   err?: string;
   vai?: string;
 };
@@ -166,7 +167,7 @@ export async function saveFile(env: Bindings, b: Record<string, unknown>, byName
   });
   const res = (await r.json().catch(() => null)) as { id?: string; url?: string; folderUrl?: string; size?: number; error?: string } | null;
   if (!res || res.error || !res.id) throw badRequest('DRIVE_FAIL', `Không lưu được file lên Drive: ${res?.error ?? 'HTTP ' + r.status}`);
-  const nap = b.nap === 'ok' || b.nap === 'no' || b.nap === 'loi' ? b.nap : undefined;
+  const nap = b.nap === 'ok' || b.nap === 'no' || b.nap === 'loi' || b.nap === 'cho' ? b.nap : undefined;
   const f: BcFile = {
     ky,
     kenh,

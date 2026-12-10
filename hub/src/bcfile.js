@@ -18,7 +18,9 @@ async function bcSaveSet({ky,kenh,nhom,raw,book,shop,rtype,nap}){
   const st=svApi("/api/hub/bc-file?ky="+ky).catch(()=>({ready:false}));
   if(!(await st).ready){toast("Chưa nối Drive nên chưa lưu được file báo cáo.");return 0}
   let n=0;
-  for(const f of raw.filter(Boolean)){try{await bcUp({ky,kenh,nhom,shop,rtype,nap,loai:"goc",name:f.name,mime:f.type||"application/octet-stream",data:await bcB64(f)});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
+  /* File mở lại từ Drive (vận hành đã cất, chờ đối chiếu): không cất lần nữa, chỉ ghi đã nạp số. */
+  for(const f of raw.filter(Boolean)){if(f._bcId){try{await svApi("/api/hub/bc-file/nap",{method:"PATCH",body:JSON.stringify({id:f._bcId,nap:"ok"})});n++}catch(e){toast(`${nhom}: ${e.message}`)}continue}
+    try{await bcUp({ky,kenh,nhom,shop,rtype,nap,loai:"goc",name:f.name,mime:f.type||"application/octet-stream",data:await bcB64(f)});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
   if(book){try{await bcUp({ky,kenh,nhom,shop,loai:"tinh",name:book.name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:book.data});n++}catch(e){toast(`${nhom}: ${e.message}`)}}
   BCF.files=null;return n;
 }

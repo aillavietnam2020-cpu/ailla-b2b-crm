@@ -7,6 +7,7 @@ import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { requirePermission } from '../middleware/rbac';
 import { loadFbMoney } from '../services/fbCost';
 import { AGENT_SCOPE_PREFIX } from '@shared/agent';
+import { download, saKey } from '../services/gdrive';
 import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, shopsForRead, saveShops, setNap, type BcFile } from '../services/bcFiles';
 
 /**
@@ -144,6 +145,22 @@ baocaoFileRoutes.post('/', async (c) => {
   if (raw.length > 28 * 1024 * 1024 + 4096) throw badRequest('TOO_LARGE', 'File quá lớn (tối đa khoảng 20 MB)');
   const vai = auth.user.role === 'CEO' ? 'CEO' : 'Kế toán';
   return ok(c, await saveFile(c.env, JSON.parse(raw) as Record<string, unknown>, auth.user.display_name, vai, auth.user.id));
+});
+
+/**
+ * Quản trị mở lại file gốc đã cất (file vận hành nạp, chờ đối chiếu) để rà số rồi lưu, không phải tải lại từ máy (chị Hoa 10/12).
+ * Chỉ file có trong lịch sử Nạp báo cáo; đọc bằng tài khoản Drive của web, không lưu lại trên web.
+ */
+baocaoFileRoutes.get('/file/:id', async (c) => {
+  if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán mở file báo cáo');
+  const id = c.req.param('id');
+  const f = (await loadList(c.env.DB)).find((x) => x.id === id && x.loai === 'goc');
+  if (!f) throw badRequest('NO_FILE', 'Không thấy file này trong lịch sử nạp báo cáo');
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const d = await download(key, id);
+  if (!d) throw badRequest('DRIVE_READ', 'Web chưa đọc được file này trên Drive (tài khoản Drive của web chưa được xem thư mục Báo cáo kênh)');
+  return new Response(d.body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, no-store' } });
 });
 
 /** Web đọc file xong thì ghi đã nạp số / lỗi đọc file. */

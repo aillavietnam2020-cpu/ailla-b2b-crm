@@ -93,6 +93,17 @@ describe('Nạp báo cáo: cất file vào Drive theo shop, ghi lịch sử', ()
     const sai = await ctx.request('/api/hub/bc-file', { as: USERS.ceo, body: { ky: '2026-12', kenh: 'spe', shop: 'donnhalade', loai: 'goc', name: 'a.xlsx', data: 'QUJD' } });
     expect(sai.status).toBe(400);
   });
+  it('vận hành cất file tiền ở trạng thái chờ đối chiếu; mở lại file chỉ CEO/kế toán và chỉ file có trong lịch sử', async () => {
+    const r = await ctx.request('/api/hub/bc-file', { as: USERS.ceo, body: { ky: '2026-11', kenh: 'spe', shop: 'aillavn', loai: 'goc', name: 'don.xlsx', data: 'QUJD', nap: 'cho' } });
+    expect(r.body.data.nap).toBe('cho');
+    const nv = await ctx.request('/api/hub/bc-file/file/' + r.body.data.id, { as: USERS.thao });
+    expect(nv.status).toBe(403);
+    const la = await ctx.request('/api/hub/bc-file/file/khong-co', { as: USERS.ceo });
+    expect(la.status).toBe(400);
+    const n = await ctx.request('/api/hub/bc-file/nap', { method: 'PATCH', as: USERS.ceo, body: { id: r.body.data.id, nap: 'ok' } });
+    expect(n.body.data.nap).toBe('ok');
+  });
+
   it('agent gửi file qua web (bắt buộc kèm shop), không có phạm vi Báo cáo sàn thì bị chặn', async () => {
     const no = await makeAgent(['orders']);
     expect((await agentCall(no.token, '/api/agent/bc-file', 'POST', { ky: '2026-12', kenh: 'spe', shop: 'aillavn', loai: 'goc', name: 'b.xlsx', data: 'QUJD' })).status).toBe(403);
