@@ -41,6 +41,7 @@ import { loadAccRules } from './accRules';
 import { unpack } from '../lib/pack';
 import { withQuanDoc } from '../lib/khoKiem';
 import { loadLichSx } from '../services/lichSx';
+import { STORE_RE, fetchStoreName, listStores, saveStore, storeAccounts, storeApiKey } from '../services/posStores';
 
 /**
  * Kho sản xuất: nhập NVL → pha chế BTP → kiểm kê đóng gói → xuất kho → hàng hoàn.
@@ -2872,6 +2873,68 @@ khoRoutes.put('/online/source', async (c) => {
     }),
   ]);
   return ok(c, { channel: b.channel, shop_id: shopId });
+});
+
+/** Cửa hàng Pancake đã nối (Quản lý shop › Nối nguồn đơn, chị Hoa 10/12). Chỉ CEO; không trả mã API. */
+khoRoutes.get('/online/stores', async (c) => {
+  if (!isCeo(c.get('auth'))) throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const L = await listStores(c.env.DB);
+  // Cửa hàng nối từ trước chưa có tên: hỏi Pancake tên để hiện cho dễ nhận (không ghi lại).
+  await Promise.all(
+    L.filter((s) => s.name === `Cửa hàng ${s.store}`).map(async (s) => {
+      try {
+        s.name = (await fetchStoreName(httpFetch, s.store, await storeApiKey(c.env.DB, s.store, c.env.INGEST_KEY))) || s.name;
+      } catch {
+        /* giữ tên tạm */
+      }
+    }),
+  );
+  return ok(c, L);
+});
+
+/** CEO dán mã cửa hàng + mã API của một cửa hàng Pancake (cửa hàng mới, hoặc đổi mã API). Lưu xong trả luôn các shop có đơn trong cửa hàng. */
+khoRoutes.put('/online/stores', async (c) => {
+  const auth = c.get('auth');
+  if (!isCeo(auth)) throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const b = (await c.req.json().catch(() => null)) as { channel?: unknown; store?: unknown; api_key?: unknown } | null;
+  if (!isSrcChannel(b?.channel)) throw badRequest('BAD_CHANNEL', 'Chọn kênh TikTok Shop, Shopee hoặc Facebook');
+  const store = String(b?.store ?? '').trim();
+  if (!STORE_RE.test(store)) throw badRequest('BAD_STORE', 'Mã cửa hàng Pancake là một dãy số');
+  const plain = String(b?.api_key ?? '').trim();
+  try {
+    let name = '';
+    if (plain) {
+      const accounts = await storeAccounts(httpFetch, store, plain);
+      name = await fetchStoreName(httpFetch, store, plain);
+      await saveStore(c.env.DB, c.env.INGEST_KEY, { channel: b.channel, store, apiKey: plain, name });
+      await auditStatement(c.env.DB, {
+        actorId: auth.user.id,
+        action: 'KHO_POS_STORE',
+        entityType: 'KHO_ONLINE',
+        entityId: store,
+        after: { channel: b.channel, key_changed: true },
+        requestId: c.get('requestId'),
+        ip: ip(c),
+      }).run();
+      return ok(c, { store, name, accounts });
+    }
+    await saveStore(c.env.DB, c.env.INGEST_KEY, { channel: b.channel, store, apiKey: '', name });
+    return ok(c, { store, name, accounts: await storeAccounts(httpFetch, store, await storeApiKey(c.env.DB, store, c.env.INGEST_KEY)) });
+  } catch (e) {
+    throw badRequest('POS_STORE', (e as Error).message);
+  }
+});
+
+/** Các shop có đơn trong một cửa hàng Pancake đã nối (7 ngày gần nhất): để CEO chọn đúng shop. */
+khoRoutes.get('/online/store-accounts', async (c) => {
+  if (!isCeo(c.get('auth'))) throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const store = String(c.req.query('store') ?? '');
+  if (!STORE_RE.test(store)) throw badRequest('BAD_STORE', 'Mã cửa hàng Pancake là một dãy số');
+  try {
+    return ok(c, await storeAccounts(httpFetch, store, await storeApiKey(c.env.DB, store, c.env.INGEST_KEY)));
+  } catch (e) {
+    throw badRequest('POS_STORE', (e as Error).message);
+  }
 });
 
 /** Kéo lại một hoặc vài ngày (tối đa 3 ngày một lần để không quá giờ xử lý). */

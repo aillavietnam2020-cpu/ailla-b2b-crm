@@ -8,7 +8,8 @@ import { requirePermission } from '../middleware/rbac';
 import { loadFbMoney } from '../services/fbCost';
 import { AGENT_SCOPE_PREFIX } from '@shared/agent';
 import { download, saKey } from '../services/gdrive';
-import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, shopsForRead, saveShops, setNap, type BcFile } from '../services/bcFiles';
+import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, shopsForRead, saveShops, setNap, setShopPos, type BcFile } from '../services/bcFiles';
+import { STORE_RE, listStores } from '../services/posStores';
 
 /**
  * Lưu file báo cáo tháng lên Drive (chị Hoa duyệt 16/11/2026): mỗi lần kế toán tải báo cáo kênh lên trang quản trị,
@@ -182,6 +183,24 @@ baocaoFileRoutes.put('/shops', async (c) => {
   const shops = checkShops(await loadShops(c.env.DB), b.shops);
   await saveShops(c.env.DB, shops, auth.user.id);
   return ok(c, shops);
+});
+
+/** CEO nối nguồn đơn Pancake cho một shop (chị Hoa 10/12): chọn cửa hàng đã nối + shop trong cửa hàng; store rỗng = gỡ nối. */
+const KENH_CH: Record<string, string> = { tts: 'TIKTOK', spe: 'SHOPEE', fb: 'FACEBOOK' };
+baocaoFileRoutes.put('/shops/:id/pos', async (c) => {
+  const auth = c.get('auth');
+  if (auth.user.role !== 'CEO') throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const id = c.req.param('id');
+  const b = (await c.req.json().catch(() => ({}))) as { store?: unknown; acc?: unknown };
+  const store = String(b.store ?? '').trim();
+  const acc = String(b.acc ?? '').trim();
+  if (!store) return ok(c, await setShopPos(c.env.DB, id, null, auth.user.id));
+  if (!STORE_RE.test(store) || !/^[\w-]{0,60}$/.test(acc)) throw badRequest('BAD_POS', 'Nguồn đơn không hợp lệ');
+  const shop = (await loadShops(c.env.DB)).find((s) => s.id === id);
+  const st = (await listStores(c.env.DB)).find((s) => s.store === store);
+  if (!shop || !st) throw badRequest('BAD_POS', 'Cửa hàng Pancake này chưa nối trên web');
+  if (KENH_CH[shop.kenh] !== st.channel) throw badRequest('BAD_POS', 'Cửa hàng Pancake này thuộc kênh khác');
+  return ok(c, await setShopPos(c.env.DB, id, { store, acc }, auth.user.id));
 });
 
 /**

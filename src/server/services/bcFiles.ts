@@ -42,7 +42,19 @@ export type BcFile = {
 
 /** thumuc: tên thư mục shop trên Drive, đặt một lần lúc tạo, đổi tên shop không đổi thư mục (giữ đúng thư mục cũ đã có file). */
 /** agent: agent tự tải báo cáo shop này mỗi ngày (bấm Ngắt kết nối thì thôi, agent đọc /api/agent/bc-file/shops để biết). */
-export type BcShop = { id: string; kenh: 'tts' | 'spe' | 'fb'; ten: string; ma: string; tu: string; on: boolean; thumuc: string; agent: boolean };
+/** pos: nguồn đơn Pancake của shop (cửa hàng + mã shop trong cửa hàng; acc '' = cả cửa hàng). Chỉ CEO nối (setShopPos). */
+export type ShopPos = { store: string; acc: string };
+export type BcShop = {
+  id: string;
+  kenh: 'tts' | 'spe' | 'fb';
+  ten: string;
+  ma: string;
+  tu: string;
+  on: boolean;
+  thumuc: string;
+  agent: boolean;
+  pos?: ShopPos | null;
+};
 
 /** Shop có sẵn trước khi có Quản lý shop. Shop TikTok đầu tiên giữ toàn bộ số cũ (trước đây máy chủ chỉ tải shop này). */
 export const TTS_GOC = 'aillavietnamstore';
@@ -53,6 +65,18 @@ export const DEFAULT_SHOPS: BcShop[] = [
   { id: 'aillavn1', kenh: 'spe', ten: 'Ailla VN1', ma: 'aillavn1', tu: '', on: true, thumuc: 'Shopee Aillavn1', agent: false },
   { id: 'fb', kenh: 'fb', ten: 'Facebook', ma: 'cửa hàng A (Poscake)', tu: '', on: true, thumuc: 'Facebook', agent: false },
 ];
+
+/**
+ * Nguồn đơn đã chạy trước khi có ô nối trên web (kiểm Pancake 10/12): chỉ dùng khi shop chưa từng lưu nguồn đơn.
+ * Shopee: cùng cửa hàng, tách theo mã shop (1229028516 = Ailla VN Mall, 1026269 = Ailla VN1, theo chị Hoa 16/11).
+ */
+const POS_CU: Record<string, ShopPos> = {
+  [TTS_GOC]: { store: '1635334048', acc: '1025869' },
+  aillavn: { store: '430024955', acc: '1229028516' },
+  aillavn1: { store: '430024955', acc: '1026269' },
+  fb: { store: '30005296', acc: '' },
+};
+const withPos = (s: BcShop): BcShop => ({ ...s, agent: s.agent === true, pos: s.pos === undefined ? (POS_CU[s.id] ?? null) : s.pos });
 
 export const clean = (s: unknown, max: number) =>
   String(s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -82,7 +106,7 @@ export async function loadFiles(db: D1Database): Promise<BcFile[]> {
 }
 export async function loadShops(db: D1Database): Promise<BcShop[]> {
   const v = await readBlob<{ shops?: BcShop[] }>(db, SHOPS_KEY);
-  return Array.isArray(v?.shops) && v.shops.length ? v.shops.map((s) => ({ ...s, agent: s.agent === true })) : DEFAULT_SHOPS;
+  return (Array.isArray(v?.shops) && v.shops.length ? v.shops : DEFAULT_SHOPS).map(withPos);
 }
 
 /**
@@ -122,6 +146,7 @@ export function checkShops(cur: BcShop[], body: unknown): BcShop[] {
       tu: KY.test(tu) ? tu : '',
       on: x?.on !== false,
       agent: x?.agent === true,
+      pos: old ? (old.pos ?? null) : null,
       thumuc: old ? old.thumuc : clean(`${kenh === 'tts' ? 'TikTok' : kenh === 'spe' ? 'Shopee' : 'Facebook'} ${ten}`, 60),
     });
   }
@@ -131,6 +156,20 @@ export function checkShops(cur: BcShop[], body: unknown): BcShop[] {
 }
 export async function saveShops(db: D1Database, shops: BcShop[], by: string) {
   await writeBlob(db, SHOPS_KEY, { shops }, by);
+}
+
+/** Nối / gỡ nguồn đơn Pancake cho một shop. Một (cửa hàng, mã shop) chỉ thuộc một shop; nối "cả cửa hàng" thì cửa hàng đó không chia cho shop khác. */
+export async function setShopPos(db: D1Database, id: string, pos: ShopPos | null, by: string): Promise<BcShop[]> {
+  const L = await loadShops(db);
+  const s = L.find((x) => x.id === id);
+  if (!s) throw badRequest('BAD_SHOP', 'Không thấy shop này');
+  if (pos) {
+    const clash = L.find((x) => x.id !== id && x.pos && x.pos.store === pos.store && (x.pos.acc === pos.acc || !x.pos.acc || !pos.acc));
+    if (clash) throw badRequest('POS_TAKEN', `Nguồn đơn này đang nối cho shop ${clash.ten}`);
+  }
+  const next = L.map((x) => (x.id === id ? { ...x, pos } : x));
+  await saveShops(db, next, by);
+  return next;
 }
 
 /** Cất một file lên Drive qua cầu nối rồi ghi lịch sử. byName = tên tài khoản (agent hoặc người), vai = vai trò hiện trên web. */
