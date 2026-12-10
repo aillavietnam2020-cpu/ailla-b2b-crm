@@ -235,8 +235,9 @@ function tsbAdmPage(m){
   if(typeof bcLinkBind==="function")bcLinkBind(m);
   m.querySelectorAll("[data-tsbky]").forEach(b=>b.onclick=()=>{TSB.prev=null;TSB.ky=b.dataset.tsbky;TSB.noRep="";if(SUB.bc_tiktok==="thang"||SUB.bc_tiktok==="up")SUB.bc_tiktok="pl";renderMain()});
   tsbBindFiles("tsbadm",tsbAdmFiles);tsbShopBind(m);
-  const ki=$("#tsb-ky");if(ki)ki.onchange=()=>{TSB.up.ky=ki.value;tsbAdmCompute()};
-  const on=(id,f)=>{const b=$("#"+id);if(b)b.onclick=f};
+  /* 10/12: trang và cửa sổ Nạp báo cáo cùng có nút này (cùng id): gắn cho mọi nút, trước chỉ gắn nút đầu nên bấm Lưu trong cửa sổ không có tác dụng. */
+  document.querySelectorAll("#tsb-ky").forEach(ki=>ki.onchange=()=>{TSB.up.ky=ki.value;tsbAdmCompute()});
+  const on=(id,f)=>document.querySelectorAll("#"+id).forEach(b=>b.onclick=f);
   on("tsb-save",tsbSavePrev);on("tsb-cancel",()=>{TSB.prev=null;renderMain()});on("tsb-recalc",tsbRecalc);on("tsb-lock",()=>tsbLock(true));on("tsb-unlock",()=>tsbLock(false));
 }
 

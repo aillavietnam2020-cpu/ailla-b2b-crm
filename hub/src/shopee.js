@@ -134,5 +134,5 @@ function speSumCard(){
   const ph=m.querySelector(".ph"),adm=typeof tsbAdm==="function"&&tsbAdm();
   const html=(adm?speUpCard():"")+speSumCard();if(ph)ph.insertAdjacentHTML("afterend",html);else m.insertAdjacentHTML("afterbegin",html);
   m.querySelectorAll(".waitf").forEach(x=>x.remove());
-  if(adm){tsbBindFiles("speup",speFiles);const sv=$("#spe-save");if(sv)sv.onclick=speSave;const cl=$("#spe-clr");if(cl)cl.onclick=()=>{SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.err="";renderMain()}}
+  if(adm){tsbBindFiles("speup",speFiles);document.querySelectorAll("#spe-save").forEach(b=>b.onclick=speSave);const cl=$("#spe-clr");if(cl)document.querySelectorAll("#spe-clr").forEach(b=>b.onclick=()=>{SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.err="";renderMain()})}
 }}
