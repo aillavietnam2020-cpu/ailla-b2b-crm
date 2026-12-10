@@ -200,7 +200,7 @@ function scBCcss(){return `<style>.sochi .scup{color:#c9353d;font-weight:600}.so
    - Đối chiếu MISA: tải sổ xuất từ MISA, so với sổ trên web theo (ngày, số chứng từ, số tiền): khớp, chỉ có ở MISA
      (có thể nạp thêm), chỉ có trên web (chưa hạch toán MISA), tổng hai bên. Không sửa gì khi chưa bấm nạp.
    ===================================================================== */
-const scCanPL=x=>x.g!=="G28"&&(x.st!=="Ổn"||x.k==="Chờ xác định"||x.g==="G23"||!x.g);
+const scCanPL=x=>x.g!=="G28"&&(x.st!=="Ổn"||x.k==="Chờ xác định"||(x.g==="G23"&&!x.xn)||!x.g);/* xn: kế toán bấm "✓ Đúng" xác nhận khoản G23 (10/12: bấm Đúng mà dòng không mất) */
 function scPLTab(){
   const ed=scCanDuyet(),L=scRows().filter(scCanPL).sort((a,b)=>(b.t||0)-(a.t||0));
   if(!L.length)return `<section class="card pad"><h2>Phân loại chi phí</h2><p class="hint">Mọi khoản trong kỳ đã có nhóm và kênh.</p></section>`;
@@ -213,7 +213,7 @@ function scPLTab(){
 function scPLbind(m){
   const fix=(dt,id,f)=>{const r=((dt.fin||{}).nkc||[]).find(y=>y.id===id);if(!r)return;f(r);(dt.fin.cpRule=dt.fin.cpRule||{})[scKey(r.dg)]={g:r.g,k:r.k,st:r.st}};
   m.querySelectorAll("select[data-bg]").forEach(s=>s.onchange=()=>{DB.mutate(ME.name,"đổi nhóm khoản chi",dt=>fix(dt,s.dataset.bg,r=>{r.g=s.value;if(r.k!=="Chờ xác định"&&r.g!=="G23"&&r.st==="Cần rà"&&!r.gc)r.st="Ổn"}));renderMain()});
-  m.querySelectorAll("[data-bok]").forEach(b=>b.onclick=()=>{DB.mutate(ME.name,"xác nhận khoản chi",dt=>fix(dt,b.dataset.bok,r=>{r.st="Ổn"}));renderMain()});
+  m.querySelectorAll("[data-bok]").forEach(b=>b.onclick=()=>{DB.mutate(ME.name,"xác nhận khoản chi",dt=>fix(dt,b.dataset.bok,r=>{r.st="Ổn";r.xn=1}));renderMain()});
   const cs=()=>[...m.querySelectorAll(".scpl-c")],cnt=()=>{const n=cs().filter(c=>c.checked).length,e=m.querySelector("#scpl-n");if(e)e.textContent="Đã chọn "+n+" khoản"};
   cs().forEach(c=>c.onchange=cnt);const all=m.querySelector("#scpl-all");if(all)all.onchange=()=>{cs().forEach(c=>c.checked=all.checked);cnt()};
   const ap=m.querySelector("#scpl-ap");if(ap)ap.onclick=()=>{const ids=cs().filter(c=>c.checked).map(c=>c.value),g=m.querySelector("#scpl-g").value,k=m.querySelector("#scpl-k").value;

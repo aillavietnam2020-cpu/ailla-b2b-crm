@@ -224,7 +224,7 @@ function scViec(all){
   const S=scS,L=[],tr=v=>(v/1e6).toLocaleString("vi-VN",{maximumFractionDigits:2})+" triệu",so=all.filter(x=>x.src!=="phieu");
   const t641=S(so.filter(x=>scG(x.g).tk==="6421")),q642=S(so.filter(x=>scG(x.g).tk==="6422"));
   if(t641)L.push([`Ghi quảng cáo, phí sàn, vận chuyển đơn, hoa hồng vào tiểu khoản 6421 (chi phí bán hàng, ${tr(t641)}). Khi gộp chung, chi phí quản lý (6422) hiện ${tr(S(so))}, cao hơn thực tế; số thực khoảng ${tr(q642)}.`,t641,{}]);
-  const g23=all.filter(x=>x.g==="G23"),g20=all.filter(x=>x.g==="G20");
+  const g23=all.filter(x=>x.g==="G23"&&!x.xn),g20=all.filter(x=>x.g==="G20");
   if(g23.length||g20.length)L.push([`Hỏi người chi ${g23.length?g23.length+` dòng ghi mỗi chữ "Chi phí" (${tr(S(g23))})`:""}${g23.length&&g20.length?" và ":""}${g20.length?g20.length+` dòng chuyển nhầm (${tr(S(g20))})`:""} để ghi đúng chỗ.`,S(g23)+S(g20),{g:g23.length?"G23":"G20"}]);
   const vat=all.filter(x=>x.g==="G22");if(vat.length)L.push([`Rà ${vat.length} dòng "Tiền VAT" (${tr(S(vat))}): bản chất, chứng từ, hóa đơn tháng trước ghi vào tháng này. VAT đầu vào hợp lệ vào TK 133, không vào chi phí.`,S(vat),{g:"G22"}]);
   const tt=all.filter(x=>/\b([2-9]|\d{2,})\s*th[aá]ng\b|c[oọ]c\b/i.test(x.dg)&&!/th[aá]ng\s*\d{1,2}[.\/]\d{4}/i.test(x.dg));if(tt.length)L.push([`Các khoản trả trước ghi hết một lần: ${tt.slice(0,4).map(x=>x.dg).join("; ")}. Chuyển sang phân bổ (TK 242) hoặc trả trước.`,S(tt),{q:""}]);
