@@ -74,6 +74,7 @@ function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)retur
       if(ph)ph.insertAdjacentHTML("afterend",sel);else{const acts=m.querySelector(".tb-acts");if(acts)acts.insertAdjacentHTML("afterbegin",sel)}
       if(sh==="all"&&!adm){const at=m.querySelector(".tb-acts")||m.querySelector(".ph");if(at)at.insertAdjacentHTML("afterend",tsbCmpOps(PERIOD.from,PERIOD.to))}}
     document.querySelectorAll("[data-ttsel]").forEach(b=>b.onchange=()=>{TSB.vsel=b.value;TSB.upShop=b.value==="all"?"":b.value;TSB.prev=null;if(typeof TB!=="undefined")TB.pk="";TSB.pk="";renderMain()});
+    if(typeof bcbShopDown==="function")bcbShopDown(m);
   }catch(e){console.warn("TikTok shop",e)}}}
 
 /* ---------- Đủ file chưa (tính từ số đã nạp, cả agent nạp lẫn người tải) ---------- */
