@@ -305,7 +305,7 @@ function khoOnStats(O){
   const un=sum(d=>CH.reduce((s,c)=>s+(+get(d,c).unmapped_qty||0),0));
   const kpis=`<div class="grid kpis">${CH.map(c=>kpi("Đơn "+SH[c]+(RG?"":" (7 ngày)"),knum(sum(d=>+get(d,c).orders||0)))).join("")}${kpi("Sản phẩm lẻ bán"+(RG?"":" (7 ngày)"),knum(sum(d=>CH.reduce((s,c)=>s+tot(d,c),0))))}${kpi("Chưa có mã vật tư",knum(un))}</div>`;
   const matrix=days.length?`<section class="card flush"><div class="card-h pad"><h2>Bán theo ngày</h2><span class="hint">Ngày tính theo giờ "đã gửi hàng". <b>Bấm vào một ngày để xem và in phiếu xuất của ngày đó.</b></span></div>
-   <div class="filters pad" style="padding-top:0"><button class="btn pri" id="rg-x">Tải báo cáo xuất theo ngày</button></div><div style="overflow:auto">${tbl(["Ngày"].concat(...CH.map(c=>[SH[c]+": đơn",SH[c]+": sản phẩm"]),["Tổng sản phẩm","Chưa có mã"]),days.map(d=>{const u=CH.reduce((s,c)=>s+(+get(d,c).unmapped_qty||0),0);return `<tr class="clk" data-dayv="${d}" title="Bấm để xem phiếu xuất trong ngày"><td>${kDd(d)}</td>${CH.map(c=>`<td class="n">${knum(get(d,c).orders||0)}</td><td class="n">${knum(tot(d,c))}</td>`).join("")}<td class="n"><b>${knum(CH.reduce((s,c)=>s+tot(d,c),0))}</b></td><td class="n">${u?"<b>"+knum(u)+"</b>":"0"}</td></tr>`}))}</div></section>`:"";
+   <div style="overflow:auto">${tbl(["Ngày"].concat(...CH.map(c=>[SH[c]+": đơn",SH[c]+": sản phẩm"]),["Tổng sản phẩm","Chưa có mã"]),days.map(d=>{const u=CH.reduce((s,c)=>s+(+get(d,c).unmapped_qty||0),0);return `<tr class="clk" data-dayv="${d}" title="Bấm để xem phiếu xuất trong ngày"><td>${kDd(d)}</td>${CH.map(c=>`<td class="n">${knum(get(d,c).orders||0)}</td><td class="n">${knum(tot(d,c))}</td>`).join("")}<td class="n"><b>${knum(CH.reduce((s,c)=>s+tot(d,c),0))}</b></td><td class="n">${u?"<b>"+knum(u)+"</b>":"0"}</td></tr>`}))}</div></section>`:"";
   const by=new Map();(O.top||[]).forEach(r=>{const x=by.get(r.code)||{code:r.code,name:r.name||r.code,unit:r.unit||"",TIKTOK:0,SHOPEE:0,FACEBOOK:0};x[r.channel]=+r.qty||0;by.set(r.code,x)});
   const T=r=>CH.reduce((s,c)=>s+(r[c]||0),0);
   const top=[...by.values()].sort((a,b)=>T(b)-T(a)).slice(0,15);
@@ -496,7 +496,7 @@ function pKhoOnline(m){
   /* Sửa combo: chỉ CEO và kế toán, và chỉ ở web quản trị (Cấu hình › Sản phẩm & combo, chị Hoa chốt 28/10). Bên vận hành kho chỉ xem. */
   const edCombo=(ceo||sv.includes("order.accounting.confirm"))&&!(typeof OPSV==="function"&&OPSV());
   const rawTab=khoOnTab(S),ds=rawTab.endsWith("_DS"),tab=ds?rawTab.slice(0,-3):rawTab,runs=O.runs||[],un=O.unmapped||[],src=(KHO.src||[]).find(x=>x.channel===tab);
-  const tabs=`<nav class="settabs">${[["ALL","Tất cả"],["FACEBOOK","Facebook"],["TIKTOK","TikTok"],["SHOPEE","Shopee"]].map(([k,t])=>`<button class="${k===rawTab?"on":""}" data-ont="${k}">${t}</button>`).join("")}</nav>`;
+  const tabs=`<nav class="settabs">${[["ALL","Tất cả"],["FACEBOOK","Facebook"],["TIKTOK","TikTok"],["SHOPEE","Shopee"]].map(([k,t])=>`<button class="${k===rawTab?"on":""}" data-ont="${k}">${t}</button>`).join("")}${rawTab==="ALL"?`<button class="btn sm pri" id="rg-x" style="margin-left:auto" title="Tải Excel phiếu xuất bán lẻ theo ngày, theo ô thời gian trên cùng">Tải báo cáo xuất theo ngày</button>`:""}</nav>`;
   let body="";
   if(tab==="ALL"){
     if(!KHO.onRangeBusy&&(!KHO.onRange||KHO.onRange.from!==PERIOD.from||KHO.onRange.to!==PERIOD.to)){KHO.onRangeBusy=1;khoOnRangeLoad(PERIOD.from,PERIOD.to).finally(()=>{KHO.onRangeBusy=0})}
@@ -1168,7 +1168,7 @@ function khoOnRangeBind(m){
   if(q("#rg-x"))q("#rg-x").onclick=async()=>{
     if(typeof XLSX==="undefined"){toast("Chưa tải được công cụ Excel");return}
     let R=KHO.onRange&&KHO.onRange.data;
-    if(!R){const f=q("#rg-f").value||iso(29),t=q("#rg-t").value||iso(0);try{R=await kApi(`/online/range?from=${f}&to=${t}`)}catch(e){toast(e.message);return}}
+    if(!R){const f=PERIOD.from,t=PERIOD.to;try{R=await kApi(`/online/range?from=${f}&to=${t}`)}catch(e){toast(e.message);return}}
     const CHN={TIKTOK:"TikTok",SHOPEE:"Shopee",FACEBOOK:"Facebook"},CD={TIKTOK:"TT",SHOPEE:"SP",FACEBOOK:"FB"};
     const no=(c,d,cd)=>"XL-"+(cd||CD[c])+"-"+String(d).replace(/-/g,"");/* Shopee tách theo shop: máy chủ trả cd/label (16/11) */
     const s1=[["Ngày","Số phiếu","Kênh","Số đơn","Sản phẩm đã trừ kho","Chưa có mã"]].concat(R.runs.map(r=>[r.day,no(r.channel,r.day,r.cd),r.label||CHN[r.channel]||r.channel,r.orders==null?"":r.orders,r.qty,r.unmapped_qty]));
