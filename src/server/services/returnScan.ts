@@ -5,14 +5,13 @@ import {
   SOURCE_CHANNELS,
   type FetchFn,
   loadMapVersions,
-  loadSource,
-  openKey,
   parseUtc,
   pickMap,
   splitName,
   unmappedLabel,
   vnBounds,
 } from './poscake';
+import { channelSources, hasChannelSource, type PosSource } from './posStores';
 
 /**
  * Hàng hoàn các sàn: kéo đơn "Đang hoàn" / "Đã hoàn" từ Poscake (theo ngày cập nhật trạng thái),
@@ -22,7 +21,6 @@ export const RET_STATUSES = [4, 5, 15] as const; // 4 đang hoàn, 5 đã hoàn,
 export const OVERDUE_RETURNED_DAYS = 3; // sàn báo đã hoàn mà kho chưa quét
 export const OVERDUE_RETURNING_DAYS = 20; // đang hoàn quá lâu
 const MAX_PAGES = 30;
-const SHOP_NAMES: Record<string, string> = { '1026269': 'Ailla VN1', '1229028516': 'Ailla VN' };
 const DAY_MS = 86_400_000;
 
 interface RetOrder {
@@ -51,45 +49,50 @@ export async function syncReturnsDay(
   day: string,
   fetchFn: FetchFn,
 ): Promise<{ channel: string; day: string; orders: number }> {
-  const src = await loadSource(db, channel);
-  if (!src) throw new Error('Chưa nối Poscake cho kênh này');
-  const apiKey = await openKey(src.api_key, secret);
+  // Nhiều shop (10/12): đọc mọi cửa hàng Pancake của kênh; shop của đơn hoàn suy ra từ chính đơn (mã shop trên Pancake), người quét không phải chọn.
+  const sources = await channelSources(db, secret, channel);
+  if (!sources.length) throw new Error('Chưa nối Poscake cho kênh này');
   const { start, end } = vnBounds(day);
-  const seen = new Map<string, { o: RetOrder; st: number; t: number }>();
-  for (const st of RET_STATUSES) {
-    let page = 1;
-    let total = 1;
-    do {
-      const url =
-        `${API}/shops/${encodeURIComponent(src.shop_id)}/orders?api_key=${encodeURIComponent(apiKey)}` +
-        `&updateStatus=${st}&startDateTime=${Math.floor(start / 1000)}&endDateTime=${Math.floor(end / 1000) - 1}&page_size=100&page_number=${page}`;
-      const res = await fetchFn(url);
-      if (!res.ok) throw new Error(`Poscake trả lỗi ${res.status}`);
-      const json = JSON.parse(await res.text()) as { total_pages?: number; data?: RetOrder[] };
-      total = json.total_pages ?? 1;
-      for (const o of json.data ?? []) {
-        const oid = String(o.custom_id || o.id || '');
-        if (!oid) continue;
-        const hit = (o.status_history ?? []).filter((h) => h.status === st).map((h) => parseUtc(h.updated_at)).filter((x): x is number => x !== null);
-        const t = hit.length ? Math.min(...hit) : start;
-        const prev = seen.get(oid);
-        if (!prev || st > prev.st) seen.set(oid, { o, st, t });
-      }
-      page += 1;
-    } while (page <= total && page <= MAX_PAGES);
-    if (total > MAX_PAGES) throw new Error(`Quá ${MAX_PAGES * 100} đơn hoàn trong một ngày, không kéo để tránh thiếu`);
+  const seen = new Map<string, { o: RetOrder; st: number; t: number; src: PosSource }>();
+  for (const src of sources) {
+    const apiKey = src.apiKey;
+    for (const st of RET_STATUSES) {
+      let page = 1;
+      let total = 1;
+      do {
+        const url =
+          `${API}/shops/${encodeURIComponent(src.store)}/orders?api_key=${encodeURIComponent(apiKey)}` +
+          `&updateStatus=${st}&startDateTime=${Math.floor(start / 1000)}&endDateTime=${Math.floor(end / 1000) - 1}&page_size=100&page_number=${page}`;
+        const res = await fetchFn(url);
+        if (!res.ok) throw new Error(`Poscake trả lỗi ${res.status}`);
+        const json = JSON.parse(await res.text()) as { total_pages?: number; data?: RetOrder[] };
+        total = json.total_pages ?? 1;
+        for (const o of json.data ?? []) {
+          const oid = String(o.custom_id || o.id || '');
+          if (!oid) continue;
+          const hit = (o.status_history ?? []).filter((h) => h.status === st).map((h) => parseUtc(h.updated_at)).filter((x): x is number => x !== null);
+          const t = hit.length ? Math.min(...hit) : start;
+          const prev = seen.get(oid);
+          if (!prev || st > prev.st) seen.set(oid, { o, st, t, src });
+        }
+        page += 1;
+      } while (page <= total && page <= MAX_PAGES);
+      if (total > MAX_PAGES) throw new Error(`Quá ${MAX_PAGES * 100} đơn hoàn trong một ngày, không kéo để tránh thiếu`);
+    }
   }
   await saveRetOrders(db, channel, seen);
   return { channel, day, orders: seen.size };
 }
 
-async function saveRetOrders(db: D1Database, channel: Channel, seen: Map<string, { o: RetOrder; st: number; t: number }>) {
+async function saveRetOrders(db: D1Database, channel: Channel, seen: Map<string, { o: RetOrder; st: number; t: number; src: PosSource }>) {
   const now = nowIso();
   const stmts: D1PreparedStatement[] = [];
-  for (const [oid, { o, st, t }] of seen) {
+  for (const [oid, { o, st, t, src }] of seen) {
     const at = new Date(t).toISOString();
     const tracking = String(o.partner?.extend_code ?? '').trim().toUpperCase();
-    const shop = o.page?.name?.trim() || (o.account ? SHOP_NAMES[String(o.account)] ?? `Shop ${o.account}` : '');
+    const acc = String(o.account ?? '');
+    const sh = channel !== 'FACEBOOK' ? src.shopOf(acc) : undefined;
+    const shop = sh?.ten || o.page?.name?.trim() || (acc ? src.names[acc] ?? `Shop ${acc}` : '');
     stmts.push(
       db
         .prepare(
@@ -128,7 +131,7 @@ export async function syncReturns(
 ): Promise<Array<{ channel: string; day: string; ok: boolean; note: string }>> {
   const out: Array<{ channel: string; day: string; ok: boolean; note: string }> = [];
   for (const channel of SOURCE_CHANNELS) {
-    if (!(await loadSource(db, channel))) continue;
+    if (!(await hasChannelSource(db, channel))) continue;
     for (const day of days) {
       try {
         const r = await syncReturnsDay(db, secret, channel, day, fetchFn);

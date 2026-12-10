@@ -52,6 +52,7 @@ File trong `migrations/` chạy theo số thứ tự tên file. Hai chat cùng t
 | Quản trị phòng ban (Lead tự quản nhân sự, phân quyền, menu, nhật ký) | 0330–0339 |
 | Zalo trong CRM (nick Zalo công việc, hộp tin, gắn khách, agent CSKH B2B, cài AI soạn sẵn) | 0340–0349 |
 | Kênh phân phối (bảng khách, mã khách KPP, bảng giá, khuyến mại NPP) | 0350–0359 |
+| Nhiều shop (sổ shop, nguồn đơn Pancake từng shop, kho và báo cáo theo shop) | 0360–0369 |
 | Chat khác (điện thoại, nhân sự...) | xin khối mới ở chị Hoa, ghi vào bảng này |
 
 - File đã chạy lên production thì KHÔNG đổi tên, KHÔNG sửa nội dung. Hiện cả hai file `0061_*` đều đã chạy.
