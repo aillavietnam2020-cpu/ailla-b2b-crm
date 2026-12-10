@@ -176,4 +176,20 @@ describe('Quảng cáo TikTok tự lấy theo shop (chị Hoa 10/12: quảng cá
     const s3 = (await ctx.request('/api/hub/tiktok-ads/daily?from=2026-11-01&to=2026-11-30&shop=aillavn', { as: USERS.ceo })).body.data;
     expect(s3).toEqual({ days: {}, first: null, last: null });
   });
+  it('quảng cáo thường (không ghi cửa hàng) tính cho shop có cùng tài khoản quảng cáo', async () => {
+    const ins = (adv: string, source: string, store: string, spend: number) =>
+      ctx.db
+        .prepare(
+          "INSERT INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, store_id, spend, pulled_at) VALUES ('2026-11-02', ?, ?, 'campaign', ?, ?, ?, ?, '2026-12-10')",
+        )
+        .bind(adv, source, adv + source, adv + source, store, spend)
+        .run();
+    await ins('a1', 'gmvmax', '7494981351886522432', 100);
+    await ins('a1', 'ads', '', 7);
+    await ins('a2', 'gmvmax', '7495907204128409981', 30);
+    await ins('a2', 'ads', '', 5);
+    const q = async (shop: string) => (await ctx.request(`/api/hub/tiktok-ads/daily?from=2026-11-01&to=2026-11-30&shop=${shop}`, { as: USERS.ceo })).body.data.days['2026-11-02'].chi;
+    expect(await q('aillavietnamstore')).toBe(107);
+    expect(await q('donnhalade')).toBe(35);
+  });
 });

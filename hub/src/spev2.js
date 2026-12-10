@@ -12,7 +12,7 @@ const SPB={shop:"all",al:"tuan",ky:"",rows:{},busy:{},ops:{},opsBusy:{}};
 const spbShops=()=>SPB.shop==="all"?speShopsAll():[SPB.shop];
 const spbAdsMax=ky=>adsTranKenh("spe",ky);
 /* CEO 06/12: lọc shop là ô chọn xổ danh sách, không bày hàng nút */
-const spbChips=()=>`<select class="tb2-sel" data-spbsel title="Chọn shop"><option value="all">Cả ${speShopsAll().length} shop</option>${speShopsAll().map(s=>`<option value="${esc(s)}"${SPB.shop===s?" selected":""}>${esc(speShopL(s))}</option>`).join("")}</select>`;
+const spbChips=()=>speShopsAll().length<2?"":`<select class="tb2-sel tb2-shopsel" data-spbsel title="Chọn shop"><option value="all">Cả ${speShopsAll().length} shop</option>${speShopsAll().map(s=>`<option value="${esc(s)}"${SPB.shop===s?" selected":""}>${esc(speShopL(s))}</option>`).join("")}</select>`;
 
 async function spbLoadRows(ky,shop){const k=ky+"|"+shop;if(SPB.rows[k]!==undefined||SPB.busy[k])return;SPB.busy[k]=1;
   try{const r=await speApi(`/month/${ky}/${encodeURIComponent(shop)}`);SPB.rows[k]=r&&r.data?r.data.rows||[]:null}catch(e){SPB.rows[k]=null}
@@ -66,7 +66,8 @@ function spbAdmBody(ky){
   sums.forEach(s=>spbLoadRows(ky,s.shop));
   const M=speBcMonth(sums.map(s=>({s,rows:SPB.rows[ky+"|"+s.shop]||null}))),dt=M.dt,adsMax=spbAdsMax(ky),so=spbSoCP(ky,sums.map(s=>s.shop)),CO=spbCost(M,so);
   const W=speBcWeeks(sums,ky),last2=speBcLast2(W),L=speShopL;
-  const AL=SPB.al==="tuan"?speBcAlerts({last2,label:L}):speBcAlerts({M,miss,adsMax,label:L});
+  /* chị Hoa 10/12: cảnh báo theo kỳ ở ô thời gian trên cùng, không có nút 7 ngày / Tháng riêng trong trang */
+  const AL=speBcAlerts({M,miss,adsMax,label:L});
   /* CEO 06/12: trình bày theo chuẩn báo cáo kênh (giống TikTok Shop) */
   const kp=tb2K([tb2C("Doanh thu thực",tr(dt),nf(M.don)+" đơn · TB "+tr(M.aov)+"/đơn","main"),tb2C("Giá vốn",tr(M.gv),M.dtUocGv?tbP(M.gv,dt-M.dtUocGv)+" doanh thu có giá vốn":tbP(M.gv,dt)+" doanh thu"),tb2C("Phí sàn",tr(M.phi),tbP(M.phi,dt)+" doanh thu"),tb2C("Quảng cáo Shopee",tr(M.ads),tbP(M.ads,dt)+" · ngưỡng "+tbP(adsMax,1)),tb2C("Lãi đóng góp kênh",`<span class="up">${tr(M.lai)}</span>`,tbP(M.lai,dt)+" · trước chi chung"),tb2C("Lợi nhuận ròng kênh",CO.ln==null?"chưa có số":`<span class="up">${tr(CO.ln)}</span>`,CO.ln==null?"chờ Sổ chi phí đủ số":tbP(CO.ln,dt)+" · sau chi chung",CO.ln==null?"na":"")])
    +(M.dtUocGv?`<div class="tb2-note">⚠ Giá vốn chưa tính ${tr(M.dtUocGv)} doanh thu (chưa khai Quy đổi mã kênh Shopee), nên lãi thật có thể thấp hơn.</div>`:"");
@@ -87,9 +88,10 @@ function spbAdmBody(ky){
      ${tb2T(["#","Sản phẩm","n:SL","n:Doanh thu","n:% kênh","n:Lãi gộp sau phí sàn","n:Biên","Đánh giá"],(spt==="sp"?T:flag).map((p,i)=>r(p,i)))}
      <div style="text-align:right;margin-top:6px"><button class="btn sm" data-spbv="sp">Xem tất cả sản phẩm →</button></div></section>`})():`<section class="card"><p class="hint">Đang tải sản phẩm…</p></section>`;
   const S0=(SPE.sums||[]).filter(s=>s.ky===ky);
-  const side=tb2Side(tb2Tabs([["tuan",last2?`7 ngày ${last2[1].a}–${last2[1].b}/${ky.slice(5)}`:"7 ngày gần nhất"],["thang","Tháng "+ky.slice(5)]],SPB.al,"data-spbal"),AL,SPB.al==="tuan"&&!last2?"Chưa đủ 2 tuần số theo ngày để so.":"Các chỉ số trong ngưỡng.",
-    shops.map(sh=>{const x=S0.find(z=>z.shop===sh);return x?[x.den?"⏳":"✅",`${esc(L(sh))}: ${x.den?"có số đến "+speVn(x.den).slice(0,5):"đủ tháng"}`]:["⚠",`${esc(L(sh))}: chưa có báo cáo tháng này`]})
-    .concat([M.dtUocGv?["⚠",`Còn ${tr(M.dtUocGv)} doanh thu chưa có giá vốn`]:null,["📅","Chốt sổ ngày "+tb2Chot(ky)],["🔗","Cùng số với Tổng quan công ty, P&L, So sánh kênh"]]));
+  const nm=typeof nbMiss==="function"?nbMiss("spe"):[],lk=` · <a href="${esc(nbUrl("spe"))}" target="_blank" rel="noopener">Mở Nạp &amp; kiểm báo cáo ↗</a>`;
+  const side=tb2Side("",AL,"Các chỉ số trong ngưỡng.",
+    shops.map(sh=>{const x=S0.find(z=>z.shop===sh),m=nm.filter(y=>y.s.id===sh).map(y=>y.t);if(m.length)return ["⚠",`${esc(L(sh))}: thiếu file ${esc(m.join(", "))}${lk}`];return x?[x.den?"⏳":"✅",`${esc(L(sh))}: ${x.den?"có số đến "+speVn(x.den).slice(0,5):"đủ file tháng "+tsbKyL(ky)}`]:["⚠",`${esc(L(sh))}: chưa có báo cáo tháng này${lk}`]})
+    .concat([M.dtUocGv?["⚠",`Còn ${tr(M.dtUocGv)} doanh thu chưa có giá vốn`]:null,["📅",`Tháng ${tsbKyL(ky)} · chốt sổ ngày ${tb2Chot(ky)}`]]));
   return kp+tb2Lay(co+CO.html,ss+top,side);
 }
 
@@ -111,7 +113,7 @@ function spbDenNote(ky,S0){const t=iso(new Date()),end=tbKyEnd(ky)<t?tbKyEnd(ky)
 function spbAdmDon(ky){const t=iso(new Date()),from=PERIOD.from.slice(0,7)===ky?PERIOD.from:ky+"-01",to0=PERIOD.to.slice(0,7)===ky?PERIOD.to:tbKyEnd(ky),to=to0>t?t:to0;
   const co=typeof tqCo==="function"?tqCo(from,to):null,n=co?co.SHOPEE||0:null,last=(SPE.sums||[]).reduce((a,s)=>{const d=s.den||tbKyEnd(s.ky);return d>a?d:a},"");
   const wait=l=>`<div style="opacity:.45">${kpi(l,"—","chờ tải báo cáo Shopee "+tsbKyL(ky))}</div>`;
-  return `<div class="note red">Tháng ${tsbKyL(ky)} chưa có báo cáo Shopee trên web${last?` (báo cáo mới nhất có số đến ngày ${spbDd(last)})`:""}. Agent chưa tải báo cáo tháng này. Số đơn dưới đây theo đơn đã xuất kho (Poscake), <b>chưa phải doanh thu thực</b>.</div>
+  return `<div class="note">Tháng ${tsbKyL(ky)} chưa có báo cáo Shopee${last?` (mới có số đến ${spbDd(last)})`:""}: dưới đây là số đơn xuất kho, <b>chưa phải doanh thu thực</b>.</div>
    <div class="grid kpis">${kpi("Số đơn theo đơn đã lên",n==null?"…":nf(n),"đơn xuất kho Poscake, "+spbDd(from)+"–"+spbDd(to))}${wait("Doanh thu")}${wait("Phí sàn")}${wait("Giá vốn")}${wait("Quảng cáo")}${wait("Lãi đóng góp kênh")}</div>
    <section class="card"><p class="hint">Shopee chưa có số tiền theo đơn trên web, nên doanh thu, phí sàn, giá vốn, quảng cáo, lãi: <span class="hint">chờ tải báo cáo</span>. Web không ước số; có báo cáo (kể cả bản đến ngày X) là tự hiện.</p></section>`}
 function spbAdmPage(m){
@@ -124,20 +126,22 @@ function spbAdmPage(m){
   const ky=SPB.ky,S0=SPE.sums.filter(s=>s.ky===ky),den=S0.reduce((a,s)=>s.den&&(!a||s.den<a)?s.den:a,null);
   const NR=SPB.noRep&&v!=="up"?SPB.noRep:"";
   const head=H("Kênh Shopee",`Báo cáo quản trị${NR?" · "+tsbKyL(NR)+" · theo đơn, chưa có báo cáo":(ky?" · "+tsbKyL(ky):"")+(den?" · số đến "+speVn(den)+" · tạm tính":"")} · chốt sổ sáng ngày 10 tháng sau`)
-   +`<div class="tb-acts">${spbChips()}${""/* chị Hoa 18/11: bỏ nút tháng, tháng theo bộ lọc ngày trên cùng */}</div>`;
+   ;
   let body;
   if(v==="up"){m.innerHTML=H("Kênh Shopee","Nạp báo cáo Shopee (kế toán tải lên) · các tháng đã lưu")+`<div class="tb-acts"><button class="btn sm" data-spbv="tong">← Tổng quan</button></div>`+speUpCard()+speSumCard()+bcThangCard("spe","File & link Drive các tháng",["Doanh thu","Phí sàn","Đơn","Cập nhật"],(SPE.sums||[]).slice().sort((a,b)=>a.ky<b.ky?1:a.ky>b.ky?-1:a.shop<b.shop?-1:1).map(x=>({ky:x.ky,nhom:speShopL(x.shop),so:x.den?pill("đến "+speVn(x.den).slice(0,5),"blu"):pill("đủ tháng","grn"),cells:[speN(x.dt),speN(Math.abs(x.phi||0)),x.don?nf(x.don):"—",`<small class="hint">${bcVnAt(x.at)}</small>`]})));spbBind(m);bcLinkBind(m);
     tsbBindFiles("speup",speFiles);const sv=m.querySelector("#spe-save");if(sv)sv.onclick=speSave;const cl=m.querySelector("#spe-clr");if(cl)cl.onclick=()=>{SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.err="";renderMain()};return}
   if(NR)body=spbAdmDon(NR);
   else if(!ky)body=`<section class="card"><p class="empty">Chưa có tháng nào. Kế toán nạp file của từng shop ở <a href="${esc(nbUrl("spe"))}" target="_blank" rel="noopener">Nạp &amp; kiểm báo cáo ↗</a>.</p></section>`;
   else body=spbDenNote(ky,S0)+(v==="sp"?`<div class="tb-acts"><button class="btn sm" data-spbv="tong">← Tổng quan</button></div>`+spbAllSp(ky):spbAdmBody(ky));
-  m.innerHTML=head+body+srcNote("File Shopee của từng shop: đơn hàng, Tài chính › Doanh thu, lịch sử giao dịch Dịch vụ Hiển thị (kế toán hoặc agent tải). Chi riêng khác và chi chung từ Sổ chi phí. Quy tắc: skill ailla-baocao-quantri-shopee.");
+  m.innerHTML=head+body;
+  /* chị Hoa duyệt bản mẫu 10/12: nút chọn shop nằm trên thanh trên cùng, cạnh tên trang */
+  {const h1=m.querySelector(".ph h1");if(h1)h1.insertAdjacentHTML("afterend",spbChips())}
   spbBind(m);
 }
 function spbBind(m){
   m.querySelectorAll("[data-spbv]").forEach(b=>b.onclick=()=>{SUB.bc_shopee=b.dataset.spbv;renderMain()});
   m.querySelectorAll("[data-spbal]").forEach(b=>b.onclick=()=>{SPB.al=b.dataset.spbal;renderMain()});
-  m.querySelectorAll("[data-spbsel]").forEach(b=>b.onchange=()=>{SPB.shop=b.value;renderMain()});
+  document.querySelectorAll("[data-spbsel]").forEach(b=>b.onchange=()=>{SPB.shop=b.value;renderMain()});
   m.querySelectorAll("[data-spbspt]").forEach(b=>b.onclick=()=>{SPB.spt=b.dataset.spbspt;renderMain()});
   m.querySelectorAll("[data-spbky]").forEach(b=>b.onclick=()=>{SPB.ky=b.dataset.spbky;SPB.noRep="";SUB.bc_shopee="tong";renderMain()});
   m.querySelectorAll("[data-tbtg]").forEach(tr=>tr.onclick=()=>{const k=tr.dataset.tbtg,L=m.querySelectorAll(`[data-tbs="${k}"]`),open=L.length&&L[0].style.display==="none";L.forEach(r=>r.style.display=open?"":"none");const c=m.querySelector(`[data-car="${k}"]`);if(c)c.textContent=open?"▾":"▸"});
