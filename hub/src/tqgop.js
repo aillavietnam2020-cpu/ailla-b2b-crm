@@ -168,7 +168,9 @@ function tqSoSanhKenh(m){
     <td class="n">${c&&c.lg!=null?p(c.lg/r.dt):"—"}</td><td class="n">${c?p(c.phi/r.dt):"—"}</td>
     <td class="n">${v?(qc>adsTranKenh(r.k)?`<b class="t-red">${p(qc)}</b>`:p(qc)):"—"}</td>
     <td class="n"><b class="${r.lai<0?"t-red":""}">${r.lai==null?"—":tr(r.lai)}</b></td><td class="n">${v&&r.lai!=null?p(r.lai/r.dt):"—"}</td>
-    <td class="n">${p(hh)}</td></tr>`};
+    <td class="n">${p(hh)}</td></tr>`+(r.shops||[]).map(shRow).join("")};
+  /* Nhiều shop (chị Hoa duyệt 10/12): dưới TikTok, Shopee có từ 2 shop thì mỗi shop một dòng thụt vào; lãi shop đã trừ phần chi phí kênh chia theo doanh thu. */
+  const shRow=x=>{const c=plCol(x),v=x.dt>0;return `<tr class="kvs"><td></td><td>${esc(x.n)}${x.gvThieu?` <span class="pill amb">giá vốn thiếu</span>`:""}</td><td class="n">${x.co?tr(x.dt):"—"}</td><td class="n">${v?p(x.dt/T.dt):"—"}</td><td class="n">${v&&c.lg!=null?p(c.lg/x.dt):"—"}</td><td class="n">${v?p(c.phi/x.dt):"—"}</td><td class="n">${v?p(x.ads/x.dt):"—"}</td><td class="n">${x.lai==null?"—":tr(x.lai)}</td><td class="n">${v&&x.lai!=null?p(x.lai/x.dt):"—"}</td><td></td></tr>`};
   const best=rk[0];
   m.innerHTML=H("So sánh kênh",esc(pLabel())+" · doanh thu thực · xếp hạng theo lãi đóng góp")+`
   <div class="xkstrip" style="margin-bottom:12px">
