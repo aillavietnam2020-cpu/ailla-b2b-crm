@@ -2,9 +2,9 @@
    MARKETING › KÊNH & TKQC (chị Hoa duyệt bản mẫu 08/12/2026, web vận hành)
    - "Quản lý Kênh & TKQC": danh sách shop dùng chung (TikTok, Shopee, Facebook). Nhân sự tự thêm; mỗi dòng một nút Sửa
      (đổi tên, tắt, ngắt kết nối agent tự tải). Không xoá. Máy chủ: /api/hub/bc-file/shops (services/bcFiles.ts).
-   - "Nạp báo cáo": mỗi shop đủ file chưa (ô ngày đỏ = thiếu), danh sách mọi file đã cất lên Drive (ai tải theo vai trò),
-     nút ⬆ Nạp báo cáo. Số tháng (quyết toán, Shopee, Facebook) chỉ lưu ở web quản trị như cũ; ở web vận hành nút đó mở tab quản trị.
-   - Trang kênh (TikTok, Shopee, Facebook bên quản trị): bỏ nút nạp, thay bằng nút mở Nạp báo cáo ở tab mới + dòng nhắc đỏ khi thiếu file.
+   - "Nạp báo cáo" (10/12 chị Hoa duyệt): web quản trị = Nạp & kiểm báo cáo sàn (file tiền kế toán); web vận hành = file theo ngày agent tải.
+     Một nút ⬆ Nạp báo cáo nhận mọi file, web tự nhận loại; file tiền thả ở vận hành thì mang sang tab quản trị (số tháng chỉ lưu ở quản trị).
+   - Trang kênh (TikTok, Shopee, Facebook bên quản trị): không còn nút nạp, kiểm; chỉ dòng nhắc đỏ khi thiếu file, bấm mở Nạp & kiểm báo cáo.
    - TikTok nhiều shop: ô chọn "Cả N shop / từng shop" + bảng so sánh, như Shopee (TSB ở tiktok.js).
    Tên toàn cục bắt đầu bằng "bcs", "nb", "kq".
    ===================================================================== */
@@ -62,13 +62,15 @@ function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)retur
   }catch(e){console.warn("TikTok shop",e)}}}
 
 /* ---------- Đủ file chưa (tính từ số đã nạp, cả agent nạp lẫn người tải) ---------- */
-/* tre: số ngày sàn mở số chậm (chưa tới hạn thì không báo thiếu); thang: chỉ nộp khi chốt tháng. */
-const NB_LOAI={tts:[{n:"Quyết toán",k:"qt",tre:1},{n:"Quảng cáo",k:"ads",tre:1},{n:"Chỉ số chính",k:"km",tre:1},{n:"Video",k:"videos",tre:3},{n:"Video KOC",k:"kocvideos",tre:3}],
-  spe:[{n:"Đơn hàng + Tài chính + Quảng cáo",k:"spe",tre:1}],fb:[{n:"Tiền về SPX, Tiền về Best",k:"fb",thang:1}]};
+/* tre: số ngày sàn mở số chậm (chưa tới hạn thì không báo thiếu); thang: chỉ nộp khi chốt tháng; tien: file tiền, kế toán nạp ở web quản trị.
+   doi: đội phụ trách file theo ngày (web vận hành). Quảng cáo web tự lấy số nên không còn ở đây (chị Hoa 10/12). */
+const NB_LOAI={tts:[{n:"Quyết toán",k:"qt",tre:1,tien:1},{n:"Chỉ số chính",k:"km",tre:1,doi:"Traffic, kênh"},{n:"Video",k:"videos",tre:3,doi:"Traffic, kênh"},{n:"Video KOC",k:"kocvideos",tre:3,doi:"Booking KOC"}],
+  spe:[{n:"Đơn hàng + Tài chính + Quảng cáo",k:"spe",tre:1,tien:1}],fb:[{n:"Tiền về SPX, Tiền về Best",k:"fb",thang:1,tien:1}]};
 const nbDim=ky=>new Date(+ky.slice(0,4),+ky.slice(5,7),0).getDate();
 const nbToday=()=>iso(new Date());
+const nbAdmHost=()=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin";
 function nbLoadAll(){if(typeof tsbLoadAll==="function"&&!TSB.all)tsbLoadAll();if(typeof tsbLoadMonths==="function"&&!TSB.months)tsbLoadMonths();
-  if(typeof speLoad==="function"&&typeof SPE!=="undefined"&&!SPE.sums&&typeof speAcct==="function"&&speAcct())speLoad();if(typeof fdsLoad==="function")fdsLoad();bcAllLoad();bcShopsLoad()}
+  if(nbAcc()){if(typeof speLoad==="function"&&typeof SPE!=="undefined"&&!SPE.sums&&typeof speAcct==="function"&&speAcct())speLoad();if(typeof fdsLoad==="function")fdsLoad();bcAllLoad()}bcShopsLoad()}
 /* Trả về {per:[{lo,h,miss[]}], days:[{d,st:c|x|w}], ready} cho một shop, một tháng. */
 function nbCov(s,ky){const t=nbToday(),cur=ky===t.slice(0,7),n=nbDim(ky),last=cur?+t.slice(8)-1:ky>t.slice(0,7)?0:n;
   const per=NB_LOAI[s.kenh].map(lo=>{const h=lo.thang?(cur?0:n):cur?Math.max(0,+t.slice(8)-1-lo.tre):n,has=new Set(),fill=(a,b)=>{for(let d=a;d<=b;d++)has.add(d)};let ready=true;
@@ -81,69 +83,150 @@ function nbCov(s,ky){const t=nbToday(),cur=ky===t.slice(0,7),n=nbDim(ky),last=cu
   const days=[];for(let d=1;d<=last;d++){const x=per.some(p=>p.miss.includes(d)),real=per.filter(p=>!(p.lo.thang&&cur)),c=real.length&&real.every(p=>p.has.has(d));days.push({d,st:x?"x":c?"c":"w"})}
   return {per,days,ready:per.every(p=>p.ready)}}
 const nbRng=a=>{if(!a.length)return "";const o=[];let s=a[0],p=a[0];for(const d of a.slice(1).concat([null])){if(d===p+1){p=d;continue}o.push(s===p?String(s).padStart(2,"0"):String(s).padStart(2,"0")+"–"+String(p).padStart(2,"0"));s=p=d}return o.join(", ")};
+const nbStrip=(ky,days)=>`<div style="display:flex;gap:3px;flex-wrap:wrap">${days.map(d=>`<span title="${String(d.d).padStart(2,"0")}/${ky.slice(5)}: ${d.st==="x"?"thiếu file":d.st==="c"?"đủ file":"chưa tới hạn sàn mở số"}" style="width:21px;height:21px;border-radius:6px;font-size:11px;display:grid;place-items:center;font-weight:600;${d.st==="x"?"background:#f6c7c1;color:#8f1d12":d.st==="c"?"background:#d7f0e0;color:#17643a":"background:#eef0f4;color:#9aa0b3"}">${d.d}</span>`).join("")}</div>`;
 
-/* ---------- Nút + dòng nhắc trên trang kênh: mở Nạp báo cáo ở tab mới, lọc sẵn kênh, shop ---------- */
+/* ---------- Dòng nhắc trên trang kênh bên quản trị: thiếu file tiền thì mở Nạp & kiểm báo cáo ở tab mới, lọc sẵn kênh ---------- */
 const nbUrl=(k,s)=>location.pathname+"#go=kq_nap"+(k?"&k="+k:"")+(s?"&s="+encodeURIComponent(s):"");
-const nbBtn=k=>`<a class="btn sm" href="${esc(nbUrl(k))}" target="_blank" rel="noopener" title="Mở trang Nạp báo cáo ở tab mới" style="text-decoration:none">📥 Nạp báo cáo ↗</a>`;
-function nbRemind(k){if(typeof SV==="undefined"||!SV.acct)return "";nbLoadAll();const ky=nbToday().slice(0,7),out=[];
-  bcShops(k).forEach(s=>{const C=nbCov(s,ky);if(!C.ready)return;C.per.filter(p=>p.miss.length).forEach(p=>out.push({s,t:`${p.lo.n} ngày ${nbRng(p.miss)}`}))});
-  if(!out.length)return "";const s1=out[0].s.id,one=out.every(x=>x.s.id===s1);
-  return `<div class="note red nb-miss" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">⚠ Thiếu file ${KQ_KENH[k]}: ${out.slice(0,4).map(x=>esc(x.t)+" ("+esc(x.s.ten)+")").join("; ")}${out.length>4?"; …":""}<span style="flex:1"></span><a class="btn sm" href="${esc(nbUrl(k,one?s1:""))}" target="_blank" rel="noopener" style="text-decoration:none">Nạp báo cáo ↗</a></div>`}
-/* Gắn dòng nhắc vào trang kênh bên quản trị (chỉ CEO, kế toán thấy). */
+function nbRemind(k){if(typeof SV==="undefined"||!SV.acct)return "";nbLoadAll();const ky=nbKy0(),out=[];
+  bcShops(k).forEach(s=>{const C=nbCov(s,ky);if(!C.ready)return;C.per.filter(p=>p.lo.tien&&p.miss.length).forEach(p=>out.push({s,t:p.lo.n}))});
+  if(!out.length)return "";
+  return `<div class="note red nb-miss" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">⚠ Tháng ${ky.slice(5)}/${ky.slice(0,4)} còn thiếu file ${KQ_KENH[k]}: ${out.slice(0,4).map(x=>esc(x.t)+" ("+esc(x.s.ten)+")").join("; ")}${out.length>4?"; …":""}. Số dưới đây chưa đủ.<span style="flex:1"></span><a class="btn sm" href="${esc(nbUrl(k))}" target="_blank" rel="noopener" style="text-decoration:none">Mở Nạp &amp; kiểm báo cáo ↗</a></div>`}
 [["bc_tiktok","tts"],["bc_shopee","spe"],["bc_fb","fb"]].forEach(([pg,k])=>{const _p=PAGES[pg];if(typeof _p!=="function")return;
-  PAGES[pg]=function(m){_p.apply(this,arguments);try{if(typeof HOST_MODE==="undefined"||HOST_MODE!=="admin"||m.id!=="main"&&m!==document.getElementById("main"))return;const h=nbRemind(k);if(!h)return;
+  PAGES[pg]=function(m){_p.apply(this,arguments);try{if(!nbAdmHost()||m.id!=="main"&&m!==document.getElementById("main"))return;const h=nbRemind(k);if(!h)return;
     const at=m.querySelector(".tb-acts")||m.querySelector(".ph");if(at)at.insertAdjacentHTML("afterend",h)}catch(e){}}});
 
-/* ---------- Trang Nạp báo cáo ---------- */
-const NB={k:"all",s:"all",ky:"",open:{}};
-{const h=typeof location!=="undefined"?location.hash:"",g=x=>{const r=new RegExp("[#&]"+x+"=([^&]+)").exec(h);return r?decodeURIComponent(r[1]):""};if(/^#go=kq_nap/.test(h)){NB.k=g("k")||"all";NB.s=g("s")||"all"}}
+/* ---------- Trang Nạp báo cáo (chị Hoa duyệt bản mẫu 10/12: nạp và kiểm ở một chỗ, mỗi bên một nút ⬆ Nạp báo cáo nhận mọi file) ----------
+   Web quản trị "Nạp & kiểm báo cáo sàn": file tiền kế toán nạp cuối tháng + kiểm số + danh sách file.
+   Web vận hành "Nạp báo cáo": file theo ngày agent tự tải (traffic, video, KOC), ngày nào thiếu thì đội nạp tay. */
+const NB={k:"tts",s:"all",ky:"",open:{}};
+{const h=typeof location!=="undefined"?location.hash:"",g=x=>{const r=new RegExp("[#&]"+x+"=([^&]+)").exec(h);return r?decodeURIComponent(r[1]):""};if(/^#go=kq_nap/.test(h)){NB.k=/^(tts|spe|fb)$/.test(g("k"))?g("k"):"tts";NB.s=g("s")||"all"}}
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("kq_nap");
 const nbAcc=()=>typeof SV!=="undefined"&&!!SV.acct;
+/* Tháng mặc định: tới ngày 10 vẫn là tháng trước (đang chốt sổ), sau đó là tháng này. */
+const nbKy0=()=>{const t=nbToday();if(+t.slice(8)>10)return t.slice(0,7);const d=new Date(+t.slice(0,4),+t.slice(5,7)-2,1);return iso(d).slice(0,7)};
 const nbAt=a=>{if(!a)return "";const v=new Date(Date.parse(a)+7*3600e3).toISOString();return v.slice(8,10)+"/"+v.slice(5,7)+" "+v.slice(11,16)};
 function nbShopOfFile(f){if(f.shop)return f.shop;const s=(BCS.list||[]).find(x=>x.kenh===f.kenh&&x.thumuc===f.nhom);return s?s.id:""}
 function nbNgay(f){if(!f.from)return f.loai==="tinh"?"Cả kỳ báo cáo":"—";const v=d=>d.slice(8,10)+"/"+d.slice(5,7);return f.from===f.to?v(f.from):v(f.from)+" – "+v(f.to)}
-function pKqNap(m){
-  nbLoadAll();if(!NB.ky)NB.ky=nbToday().slice(0,7);
-  if(!nbAcc()){m.innerHTML=H("Nạp báo cáo","File báo cáo sàn")+`<section class="card"><p class="empty">Chỉ CEO và kế toán xem, nạp file báo cáo sàn.</p></section>`;return}
-  const sh=bcShops(NB.k==="all"?"":NB.k).filter(s=>NB.s==="all"||s.id===NB.s),ky=NB.ky;
+/* File kế toán cần nạp mỗi tháng (quảng cáo TikTok web tự lấy nên không bắt nạp). */
+const NB_CAN={tts:{f:"Đơn hàng (OrderSKUList), Quyết toán (income)",noi:"Seller Center › Đơn hàng › Xuất; Tài chính › Quyết toán"},
+  spe:{f:"Đơn hàng, Tài chính › Doanh thu, Quảng cáo (Dịch vụ Hiển thị)",noi:"Kênh Người bán › Đơn hàng; Tài chính › Doanh thu; Quảng cáo › Lịch sử giao dịch"},
+  fb:{f:"Tiền về SPX, Tiền về Best",noi:"Trang SPX, Best › Đối soát tiền về trong tháng"}};
+function nbFileTable(F){const NAP={ok:pill("Đã nạp số","grn"),no:pill("Chưa nạp","amb"),loi:pill("Lỗi đọc file","red")};
+  const rows=F.map(f=>{const sid=nbShopOfFile(f);return `<tr><td>${nbAt(f.at)}</td><td>${kqDot(f.kenh)}${esc(sid?bcShopL(sid):f.nhom)}</td><td>${nbNgay(f)}</td><td>${f.loai==="tinh"?"<b>File tính toán</b>":esc(f.rtype||"File gốc")}</td><td class="phu">${esc(f.vai||"—")}</td><td>${f.loai==="tinh"?`<span class="hint">—</span>`:f.nap?`<span title="${esc(f.err||"")}">${NAP[f.nap]||""}</span>`:`<span class="hint">—</span>`}</td><td class="phu hint" title="${esc(f.name)}">${esc(f.name)}</td><td>${f.url?`<a class="btn sm" href="${esc(f.url)}" target="_blank" rel="noopener">Mở file</a>`:""}</td></tr>`});
+  return BCA.files?`<div class="tbl"><table><thead><tr><th>Lúc tải</th><th>Shop</th><th>Kỳ số liệu</th><th>Loại báo cáo</th><th class="phu">Ai tải</th><th>Nạp số</th><th class="phu">Tên file trên Drive</th><th>Drive</th></tr></thead><tbody>${rows.join("")||`<tr><td colspan="8" class="hint">Chưa có file nào.</td></tr>`}</tbody></table></div>`:`<p class="hint">Đang tải…</p>`}
+const nbUpBtn=()=>`<button class="btn sm pri" id="nb-up" title="Chọn nhiều file một lúc, loại nào cũng được, đã đổi tên cũng được">⬆ Nạp báo cáo</button>`;
+function pKqNap(m){nbLoadAll();if(nbAdmHost())nbAdm(m);else nbOps(m);
+  const b=m.querySelector("#nb-up");if(b)b.onclick=ncOpen;
+  m.querySelectorAll("[data-nbk]").forEach(x=>x.onclick=()=>{NB.k=x.dataset.nbk;NB.s="all";renderMain()});
+  const ky=m.querySelector("#nb-ky");if(ky)ky.onchange=e=>{NB.ky=e.target.value;renderMain()};
+  m.querySelectorAll("[data-go]").forEach(x=>x.onclick=()=>window.open(location.pathname+"#go="+x.dataset.go,"_blank"))}
+function nbAdm(m){
+  if(!nbAcc()){m.innerHTML=H("Nạp & kiểm báo cáo sàn","File tiền các sàn")+`<section class="card"><p class="empty">Chỉ CEO và kế toán nạp, kiểm file tiền các sàn.</p></section>`;return}
+  if(!NB.ky)NB.ky=nbKy0();const k=NB.k,ky=NB.ky,kyL=`tháng ${ky.slice(5)}/${ky.slice(0,4)}`;
   const kys=[...new Set([nbToday().slice(0,7)].concat((BCA.files||[]).map(f=>f.ky)).concat((()=>{const o=[],d=new Date();for(let i=1;i<4;i++)o.push(iso(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7));return o})()))].sort().reverse();
-  const opt=(a,c)=>a.map(([v,t])=>`<option value="${esc(v)}"${v===c?" selected":""}>${esc(t)}</option>`).join("");
-  let nx=0;const cov=sh.map(s=>{const C=nbCov(s,ky),miss=C.per.filter(p=>p.miss.length),op=NB.open[s.id];if(miss.length)nx++;
-    const st=!C.ready?pill("đang tải…","gry"):miss.length?pill(`Thiếu ${miss.length} loại`,"red"):C.per.every(p=>p.lo.thang)&&ky===nbToday().slice(0,7)?pill("Nộp khi chốt tháng","gry"):pill("Đủ file","grn");
-    return `<tr class="clk" data-nbo="${esc(s.id)}"><td>${op?"▾":"▸"} ${kqDot(s.kenh)}${esc(s.ten)}</td><td>${st}${s.agent?"":` <small class="hint">· tải tay</small>`}</td><td style="max-width:none;white-space:normal"><div style="display:flex;gap:3px;flex-wrap:wrap">${C.days.map(d=>`<span title="${String(d.d).padStart(2,"0")}/${ky.slice(5)}: ${d.st==="x"?"thiếu file":d.st==="c"?"đủ file":"chưa tới hạn sàn mở số"}" style="width:21px;height:21px;border-radius:6px;font-size:11px;display:grid;place-items:center;font-weight:600;${d.st==="x"?"background:#f6c7c1;color:#8f1d12":d.st==="c"?"background:#d7f0e0;color:#17643a":"background:#eef0f4;color:#9aa0b3"}">${d.d}</span>`).join("")}</div></td></tr>`
-     +(op?C.per.map(p=>`<tr><td style="padding-left:30px">${esc(p.lo.n)}</td><td>${p.lo.thang&&ky===nbToday().slice(0,7)?`<span class="hint">nộp khi chốt tháng (ngày 10)</span>`:p.miss.length?`<span class="t-red">thiếu ngày ${nbRng(p.miss)}</span>`:p.h?`<span style="color:#1b7a43">đủ tới ${String(p.h).padStart(2,"0")}/${ky.slice(5)}</span>`:`<span class="hint">chưa tới hạn</span>`}</td><td class="hint">${p.lo.tre>1?"sàn mở số chậm "+p.lo.tre+" ngày":""}</td></tr>`).join(""):"")}).join("");
-  const F=(BCA.files||[]).filter(f=>f.ky===ky&&(NB.k==="all"||f.kenh===NB.k)&&(NB.s==="all"||nbShopOfFile(f)===NB.s)).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  const NAP={ok:pill("Đã nạp số","grn"),no:pill("Chưa nạp","amb"),loi:pill("Lỗi đọc file","red")};
-  const rows=F.map(f=>{const sid=nbShopOfFile(f);return `<tr><td>${nbAt(f.at)}</td><td>${kqDot(f.kenh)}${KQ_KENH[f.kenh]||f.kenh}</td><td>${esc(sid?bcShopL(sid):f.nhom)}</td><td>${nbNgay(f)}</td><td>${f.loai==="tinh"?"<b>File tính toán</b>":esc(f.rtype||"File gốc")}</td><td class="phu">${esc(f.vai||"—")}</td><td>${f.loai==="tinh"?`<span class="hint">—</span>`:f.nap?`<span title="${esc(f.err||"")}">${NAP[f.nap]||""}</span>`:`<span class="hint">—</span>`}</td><td class="phu hint" title="${esc(f.name)}">${esc(f.name)}</td><td>${f.url?`<a class="btn sm" href="${esc(f.url)}" target="_blank" rel="noopener">Mở file</a>`:""}</td></tr>`});
-  const fold=F.find(f=>f.folderUrl);
-  m.innerHTML=H("Nạp báo cáo","Mọi file báo cáo sàn (agent tự tải hay người tải tay) đều đưa lên đây; web cất vào Drive: ổ 05 › Báo cáo kênh (web ABOS) › tháng › shop")
-   +`<div class="tb-acts"><label class="hint">Kênh <select class="tb2-sel" id="nb-k">${opt([["all","Tất cả kênh"],["tts","TikTok"],["spe","Shopee"],["fb","Facebook"]],NB.k)}</select></label>
-     <label class="hint">Shop <select class="tb2-sel" id="nb-s">${opt([["all","Tất cả shop"]].concat(bcShops(NB.k==="all"?"":NB.k).map(s=>[s.id,s.ten])),NB.s)}</select></label>
-     <label class="hint">Tháng <select class="tb2-sel" id="nb-ky">${opt(kys.map(k=>[k,"Tháng "+k.slice(5)+"/"+k.slice(0,4)]),ky)}</select></label><span style="flex:1"></span>
-     ${fold?`<a class="btn sm" href="${esc(fold.folderUrl)}" target="_blank" rel="noopener">📁 Mở thư mục trên Drive</a>`:""}<button class="btn sm pri" id="nb-up">⬆ Nạp báo cáo</button></div>`
-   +`<section class="card"><div class="card-h"><h2>Đủ file chưa · tháng ${ky.slice(5)}/${ky.slice(0,4)}</h2>${nx?pill(nx+" shop thiếu file","red"):pill("Các shop đủ file","grn")}<span class="hint">bấm dòng shop để xem thiếu loại nào · tính theo số đã nạp lên web</span></div>
-     <div class="tbl"><table><thead><tr><th>Shop</th><th>Tình trạng</th><th>Từng ngày</th></tr></thead><tbody>${cov||`<tr><td colspan="3" class="hint">Không có shop nào đang bật theo bộ lọc.</td></tr>`}</tbody></table></div>
-     <p class="hint" style="margin:8px 0 0">Xanh: đủ file · Đỏ: thiếu file · Xám: chưa tới hạn (sàn mở số chậm) hoặc nộp khi chốt tháng.</p></section>`
-   +`<section class="card"><div class="card-h"><h2>Danh sách file · ${F.length} file</h2><span class="hint">mới nhất ở trên</span></div>
-     ${BCA.files?`<div class="tbl"><table><thead><tr><th>Lúc tải</th><th>Kênh</th><th>Shop</th><th>Kỳ số liệu</th><th>Loại báo cáo</th><th class="phu">Ai tải</th><th>Nạp số</th><th class="phu">Tên file trên Drive</th><th>Drive</th></tr></thead><tbody>${rows.join("")||`<tr><td colspan="9" class="hint">Chưa có file nào theo bộ lọc.</td></tr>`}</tbody></table></div>`:`<p class="hint">Đang tải…</p>`}</section>`;
-  const on=(id,ev,f)=>{const x=m.querySelector("#"+id);if(x)x[ev]=f};
-  on("nb-k","onchange",e=>{NB.k=e.target.value;NB.s="all";renderMain()});on("nb-s","onchange",e=>{NB.s=e.target.value;renderMain()});on("nb-ky","onchange",e=>{NB.ky=e.target.value;renderMain()});
-  on("nb-up","onclick",()=>{UPD.k="nap";renderMain()});
-  m.querySelectorAll("[data-nbo]").forEach(r=>r.onclick=()=>{NB.open[r.dataset.nbo]=!NB.open[r.dataset.nbo];renderMain()});
-  if(UPD.k==="nap")upDlg("nap","Nạp báo cáo",nbDlg);
-}
-/* Cửa sổ nạp: file TikTok theo ngày nạp ngay ở đây (chọn shop); file kế toán tháng mở đúng ô nạp của kênh bên web quản trị (số tháng chỉ lưu ở đó). */
-function nbDlg(box){const adm=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin";
-  const tb=(k,pg,t,d)=>adm?`<button class="btn" data-nbm="${pg}">${t}</button>`:`<a class="btn" href="${esc((ADMIN_URL||"").replace(/\/$/,"")+"/hub/#go=kq_nap&k="+k)}" target="_blank" rel="noopener" style="text-decoration:none" title="${esc(d)}">${t} ↗</a>`;
-  box.innerHTML=`<section class="card"><div class="card-h"><h2>① File kế toán tháng</h2><span class="hint">web đọc file, cho xem trước số tháng rồi mới lưu; file gốc + file tính toán tự cất lên Drive</span></div>
-    <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">${tb("tts","bc_tiktok","TikTok: OrderSKUList, income, Campaign","")}${tb("spe","bc_shopee","Shopee: Đơn hàng, Tài chính, Quảng cáo","")}${tb("fb","bc_fb","Facebook: Tiền về SPX, Tiền về Best","")}</div>
-    ${adm?"":`<p class="hint" style="margin:8px 0 0">Số tháng chỉ lưu ở web quản trị, nên nút này mở trang Nạp báo cáo bên quản trị ở tab mới.</p>`}</section>`
-   +`<h3 style="margin:14px 4px 6px">② File TikTok theo ngày (Chỉ số chính, Live, Quảng cáo, Video, KOC)</h3>`+tsbUpOpsCard();
-  box.querySelectorAll("[data-nbm]").forEach(b=>b.onclick=()=>{const pg=b.dataset.nbm;UPD.k="";try{closeDrawer()}catch(e){}
-    if(pg==="bc_fb"){if(typeof FBD!=="undefined")FBD.tab="tbc";UPD.k="fb"}else{SUB[pg]="up";if(pg==="bc_tiktok"&&TSB.vsel&&TSB.vsel!=="all")TSB.upShop=TSB.vsel}
-    PAGE=pg;try{if(typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i&&i[0]===pg)))MOD=""}catch(e){}render()});
-  tsbOpsBind(box)}
+  const miss=kk=>bcShops(kk).filter(s=>{const C=nbCov(s,ky);return C.ready&&C.per.some(p=>p.lo.tien&&p.miss.length&&!(p.lo.thang&&ky===nbToday().slice(0,7)))}).length;
+  const tabs=`<div class="seg">${["tts","spe","fb"].map(x=>{const n=miss(x);return `<button class="${x===k?"on":""}" data-nbk="${x}">${kqDot(x)}${KQ_KENH[x]}${n?" "+pill("thiếu "+n+" shop","red"):""}</button>`}).join("")}</div>`;
+  const last=s=>(BCA.files||[]).filter(f=>f.kenh===k&&f.ky===ky&&f.loai==="goc"&&nbShopOfFile(f)===s.id).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
+  const rows=bcShops(k).map(s=>{const C=nbCov(s,ky),p=C.per.find(x=>x.lo.tien),L=last(s);
+    const st=!C.ready?pill("đang tải…","gry"):p.lo.thang&&ky===nbToday().slice(0,7)?pill("nộp khi chốt tháng","gry"):!p.miss.length?pill("Đã lưu số","grn"):p.miss.length<p.h?pill(`Đã lưu tới ${String(p.h-p.miss.length).padStart(2,"0")}/${ky.slice(5)}`,"amb"):pill("Chưa nạp","red");
+    return `<tr><td>${kqDot(s.kenh)}<b>${esc(s.ten)}</b></td><td style="white-space:normal">${esc(NB_CAN[k].f)}</td><td class="phu hint" style="white-space:normal">${esc(NB_CAN[k].noi)}</td><td>${st}</td><td class="hint">${L?nbAt(L.at)+" · "+esc(L.vai||""):"—"}</td></tr>`}).join("");
+  let kiem="";
+  if(k==="tts"&&typeof tsbLoadMonth==="function"){tsbLoadMonth(ky);const S=TSB.data[ky];
+    kiem=S&&S.pl?`<h3 style="margin:16px 4px 6px">② Kiểm số TikTok · ${kyL}</h3>`+tsbChecks(typeof tbNoUoc==="function"?tbNoUoc(S.pl):S.pl,S.data.todo||ttTodo(S.pl)):S===null?`<p class="hint">Đang tải số ${kyL}…</p>`:""}
+  const F=(BCA.files||[]).filter(f=>f.ky===ky&&f.kenh===k).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))),fold=F.find(f=>f.folderUrl);
+  m.innerHTML=H("Nạp & kiểm báo cáo sàn","Kế toán nạp file tiền cuối tháng. Quảng cáo web tự lấy số, không cần nạp. Số theo ngày (traffic, video, KOC) ở web vận hành › Nạp báo cáo.")
+   +`<div class="tb-acts">${tabs}<label class="hint">Tháng <select class="tb2-sel" id="nb-ky">${kys.map(x=>`<option value="${x}"${x===ky?" selected":""}>Tháng ${x.slice(5)}/${x.slice(0,4)}</option>`).join("")}</select></label><span style="flex:1"></span>
+     ${fold?`<a class="btn sm" href="${esc(fold.folderUrl)}" target="_blank" rel="noopener">📁 Thư mục trên Drive</a>`:""}${nbUpBtn()}</div>`
+   +`<section class="card"><div class="card-h"><h2>① File ${KQ_KENH[k]} ${kyL}</h2><span class="hint">tải từ sàn về rồi bấm ⬆ Nạp báo cáo, web tự nhận file nào của shop nào</span></div>
+     <div class="tbl"><table><thead><tr><th>Shop</th><th>File cần có</th><th class="phu">Tải ở đâu</th><th>Tình trạng</th><th>Lần nạp gần nhất</th></tr></thead><tbody>${rows||`<tr><td colspan="5" class="hint">Chưa có shop nào đang bật.</td></tr>`}</tbody></table></div></section>`
+   +kiem
+   +`<section class="card"><div class="card-h"><h2>${kiem?"③":"②"} Lịch sử file · ${F.length} file</h2><span class="hint">mới nhất ở trên</span></div>${nbFileTable(F)}</section>`}
+function nbOps(m){const ky=nbToday().slice(0,7),can=nbAcc()||(typeof tsbCanUp==="function"&&tsbCanUp());
+  const rows=bcShops("tts").flatMap(s=>{const C=nbCov(s,ky);return C.per.filter(p=>p.lo.doi).map(p=>{const st=!p.ready?pill("đang tải…","gry"):p.miss.length?pill(`thiếu ${p.miss.length} ngày`,"red"):p.h?pill(`đủ tới ${String(p.h).padStart(2,"0")}/${ky.slice(5)}`,"grn"):pill("chưa tới hạn","gry");
+    const dd=C.days.map(d=>({d:d.d,st:p.miss.includes(d.d)?"x":p.has.has(d.d)?"c":"w"}));
+    return `<tr><td>${esc(p.lo.doi)}</td><td>${kqDot("tts")}${esc(s.ten)} · <b>${esc(p.lo.n)}</b>${s.agent?"":` <small class="hint">· agent chưa tải shop này</small>`}</td><td>${st}</td><td style="max-width:none;white-space:normal">${nbStrip(ky,dd)}</td></tr>`})}).join("");
+  const F=nbAcc()?(BCA.files||[]).filter(f=>f.kenh==="tts"&&f.from).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,30):null;
+  m.innerHTML=H("Nạp báo cáo","Báo cáo các đội: traffic kênh và lượt xem, booking KOC, livestream. Agent tự tải mỗi sáng, ngày nào thiếu thì nạp tay ở đây.")
+   +`<div class="tb-acts"><span style="flex:1"></span>${can?nbUpBtn():""}</div>`
+   +`<section class="card"><div class="card-h"><h2>Agent tải hằng ngày · tháng ${ky.slice(5)}/${ky.slice(0,4)}</h2><span class="hint">tính theo số đã có trên web</span></div>
+     <div class="tbl"><table><thead><tr><th>Đội</th><th>Shop · loại file</th><th>Tình trạng</th><th>Từng ngày</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="hint">Chưa có shop TikTok nào đang bật.</td></tr>`}
+     <tr><td>Quảng cáo</td><td>TikTok Ads, Facebook Ads</td><td>${pill("web tự lấy số mỗi ngày","grn")}</td><td class="hint">không cần nạp</td></tr>
+     <tr><td>Livestream</td><td>LIVE (Live Performance)</td><td>${pill("nạp sau phiên live","gry")}</td><td class="hint">ngày không live thì không có file</td></tr></tbody></table></div>
+     <p class="hint" style="margin:8px 0 0">Xanh: đã có số · Đỏ: thiếu, bấm ⬆ Nạp báo cáo để nạp tay file ngày đó · Xám: sàn chưa mở số (Video, KOC chậm 3 ngày).</p></section>`
+   +(F?`<section class="card"><div class="card-h"><h2>File theo ngày đã cất lên Drive</h2><span class="hint">30 file mới nhất</span></div>${nbFileTable(F)}</section>`:"")
+   +`<p class="hint" style="margin:4px">File tiền (đơn hàng, quyết toán, tiền về vận đơn) kế toán nạp cuối tháng ở web quản trị. Thả nhầm vào đây web vẫn nhận ra và chỉ đường.</p>`}
 PAGES.kq_nap=pKqNap;
+
+/* ---------- Nút ⬆ Nạp báo cáo chung: chọn file nào cũng được, web tự nhận loại file rồi lưu đúng chỗ ----------
+   Không bao giờ hiện "Lưu 0 file"; file không nhận được ghi rõ vì sao, cần làm gì; nạp trùng thì báo lúc nạp trước. */
+const NC={L:null,busy:"",done:"",shop:""};
+function ncOpen(){const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{const fs=[...i.files];if(fs.length)ncRead(fs)};i.click()}
+async function ncRead(fs){NC.done="";NC.L=[];NC.busy="Đang đọc "+fs.length+" file…";UPD.k="";ncShow();
+  for(const f of fs)NC.L.push(await ncOne(f));NC.busy="";ncShow()}
+function ncFbKind(sh){const L=Object.entries(sh).filter(([n])=>n!=="csv").map(([,v])=>v).filter(Array.isArray);
+  for(const rows of L){const hd=fdsHead(rows);if(hd){if(hd.h.some(x=>x.startsWith("tiền thu hộ")))return "spx";if(hd.h.includes("số tiền cod trên phiếu thanh toán"))return "best"}}
+  return L[0]&&fdsReadFb(L[0])?"don":""}
+async function ncOne(f){const x={f,name:f.name};
+  if(!/\.(xlsx|xls|csv)$/i.test(f.name)){x.err="đây không phải file Excel hay CSV.";x.todo="tải file Excel từ trang sàn rồi nạp lại.";return x}
+  let sh;try{sh=await tsbRead(f)}catch(e){x.err="web không mở được file.";x.todo="mở thử file trên máy; mở được thì lưu lại dạng .xlsx rồi nạp lại.";return x}
+  const tk=ttKind(sh);
+  if(tk==="orders"||tk==="income"){Object.assign(x,{nen:"tts",k:tk,ten:TT_KIND_NAME[tk],tien:1});if(tk==="orders")x.ky=ttGuessKy(ttOrderSheet(sh));return x}
+  if(tk){const o=await tsbOpsOne(f,sh);Object.assign(x,{nen:"tts",k:tk,ten:TT_KIND_NAME[tk],ngay:o});if(!o.ok){x.err=o.err||"không đọc được số trong file.";x.todo="tải lại file từ TikTok Seller Center rồi nạp lại."}return x}
+  const sk=speKind(sh);if(sk){Object.assign(x,{nen:"spe",k:sk,ten:"Shopee · "+SPE_KIND_NAME[sk],tien:1});return x}
+  const fk=ncFbKind(sh);if(fk){Object.assign(x,{nen:"fb",k:fk,ten:{spx:"Tiền về SPX",best:"Tiền về Best",don:"Đơn Facebook (Pancake)"}[fk],tien:1});return x}
+  x.err="web không nhận ra đây là file nào của TikTok, Shopee hay Facebook.";x.todo="tải lại đúng file từ trang sàn (đơn hàng, quyết toán, tài chính, tiền về SPX, Best, số liệu theo ngày). Đổi tên file thoải mái, chỉ đừng sửa nội dung bên trong.";return x}
+/* Nhóm file: tiền TikTok (Campaign overview đi cùng đơn hàng/quyết toán thì tính vào tháng), theo ngày, Shopee, Facebook. */
+function ncGroups(){const ok=(NC.L||[]).filter(x=>!x.err),ttT=ok.some(x=>x.nen==="tts"&&x.tien);
+  const tts=ok.filter(x=>x.nen==="tts"&&(x.tien||(ttT&&x.k==="camp"))),ngay=ok.filter(x=>x.ngay&&!tts.includes(x));
+  return {ok,tts,ngay,spe:ok.filter(x=>x.nen==="spe"),fb:ok.filter(x=>x.nen==="fb")}}
+function ncDup(x){const D=(BCA.files||[]).filter(g=>g.loai==="goc"&&g.name===x.name).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];if(D)return nbAt(D.at);
+  if(x.ngay&&NC.shop&&TSB.raw){const o=x.ngay,by=((TSB.raw.byShop||{})[NC.shop])||{};
+    if(o.pay){const src=o.pay.src==="video"?"videos":o.pay.src,had=Object.keys(o.pay.days).filter(d=>by[d]&&(by[d][src]||(src==="videos"&&by[d].video)));if(had.length)return "ngày "+nbRng(had.map(d=>+d.slice(8)))+" (đã có số)"}
+    if(o.rpay&&(TSB.raw.ranges||[]).some(r=>r.kind===o.rpay.kind&&r.shop===NC.shop&&r.from===o.rpay.from&&r.to===o.rpay.to))return "khoảng ngày này (đã có số)"}
+  return ""}
+function ncHtml(){const G=ncGroups(),bad=(NC.L||[]).filter(x=>x.err),adm=nbAdmHost(),tien=G.tts.concat(G.spe,G.fb),tts1=bcShops("tts"),needShop=(G.ngay.length||G.tts.length)&&tts1.length>1;
+  if(!needShop&&tts1.length===1)NC.shop=tts1[0].id;
+  const vao=x=>x.ngay?"Số theo ngày TikTok"+(x.ngay.range?" · "+tsbVn(x.ngay.range.from)+" – "+tsbVn(x.ngay.range.to):""):adm?"Số tháng "+KQ_KENH[x.nen]+" (xem số trước rồi lưu)":"Web quản trị (kế toán lưu số tiền)";
+  return (NC.busy?`<p class="note">${esc(NC.busy)}</p>`:"")
+   +(NC.done?`<div class="note" style="background:#e3f5ea;border:1px solid #b9e3c8;color:#1b7a43;font-size:16px;font-weight:600">✓ ${esc(NC.done)}</div>`:"")
+   +(bad.length?`<div class="note red" style="font-size:15px">${bad.map(x=>`<div style="margin:4px 0">✗ <b>${esc(x.name)}</b>: ${esc(x.err)}<br><span style="font-size:14px">Cần làm: ${esc(x.todo||"")}</span></div>`).join("")}</div>`:"")
+   +(G.ok.length?`<div class="card-h" style="margin-top:6px"><h2>Web đã nhận ${G.ok.length}/${(NC.L||[]).length} file</h2></div>
+     <div class="tbl"><table><thead><tr><th>Tên file</th><th>Web nhận là</th><th>Lưu vào</th><th class="phu">Trong file</th></tr></thead><tbody>${G.ok.map(x=>{const d=ncDup(x);
+       return `<tr><td class="hint" title="${esc(x.name)}">${esc(x.name)}</td><td>${kqDot(x.nen)}${esc(x.ten)}</td><td>${esc(vao(x))}</td><td class="phu hint">${esc(x.ngay?x.ngay.note||"":x.ky?"tháng "+x.ky.slice(5)+"/"+x.ky.slice(0,4):"")}</td></tr>${d?`<tr><td colspan="4" style="white-space:normal;padding-top:0">${pill("⚠ File này đã nạp lúc "+d+". Nạp lại sẽ thay số cũ, không cộng thêm.","amb")}</td></tr>`:""}`}).join("")}</tbody></table></div>`:"")
+   +(needShop?`<div class="frm" style="margin:10px 0"><label class="field">Shop TikTok của các file này (file TikTok không ghi tên shop)<select id="nc-shop"${NC.shop?"":' style="border-color:#e5776b"'}><option value="">Chọn shop…</option>${tts1.map(s=>`<option value="${esc(s.id)}"${s.id===NC.shop?" selected":""}>${esc(s.ten)}</option>`).join("")}</select></label></div>`:"")
+   +(!adm&&tien.length&&!nbAcc()?`<div class="note" style="background:#fff4e0;border:1px solid #f0d49b;color:#6b4300;font-size:15px">💰 ${tien.length} file tiền (${esc([...new Set(tien.map(x=>x.ten))].join(", "))}) do kế toán nạp ở web quản trị. Web chưa lưu các file này: gửi file cho kế toán.</div>`:"")
+   +(!adm&&tien.length&&nbAcc()?`<div class="note" style="background:#fff4e0;border:1px solid #f0d49b;color:#6b4300;font-size:15px">💰 ${tien.length} file tiền: số tiền chỉ lưu ở web quản trị. Bấm nút dưới, web mở trang quản trị ở tab mới và mang theo đúng ${tien.length} file này, không cần chọn lại.</div>`:"")
+   +`<div class="acts" style="margin-top:12px;flex-wrap:wrap">
+     ${G.ngay.length&&(nbAcc()||(typeof tsbCanUp==="function"&&tsbCanUp()))?`<button class="btn pri" id="nc-ngay">Lưu ${G.ngay.length} file theo ngày</button>`:""}
+     ${adm&&G.tts.length?`<button class="btn pri" id="nc-tts">Xem số tháng TikTok rồi lưu (${G.tts.length} file) →</button>`:""}
+     ${adm&&G.spe.length?`<button class="btn pri" id="nc-spe">Xem số tháng Shopee rồi lưu (${G.spe.length} file) →</button>`:""}
+     ${adm&&G.fb.length?`<button class="btn pri" id="nc-fb">Xem số tháng Facebook rồi lưu (${G.fb.length} file) →</button>`:""}
+     ${!adm&&tien.length&&nbAcc()&&typeof ADMIN_URL!=="undefined"&&ADMIN_URL?`<button class="btn pri" id="nc-adm">Lưu số tiền ở web quản trị (mang theo ${tien.length} file) ↗</button>`:""}
+     <button class="btn" id="nc-pick">${(NC.L||[]).length?"Chọn file khác":"Chọn file"}</button></div>`
+   +(!G.ok.length&&(NC.L||[]).length&&!NC.busy&&!NC.done?`<p style="font-size:15px">Chưa có file nào lưu được. Sửa theo hướng dẫn ở khung đỏ rồi chọn lại file.</p>`:"")}
+function ncShow(){upDlg("nc","Nạp báo cáo",box=>{box.innerHTML=ncHtml();ncBind(box)})}
+function ncGo(pg,key){UPD.k=key;try{closeDrawer()}catch(e){}PAGE=pg;try{if(typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i&&i[0]===pg)))MOD=""}catch(e){}render()}
+function ncBind(box){const q=s=>box.querySelector(s),on=(s,f)=>{const b=q(s);if(b)b.onclick=f};const G=ncGroups();
+  const sh=q("#nc-shop");if(sh)sh.onchange=()=>{NC.shop=sh.value;ncShow()};
+  const needShop=()=>{if(!NC.shop&&bcShops("tts").length>1){toast("Chọn shop TikTok của các file này trước");return true}return false};
+  on("#nc-pick",ncOpen);
+  on("#nc-ngay",async e=>{if(needShop())return;e.target.disabled=true;TSB.opsPrev=G.ngay.map(x=>x.ngay);TSB.upShop=NC.shop;await tsbOpsSave();
+    if(!TSB.opsPrev){NC.L=(NC.L||[]).filter(x=>!G.ngay.includes(x));NC.done=`Đã lưu ${G.ngay.length} file theo ngày${NC.L.some(x=>!x.err)?". Còn file tiền ở dưới.":"."}`;if(typeof BCA!=="undefined")bcAllLoad(true)}else e.target.disabled=false;ncShow()});
+  on("#nc-tts",async()=>{if(needShop())return;TSB.up={};TSB.prev=null;TSB.err="";TSB.upShop=NC.shop;const fs=G.tts.map(x=>x.f);NC.L=null;ncGo("bc_tiktok","tts");await tsbAdmFiles(fs)});
+  on("#nc-spe",async()=>{if(typeof SPE!=="undefined"){SPE.up={orders:[],fin:[],ads:[]};SPE.prev=null;SPE.err=""}const fs=G.spe.map(x=>x.f);NC.L=null;ncGo("bc_shopee","spe");await speFiles(fs)});
+  on("#nc-fb",async()=>{const P={fb:(G.fb.find(x=>x.k==="don")||{}).f,spx:G.fb.filter(x=>x.k==="spx").map(x=>x.f),best:G.fb.filter(x=>x.k==="best").map(x=>x.f)};FDS.pick=P;FDS.ky=FDS.ky||nbKy0();NC.L=null;
+    if(typeof FBD!=="undefined")FBD.tab="tbc";ncGo("bc_fb","fb");if(P.spx.length+P.best.length)await fdsRunFiles(FDS.ky,P.fb,P.spx,P.best);else toast("Cần thêm file tiền về SPX hoặc Best")});
+  on("#nc-adm",()=>{const files=G.tts.concat(G.spe,G.fb).map(x=>x.f),url=ADMIN_URL.replace(/\/$/,"")+"/hub/#go=kq_nap&nhan=1",org=new URL(url).origin,w=window.open(url,"_blank");
+    if(!w){toast("Trình duyệt chặn mở tab mới: cho phép mở cửa sổ rồi bấm lại");return}
+    const h=e=>{if(e.origin!==org||!e.data||e.data.t!=="abos-nc-ready")return;window.removeEventListener("message",h);w.postMessage({t:"abos-nc-files",files},org);NC.done=`Đã chuyển ${files.length} file tiền sang web quản trị (tab mới)`;NC.L=(NC.L||[]).filter(x=>!files.includes(x.f));ncShow()};
+    window.addEventListener("message",h);setTimeout(()=>window.removeEventListener("message",h),120000)})}
+/* Web quản trị mở từ web vận hành (nút "Lưu số tiền ở web quản trị"): nhận file qua cửa sổ, không gửi lên đâu khác. */
+if(nbAdmHost()&&/[#&]nhan=1/.test(location.hash)&&window.opener){
+  const ops=()=>{try{return OPS_URL?new URL(OPS_URL).origin:""}catch(e){return ""}};let got=0,n=0;
+  const h=e=>{const o=ops();if(got||!e.data||e.data.t!=="abos-nc-files"||!(o?e.origin===o:/^https:\/\/[a-z0-9-]+\.ailla\.vn$/.test(e.origin)))return;got=1;window.removeEventListener("message",h);
+    const fs=[...(e.data.files||[])].filter(f=>f instanceof File),go=()=>{if(typeof ME==="undefined"||!ME||!document.getElementById("drawer")){setTimeout(go,400);return}ncRead(fs)};go()};
+  window.addEventListener("message",h);
+  const ping=()=>{if(got||n++>40)return;try{window.opener.postMessage({t:"abos-nc-ready"},ops()||"*")}catch(e){}setTimeout(ping,1000)};setTimeout(ping,600)}
 
 /* ---------- Trang Quản lý Kênh & TKQC ---------- */
 const KQ={busy:0,san:"",tab:/^#go=kq_kenh.*[#&]t=(nd|ads)/.exec(typeof location!=="undefined"?location.hash:"")?.[1]||"shop"};
@@ -323,4 +406,4 @@ window.NO_PP=window.NO_PP||new Set();["kq_kenh","kq_nap"].forEach(k=>window.NO_P
 PAGE_SETS.push({n:"Kênh & TKQC",ids:["kq_kenh","kq_nap"],labels:["Quản lý Kênh & TKQC","Nạp báo cáo"],acc:true,noBar:true});
 {const mk=MODULES.find(x=>x.k==="mkt");
   if(mk){const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i&&i[0]==="kq_kenh")))return r;
-    return r.concat([["",[MI("kq_kenh","Quản lý Kênh & TKQC",u=>!!u&&u.role!=="sx"),MI("kq_nap","Nạp báo cáo",u=>!!u&&(u.role==="admin"||can(u,"chiphi.xem")||(typeof SV!=="undefined"&&!!SV.acct)))]]])}}}
+    return r.concat([["",[MI("kq_kenh","Quản lý Kênh & TKQC",u=>!!u&&u.role!=="sx"),MI("kq_nap","Nạp báo cáo",u=>!!u&&u.role!=="sx"&&(!nbAdmHost()||u.role==="admin"||(typeof SV!=="undefined"&&!!SV.acct)))]]])}}}

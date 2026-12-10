@@ -124,13 +124,12 @@ function spbAdmPage(m){
   const ky=SPB.ky,S0=SPE.sums.filter(s=>s.ky===ky),den=S0.reduce((a,s)=>s.den&&(!a||s.den<a)?s.den:a,null);
   const NR=SPB.noRep&&v!=="up"?SPB.noRep:"";
   const head=H("Kênh Shopee",`Báo cáo quản trị${NR?" · "+tsbKyL(NR)+" · theo đơn, chưa có báo cáo":(ky?" · "+tsbKyL(ky):"")+(den?" · số đến "+speVn(den)+" · tạm tính":"")} · chốt sổ sáng ngày 10 tháng sau`)
-   +`<div class="tb-acts">${spbChips()}${""/* chị Hoa 18/11: bỏ nút tháng, tháng theo bộ lọc ngày trên cùng */}<span style="flex:1"></span>
-     ${typeof nbBtn==="function"?nbBtn("spe"):`<button class="btn sm io" data-spbv="up">Nhập</button>`}</div>`;
+   +`<div class="tb-acts">${spbChips()}${""/* chị Hoa 18/11: bỏ nút tháng, tháng theo bộ lọc ngày trên cùng */}</div>`;
   let body;
   if(v==="up"){m.innerHTML=H("Kênh Shopee","Nạp báo cáo Shopee (kế toán tải lên) · các tháng đã lưu")+`<div class="tb-acts"><button class="btn sm" data-spbv="tong">← Tổng quan</button></div>`+speUpCard()+speSumCard()+bcThangCard("spe","File & link Drive các tháng",["Doanh thu","Phí sàn","Đơn","Cập nhật"],(SPE.sums||[]).slice().sort((a,b)=>a.ky<b.ky?1:a.ky>b.ky?-1:a.shop<b.shop?-1:1).map(x=>({ky:x.ky,nhom:speShopL(x.shop),so:x.den?pill("đến "+speVn(x.den).slice(0,5),"blu"):pill("đủ tháng","grn"),cells:[speN(x.dt),speN(Math.abs(x.phi||0)),x.don?nf(x.don):"—",`<small class="hint">${bcVnAt(x.at)}</small>`]})));spbBind(m);bcLinkBind(m);
     tsbBindFiles("speup",speFiles);const sv=m.querySelector("#spe-save");if(sv)sv.onclick=speSave;const cl=m.querySelector("#spe-clr");if(cl)cl.onclick=()=>{SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.err="";renderMain()};return}
   if(NR)body=spbAdmDon(NR);
-  else if(!ky)body=`<section class="card"><p class="empty">Chưa có tháng nào. Bấm <b>Nạp báo cáo</b> để kế toán tải lên file của từng shop.</p></section>`;
+  else if(!ky)body=`<section class="card"><p class="empty">Chưa có tháng nào. Kế toán nạp file của từng shop ở <a href="${esc(nbUrl("spe"))}" target="_blank" rel="noopener">Nạp &amp; kiểm báo cáo ↗</a>.</p></section>`;
   else body=spbDenNote(ky,S0)+(v==="sp"?`<div class="tb-acts"><button class="btn sm" data-spbv="tong">← Tổng quan</button></div>`+spbAllSp(ky):spbAdmBody(ky));
   m.innerHTML=head+body+srcNote("File Shopee của từng shop: đơn hàng, Tài chính › Doanh thu, lịch sử giao dịch Dịch vụ Hiển thị (kế toán hoặc agent tải). Chi riêng khác và chi chung từ Sổ chi phí. Quy tắc: skill ailla-baocao-quantri-shopee.");
   spbBind(m);

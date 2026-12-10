@@ -145,3 +145,24 @@ describe('TikTok nhiều shop', () => {
     expect(r.body.data[0]).toMatchObject({ ky: '2026-11', shop: 'donnhalade', dt: 70 });
   });
 });
+
+describe('Quảng cáo TikTok tự lấy theo shop (chị Hoa 10/12: quảng cáo tự lấy thì không cần nạp file)', () => {
+  it('daily?shop= chỉ cộng quảng cáo của cửa hàng TikTok gắn với shop; shop chưa gắn cửa hàng thì rỗng', async () => {
+    const ins = (day: string, store: string, spend: number) =>
+      ctx.db
+        .prepare(
+          "INSERT INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, store_id, spend, pulled_at) VALUES (?, 'adv', 'gmvmax', 'campaign', ?, ?, ?, ?, '2026-12-10')",
+        )
+        .bind(day, 'c' + store, 'c' + store, store, spend)
+        .run();
+    await ins('2026-11-01', '7494981351886522432', 100);
+    await ins('2026-11-01', '7495907204128409981', 30);
+    const all = (await ctx.request('/api/hub/tiktok-ads/daily?from=2026-11-01&to=2026-11-30', { as: USERS.ceo })).body.data;
+    expect(all.days['2026-11-01'].chi).toBe(130);
+    const s2 = (await ctx.request('/api/hub/tiktok-ads/daily?from=2026-11-01&to=2026-11-30&shop=donnhalade', { as: USERS.ceo })).body.data;
+    expect(s2.days['2026-11-01'].chi).toBe(30);
+    expect(s2.first).toBe('2026-11-01');
+    const s3 = (await ctx.request('/api/hub/tiktok-ads/daily?from=2026-11-01&to=2026-11-30&shop=aillavn', { as: USERS.ceo })).body.data;
+    expect(s3).toEqual({ days: {}, first: null, last: null });
+  });
+});

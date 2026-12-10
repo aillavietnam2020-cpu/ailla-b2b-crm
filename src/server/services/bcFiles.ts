@@ -88,7 +88,8 @@ export async function loadShops(db: D1Database): Promise<BcShop[]> {
  * Tên shop TikTok lấy theo tên TikTok trả về khi nối tài khoản (TikTok Ads, chị Hoa 08/12: "lấy luôn tên hiện khi nối tài khoản").
  * Chưa nối (hoặc TikTok không trả về) thì dùng tên đặt ở Quản lý Kênh & TKQC. Chỉ để đọc: tên lưu (ten) và thư mục Drive giữ nguyên.
  */
-const TT_STORE: Record<string, string> = { [TTS_GOC]: '7494981351886522432', donnhalade: '7495907204128409981' };
+/** Shop ở Quản lý shop → mã cửa hàng TikTok (dùng cho tên shop và tiền quảng cáo tự lấy theo shop). */
+export const TT_STORE: Record<string, string> = { [TTS_GOC]: '7494981351886522432', donnhalade: '7495907204128409981' };
 export async function shopsForRead(db: D1Database): Promise<(BcShop & { tenTT?: string })[]> {
   const L = await loadShops(db);
   const stores = (await getStatus(db)).stores ?? [];

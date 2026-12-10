@@ -4,6 +4,7 @@ import { badRequest, forbidden, ok } from '../lib/http';
 import { hubPeople } from '../lib/hubBell';
 import { requirePermission } from '../middleware/rbac';
 import { connectionInfo, finishConnect, listNewShops, kvJson, kvPut, pullTiktokAds, startConnect } from '../services/tiktokAds';
+import { TT_STORE } from '../services/bcFiles';
 import { applyGoals, NO_GOALS, tiktokAdsDaily, tiktokAdsData, tiktokMoneyData, type Goals, type GoalLog, type Target } from '../services/tiktokAdsData';
 
 /**
@@ -48,6 +49,11 @@ tiktokAdsRoutes.get('/daily', async (c) => {
   const to = c.req.query('to') ?? '';
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
+  const shop = c.req.query('shop');
+  if (shop) {
+    const store = TT_STORE[shop];
+    return ok(c, store ? await tiktokAdsDaily(c.env.DB, from, to, store) : { days: {}, first: null, last: null });
+  }
   return ok(c, await tiktokAdsDaily(c.env.DB, from, to));
 });
 

@@ -192,20 +192,18 @@ function tbAdmPage(m){
   const S=ky?TSB.data[ky]:null,P=S?tbNoUoc(S.pl):null,todo=S?(S.data.todo||ttTodo(S.pl)):null;
   const nViec=todo?todo.noMap.length+todo.miss.length+todo.pack.length:0,lock=S&&S.locked_at;
   const head=H("Kênh TikTok Shop",`Báo cáo quản trị${TB.noRep?" · "+tsbKyL(TB.noRep)+" · theo đơn, chưa có báo cáo quyết toán":ky?" · "+tsbKyL(ky):""}${S&&S.data.M&&S.data.M.den?" · số đến "+tsbVn(S.data.M.den):""} · chốt sổ ngày 10 tháng sau`)
-   +`<div class="tb-acts">${""/* chị Hoa 18/11: bỏ nút tháng, tháng theo bộ lọc ngày trên cùng */}<span style="flex:1"></span>
-     ${P?`<button class="btn sm" id="tb-dl">Kiểm dữ liệu${nViec?`<span class="tb-cnt">${nViec}</span>`:""}</button>`:""}
-     ${typeof nbBtn==="function"?nbBtn("tts"):`<button class="btn sm pri" data-tbv="up">⬆ Nạp báo cáo</button>`}</div>`
+   +`<div class="tb-acts">${""/* chị Hoa 18/11: bỏ nút tháng, tháng theo bộ lọc ngày trên cùng */}</div>`
    +(TB.noRep?"":tbDenNote(ky,S&&S.data.M&&S.data.M.den));
   let body;
   if(TB.noRep)body=tbAdmDon(TB.noRep);
-  else if(!ky)body=`<section class="card"><p class="empty">Chưa có tháng nào. Bấm <b>Nạp báo cáo</b> để kế toán tải lên 3 file TikTok.</p></section>`;
+  else if(!ky)body=`<section class="card"><p class="empty">Chưa có tháng nào. Kế toán nạp file TikTok ở <a href="${esc(nbUrl("tts"))}" target="_blank" rel="noopener">Nạp &amp; kiểm báo cáo ↗</a>.</p></section>`;
   else if(!P)body=`<section class="card"><p class="hint">Đang tải ${tsbKyL(ky)}…</p></section>`;
   else body=tbAdmTong(ky,P);
   m.innerHTML=head+body+srcNote("Báo cáo quyết toán TikTok do kế toán tải (OrderSKUList, income, Campaign overview); nguồn doanh thu từ Key metrics team TikTok tải; chi riêng khác và chi chung từ Sổ chi phí. Quy tắc: skill ailla-baocao-quantri-tiktok.");
   tbBind(m);
   const on=(id,f)=>{const b=m.querySelector("#"+id);if(b)b.onclick=f};
-  on("tb-dl2",()=>{const b=m.querySelector("#tb-dl");if(b)b.click()});
-  on("tb-dl",()=>{openDrawerHTML(`<h2>Kiểm dữ liệu TikTok · ${tsbKyL(ky)}</h2>`+tsbChecks(P,todo));const w=$("#drawerIn");w.querySelectorAll("[data-go]").forEach(x=>x.onclick=()=>window.open(location.pathname+"#go="+x.dataset.go,"_blank"))/* mở tab mới, giữ tab đang xem (chị Hoa 18/11) */});
+  /* Kiểm dữ liệu chuyển về trang Nạp & kiểm báo cáo (chị Hoa 10/12: nạp và kiểm ở một chỗ) */
+  on("tb-dl2",()=>window.open(nbUrl("tts"),"_blank"));
 }
 function tbBind(m){
   m.querySelectorAll("[data-tbv]").forEach(b=>b.onclick=()=>{SUB.bc_tiktok=b.dataset.tbv;if(b.dataset.tbv==="tong")TSB.prev=null;renderMain()});
@@ -245,7 +243,7 @@ function tbOpsPage(m){
    ${sp.length?tbl(["#","Sản phẩm","Số bán","Doanh thu","% kênh","Ưu tiên quảng cáo"],sp.slice(0,8).map((p,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(p.n.slice(0,60))}</td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n">${tbP(p.dt,OM[OM.length-1].dt)}</td><td>${tbPill(p.pri)}</td></tr>`)):`<p class="empty">Chờ kế toán tải báo cáo quyết toán tháng.</p>`}</section>`;
   m.innerHTML=H("TikTok Shop · Hiệu quả Marketing",last?"số theo ngày có tới "+tsbVn(last.day):"")+kp+todo+teams+top
    +`<details class="card"><summary><b>Số chi tiết: 5 làn GMV, quảng cáo theo ngày, video & LIVE, KOC, từng ngày</b></summary>${tsbOpsBody()}</details>`
-   +(tsbCanUp()?tsbUpOpsCard():"")+srcNote("Doanh thu thực, đơn, món, top sản phẩm: báo cáo quyết toán kế toán tải. Hiệu suất: file team TikTok tải (Key metrics, LIVE, Transaction Analysis, Creator List, Campaign overview).");
+   +(tsbCanUp()?tsbNapLine():"")+srcNote("Doanh thu thực, đơn, món, top sản phẩm: báo cáo quyết toán kế toán tải. Hiệu suất: file team TikTok tải (Key metrics, LIVE, Transaction Analysis, Creator List, Campaign overview).");
   tsbOpsBind(m);
 }
 PAGES.bc_tiktok=m=>{if(tsbAdm())return tbAdmPage(m);tbOpsPage(m)};

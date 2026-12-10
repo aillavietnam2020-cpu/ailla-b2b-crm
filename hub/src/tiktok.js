@@ -111,15 +111,20 @@ async function tsbAdmFiles(fs){
 }
 async function tsbAdmCompute(){
   const U=TSB.up,ky=U.ky;TSB.prev=null;
-  if(!(U.orders&&U.income&&U.camp&&ky)){renderMain();return}
+  /* Quảng cáo tự lấy (chị Hoa 10/12): không có file Campaign overview thì dùng số TikTok Ads web tự lấy của shop, khi số tự lấy có từ đầu tháng. */
+  let auto=null;
+  if(U.orders&&U.income&&!U.camp&&ky&&TSB.upShop){const A=await svApi(`/api/hub/tiktok-ads/daily?from=${ky}-01&to=${ky}-${String(ttKyDays(ky)).padStart(2,"0")}&shop=${encodeURIComponent(TSB.upShop)}`).catch(()=>null);
+    if(A&&A.first&&A.first<=ky+"-01"&&Object.keys(A.days||{}).length)auto={days:A.days};
+    else TSB.err=`Thiếu file Quảng cáo (Campaign overview) của ${tsbShopL(TSB.upShop)}: web chưa tự lấy được số quảng cáo shop này từ ngày 01/${ky.slice(5)}.`}
+  if(!(U.orders&&U.income&&(U.camp||auto)&&ky)){renderMain();return}
   TSB.busy="Đang tính lãi lỗ tháng "+tsbKyL(ky)+"…";renderMain();await new Promise(r=>setTimeout(r,30));
   try{
     const o=ttReadOrders(U.orders.aoa,ky);if(o.err)throw new Error(o.err);
     const inc=ttReadIncome(U.income.sh,ky);if(inc.err)throw new Error(inc.err);
-    const sh=U.camp.sh,camp=ttReadCampaign(sh[Object.keys(sh)[0]]);if(camp.err)throw new Error(camp.err);
+    const camp=auto||ttReadCampaign(U.camp.sh[Object.keys(U.camp.sh)[0]]);if(camp.err)throw new Error(camp.err);
     const M=ttBuildMonth({ky,orders:o,income:inc,camp});if(M.err)throw new Error(M.err);
     const P=ttPL(M,await tsbCostOf(ky),tsbExtra(ky));
-    TSB.prev={ky,M,P,files:{orders:U.orders.name,income:U.income.name,camp:U.camp.name},campDays:camp.days,raw:[U.orders.file,U.income.file,U.camp.file]};
+    TSB.prev={ky,M,P,files:{orders:U.orders.name,income:U.income.name,camp:U.camp?U.camp.name:"Web tự lấy số TikTok Ads"},campDays:auto?null:camp.days,raw:[U.orders.file,U.income.file,U.camp&&U.camp.file]};
     SUB.bc_tiktok="pl";
   }catch(e){TSB.err=e.message}
   TSB.busy="";renderMain();
@@ -273,7 +278,11 @@ function tsbUpOpsCard(){
 }
 async function tsbOpsFiles(fs){
   TSB.opsBusy="Đang đọc "+fs.length+" file…";renderMain();const out=[];
-  for(const f of fs){const x={name:f.name,file:f};try{const sh=await tsbRead(f),k=ttKind(sh),a=sh[Object.keys(sh)[0]];x.kind=k;
+  for(const f of fs)out.push(await tsbOpsOne(f));
+  TSB.opsPrev=out;TSB.opsBusy="";renderMain();
+}
+/* Đọc một file TikTok theo ngày (dùng chung với nút Nạp báo cáo chung, napchung.js). sh: bảng đã đọc sẵn (khỏi đọc lại). */
+async function tsbOpsOne(f,sh0){const x={name:f.name,file:f};try{const sh=sh0||await tsbRead(f),k=ttKind(sh),a=sh[Object.keys(sh)[0]];x.kind=k;
     const days=o=>{const ks=Object.keys(o.days).sort();x.range={from:ks[0],to:ks[ks.length-1]};x.note=ks.length+" ngày"};
     if(k==="km"){const r=ttReadKeyMetrics(a);if(r.err)x.err=r.err;else{x.pay={src:"km",days:r.days};days(r);x.note+=" · GMV "+nf(Object.values(r.days).reduce((s,d)=>s+d.gmv,0))}}
     else if(k==="live"){const r=ttReadLive(a);if(r.err)x.err=r.err;else{x.pay={src:"live",days:r.days};days(r)}}
@@ -284,9 +293,7 @@ async function tsbOpsFiles(fs){
     else if(k==="videos"){const r=ttReadVideoList(a);if(r.err)x.err=r.err;else{const {range,top,...S}=r;x.rpay={kind:"videos",from:range.from,to:range.to,data:{...S,top}};x.range=range;x.note=nf(r.n)+" video có lượt xem · "+nf(r.nDang)+" video đăng trong kỳ · "+nf(r.nCoDon)+" video ra đơn"}}
     else if(k==="orders"||k==="income")x.err="File của kế toán: tải ở trang quản trị › Doanh thu › TikTok.";
     else x.err="Không nhận ra loại file TikTok.";
-    x.ok=!!(x.pay||x.rpay)}catch(e){x.err=e.message}out.push(x)}
-  TSB.opsPrev=out;TSB.opsBusy="";renderMain();
-}
+    x.ok=!!(x.pay||x.rpay)}catch(e){x.err=e.message}return x}
 async function tsbOpsSave(){
   const P=(TSB.opsPrev||[]).filter(x=>x.ok);if(!P.length)return;const sh=TSB.upShop;if(!sh){toast("Chọn shop TikTok của các file này trước khi lưu");return}
   TSB.opsBusy="Đang lưu…";renderMain();const done=[];
@@ -299,18 +306,20 @@ async function tsbOpsSave(){
     if(typeof BCA!=="undefined")BCA.files=null}catch(e){toast(e.message)}
   TSB.opsBusy="";await tsbLoadAll(true);renderMain();
 }
+/* Nạp file chỉ còn một chỗ (chị Hoa 10/12): trang Nạp báo cáo, nút ⬆ Nạp báo cáo nhận mọi file. */
+function tsbNapLine(){return `<section class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>File TikTok theo ngày agent tự tải mỗi sáng. Ngày nào thiếu thì nạp ở trang Nạp báo cáo.</span><span style="flex:1"></span><a class="btn sm pri" href="${esc(location.pathname+"#go=kq_nap")}" target="_blank" rel="noopener" style="text-decoration:none">Mở Nạp báo cáo ↗</a></section>`}
 function tsbOpsBind(m){tsbBindFiles("tsbops",tsbOpsFiles);tsbShopBind(m);const s=m.querySelector("#tsb-opsave");if(s)s.onclick=tsbOpsSave;const c=m.querySelector("#tsb-opcancel");if(c)c.onclick=()=>{TSB.opsPrev=null;renderMain()}}
 function tsbOpsPage(m){
   if(!TSB.all){tsbLoadAll();m.innerHTML=H("Kênh TikTok Shop","Đang tải số liệu…");return}
   const last=(TSB.all.last||[]).find(r=>r.src==="km");
-  m.innerHTML=H("Kênh TikTok Shop",`Hiệu suất bán hàng theo ngày${last?" · số có tới "+tsbVn(last.day):""}`)+tsbOpsBody()+(tsbCanUp()?tsbUpOpsCard():"")
+  m.innerHTML=H("Kênh TikTok Shop",`Hiệu suất bán hàng theo ngày${last?" · số có tới "+tsbVn(last.day):""}`)+tsbOpsBody()+(tsbCanUp()?tsbNapLine():"")
    +srcNote("File TikTok Shop do team TikTok tải: Key metrics (5 làn GMV theo ngày), Live Performance, Transaction Analysis, Creator List; quảng cáo từ Campaign overview.");
   tsbOpsBind(m);
 }
 PAGES.bc_tiktok=m=>{if(tsbAdm())return tsbAdmPage(m);_pb(tsbOpsPage,"tts")(m)};
 
 /* Nhập báo cáo › tab "Báo cáo tổng quan TikTok": dùng chung ô tải của team TikTok. */
-ntTq=function(){if(!TSB.all)tsbLoadAll();return tsbUpOpsCard()+`<p class="hint" style="margin:8px 4px">Số đã lưu hiện ở <button class="lnk" data-go="bc_tiktok">Kênh bán lẻ › TikTok →</button></p>`};
+ntTq=function(){if(!TSB.all)tsbLoadAll();return tsbNapLine()+`<p class="hint" style="margin:8px 4px">Số đã lưu hiện ở <button class="lnk" data-go="bc_tiktok">Kênh bán lẻ › TikTok →</button></p>`};
 ntTqBind=function(m){tsbOpsBind(m)};
 
 /* Tổng quan công ty (trang quản trị): kỳ chọn trọn các tháng đã lưu thì dòng TikTok lấy lãi đóng góp kênh của tháng. */
