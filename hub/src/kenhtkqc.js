@@ -64,8 +64,8 @@ function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)retur
 /* ---------- Đủ file chưa (tính từ số đã nạp, cả agent nạp lẫn người tải) ---------- */
 /* tre: số ngày sàn mở số chậm (chưa tới hạn thì không báo thiếu); thang: chỉ nộp khi chốt tháng; tien: file tiền, kế toán nạp ở web quản trị.
    doi: đội phụ trách file theo ngày (web vận hành). Quảng cáo web tự lấy số nên không còn ở đây (chị Hoa 10/12). */
-const NB_LOAI={tts:[{n:"Quyết toán",k:"qt",tre:1,tien:1},{n:"Chỉ số chính",k:"km",tre:1,doi:"Traffic, kênh"},{n:"Video",k:"videos",tre:3,doi:"Traffic, kênh"},{n:"Video KOC",k:"kocvideos",tre:3,doi:"Booking KOC"}],
-  spe:[{n:"Đơn hàng + Tài chính + Quảng cáo",k:"spe",tre:1,tien:1}],fb:[{n:"Tiền về SPX, Tiền về Best",k:"fb",thang:1,tien:1}]};
+const NB_LOAI={tts:[{n:"Quyết toán",k:"qt",tre:1,tien:1,thang:1},{n:"Chỉ số chính",k:"km",tre:1,doi:"Traffic, kênh"},{n:"Video",k:"videos",tre:3,doi:"Traffic, kênh"},{n:"Video KOC",k:"kocvideos",tre:3,doi:"Booking KOC"}],
+  spe:[{n:"Đơn hàng + Tài chính + Quảng cáo",k:"spe",tre:1,tien:1,thang:1}],fb:[{n:"Tiền về SPX, Tiền về Best",k:"fb",thang:1,tien:1}]};
 const nbDim=ky=>new Date(+ky.slice(0,4),+ky.slice(5,7),0).getDate();
 const nbToday=()=>iso(new Date());
 const nbAdmHost=()=>typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin";
@@ -116,7 +116,7 @@ const nbUpBtn=()=>`<button class="btn sm pri" id="nb-up" title="Chọn nhiều f
 /* Khung theo shop như bản 08–09/12 (chị Hoa 10/12: "nạp được báo cáo từng shop, bấm vào ra các loại báo cáo của shop đó, hiện đủ để đối soát chưa").
    Hai web cùng khung: lọc Kênh / Shop / Tháng → bảng Đủ file chưa (bấm dòng shop xổ từng loại) → Danh sách file. Nút ⬆ Nạp báo cáo nhận mọi file.
    Quản trị thêm Kiểm số TikTok bên dưới; vận hành thêm khung Agent tải hằng ngày bên dưới. Ai không xem được số tiền chỉ thấy shop TikTok, file theo ngày. */
-function pKqNap(m){nbLoadAll();if(!NB.ky)NB.ky=nbToday().slice(0,7);
+function pKqNap(m){nbLoadAll();if(!NB.ky)NB.ky=nbKy0(); /* 10/12: mở tháng đang chốt sổ (tới ngày 10 là tháng trước), không mở tháng đang chạy */
   const adm=nbAdmHost(),acc=nbAcc(),can=acc||(typeof tsbCanUp==="function"&&tsbCanUp()),T=adm?"Nạp & kiểm báo cáo sàn":"Nạp báo cáo";
   if(!can||(adm&&!acc)){m.innerHTML=H(T,"File báo cáo sàn")+`<section class="card"><p class="empty">Chỉ CEO, kế toán và người được giao tải báo cáo sàn xem trang này.</p></section>`;return}
   if(!acc)NB.k="tts";
