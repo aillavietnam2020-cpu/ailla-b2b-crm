@@ -35,8 +35,9 @@ function plcCpkNhom(A,S,k){const o={...((S&&S.gd&&S.gd[k])||{})},c=A.cols[k];if(
 function plcGTable(o,title,note,go){const rows=Object.entries(o||{}).filter(([,v])=>v).sort((a,b)=>b[1]-a[1]),t=rows.reduce((a,[,v])=>a+v,0);
   return `<section class="card plc-pc"><h2>${esc(title)}</h2>${note?`<p class="hint">${note}</p>`:""}<table class="plc-t"><tbody>${rows.map(([g,v])=>`<tr><td>${esc(plcGTen(g))}${/^G\d/.test(g)?` <span class="hint">${g}</span>`:""}</td><td class="n">${plcTr(v)}</td><td class="n hint">${plcPc(v,t)}</td></tr>`).join("")||`<tr><td class="hint" colspan="3">Chưa có khoản nào.</td></tr>`}
    <tr class="plc-tot"><td>Tổng</td><td class="n">${plcTr(t)}</td><td></td></tr></tbody></table>${go?`<p><button type="button" class="btn sm" data-plcgo="${go}">Mở ${go==="so_cp"?"Sổ chi phí":"trang kênh"} để xem từng khoản</button></p>`:""}</section>`}
-function plcPop(html){openPop(`<div class="plc plc-popw">${html}</div>`);const p=document.getElementById("popIn");if(!p)return;
-  p.querySelectorAll("[data-plcgo]").forEach(b=>b.onclick=()=>{closePop(true);PAGE=b.dataset.plcgo;render()});
+/* chị Hoa 10/12: chi tiết mở ở khung bên phải (không đè cả màn hình); "Mở trang …" ra tab mới, trang Lãi lỗ giữ nguyên */
+function plcPop(html){openPop(`<div class="plc plc-popw">${html}</div>`);const w=document.getElementById("pop");if(w)w.classList.add("pop-side");const p=document.getElementById("popIn");if(!p)return;
+  p.querySelectorAll("[data-plcgo]").forEach(b=>b.onclick=()=>hubTab(b.dataset.plcgo));
   p.querySelectorAll("[data-plck]").forEach(b=>b.onclick=()=>plcKenhPop(b.dataset.plck));
   p.querySelectorAll("[data-plcl]").forEach(b=>b.onclick=()=>plcLinePop(b.dataset.plcl))}
 let PLC_A=null;
@@ -93,8 +94,8 @@ function pPLCty(m){
     const kh=f==="dt"&&khK?`${plcM(khK)} <span class="hint">· đạt ${plcPc(T.dt,khK,0)}</span>`:khC;
     return `<tr class="${cls||""}${o.g?" plc-tg"+(PLC.open[o.g]?" open":""):""}" ${o.g?`data-plcg="${o.g}"`:""}><td>${o.g?`<span class="plc-ar">▶</span>`:""}${l}</td>${o.na?`<td class="n"><span class="hint"><i>${o.na}</i></span></td><td></td><td></td><td></td><td></td>`:
       `<td class="n${o.ck?" plc-ck":""}" ${o.ck?`data-plcl="${o.ck}"`:""}>${N(show(v))}</td><td class="n hint">${plcPc(v,T.dt)}</td><td class="n">${pv==null?`<span class="hint">—</span>`:N(show(pv))}</td><td class="n">${dd==null?`<span class="hint">—</span>`:`<span class="${dd>=0?"plc-up":"plc-dn"}">${dd>=0?"+":""}${plcM(dd)}</span>`}</td><td class="n">${yv==null?`<span class="hint">—</span>`:N(show(yv))}</td>`}<td class="n">${kh}</td></tr>`};
-  const sub=(g,items)=>items.map(x=>`<tr class="plc-ex" data-plcp="${g}" ${PLC.open[g]?"":"hidden"}><td>${esc(x.n)}</td><td class="n">${x.v==null?`<span class="hint">chưa có</span>`:plcM(x.v)}</td><td class="n hint">${x.pd||""}</td><td class="n">${x.pv==null?`<span class="hint">—</span>`:plcM(x.pv)}</td><td></td><td></td><td></td></tr>`).join("");
-  const per=f=>PLC_K.filter(([k])=>A.cols[k]&&(!KK||KK===k)).map(([k,n])=>{const c=A.cols[k],p=PM.cols[k];return {n,v:c[f],pv:p?p[f]:null,pd:plcPc(c[f],c.dt)+" DT kênh"}});
+  const sub=(g,items)=>items.map(x=>`<tr class="plc-ex" data-plcp="${g}" ${PLC.open[g]?"":"hidden"}><td>${esc(x.n)}</td><td class="n">${x.v==null?`<span class="hint">chưa có</span>`:plcM(x.v)}</td><td class="n hint" title="${x.pdt||""}">${x.pd||""}</td><td class="n">${x.pv==null?`<span class="hint">—</span>`:plcM(x.pv)}</td><td></td><td></td><td></td></tr>`).join("");
+  const per=f=>PLC_K.filter(([k])=>A.cols[k]&&(!KK||KK===k)).map(([k,n])=>{const c=A.cols[k],p=PM.cols[k];return {n,v:c[f],pv:p?p[f]:null,pd:plcPc(c[f],c.dt),pdt:"% doanh thu của kênh"}});
   const grp=(o,po)=>Object.entries(o||{}).filter(([,v])=>v).sort((a,b)=>b[1]-a[1]).map(([g,v])=>({n:plcGTen(g),v,pv:po&&po[g]!=null?po[g]:null,pd:plcPc(v,T.dt)}));
   const S=plcSoCp(A),SP=plcSoCp(PA);
   let rows=row("dt","Doanh thu thực","plc-key",{ck:"dt"})+row("gv","Giá vốn hàng bán","plc-sub",{neg:1,ck:"gv",g:"gv"})+sub("gv",per("gv"));
@@ -173,6 +174,8 @@ function pPLCty(m){
 }
 (function(){if(typeof document==="undefined"||document.getElementById("plc-css"))return;const s=document.createElement("style");s.id="plc-css";s.textContent=`
 .plc{font-size:12.5px}.plc .hint{font-size:11.5px}
+/* 10/12: bảng P&L không khung cuộn riêng (lăn chuột kẹt trong bảng) */#main .plc .khb.dai{max-height:none;overflow:visible}
+.pop.pop-side{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(16,24,40,.18)}.pop.pop-side .pop-in{width:min(500px,96vw);max-height:none;height:100%;border-radius:0;background:#fff;padding:16px 18px}.pop-side .plc-popw .card{border:0;box-shadow:none;padding:0}
 .plc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 10px}.plc-head h1{font-size:19px;font-weight:800;margin:0;color:#1d3266;text-transform:uppercase;letter-spacing:.2px}
 .plc-tag{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600}.plc-tag.du{background:#fff3df;color:#c2810f}.plc-tag.ok{background:#e2f5ec;color:#17915f}
 /* 08/12 chị Hoa: bỏ ô Kỳ báo cáo + dòng chú thích; hai ô chọn cùng hàng tiêu đề; Hiệu quả kênh trải hết hàng; bỏ Top chi phí + Xu hướng */.plc-filt{display:flex;gap:12px;margin-left:auto}.plc-filt>div{display:flex;align-items:center;gap:6px}.plc-filt label{white-space:nowrap;margin:0!important}.plc-filt select{min-width:150px}.plc-kfull{margin:0 0 10px;padding:10px 12px}.plc-pl.no-p tr>:nth-child(4),.plc-pl.no-p tr>:nth-child(5),.plc-pl.no-kh tr>:nth-child(7){display:none}.plc-pl td:first-child{width:34%}.plc-pl td:first-child .hint{display:inline!important;margin-left:4px}.plc-grid.plc-g2{grid-template-columns:1fr!important}.plc-g2>.plc-col{display:grid;grid-template-columns:1fr 1fr;align-items:start}@media(max-width:1000px){.plc-g2>.plc-col{grid-template-columns:1fr}}
@@ -197,7 +200,7 @@ function pPLCty(m){
 .plc-bar{display:inline-block;width:34px;height:7px;background:#edf0f6;border-radius:4px;vertical-align:middle;margin-left:6px;overflow:hidden}.plc-bar i{display:block;height:100%;border-radius:4px}
 .plc-svg{max-height:250px;display:block;margin:0 auto}.plc-svg text{font-family:inherit}
 .plc-leg{display:flex;gap:12px;justify-content:flex-end;font-size:11.5px;color:#6b7590}.plc-leg span{display:flex;align-items:center;gap:4px}.plc-leg i{width:14px;height:3px;border-radius:2px}
-.plc-dn{display:flex;align-items:center;gap:10px}.plc-dl{flex:1;min-width:0}.plc-dl div{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer;white-space:nowrap}.plc-dl i{width:9px;height:9px;border-radius:50%;flex:none}.plc-dl b{margin-left:auto;font-weight:600}.plc-dl .hint{width:62px;text-align:right}.plc-grid:not(.plc-g2) .plc-dn{flex:1;gap:24px;padding:0 10px}.plc-grid:not(.plc-g2) .plc-dl div{margin:8px 0;font-size:12.5px}
+div.plc-dn{display:flex;align-items:center;gap:10px}.plc-dl{flex:1;min-width:0}.plc-dl div{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer;white-space:nowrap}.plc-dl i{width:9px;height:9px;border-radius:50%;flex:none}.plc-dl b{margin-left:auto;font-weight:600}.plc-dl .hint{width:62px;text-align:right}.plc-grid:not(.plc-g2) .plc-dn{flex:1;gap:24px;padding:0 10px}.plc-grid:not(.plc-g2) .plc-dl div{margin:8px 0;font-size:12.5px}
 .plc-tb{display:grid;grid-template-columns:minmax(0,150px) minmax(40px,1fr) 62px 32px;gap:6px;align-items:center;font-size:11.5px;margin:5px 0;cursor:pointer}.plc-tb>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plc-tb .t{height:9px;background:#edf0f6;border-radius:3px;overflow:hidden}.plc-tb .t i{display:block;height:100%;border-radius:3px}.plc-tb b{text-align:right;font-weight:600}.plc-tb span:last-child{text-align:right;color:#6b7590}
 .plc-warns{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}

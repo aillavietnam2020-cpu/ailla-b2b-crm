@@ -94,7 +94,7 @@ function openPop(html,onClose){let p=document.getElementById("pop");
   if(!p){p=document.createElement("div");p.id="pop";p.className="pop";p.innerHTML=`<div class="pop-in"><button type="button" class="x" id="popx" aria-label="Đóng">✕</button><div id="popIn"></div></div>`;document.body.appendChild(p);
     p.addEventListener("mousedown",e=>{if(e.target===p)closePop()});p.querySelector("#popx").onclick=()=>closePop();
     addEventListener("keydown",e=>{const d=document.getElementById("drawer");if(e.key==="Escape"&&!p.hidden&&(!d||d.hidden))closePop()})}
-  _popClose=onClose||null;document.getElementById("popIn").innerHTML=html;p.hidden=false;document.body.classList.add("pop-open")}
+  _popClose=onClose||null;p.classList.remove("pop-side");document.getElementById("popIn").innerHTML=html;p.hidden=false;document.body.classList.add("pop-open")}
 function closePop(silent){const p=document.getElementById("pop");if(!p||p.hidden)return;p.hidden=true;document.body.classList.remove("pop-open");const f=_popClose;_popClose=null;if(f&&!silent)f()}
 /* Nút Back của trình duyệt (chị Hoa 29/10: bấm Back là thoát ra Google, "cả web đều có tình trạng đó"):
    - đổi trang, mở trang chi tiết (đơn mua), đổi tab trong trang (Sổ chi phí, Tài sản) đều ghi một bước vào lịch sử;

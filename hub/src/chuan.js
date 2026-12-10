@@ -33,8 +33,8 @@ function czRun(root){
   m.querySelectorAll("tr.kvs:not([data-kv])").forEach(r=>{let p=r.previousElementSibling;while(p&&p.classList.contains("kvs"))p=p.previousElementSibling;r.setAttribute("data-kv","");if(!p)return;
     if(!p.classList.contains("kvp")){p.classList.add("kvp");const c=p.querySelector("td");if(!c)return;const key=(p.textContent||"").trim().split(/\s+/).slice(0,3).join(" ");p.dataset.kvk=key;
       c.insertAdjacentHTML("afterbegin",'<span class="kvcar">▶</span>');if(KV_OPEN.has(key))p.classList.add("open");
-      c.addEventListener("click",e=>{e.stopPropagation();const on=!p.classList.contains("open");p.classList.toggle("open",on);on?KV_OPEN.add(key):KV_OPEN.delete(key);
+      c.addEventListener("click",e=>{/* 10/12: dòng có việc riêng khi bấm (Lãi lỗ: mở khung chi tiết kênh) thì chỉ mũi tên mới sổ shop */if(p.classList.contains("clk")&&!e.target.closest(".kvcar"))return;e.stopPropagation();const on=!p.classList.contains("open");p.classList.toggle("open",on);on?KV_OPEN.add(key):KV_OPEN.delete(key);
         let n=p.nextElementSibling;while(n&&n.classList.contains("kvs")){n.classList.toggle("kvh",!on);n=n.nextElementSibling}},true)}
     r.classList.toggle("kvh",!p.classList.contains("open"))})};
- const st=document.createElement("style");st.textContent="tr.kvs.kvh{display:none}tr.kvp>td:first-child{cursor:pointer;position:relative}.kvcar{position:absolute;left:0;top:50%;margin-top:-7px;line-height:14px;color:#98a2b3;font-size:9px;transition:transform .15s}tr.kvp.open .kvcar{transform:rotate(90deg)}";document.head.appendChild(st);
+ const st=document.createElement("style");st.textContent="tr.kvs.kvh{display:none}tr.kvp>td:first-child{cursor:pointer;position:relative}.kvcar{position:absolute;left:-3px;top:50%;margin-top:-11px;width:16px;height:22px;line-height:22px;text-align:center;cursor:pointer;color:#98a2b3;font-size:9px;transition:transform .15s}.kvcar:hover{color:#4b54d1}tr.kvp.open .kvcar{transform:rotate(90deg)}";document.head.appendChild(st);
  let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;kvRun()})}).observe(document.body,{childList:true,subtree:true})}

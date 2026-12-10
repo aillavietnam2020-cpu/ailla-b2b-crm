@@ -15,8 +15,10 @@ const dhN=v=>v==null?"—":nf(Math.round(v));
 const dhDen=(ok,warn)=>pill(ok?"Ổn":warn?"Theo dõi":"Cần xử lý",ok?"grn":warn?"amb":"red");
 
 async function dhLoad(force){
-  if(DH.busy||(!force&&DH.at&&Date.now()-DH.at<60000))return;DH.busy=true;
-  const mo=MONTH.key||iso(new Date()).slice(0,7),safe=p=>p.catch(e=>({__err:e.message}));
+  /* 10/12: tháng theo ô thời gian trên cùng (tháng của ngày cuối kỳ), trước đây theo ô tháng cũ nên hiện T12 khi ô trên chọn T11 */
+  const mo=(typeof PERIOD!=="undefined"&&PERIOD&&PERIOD.to?PERIOD.to.slice(0,7):MONTH.key)||iso(new Date()).slice(0,7);
+  if(DH.busy||(!force&&DH.at&&Date.now()-DH.at<60000&&DH.mo===mo))return;DH.busy=true;
+  const safe=p=>p.catch(e=>({__err:e.message}));
   try{
     const [cur,prev,sell,debts,ceo]=await Promise.all([safe(kApi("/mh/material-prices?month="+mo)),safe(kApi("/mh/material-prices?month="+dhPrevMonth(mo))),safe(svApi("/api/hub/dieuhanh/sell-prices")),safe(kApi("/mh/debts")),safe(svApi("/api/dashboards/ceo"))]);
     if(typeof khoLoad==="function")await khoLoad();

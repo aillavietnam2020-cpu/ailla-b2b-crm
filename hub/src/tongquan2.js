@@ -133,8 +133,10 @@ function tq2Page(m){
     <div class="tq2-blks">${blk("Kênh bán lẻ","bc_tong",bLe)}${blk("Kênh phân phối","bc_b2b",bPp)}${blk("Content & Media","bang_video",bCt)}${blk("Sản xuất & kho","sx_tq",bKho)}</div>
     ${vc}${warn}</div>`;
   m.innerHTML=html;
-  m.querySelectorAll("[data-tq2go]").forEach(b=>b.onclick=()=>tq2Go(b.dataset.tq2go));
-  m.querySelectorAll("[data-tq2sub]").forEach(b=>b.onclick=()=>tq2Go("exec",b.dataset.tq2sub));
+  /* chị Hoa 10/12: 4 nút đầu trang mở trang ở tab mới, Tổng quan vẫn giữ nguyên ở tab cũ */
+  m.querySelectorAll(".tq2-links [data-tq2go]").forEach(b=>b.onclick=()=>hubTab(b.dataset.tq2go));
+  m.querySelectorAll("[data-tq2go]:not(.tq2-links *)").forEach(b=>b.onclick=()=>tq2Go(b.dataset.tq2go));
+  m.querySelectorAll("[data-tq2sub]").forEach(b=>b.onclick=()=>hubTab("exec",b.dataset.tq2sub));
   m.querySelectorAll("[data-tq2h]").forEach(b=>b.onclick=()=>tq2Go(HL[+b.dataset.tq2h].go));
   m.querySelectorAll(".tq2-note").forEach(n=>n.onclick=()=>n.classList.toggle("open"));
   m.querySelectorAll("[data-tq2w]").forEach(b=>b.onclick=()=>{try{W[+b.dataset.tq2w][4]()}catch(e){}});

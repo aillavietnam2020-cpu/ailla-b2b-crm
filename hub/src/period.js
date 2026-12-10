@@ -12,7 +12,11 @@ function presetRange(k,ref){
   const R={today:[t,t,"Hôm nay"],yday:[addD(t,-1),addD(t,-1),"Hôm qua"],d7:[addD(t,-6),t,"7 ngày qua"],d30:[addD(t,-29),t,"30 ngày qua"],wk:[addD(t,-wd),addD(t,6-wd),"Tuần này"],lwk:[addD(t,-wd-7),addD(t,-wd-1),"Tuần trước"],mo:[new Date(y,mo,1),new Date(y,mo+1,0),"Tháng này"],lmo:[new Date(y,mo-1,1),new Date(y,mo,0),"Tháng trước"],q:[new Date(y,q*3,1),new Date(y,q*3+3,0),"Quý này"],lq:[new Date(y,q*3-3,1),new Date(y,q*3,0),"Quý trước"],yr:[new Date(y,0,1),new Date(y,11,31),"Năm nay"]}[k];
   return R?{k,from:iso(R[0]),to:iso(R[1]),label:R[2]}:null;
 }
-let PERIOD=(()=>{try{const s=JSON.parse(sessionStorage.getItem("ailla_period")||"null");if(s&&s.from)return s}catch(e){}return presetRange("mo")})();
+/* 10/12: mở trang ở tab mới (hubTab) mang theo kỳ đang chọn trong đường link (&pp=từ~đến~mã~tên), tab mới không đọc được kỳ của tab cũ */
+let PERIOD=(()=>{try{const m=/[#&]pp=([^&]+)/.exec(location.hash);if(m){const [from,to,k,label]=decodeURIComponent(m[1]).split("~");if(/^\d{4}-\d\d-\d\d$/.test(from)&&/^\d{4}-\d\d-\d\d$/.test(to)){const p={k:k||"custom",from,to,label:label||""};sessionStorage.setItem("ailla_period",JSON.stringify(p));return p}}}catch(e){}
+  try{const s=JSON.parse(sessionStorage.getItem("ailla_period")||"null");if(s&&s.from)return s}catch(e){}return presetRange("mo")})();
+/* Mở một trang của web ở tab mới, giữ đúng kỳ đang chọn (chị Hoa 10/12: bấm là ra tab mới cho dễ). */
+function hubTab(pg,sub){const P=PERIOD||{};window.open(location.pathname+location.search+"#go="+encodeURIComponent(pg)+(sub?"&sub="+encodeURIComponent(sub):"")+"&pp="+encodeURIComponent([P.from,P.to,P.k||"",P.label||""].join("~")),"_blank","noopener")}
 function setPeriod(p){PERIOD=p;try{sessionStorage.setItem("ailla_period",JSON.stringify(p))}catch(e){}render()}
 const inP=s=>s>=PERIOD.from&&s<=PERIOD.to;
 /* Trang chỉ xem được theo một tháng: lấy tháng của ngày cuối kỳ đang chọn ở thanh trên; kỳ kéo tới tương lai (Quý này, Năm nay) thì lấy tháng hiện tại (chị Hoa 07/12: một ô thời gian duy nhất). */
