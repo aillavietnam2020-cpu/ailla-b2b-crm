@@ -199,7 +199,9 @@ function tbAdmPage(m){
   else if(!ky)body=`<section class="card"><p class="empty">Chưa có tháng nào. Kế toán nạp file TikTok ở <a href="${esc(nbUrl("tts"))}" target="_blank" rel="noopener">Nạp &amp; kiểm báo cáo ↗</a>.</p></section>`;
   else if(!P)body=`<section class="card"><p class="hint">Đang tải ${tsbKyL(ky)}…</p></section>`;
   else body=tbAdmTong(ky,P);
-  m.innerHTML=head+body+srcNote("Báo cáo quyết toán TikTok do kế toán tải (OrderSKUList, income, Campaign overview); nguồn doanh thu từ Key metrics team TikTok tải; chi riêng khác và chi chung từ Sổ chi phí. Quy tắc: skill ailla-baocao-quantri-tiktok.");
+  /* 10/12: đang đọc / lỗi / thiếu file khi kế toán nạp file tháng phải hiện ngay trên trang (trước chỉ hiện ở thẻ Tải file, kế toán thấy như web không ghi nhận). */
+  const U=TSB.up||{},upNote=TSB.busy?`<div class="note" style="font-size:15px">${esc(TSB.busy)}</div>`:TSB.err?`<div class="note red" style="font-size:15px">✗ ${esc(TSB.err)}</div>`:(U.orders||U.income)?`<div class="note red" style="font-size:15px">Web đã nhận file ${esc([U.orders&&"Đơn hàng",U.income&&"Quyết toán"].filter(Boolean).join(", "))}${TSB.upShop?" của "+esc(tsbShopL(TSB.upShop)):""}, còn thiếu file <b>${U.orders?"Quyết toán (income)":"Đơn hàng (OrderSKUList)"}</b> nên chưa tính được. Bấm ⬆ Nạp báo cáo, chọn cả 2 file cùng lúc.</div>`:"";
+  m.innerHTML=head+upNote+body+srcNote("Báo cáo quyết toán TikTok do kế toán tải (OrderSKUList, income, Campaign overview); nguồn doanh thu từ Key metrics team TikTok tải; chi riêng khác và chi chung từ Sổ chi phí. Quy tắc: skill ailla-baocao-quantri-tiktok.");
   tbBind(m);
   const on=(id,f)=>{const b=m.querySelector("#"+id);if(b)b.onclick=f};
   /* Kiểm dữ liệu chuyển về trang Nạp & kiểm báo cáo (chị Hoa 10/12: nạp và kiểm ở một chỗ) */

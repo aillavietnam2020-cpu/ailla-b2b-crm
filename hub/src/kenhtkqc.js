@@ -213,7 +213,8 @@ function ncHtml(){const G=ncGroups(),bad=(NC.L||[]).filter(x=>x.err),adm=nbAdmHo
    +(!adm&&tien.length&&nbAcc()?`<div class="note" style="background:#fff4e0;border:1px solid #f0d49b;color:#6b4300;font-size:15px">💰 ${tien.length} file tiền: web cất file lên Drive, không chốt số. Bên quản trị mở file này rà số, đối chiếu rồi lưu.</div>${ncKyPick(tien)}`:"")
    +`<div class="acts" style="margin-top:12px;flex-wrap:wrap">
      ${G.ngay.length&&(nbAcc()||(typeof tsbCanUp==="function"&&tsbCanUp()))?`<button class="btn pri" id="nc-ngay">Lưu ${G.ngay.length} file theo ngày</button>`:""}
-     ${adm&&G.tts.length?`<button class="btn pri" id="nc-tts">Xem số tháng TikTok rồi lưu (${G.tts.length} file) →</button>`:""}
+     ${adm&&G.tts.length&&ncTtsMiss(G)?`<div class="note red" style="font-size:15px;width:100%">TikTok tháng cần đủ 2 file của cùng một shop: còn thiếu <b>${ncTtsMiss(G)}</b>. Bấm Chọn file khác, chọn cả 2 file cùng lúc.</div>`:""}
+     ${adm&&G.tts.length&&!ncTtsMiss(G)?`<button class="btn pri" id="nc-tts">Xem số tháng TikTok rồi lưu (${G.tts.length} file) →</button>`:""}
      ${adm&&G.spe.length?`<button class="btn pri" id="nc-spe">Xem số tháng Shopee rồi lưu (${G.spe.length} file) →</button>`:""}
      ${adm&&G.fb.length?`<button class="btn pri" id="nc-fb">Xem số tháng Facebook rồi lưu (${G.fb.length} file) →</button>`:""}
      ${!adm&&tien.length&&nbAcc()?`<button class="btn pri" id="nc-cat">Lưu ${tien.length} file tiền (chờ quản trị đối chiếu)</button>`:""}
@@ -224,6 +225,7 @@ function ncKyPick(tien){if(!NC.ky)NC.ky=nbKy0();const kys=[0,1,2,3].map(i=>{cons
   if(sp.length===1)NC.spe=sp[0].id;
   return `<div class="frm" style="margin:10px 0;display:flex;gap:12px;flex-wrap:wrap">${tien.some(x=>!x.ky)?`<label class="field">Tháng của file tiền<select id="nc-ky">${kys.map(k=>`<option value="${k}"${k===NC.ky?" selected":""}>Tháng ${k.slice(5)}/${k.slice(0,4)}</option>`).join("")}</select></label>`:""}
     ${needSpe?`<label class="field">Shop Shopee của file đơn hàng (file không ghi tên shop)<select id="nc-spe"${NC.spe?"":' style="border-color:#e5776b"'}><option value="">Chọn shop…</option>${sp.map(s=>`<option value="${esc(s.id)}"${s.id===NC.spe?" selected":""}>${esc(s.ten)}</option>`).join("")}</select></label>`:""}</div>`}
+const ncTtsMiss=G=>[!G.tts.some(x=>x.k==="orders")&&"Đơn hàng (OrderSKUList)",!G.tts.some(x=>x.k==="income")&&"Quyết toán (income)"].filter(Boolean).join(", ");
 function ncShow(){upDlg("nc","Nạp báo cáo",box=>{box.innerHTML=ncHtml();ncBind(box)})}
 function ncGo(pg,key){UPD.k=key;try{closeDrawer()}catch(e){}PAGE=pg;try{if(typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i&&i[0]===pg)))MOD=""}catch(e){}render()}
 function ncBind(box){const q=s=>box.querySelector(s),on=(s,f)=>{const b=q(s);if(b)b.onclick=f};const G=ncGroups();
