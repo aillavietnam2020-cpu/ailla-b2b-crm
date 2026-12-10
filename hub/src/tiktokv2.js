@@ -111,7 +111,7 @@ function tbCostTbl(C,dt,so){const whyR=so.whyR||so.why,whyC=so.whyC||so.why;
     `<tr class="tb-sum"><td>Lợi nhuận ròng kênh</td><td class="n">${C.ln==null?`<span class="hint">chưa có số</span>`:tbF(C.ln)}</td><td class="n">${C.ln==null?"":tbP(C.ln,dt)}</td></tr>`].join("")+`</tbody></table></div>`}
 
 /* Chuẩn trang báo cáo kênh (CEO 06/12, demo đã duyệt): dùng chung TikTok, Shopee, Facebook */
-const tb2C=(l,v,sub,cls)=>`<div class="${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+const tb2C=(l,v,sub,cls)=>`<div class="${cls||""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s" title="${esc(String(sub||"").replace(/<[^>]*>/g,""))}">${sub}</div></div>`;/* chữ phụ một dòng, rê chuột xem đủ (quy tắc một ý một dòng, chị Hoa 10/12) */
 const tb2K=cells=>`<div class="tb2-k c${cells.length}">${cells.join("")}</div>`;
 const tb2H=(t,hint,extra)=>`<div class="tb2-h"><h2>${t}</h2>${hint?`<span class="hint">${hint}</span>`:""}${extra||""}</div>`;
 const tb2T=(head,rows,cls)=>`<div class="tb2-sc"><table class="tb2-t ${cls||""}"><thead><tr>${head.map(h=>/^n:/.test(h)?`<th class="n">${h.slice(2)}</th>`:`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
