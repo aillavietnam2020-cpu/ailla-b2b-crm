@@ -34,8 +34,8 @@ const tsbRe=()=>{if(["bc_tiktok","nhaplieu","exec","bc_tong"].includes(PAGE))ren
 async function tsbLoadAll(force){
   if(TSB.allBusy||(TSB.all&&!force))return;TSB.allBusy=true;
   try{const R=await tsbApi("/days?from=2025-01-01&to="+iso(addD(new Date(),1))+"&shop=all"),A=await tsbAdsApi();R.byShop=R.byShop||{};
-    /* Tiền quảng cáo tự kéo: tài khoản quảng cáo đang nối là của shop đầu (số cũ), nên thay ở số cộng và ở shop đầu. */
-    tsbAdsOverDays(A,R.days);tsbAdsOverDays(A,R.byShop[TTS_GOC]||(R.byShop[TTS_GOC]={}));TSB.raw=R;
+    /* Tiền quảng cáo tự kéo: số cộng thay bằng tổng; từng shop thay bằng quảng cáo của chính shop đó (10/12, trước đây shop đầu nhận cả tổng). */
+    tsbAdsOverDays(A,R.days);for(const id of tsbAdsShops(Object.keys(R.byShop)))tsbAdsOverDays(await tsbAdsApiShop(id),R.byShop[id]||(R.byShop[id]={}));TSB.raw=R;
     const last={};(R.last||[]).forEach(x=>{if(!last[x.src]||x.day>last[x.src].day)last[x.src]=x});
     TSB.all={days:R.days,ranges:R.ranges||[],last:Object.values(last)};tsbMergeDayd()}catch(e){TSB.all=TSB.all||{days:{},ranges:[],last:[]};TSB.allErr=e.message}
   TSB.allBusy=false;tsbRe();
@@ -44,11 +44,14 @@ async function tsbLoadAll(force){
    ngày chưa có (trước khi nối) vẫn theo file đã tải. Tổng tháng (lãi lỗ) chỉ thay khi số tự kéo phủ đủ các ngày báo cáo tháng đang tính. */
 let TSB_ADS=null;
 const tsbAdsApi=()=>TSB_ADS||(TSB_ADS=svApi("/api/hub/tiktok-ads/daily?from=2025-01-01&to="+iso(addD(new Date(),1))).catch(()=>null));
+const TSB_ADS_SH={},tsbAdsApiShop=id=>TSB_ADS_SH[id]||(TSB_ADS_SH[id]=svApi("/api/hub/tiktok-ads/daily?from=2025-01-01&to="+iso(addD(new Date(),1))+"&shop="+encodeURIComponent(id)).catch(()=>null));
+/* Các shop TikTok cần thay số quảng cáo: shop trong sổ shop + shop đã có số, luôn có shop đầu. */
+const tsbAdsShops=L=>[...new Set([TTS_GOC,...(typeof bcShops==="function"?bcShops("tts").map(s=>s.id):[]),...(L||[])])];
 const tsbAdsSpan=(A,a,b)=>{const L=[];if(!A||!A.first)return L;for(let t=Date.parse((a>A.first?a:A.first)+"T00:00:00Z"),e=Date.parse((b<A.last?b:A.last)+"T00:00:00Z");t<=e;t+=864e5)L.push(new Date(t).toISOString().slice(0,10));return L};
 function tsbAdsOverDays(A,days){if(!A||!A.first||!days)return;
   tsbAdsSpan(A,A.first,A.last).forEach(d=>{const v=A.days[d]||{chi:0,don:0,gmv:0},x=days[d]||(days[d]={});x.ads={...(x.ads||{}),chi:v.chi};if(!x.ads.don)x.ads.don=v.don;if(!x.ads.gmv)x.ads.gmv=v.gmv})}
-function tsbAdsOverSum(A){if(!A||!A.first||!TSB.sum)return;
-  Object.entries(TSB.sum).forEach(([k,s])=>{if(!s)return;const a=k+"-01",b=s.den||k+"-"+String(ttKyDays(k)).padStart(2,"0");if(A.first>a||A.last<b)return;
+function tsbAdsOverSum(A,map){map=map||TSB.sum;if(!A||!A.first||!map)return;
+  Object.entries(map).forEach(([k,s])=>{if(!s)return;const a=k+"-01",b=s.den||k+"-"+String(ttKyDays(k)).padStart(2,"0");if(A.first>a||A.last<b)return;
     const chi=tsbAdsSpan(A,a,b).reduce((t,d)=>t+((A.days[d]||{}).chi||0),0),vat=Math.round(chi*(1+TT_ADS_VAT)),dl=vat-(+s.ads||0);s.ads=vat;s.adsChi=chi;s.lai=(+s.lai||0)-dl;s.adsApi=true})}
 /* Đưa số theo ngày vào DAYD.tts dùng chung (khối "TikTok Shop trong kỳ đã chọn", Tổng quan). */
 function tsbMergeDayd(){
@@ -58,13 +61,15 @@ function tsbMergeDayd(){
 async function tsbLoadMonths(force){
   if(!(typeof SV!=="undefined"&&SV.acct))return;if(TSB.months&&!force)return;
   try{const R=(await tsbApi("/months?shop=all")).slice().sort((a,b)=>a.ky<b.ky?-1:a.ky>b.ky?1:0),by={};TSB.rows=R;
+    /* Quảng cáo tự kéo thay theo từng shop rồi mới cộng, để số cộng kênh bằng đúng tổng các shop (10/12). */
+    for(const id of tsbAdsShops(R.map(r=>r.shop))){const mp={};R.filter(r=>r.shop===id&&r.summary).forEach(r=>mp[r.ky]=r.summary);tsbAdsOverSum(await tsbAdsApiShop(id),mp)}
     R.forEach(r=>(by[r.ky]=by[r.ky]||[]).push(r));
     TSB.months=Object.keys(by).sort().map(ky=>{const L=by[ky];return {ky,shops:L.map(r=>r.shop),summary:tsbSumSums(L.map(r=>r.summary)),locked_at:L.every(r=>r.locked_at)?L[0].locked_at:null,updated_at:L.map(r=>r.updated_at||"").sort().pop()}});
-    TSB.sum={};TSB.months.forEach(m=>TSB.sum[m.ky]=m.summary);if(!TSB.ky&&TSB.months.length)TSB.ky=TSB.months[TSB.months.length-1].ky;tsbAdsOverSum(await tsbAdsApi())}catch(e){TSB.months=[];TSB.err=e.message}
+    TSB.sum={};TSB.months.forEach(m=>TSB.sum[m.ky]=m.summary);if(!TSB.ky&&TSB.months.length)TSB.ky=TSB.months[TSB.months.length-1].ky}catch(e){TSB.months=[];TSB.err=e.message}
   tsbRe();
 }
-async function tsbLoadMonth(ky){
-  const sh=tsbShopFor(ky),B=TSB.dataBy[sh]||(TSB.dataBy[sh]={});
+async function tsbLoadMonth(ky,shop){
+  const sh=shop||tsbShopFor(ky),B=TSB.dataBy[sh]||(TSB.dataBy[sh]={});
   if(!ky||B[ky]!==undefined)return;B[ky]=null;
   try{const r=await tsbApi("/month/"+ky+tsbQ(sh));B[ky]=r?{...r,pl:ttUnpackPL(r.data.pl)}:false}catch(e){B[ky]=false;toast(e.message)}
   tsbRe();

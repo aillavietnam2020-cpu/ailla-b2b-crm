@@ -32,12 +32,33 @@ function tsbViewOf(sh){const R=TSB.raw||{byShop:{},ranges:[],last:[]},rows=(TSB.
 const TSB_ALLDATA=typeof Proxy==="function"?new Proxy({},{get:(_,k)=>typeof k==="string"?(TSB.dataBy[tsbShopFor(k)]||{})[k]:undefined,
   set:(_,k,v)=>{const s=tsbShopFor(k);(TSB.dataBy[s]=TSB.dataBy[s]||{})[k]=v;return true},deleteProperty:(_,k)=>{const s=tsbShopFor(k);if(TSB.dataBy[s])delete TSB.dataBy[s][k];return true}}):null;
 const tsbShopsOfKy=ky=>[...new Set((TSB.rows||[]).filter(r=>r.ky===ky).map(r=>r.shop))];
-function tsbSel(){const L=bcShops("tts");if(L.length<2)return "";return `<select class="tb2-sel" data-ttsel title="Chọn shop"><option value="all">Cả ${L.length} shop</option>${L.map(s=>`<option value="${esc(s.id)}"${TSB.vsel===s.id?" selected":""}>${esc(s.ten)}</option>`).join("")}</select>`}
-/* Bảng so sánh shop: quản trị theo báo cáo tháng đã lưu; vận hành theo số ngày (GMV, đơn, quảng cáo) trong kỳ đang chọn. */
+function tsbSel(){const L=bcShops("tts");if(L.length<2)return "";return `<select class="tb2-sel tb2-shopsel" data-ttsel title="Chọn shop"><option value="all">Cả ${L.length} shop</option>${L.map(s=>`<option value="${esc(s.id)}"${TSB.vsel===s.id?" selected":""}>${esc(s.ten)}</option>`).join("")}</select>`}
+/* Gộp báo cáo tháng của nhiều shop thành một (xem "Cả N shop" vẫn đủ trang, chị Hoa duyệt bản mẫu 10/12).
+   Cộng số, nối dòng SKU (ghi shop), gộp sản phẩm cùng tên, tính lại tỷ lệ và đánh giá theo ngưỡng quảng cáo chung. */
+function tsbMergePL(L){if(L.length===1)return L[0].P;const o={ky:L[0].P.ky,extra:[],rows:[],fees:L[0].P.fees.map(f=>[f[0],0,f[2]]),days:{},_nu:1};
+  L.forEach(({s,P})=>{Object.entries(P).forEach(([k,v])=>{if(typeof v==="number"&&!/Rate$|^ng2$|^aov$/.test(k))o[k]=(o[k]||0)+v});
+    P.fees.forEach((f,i)=>{if(o.fees[i])o.fees[i][1]+=+f[1]||0});o.extra=o.extra.concat(P.extra||[]);
+    P.rows.forEach(r=>o.rows.push({...r,shop:s.ten}));Object.entries(P.days||{}).forEach(([d,a])=>{const x=o.days[d]||[0,0];o.days[d]=[x[0]+(+a[0]||0),x[1]+(+a[1]||0)]});
+    if(P.den&&(!o.den||P.den<o.den))o.den=P.den});
+  o.den=o.den||null;o.rows.sort((a,b)=>b.dt-a.dt);const dt=o.dt||0;o.adsRate=dt?o.ads/dt:0;o.ng2=o.adsRate+0.10;o.aov=o.don?dt/o.don:0;o.hhRate=dt+(o.hh||0)?(o.hh||0)/(dt+(o.hh||0)):0;
+  const dg=(lg,b)=>b==null?"Chưa tính giá vốn":lg<0?"Lỗ ngay khi chưa tính ads":b<o.ng2?"Biên mỏng, sát ngưỡng ads":"Gánh được ads",sp={};
+  o.rows.forEach(r=>{if(r.dt||r.lg)r.dg=dg(r.lg,r.bien);const p=sp[r.pn]||(sp[r.pn]={n:r.pn,nsku:0,q:0,dt:0,gv:0,phi:0,uoc:0,dtK:0,lgK:0,shops:new Set()});p.nsku++;p.q+=r.q;p.dt+=r.dt;p.gv+=r.gv;p.phi+=r.phi;p.shops.add(r.shop);if(r.uoc)p.uoc+=r.dt;else{p.dtK+=r.dt;p.lgK+=r.lg}});
+  o.sp=Object.values(sp).map(p=>{const b=p.dtK?p.lgK/p.dtK:null;return {...p,shops:[...p.shops],lg:p.lgK,bien:b,dg:p.dt||p.lgK?dg(p.lgK,b):""}}).sort((a,b)=>b.dt-a.dt);
+  o.g1=o.rows.filter(r=>!r.uoc&&r.lg<0);o.g2=o.rows.filter(r=>!r.uoc&&r.lg>=0&&r.dt>0&&r.bien<o.ng2);o.g3=o.rows.filter(r=>r.uoc&&(r.q>0||r.hq>0));o.checks=[];o.nSku=o.rows.filter(r=>r.q>0).length;
+  return o}
+/* Bảng từng shop (quản trị): số theo báo cáo tháng đã lưu, cộng lại đúng bằng các ô số trên cùng. */
 function tsbCmpAdm(ky){const L=bcShops("tts");if(L.length<2||!ky)return "";const R=TSB.rows||[],rs=L.map(s=>({s,x:(R.find(r=>r.ky===ky&&r.shop===s.id)||{}).summary}));
-  const T={dt:0,don:0,phi:0,ads:0,lai:0},has=rs.filter(r=>r.x);has.forEach(r=>Object.keys(T).forEach(k=>T[k]+=+r.x[k]||0));
-  const row=(n,x,c)=>`<tr${c?' class="tb-sum"':""}><td>${n}</td><td class="n">${tr(x.dt)}</td><td class="n">${nf(x.don||0)}</td><td class="n">${tr(-(x.phi||0))} · ${tbP(-(x.phi||0),x.dt)}</td><td class="n">${tr(x.ads||0)} · ${tbP(x.ads||0,x.dt)}</td><td class="n${x.lai<0?" t-red":""}">${tr(x.lai||0)} · ${tbP(x.lai||0,x.dt)}</td></tr>`;
-  return `<section class="card">${tb2H(`So sánh ${L.length} shop · ${tsbKyL(ky)}`,"chọn shop ở ô trên để xem riêng")}${tb2T(["Shop","n:Doanh thu thực","n:Đơn","n:Phí sàn","n:Quảng cáo","n:Lãi đóng góp"],rs.map(r=>r.x?row(esc(r.s.ten)+(r.x.den?` <small class="hint">· đến ${tsbVn(r.x.den).slice(0,5)}</small>`:""),r.x):`<tr><td>${esc(r.s.ten)}</td><td colspan="5" class="hint">Chưa có báo cáo tháng này.</td></tr>`).concat(has.length>1?[row("Cộng",T,1)]:[]))}</section>`}
+  const T={dt:0,don:0,gv:0,phi:0,ads:0,lai:0,hh:0},has=rs.filter(r=>r.x);has.forEach(r=>Object.keys(T).forEach(k=>T[k]+=+r.x[k]||0));
+  const roi=x=>x.ads?(x.dt/x.ads).toFixed(2).replace(".",","):"—";
+  const row=(n,x,c)=>`<tr${c?' class="tb-sum"':""}><td>${n}</td><td class="n">${tr(x.dt)}</td><td class="n">${nf(x.don||0)}</td><td class="n">${tr(x.gv||0)} · ${tbP(x.gv||0,x.dt)}</td><td class="n">${tr(-(x.phi||0))} · ${tbP(-(x.phi||0),x.dt)}</td><td class="n">${tr(x.ads||0)} · ${tbP(x.ads||0,x.dt)}</td><td class="n">${roi(x)}</td><td class="n">${tbP(x.hh||0,(x.dt||0)+(x.hh||0))}</td><td class="n${x.lai<0?" t-red":""}">${tr(x.lai||0)} · ${tbP(x.lai||0,x.dt)}</td></tr>`;
+  return `<section class="card">${tb2H("Từng shop · "+tsbKyL(ky),"cộng lại đúng bằng các ô số trên cùng · chọn shop ở nút Shop trên cùng để xem riêng")}${tb2T(["Shop","n:Doanh thu thực","n:Đơn","n:Giá vốn","n:Phí sàn","n:Quảng cáo","n:ROI quảng cáo","n:Hủy / hoàn","n:Lãi đóng góp"],rs.map(r=>r.x?row(esc(r.s.ten),r.x):`<tr><td>${esc(r.s.ten)}</td><td colspan="8" class="hint">Chưa có báo cáo tháng này.</td></tr>`).concat(has.length>1?[row("Cộng kênh",T,1)]:[]))}</section>`}
+/* Xem "Cả N shop" khi tháng có số của nhiều shop: tải báo cáo tháng từng shop rồi gộp. Trả null khi còn đang tải. */
+function tsbAllShops(ky){const L=bcShops("tts").filter(s=>tsbShopsOfKy(ky).includes(s.id)),out=[];
+  for(const s of L){const B=(TSB.dataBy[s.id]||{})[ky];if(B===undefined||B===null){tsbLoadMonth(ky,s.id);return null}if(B&&B.pl)out.push({s,P:tbNoUoc(B.pl)})}
+  const sm=Object.fromEntries((TSB.rows||[]).filter(r=>r.ky===ky).map(r=>[r.shop,r.summary]));
+  /* Quảng cáo tự kéo đã thay trong số tháng của từng shop: đưa vào báo cáo shop để ô số, bảng shop và cơ cấu chi phí cùng một số */
+  out.forEach(x=>{const y=sm[x.s.id];if(y&&y.adsApi&&y.ads!==x.P.ads){x.P={...x.P,lai:x.P.lai-(y.ads-x.P.ads),ads:y.ads}}});
+  return out.length?{P:tsbMergePL(out),shops:out}:false}
 function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)return "";const B=TSB.raw.byShop||{};
   const rs=L.map(s=>{const o={gmv:0,don:0,chi:0,n:0};Object.entries(B[s.id]||{}).forEach(([d,x])=>{if(d<from||d>to)return;if(x.km){o.gmv+=+x.km.gmv||0;o.don+=+x.km.don||0;o.n++}if(x.ads)o.chi+=+x.ads.chi||0});o.chi=Math.round(o.chi*(1+TT_ADS_VAT));return {s,o}});
   return `<section class="card">${tb2H(`So sánh ${L.length} shop`,"số theo ngày trong kỳ đang chọn · chọn shop ở ô trên để xem riêng")}${tb2T(["Shop","n:GMV","n:Đơn","n:Chi quảng cáo (đã VAT)","n:GMV / chi quảng cáo","n:Ngày có số"],rs.map(({s,o})=>`<tr><td>${esc(s.ten)}</td><td class="n">${tr(o.gmv)}</td><td class="n">${nf(o.don)}</td><td class="n">${tr(o.chi)}</td><td class="n">${o.chi?(o.gmv/o.chi).toFixed(2).replace(".",","):"—"}</td><td class="n">${o.n}</td></tr>`))}</section>`}
@@ -48,17 +69,11 @@ function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)retur
   TSB.vshop=sh;
   try{_p(m)}finally{Object.assign(TSB,keep);TSB.vshop="all"}
   try{const adm=tsbAdm(),v=SUB.bc_tiktok,tong=!v||v==="tong"||v==="pl";
-    if(L.length>1&&(tong||!adm)){const sel=tsbSel(),acts=m.querySelector(".tb-acts");
-      if(acts)acts.insertAdjacentHTML("afterbegin",sel);else{const ph=m.querySelector(".ph");if(ph)ph.insertAdjacentHTML("afterend",`<div class="tb-acts">${sel}</div>`)}
-      if(sh==="all"){const at=m.querySelector(".tb-acts");
-        if(adm&&tong&&!TSB.prev){const ky=TSB.ky,multi=tsbShopsOfKy(ky).length>1;
-          if(multi){/* Tháng có số của nhiều shop: chi tiết (cơ cấu chi phí, sản phẩm) xem theo từng shop; ở "Cả N shop" chỉ hiện số cộng + so sánh */
-            const S=(TSB.sum||{})[ky]||{},kp=`<div class="grid kpis">${kpi("Doanh thu thực",tr(S.dt||0),nf(S.don||0)+" đơn")}${kpi("Giá vốn",tr(S.gv||0),tbP(S.gv||0,S.dt))}${kpi("Phí sàn",tr(-(S.phi||0)),tbP(-(S.phi||0),S.dt))}${kpi("Quảng cáo (đã VAT)",tr(S.ads||0),tbP(S.ads||0,S.dt))}${kpi("Lãi đóng góp kênh",tr(S.lai||0),tbP(S.lai||0,S.dt))}</div>`;
-            let x=at&&at.nextElementSibling;while(x){const n=x.nextElementSibling;if(!x.classList.contains("src"))x.remove();x=n}
-            if(at)at.insertAdjacentHTML("afterend",kp+tsbCmpAdm(ky)+`<p class="hint" style="margin:0 4px 12px">Chọn từng shop ở ô trên để xem cơ cấu doanh thu, chi phí, sản phẩm và cảnh báo.</p>`)}
-          else if(at)at.insertAdjacentHTML("afterend",tsbCmpAdm(ky))}
-        else if(!adm&&at)at.insertAdjacentHTML("afterend",tsbCmpOps(PERIOD.from,PERIOD.to))}}
-    m.querySelectorAll("[data-ttsel]").forEach(b=>b.onchange=()=>{TSB.vsel=b.value;TSB.upShop=b.value==="all"?"":b.value;TSB.prev=null;if(typeof TB!=="undefined")TB.pk="";TSB.pk="";renderMain()});
+    if(L.length>1&&(tong||!adm)){const sel=tsbSel(),ph=m.querySelector(".ph h1");
+      /* chị Hoa duyệt bản mẫu 10/12: nút chọn shop nằm trên thanh trên cùng, cạnh tên trang (không đứng lẻ một dòng) */
+      if(ph)ph.insertAdjacentHTML("afterend",sel);else{const acts=m.querySelector(".tb-acts");if(acts)acts.insertAdjacentHTML("afterbegin",sel)}
+      if(sh==="all"&&!adm){const at=m.querySelector(".tb-acts")||m.querySelector(".ph");if(at)at.insertAdjacentHTML("afterend",tsbCmpOps(PERIOD.from,PERIOD.to))}}
+    document.querySelectorAll("[data-ttsel]").forEach(b=>b.onchange=()=>{TSB.vsel=b.value;TSB.upShop=b.value==="all"?"":b.value;TSB.prev=null;if(typeof TB!=="undefined")TB.pk="";TSB.pk="";renderMain()});
   }catch(e){console.warn("TikTok shop",e)}}}
 
 /* ---------- Đủ file chưa (tính từ số đã nạp, cả agent nạp lẫn người tải) ---------- */
@@ -89,11 +104,13 @@ const nbStrip=(ky,days)=>`<div style="display:flex;gap:3px;flex-wrap:wrap">${day
 
 /* ---------- Dòng nhắc trên trang kênh bên quản trị: thiếu file tiền thì mở Nạp & kiểm báo cáo ở tab mới, lọc sẵn kênh ---------- */
 const nbUrl=(k,s)=>location.pathname+"#go=kq_nap"+(k?"&k="+k:"")+(s?"&s="+encodeURIComponent(s):"");
-function nbRemind(k){if(typeof SV==="undefined"||!SV.acct)return "";nbLoadAll();const ky=nbKy0(),out=[];
-  bcShops(k).forEach(s=>{const C=nbCov(s,ky);if(!C.ready)return;C.per.filter(p=>p.lo.tien&&p.miss.length).forEach(p=>out.push({s,t:p.lo.n}))});
+/* File tiền còn thiếu của từng shop trong tháng đang xem: [{s, t}] (trang TikTok, Shopee ghi ở Tình trạng số liệu). */
+function nbMiss(k){if(typeof SV==="undefined"||!SV.acct)return [];nbLoadAll();const ky=nbKy0(),out=[];
+  bcShops(k).forEach(s=>{const C=nbCov(s,ky);if(!C.ready)return;C.per.filter(p=>p.lo.tien&&p.miss.length).forEach(p=>out.push({s,t:p.lo.n}))});return out}
+function nbRemind(k){const ky=nbKy0(),out=nbMiss(k);
   if(!out.length)return "";
   return `<div class="note red nb-miss" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">⚠ Tháng ${ky.slice(5)}/${ky.slice(0,4)} còn thiếu file ${KQ_KENH[k]}: ${out.slice(0,4).map(x=>esc(x.t)+" ("+esc(x.s.ten)+")").join("; ")}${out.length>4?"; …":""}. Số dưới đây chưa đủ.<span style="flex:1"></span><a class="btn sm" href="${esc(nbUrl(k))}" target="_blank" rel="noopener" style="text-decoration:none">Mở Nạp &amp; kiểm báo cáo ↗</a></div>`}
-[["bc_tiktok","tts"],["bc_shopee","spe"],["bc_fb","fb"]].forEach(([pg,k])=>{const _p=PAGES[pg];if(typeof _p!=="function")return;
+[["bc_fb","fb"]].forEach(([pg,k])=>{const _p=PAGES[pg];if(typeof _p!=="function")return;
   PAGES[pg]=function(m){_p.apply(this,arguments);try{if(!nbAdmHost()||m.id!=="main"&&m!==document.getElementById("main"))return;const h=nbRemind(k);if(!h)return;
     const at=m.querySelector(".tb-acts")||m.querySelector(".ph");if(at)at.insertAdjacentHTML("afterend",h)}catch(e){}}});
 

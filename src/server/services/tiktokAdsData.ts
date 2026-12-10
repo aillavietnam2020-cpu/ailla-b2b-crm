@@ -178,13 +178,16 @@ export async function tiktokMoneyData(db: D1Database, from: string, to: string) 
 /** store: chỉ lấy quảng cáo của một cửa hàng TikTok (tính lãi lỗ tháng theo shop, chị Hoa 10/12: quảng cáo tự lấy thì không cần nạp file). */
 export async function tiktokAdsDaily(db: D1Database, from: string, to: string, store?: string) {
   const off = new Set(await kvJson<string[]>(db, 'ttads_off', []));
-  const st = store ? ' AND store_id = ?' : '';
+  // Quảng cáo thường (không phải GMV Max) không ghi cửa hàng: tính cho shop theo tài khoản quảng cáo đang chạy GMV Max của cửa hàng đó (10/12).
+  const st = store
+    ? " AND (store_id = ? OR (store_id = '' AND advertiser_id IN (SELECT DISTINCT advertiser_id FROM ttads_daily WHERE store_id = ?)))"
+    : '';
   const r = await db
     .prepare(
       `SELECT day, advertiser_id, source, campaign_id, SUM(spend) AS spend, SUM(orders) AS orders, SUM(revenue) AS revenue
        FROM ttads_daily WHERE level = 'campaign' AND day BETWEEN ? AND ?${st} GROUP BY day, advertiser_id, source, item_key`,
     )
-    .bind(...(store ? [from, to, store] : [from, to]))
+    .bind(...(store ? [from, to, store, store] : [from, to]))
     .all<{ day: string; advertiser_id: string; source: string; campaign_id: string; spend: number; orders: number; revenue: number }>();
   const byDay: Record<string, typeof rows> = {};
   const rows = (r.results ?? []).filter((x) => !off.has(x.advertiser_id));
