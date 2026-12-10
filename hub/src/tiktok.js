@@ -209,7 +209,7 @@ function tsbUpAdmCard(){
    <ol class="lessons"><li><b>OrderSKUList</b>: TikTok Shop › Đơn hàng › Xuất, lọc theo ngày tạo đơn, từ ngày 01 của tháng (.csv hoặc .xlsx).</li><li><b>income</b>: Tài chính › Quyết toán › Chi tiết đơn hàng, <b>từ ngày 01 của tháng</b>.</li><li><b>Quảng cáo</b>: web tự lấy số TikTok Ads mỗi ngày, <b>không cần tải file</b> (ai kéo file Campaign overview vào web vẫn nhận).</li></ol>
    <p class="hint"><b>Tải giữa tháng</b> (agent tải mỗi ngày): xuất 2 file từ ngày 01 đến hôm nay, web tính doanh thu thực, phí sàn, quảng cáo <b>đến ngày đó</b>; đơn chưa quyết toán dùng phí ước tính. Tải lại thì bản mới thay bản cũ. <b>Chốt sổ</b>: sáng ngày 10 tháng sau, income xuất từ 01 tới hết ngày 09 tháng sau; bản này thay hết các bản giữa tháng. Số giữa tháng là <b>dự kiến</b>.</p>
    ${tsbShopPick()}${tsbFileInput("tsbadm",true)}
-   <div class="chips" style="margin-top:10px"><b>Đơn hàng</b>${st("orders")}<b>Quyết toán</b>${st("income")}<b>Quảng cáo</b>${U.camp?st("camp"):pill("Web tự lấy số TikTok Ads","grn")}</div>
+   <div class="chips" style="margin-top:10px"><b>Đơn hàng</b>${st("orders")}<b>Tài chính</b>${st("income")}<b>Quảng cáo</b>${U.camp?st("camp"):pill("Web tự lấy số TikTok Ads","grn")}</div>
    ${U.orders?`<div class="frm row4" style="margin-top:8px"><label class="field">Tháng báo cáo<input type="month" id="tsb-ky" value="${U.ky||""}"></label></div>`:""}
    ${TSB.busy?`<p class="note">${esc(TSB.busy)}</p>`:""}${TSB.err?`<div class="note red">${esc(TSB.err)}</div>`:""}</section>`;
 }

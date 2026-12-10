@@ -223,7 +223,7 @@ function tbAdmPage(m){
   else if(TSB.vshop==="all"&&typeof tsbAllShops==="function"&&tsbShopsOfKy(ky).length>1){const X=tsbAllShops(ky);body=X===null?`<section class="card"><p class="hint">Đang tải số các shop…</p></section>`:X?tbAdmTong(ky,X.P,X.shops):tbAdmTong(ky,P)}
   else body=tbAdmTong(ky,P);
   /* 10/12: đang đọc / lỗi / thiếu file khi kế toán nạp file tháng phải hiện ngay trên trang (trước chỉ hiện ở thẻ Tải file, kế toán thấy như web không ghi nhận). */
-  const U=TSB.up||{},upNote=TSB.busy?`<div class="note" style="font-size:15px">${esc(TSB.busy)}</div>`:TSB.err?`<div class="note red" style="font-size:15px">✗ ${esc(TSB.err)}</div>`:(U.orders||U.income)?`<div class="note red" style="font-size:15px">Web đã nhận file ${esc([U.orders&&"Đơn hàng",U.income&&"Quyết toán"].filter(Boolean).join(", "))}${TSB.upShop?" của "+esc(tsbShopL(TSB.upShop)):""}, còn thiếu file <b>${U.orders?"Quyết toán (income)":"Đơn hàng (OrderSKUList)"}</b> nên chưa tính được. Bấm ⬆ Nạp báo cáo, chọn cả 2 file cùng lúc.</div>`:"";
+  const U=TSB.up||{},upNote=TSB.busy?`<div class="note" style="font-size:15px">${esc(TSB.busy)}</div>`:TSB.err?`<div class="note red" style="font-size:15px">✗ ${esc(TSB.err)}</div>`:(U.orders||U.income)?`<div class="note red" style="font-size:15px">Web đã nhận file ${esc([U.orders&&"Đơn hàng",U.income&&"Tài chính"].filter(Boolean).join(", "))}${TSB.upShop?" của "+esc(tsbShopL(TSB.upShop)):""}, còn thiếu file <b>${U.orders?"Tài chính (income)":"Đơn hàng (OrderSKUList)"}</b> nên chưa tính được. Bấm ⬆ Nạp báo cáo, chọn cả 2 file cùng lúc.</div>`:"";
   m.innerHTML=head+upNote+body;
   tbBind(m);
   const on=(id,f)=>{const b=m.querySelector("#"+id);if(b)b.onclick=f};
