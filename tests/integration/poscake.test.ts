@@ -252,7 +252,7 @@ describe('Đối soát dạng Sheet kế toán', () => {
     expect(res.status).toBe(200);
     const d = res.body.data;
     expect(d.lines).toHaveLength(2);
-    expect(d.orders).toEqual([{ day: '2026-10-06', shop: 'Ailla Việt Nam', orders: 2, qty: 3 }]);
+    expect(d.orders).toEqual([{ day: '2026-10-06', shop: 'Ailla Việt Nam', cd: null, orders: 2, qty: 3 }]);
     expect(d.daily.find((x: { item: string }) => x.item.startsWith('AILLATLGSX')).qty).toBe(2);
     expect(d.missing[0]).toMatchObject({ sku: 'LA', qty: 1 });
   });

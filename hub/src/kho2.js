@@ -234,8 +234,8 @@ async function khoLoadOnline(){
 }
 async function khoLoadChannel(ch){
   KHO.chd=KHO.chd||{};KHO.chd[ch]={busy:true};
-  try{const rg=khoRange(KHO.onForm||{});const rq="&from="+rg.from+"&to="+rg.to;const [combos,map,recon]=await Promise.all([kApi("/online/combos?channel="+ch),kApi("/online/map?channel="+ch),kApi("/online/sheet?channel="+ch+rq)]);KHO.chd[ch]={combos,map,recon}}
-  catch(e){toast(e.message);KHO.chd[ch]={combos:[],map:[],recon:null}}
+  try{const rg=khoRange(KHO.onForm||{});const rq="&from="+rg.from+"&to="+rg.to;const [combos,map,recon]=await Promise.all([kApi("/online/combos?channel="+ch),kApi("/online/map?channel="+ch),kApi("/online/sheet?channel="+ch+rq)]);KHO.chd[ch]={combos,map,recon,rq}}
+  catch(e){toast(e.message);KHO.chd[ch]={combos:[],map:[],recon:null,rq:"&from="+PERIOD.from+"&to="+PERIOD.to}}
   if(PAGE==="kho_online"||PAGE==="kho_qd")renderMain();
 }
 /* Đọc tab "Hàng lẻ theo ngày": dán từ Sheet (cột cách nhau bằng tab) hoặc mảng dòng từ file Excel. */
@@ -301,11 +301,11 @@ function khoOnStats(O){
   const days=[...new Set(runs.map(r=>r.day))].sort().reverse().slice(0,RG?400:14);
   const get=(d,c)=>runs.find(r=>r.day===d&&r.channel===c)||{orders:0,qty:0,unmapped_qty:0};
   const tot=(d,c)=>(+get(d,c).qty||0)+(+get(d,c).unmapped_qty||0);
-  const last7=days.slice(0,7),sum=f=>last7.reduce((s,d)=>s+f(d),0);
+  const last7=RG?days:days.slice(0,7),sum=f=>last7.reduce((s,d)=>s+f(d),0);
   const un=sum(d=>CH.reduce((s,c)=>s+(+get(d,c).unmapped_qty||0),0));
-  const kpis=`<div class="grid kpis">${CH.map(c=>kpi("Đơn "+SH[c]+" (7 ngày)",knum(sum(d=>+get(d,c).orders||0)))).join("")}${kpi("Sản phẩm lẻ bán (7 ngày)",knum(sum(d=>CH.reduce((s,c)=>s+tot(d,c),0))))}${kpi("Chưa có mã vật tư",knum(un))}</div>`;
+  const kpis=`<div class="grid kpis">${CH.map(c=>kpi("Đơn "+SH[c]+(RG?"":" (7 ngày)"),knum(sum(d=>+get(d,c).orders||0)))).join("")}${kpi("Sản phẩm lẻ bán"+(RG?"":" (7 ngày)"),knum(sum(d=>CH.reduce((s,c)=>s+tot(d,c),0))))}${kpi("Chưa có mã vật tư",knum(un))}</div>`;
   const matrix=days.length?`<section class="card flush"><div class="card-h pad"><h2>Bán theo ngày</h2><span class="hint">Ngày tính theo giờ "đã gửi hàng". <b>Bấm vào một ngày để xem và in phiếu xuất của ngày đó.</b></span></div>
-   <div class="filters pad" style="padding-top:0"><label class="inl">Từ ngày <input type="date" id="rg-f" value="${esc((KHO.onRange&&KHO.onRange.from)||"")}"></label><label class="inl">Đến ngày <input type="date" id="rg-t" value="${esc((KHO.onRange&&KHO.onRange.to)||"")}"></label><button class="btn" id="rg-go">Lọc</button><button class="btn" id="rg-7">7 ngày</button><button class="btn" id="rg-30">30 ngày</button><button class="btn" id="rg-clr">Bỏ lọc</button><button class="btn pri" id="rg-x">Tải báo cáo xuất theo ngày</button></div><div style="overflow:auto">${tbl(["Ngày"].concat(...CH.map(c=>[SH[c]+": đơn",SH[c]+": sản phẩm"]),["Tổng sản phẩm","Chưa có mã"]),days.map(d=>{const u=CH.reduce((s,c)=>s+(+get(d,c).unmapped_qty||0),0);return `<tr class="clk" data-dayv="${d}" title="Bấm để xem phiếu xuất trong ngày"><td>${kDd(d)}</td>${CH.map(c=>`<td class="n">${knum(get(d,c).orders||0)}</td><td class="n">${knum(tot(d,c))}</td>`).join("")}<td class="n"><b>${knum(CH.reduce((s,c)=>s+tot(d,c),0))}</b></td><td class="n">${u?"<b>"+knum(u)+"</b>":"0"}</td></tr>`}))}</div></section>`:"";
+   <div style="overflow:auto">${tbl(["Ngày"].concat(...CH.map(c=>[SH[c]+": đơn",SH[c]+": sản phẩm"]),["Tổng sản phẩm","Chưa có mã"]),days.map(d=>{const u=CH.reduce((s,c)=>s+(+get(d,c).unmapped_qty||0),0);return `<tr class="clk" data-dayv="${d}" title="Bấm để xem phiếu xuất trong ngày"><td>${kDd(d)}</td>${CH.map(c=>`<td class="n">${knum(get(d,c).orders||0)}</td><td class="n">${knum(tot(d,c))}</td>`).join("")}<td class="n"><b>${knum(CH.reduce((s,c)=>s+tot(d,c),0))}</b></td><td class="n">${u?"<b>"+knum(u)+"</b>":"0"}</td></tr>`}))}</div></section>`:"";
   const by=new Map();(O.top||[]).forEach(r=>{const x=by.get(r.code)||{code:r.code,name:r.name||r.code,unit:r.unit||"",TIKTOK:0,SHOPEE:0,FACEBOOK:0};x[r.channel]=+r.qty||0;by.set(r.code,x)});
   const T=r=>CH.reduce((s,c)=>s+(r[c]||0),0);
   const top=[...by.values()].sort((a,b)=>T(b)-T(a)).slice(0,15);
@@ -344,7 +344,7 @@ function khoReconCard(R,rd,runs){
   const okItems=items.filter(it=>!it.unmapped&&inKho(it.label)),badItems=items.filter(it=>!(!it.unmapped&&inKho(it.label)));
   const sum=a=>a.reduce((s,x)=>s+(+x.total||0),0);
   const t3=`<div style="overflow:auto"><table class="tbl"><thead><tr><th>Mã vật tư</th><th>Cộng từ các mã sàn</th><th class="n">Trừ kho</th></tr></thead><tbody>${okItems.map(it=>tr3(it,items.indexOf(it))).join("")}${badItems.map(it=>tr3(it,items.indexOf(it))).join("")}</tbody></table></div>`;
-  return `<section class="card flush"><div class="card-h pad"><h2>Đối soát · ${esc(period)}</h2><div class="filters">${sel}<button class="btn sm" id="rc-csv">Tải về (CSV)</button></div></div>
+  return `<section class="card flush"><div class="card-h pad"><h2>Đối soát · ${esc(period)}</h2><div class="filters"><button class="btn sm" id="rc-csv">Tải về (CSV)</button></div></div>
    ${step("①","Đơn trên sàn","Lấy từ Poscake: đơn đã gửi đi trong ngày. Số đơn này để so với màn hình Poscake cùng ngày.")}
    <div class="grid kpis pad">${box("Số đơn",knum(R.orders))}${box("Số mã sàn khác nhau",knum((R.rows||[]).length))}${box("Tổng số lượng trên đơn",knum(R.raw_qty))}</div>
    ${step("②","Quy đổi từng mã sàn ra sản phẩm lẻ","Mỗi dòng: bán bao nhiêu → quy tắc nào → ra bao nhiêu sản phẩm lẻ. Dòng chưa có quy tắc hoặc đáng ngờ xếp lên đầu. Bấm “Xem đơn” để thấy từng mã đơn.")}
@@ -369,16 +369,17 @@ function khoPresetRange(k){
   if(k==="month")return {from:t.slice(0,8)+"01",to:t};
   if(k==="lastmonth"){const f=t.slice(0,8)+"01",e=khoAddDay(f,-1);return {from:e.slice(0,8)+"01",to:e}}
   return {from:khoAddDay(t,-6),to:t}}
-const khoRange=S=>{if(S.rg&&S.rg.from&&S.rg.to)return S.rg;const r=khoPresetRange("d7");return Object.assign({preset:"d7"},r)};
+const khoRange=S=>({preset:PERIOD.k,from:PERIOD.from,to:PERIOD.to});/* CEO 10/12: Xuất bán lẻ lọc theo ô thời gian trên cùng, bỏ ô chọn ngày trong trang */
 const khoRangeLabel=r=>{const p=KHO_PRESETS.find(x=>x[0]===r.preset);return (p?p[1]+" · ":"")+kDd(r.from)+(r.from===r.to?"":" – "+kDd(r.to))};
 function khoRangeBind(S,tab){
   const btn=$("#rc-btn");if(!btn)return;
   const presets=KHO_PRESETS.map(([key,t])=>[key,t,()=>khoPresetRange(key)]);
   btn.onclick=e=>{e.stopPropagation();const rg=khoRange(S);drpOpen(btn,rg,presets,async r=>{S.rg={preset:r.preset,from:r.from,to:r.to};await khoLoadChannel(tab)})};
 }
-/* Shopee tách theo shop, cùng luật máy chủ (spShop trong kho.ts, chị Hoa 16/11, đổi tên 08/12): shop "Ailla VN" là Shopee Mall (XL-AILLAVN), shop còn lại là "Ailla VN1" Shopee thường (XL-AILLAVN1; dòng cũ ghi "Ailla Việt Nam"). Dòng không có tên shop (ngày nạp từ Sheet cũ) thì để gộp. */
-const khoSpShop=(ch,sh)=>{if(ch!=="SHOPEE"||!String(sh||"").trim())return null;return String(sh).normalize("NFC").trim().toLowerCase()==="ailla vn"?{cd:"AILLAVN",label:"Ailla VN"}:{cd:"AILLAVN1",label:"Ailla VN1"}};
-const khoShopLbl=(ch,sh)=>(khoSpShop(ch,sh)||{label:sh||""}).label;
+/* Phiếu tách theo shop (Shopee 16/11, TikTok nhiều shop 10/12): luật ở máy chủ (channelByShop trong kho.ts). */
+/* 10/12 nhiều shop: máy chủ gắn mã phiếu của shop (cd) và tên shop theo Quản lý shop cho từng dòng TikTok, Shopee; dòng không có cd thì gộp như cũ. */
+const khoSpShop=(ch,sh,cd)=>ch==="FACEBOOK"||!cd?null:{cd,label:String(sh||"")};
+const khoShopLbl=(ch,sh)=>sh||"";
 function khoSheetView(V,S,runs,ch,X){
   X=X||{};
   const wd=d=>["CN","T2","T3","T4","T5","T6","T7"][new Date(d+"T00:00:00").getDay()];
@@ -389,7 +390,7 @@ function khoSheetView(V,S,runs,ch,X){
   const TABS=[["pivot","Tổng hợp"],["vouchers","Phiếu xuất theo ngày"],["detail","Chi tiết"],["missing","Cần xử lý"],["map","Quy đổi & cài đặt"]].filter(t=>t[0]!=="map"||!(typeof OPSV==="function"&&OPSV()));
   const dataTab=["pivot","vouchers","daily","raw","orders"].includes(st);
   const nav=`<nav class="settabs">${TABS.map(([k,t])=>`<button class="${k===tabKey?"on":""}" data-st="${k}">${t}${k==="missing"&&X.nMissing?" ("+X.nMissing+")":""}</button>`).join("")}</nav>`;
-  const head=dataTab?`<div class="card-h pad"><h2>${st==="pivot"?"Tổng hợp theo sản phẩm lẻ":st==="daily"?"Chi tiết theo sản phẩm lẻ":st==="orders"?"Số đơn theo "+(ch==="FACEBOOK"?"nguồn đơn":"shop"):"Chi tiết theo đơn"}</h2><div class="filters">${sel}<button class="btn sm" id="rc-csv">Tải tab này (CSV)</button></div></div>`:`<div class="card-h pad"><h2>${KHO_CH[ch]}</h2></div>`;
+  const head=dataTab?`<div class="card-h pad"><h2>${st==="pivot"?"Tổng hợp theo sản phẩm lẻ":st==="daily"?"Chi tiết theo sản phẩm lẻ":st==="orders"?"Số đơn theo "+(ch==="FACEBOOK"?"nguồn đơn":"shop"):"Chi tiết theo đơn"}</h2><div class="filters"><button class="btn sm" id="rc-csv">Tải tab này (CSV)</button></div></div>`:`<div class="card-h pad"><h2>${KHO_CH[ch]}</h2></div>`;
   if(!dataTab)return nav+(st==="map"?(X.map||"")+(X.setup||""):(X[st]||""));
   if(!V)return `${nav}<section class="card flush">${head}<p class="hint pad">Đang tải…</p></section>`;
   const T=(h,rows)=>`<div style="overflow:auto"><table class="tbl"><thead><tr>${h.map(x=>`<th${x[1]?' class="n"':""}>${esc(x[0])}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
@@ -413,23 +414,26 @@ function khoSheetView(V,S,runs,ch,X){
     body=T([["Ngày gửi"],[shopH],["Mã MISA"],["Tên sản phẩm"],["Số lượng xuất",1],["Số đơn",1]],(V.daily||[]).slice().sort((a,b)=>un(a.item)-un(b.item)||a.day.localeCompare(b.day)||a.item.localeCompare(b.item)).map(d=>`<tr${un(d.item)?' style="background:#fff4e0"':""}><td>${kDd(d.day)}</td><td>${esc(khoShopLbl(ch,d.shop))}</td>${khoCodeTd(d.item)}${n(d.qty)}${n(d.orders)}</tr>`));
   }else if(st==="vouchers"){
     note="";
-    const CD={TIKTOK:"TT",SHOPEE:"SP",FACEBOOK:"FB"}[ch]||"XX",od={},sg=sh=>khoSpShop(ch,sh)||{cd:CD,label:""};
-    (V.orders||[]).forEach(o=>{const k=o.day+"|"+sg(o.shop).cd;od[k]=(od[k]||0)+o.orders});
+    const CD={TIKTOK:"TT",SHOPEE:"SP",FACEBOOK:"FB"}[ch]||"XX",od={},sg=x=>khoSpShop(ch,x.shop,x.cd)||{cd:CD,label:""};
+    /* TikTok: ngày chỉ một shop bán thì giữ phiếu XL-TT gộp như cũ (cùng luật máy chủ) */
+    const nShop={};(V.daily||[]).forEach(d=>{const k=d.day;(nShop[k]=nShop[k]||new Set()).add(sg(d).cd)});
+    const sgD=x=>ch==="TIKTOK"&&(nShop[x.day]||new Set()).size<2?{cd:CD,label:""}:sg(x);
+    (V.orders||[]).forEach(o=>{const k=o.day+"|"+sgD(o).cd;od[k]=(od[k]||0)+o.orders});
     const byDay=new Map();
-    (V.daily||[]).forEach(d=>{if(un(d.item))return;const g=sg(d.shop),k=d.day+"|"+g.cd;const x=byDay.get(k)||{day:d.day,cd:g.cd,label:g.label,items:new Map()};x.items.set(d.item,(x.items.get(d.item)||0)+d.qty);byDay.set(k,x)});
+    (V.daily||[]).forEach(d=>{if(un(d.item))return;const g=sgD(d),k=d.day+"|"+g.cd;const x=byDay.get(k)||{day:d.day,cd:g.cd,label:g.label,items:new Map()};x.items.set(d.item,(x.items.get(d.item)||0)+d.qty);byDay.set(k,x)});
     const days=[...byDay.values()].sort((a,b)=>b.day.localeCompare(a.day)||a.cd.localeCompare(b.cd));
     S.vch={ch,CD,days:days.map(x=>({day:x.day,label:x.label,no:"XL-"+x.cd+"-"+x.day.replace(/-/g,""),orders:od[x.day+"|"+x.cd]||0,lines:[...x.items].map(([item,qty])=>({item,qty})).sort((a,b)=>a.item.localeCompare(b.item))}))};
-    const spl=ch==="SHOPEE";
+    const spl=ch==="SHOPEE"||days.some(x=>x.label);
     body=days.length?T([["Số phiếu"],["Ngày xuất"],...(spl?[["Shop"]]:[]),["Số mặt hàng",1],["Tổng số lượng",1],["Số đơn",1],[""]],S.vch.days.map((v,i)=>`<tr class="clk" data-vch="${i}"><td class="mono"><b>${v.no}</b></td><td>${kDd(v.day)}</td>${spl?`<td>${esc(v.label||"Gộp")}</td>`:""}${n(v.lines.length)}${n(v.lines.reduce((s,l)=>s+l.qty,0))}${n(v.orders)}<td class="nowrap"><button class="btn sm" data-vch="${i}">Xem phiếu</button></td></tr>`)):`<p class="hint pad">Không có ngày nào có hàng xuất trong khoảng này.</p>`;
   }else if(st==="pivot"){
     note="Mỗi ô là số sản phẩm lẻ xuất trong ngày (đã tách combo)"+(ch==="SHOPEE"?", chia theo shop (bấm tên shop để xem riêng)":", cộng các shop")+". Dòng đầu là số đơn đã gửi để so với Poscake. Dòng tô màu là chưa trừ kho (xử lý ở tab Cần xử lý).";
     /* chị Hoa 08/12: Shopee tách hai shop cả ở Tổng hợp (cùng luật phiếu XL-AILLAVN / XL-AILLAVN1) */
-    const shops=ch==="SHOPEE"?[...new Set((V.daily||[]).map(d=>(khoSpShop(ch,d.shop)||{label:"Gộp"}).label))].sort():[];
+    const shops=ch!=="FACEBOOK"?[...new Set((V.daily||[]).map(d=>(khoSpShop(ch,d.shop,d.cd)||{label:"Gộp"}).label))].sort():[];
     if(shops.length>1&&!shops.includes(S.pvShop))S.pvShop=shops[0];
-    const inS=sh=>shops.length<2||(khoSpShop(ch,sh)||{label:"Gộp"}).label===S.pvShop;
-    const od={};(V.orders||[]).forEach(o=>{if(inS(o.shop))od[o.day]=(od[o.day]||0)+o.orders});
-    const days=[...new Set((V.daily||[]).filter(d=>inS(d.shop)).map(d=>d.day))].sort(),P=new Map();
-    (V.daily||[]).forEach(d=>{if(!inS(d.shop))return;const x=P.get(d.item)||{item:d.item,t:0,by:{}};x.by[d.day]=(x.by[d.day]||0)+d.qty;x.t+=d.qty;P.set(d.item,x)});
+    const inS=x=>shops.length<2||(khoSpShop(ch,x.shop,x.cd)||{label:"Gộp"}).label===S.pvShop;
+    const od={};(V.orders||[]).forEach(o=>{if(inS(o))od[o.day]=(od[o.day]||0)+o.orders});
+    const days=[...new Set((V.daily||[]).filter(d=>inS(d)).map(d=>d.day))].sort(),P=new Map();
+    (V.daily||[]).forEach(d=>{if(!inS(d))return;const x=P.get(d.item)||{item:d.item,t:0,by:{}};x.by[d.day]=(x.by[d.day]||0)+d.qty;x.t+=d.qty;P.set(d.item,x)});
     const rows=[...P.values()].sort((a,b)=>un(a.item)-un(b.item)||a.item.localeCompare(b.item));
     const tot={};days.forEach(d=>tot[d]=rows.filter(r=>!un(r.item)).reduce((s,r)=>s+(r.by[d]||0),0));
     body=(shops.length>1?`<div class="pad" style="padding-bottom:0">Shop: ${shops.map(x=>`<a href="#" data-pvshop="${esc(x)}" style="${S.pvShop===x?"font-weight:700;text-decoration:none":""}">${esc(x)}</a>`).join(" · ")}</div>`:"")+T([["Mã MISA"],["Tên sản phẩm"],...days.map(d=>[d.slice(8,10)+"/"+d.slice(5,7),1]),["Tổng",1]],[`<tr style="background:#f3f4f6"><td colspan="2"><b>Số đơn đã gửi</b></td>${days.map(d=>`<td class="n"><b>${knum(od[d]||0)}</b></td>`).join("")}<td class="n"><b>${knum(days.reduce((s,d)=>s+(od[d]||0),0))}</b></td></tr>`].concat(rows.map(r=>`<tr${un(r.item)?' style="background:#fff4e0"':""}>${khoCodeTd(r.item)}${days.map(d=>`<td class="n">${r.by[d]?knum(r.by[d]):""}</td>`).join("")}<td class="n"><b>${knum(r.t)}</b></td></tr>`)).concat([`<tr><td colspan="2"><b>Cộng (đã có mã)</b></td>${days.map(d=>`<td class="n"><b>${knum(tot[d])}</b></td>`).join("")}<td class="n"><b>${knum(days.reduce((s,d)=>s+tot[d],0))}</b></td></tr>`]));
@@ -492,9 +496,10 @@ function pKhoOnline(m){
   /* Sửa combo: chỉ CEO và kế toán, và chỉ ở web quản trị (Cấu hình › Sản phẩm & combo, chị Hoa chốt 28/10). Bên vận hành kho chỉ xem. */
   const edCombo=(ceo||sv.includes("order.accounting.confirm"))&&!(typeof OPSV==="function"&&OPSV());
   const rawTab=khoOnTab(S),ds=rawTab.endsWith("_DS"),tab=ds?rawTab.slice(0,-3):rawTab,runs=O.runs||[],un=O.unmapped||[],src=(KHO.src||[]).find(x=>x.channel===tab);
-  const tabs=`<nav class="settabs">${[["ALL","Tổng quan"],["FACEBOOK","Bán lẻ Facebook"],["TIKTOK","Bán lẻ TikTok"],["SHOPEE","Bán lẻ Shopee"]].map(([k,t])=>`<button class="${k===rawTab?"on":""}" data-ont="${k}">${t}</button>`).join("")}</nav>`;
+  const tabs=`<nav class="settabs">${[["ALL","Tất cả"],["FACEBOOK","Facebook"],["TIKTOK","TikTok"],["SHOPEE","Shopee"]].map(([k,t])=>`<button class="${k===rawTab?"on":""}" data-ont="${k}">${t}</button>`).join("")}${rawTab==="ALL"?`<button class="btn sm pri" id="rg-x" style="margin-left:auto" title="Tải Excel phiếu xuất bán lẻ theo ngày, theo ô thời gian trên cùng">Tải báo cáo xuất theo ngày</button>`:""}</nav>`;
   let body="";
   if(tab==="ALL"){
+    if(!KHO.onRangeBusy&&(!KHO.onRange||KHO.onRange.from!==PERIOD.from||KHO.onRange.to!==PERIOD.to)){KHO.onRangeBusy=1;khoOnRangeLoad(PERIOD.from,PERIOD.to).finally(()=>{KHO.onRangeBusy=0})}
     const fb=(KHO.src||[]).find(x=>x.channel==="FACEBOOK");
     const fbCard=ceo?`<section class="card"><div class="card-h"><h2>Poscake Facebook (đối soát đơn hoàn)</h2>${fb?`<span class="tag">Đã nối cửa hàng ${esc(fb.shop_id)}</span>`:""}</div><p class="hint">Nối cửa hàng Poscake bán Facebook để web nhận ra đơn hoàn Facebook khi quét mã vận đơn. Chưa dùng để trừ kho hàng bán Facebook.</p><div class="filters"><label class="inl">Mã cửa hàng Poscake <input id="fb-shop" value="${fb?esc(fb.shop_id):"30005296"}"></label><label class="inl">Mã API <input id="fb-key" type="password" autocomplete="off" placeholder="${fb?"Để trống nếu giữ mã cũ":"Dán mã API của cửa hàng"}"></label><button class="btn pri" id="fb-save">Lưu</button></div></section>`:"";
     body=khoOnStats(O)+`<section class="card"><div class="card-h"><h2>Ngày bắt đầu trừ kho</h2></div>
@@ -513,7 +518,7 @@ function pKhoOnline(m){
     <section class="card flush"><div class="card-h pad"><h2>Các ngày đã nạp (cả hai kênh)</h2></div>
      ${O.runs?khoRows(["Kênh","Ngày","Số đơn","Số dòng","Đã trừ kho","Chưa có mã","Nguồn"],runs.map(r=>`<tr><td>${esc(KHO_CH[r.channel]||r.channel)}</td><td>${kDd(r.day)}</td><td class="n">${r.orders==null?"—":r.orders}</td><td class="n">${r.lines}</td><td class="n">${knum(r.qty)}</td><td class="n">${r.unmapped_qty?`<b>${knum(r.unmapped_qty)}</b>`:"0"}</td><td>${r.source==="POSCAKE"?"Poscake":"Sheet"}</td></tr>`)):`<p class="hint pad">Đang tải…</p>`}</section>`;
   }else{
-    if(!KHO.chd||!KHO.chd[tab])khoLoadChannel(tab);
+    if(!KHO.chd||!KHO.chd[tab]||(!KHO.chd[tab].busy&&KHO.chd[tab].rq!=="&from="+PERIOD.from+"&to="+PERIOD.to))khoLoadChannel(tab);
     const D=(KHO.chd&&KHO.chd[tab])||{},combos=D.combos||[],map=D.map||[],mq=kfold(S.mq||"").trim();
     const mrows=map.filter(r=>!mq||kfold(r.sku+" "+r.variant+" "+r.item_label).includes(mq)).slice(0,200);
     const myRuns=runs.filter(r=>r.channel===tab);
@@ -564,7 +569,7 @@ function pKhoOnline(m){
      </section>`:"";
     body=khoSheetView(D.recon,S,myRuns,tab,{map:`<section class="card"><div class="card-h"><h2>Bảng combo</h2>${goSpc}</div><p class="hint">Bảng quy đổi combo đã chuyển sang <b>web quản trị › Cấu hình › Sản phẩm &amp; combo</b> (CEO chốt 28/10). Chỉ CEO và kế toán sửa ở đó.</p></section>`,missing:todoV+todoMisa,setup:status+setup,nMissing:combos.length+misaRows.length,noMisa:new Set(misaRows.map(([u])=>u.label))});
   }
-  khoFrame(m,"kho_online","Xuất Kênh bán lẻ: bán lẻ Facebook, TikTok, Shopee","Số hàng lẻ bán mỗi ngày ở Facebook, TikTok, Shopee, lấy thẳng từ Poscake, trừ vào tồn kho từ ngày bắt đầu. Kế toán chỉ cần xử lý combo chưa quy đổi, không cần mở Sheet.",tabs+body);
+  khoFrame(m,"kho_online","Xuất bán lẻ","",tabs+body);
   m.querySelectorAll("[data-ont]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.ont;renderMain()});
   const ref=async()=>{KHO.at=0;await khoLoad(true);await khoLoadOnline();if(tab!=="ALL")await khoLoadChannel(tab)};
   if($("#fb-save"))$("#fb-save").onclick=async()=>{try{await kApi("/online/source",{method:"PUT",body:JSON.stringify({channel:"FACEBOOK",shop_id:$("#fb-shop").value.trim(),api_key:$("#fb-key").value.trim()})});toast("Đã lưu kết nối Poscake Facebook");KHO.src=await kApi("/online/source");renderMain()}catch(e){toast(e.message)}};
@@ -1150,7 +1155,7 @@ function khoTidyOnline(m){
 
 /* Lọc bảng Bán theo ngày theo khoảng ngày và tải báo cáo xuất (Excel): tổng hợp từng ngày + chi tiết từng dòng của các phiếu XL-<kênh>-<ngày>. */
 async function khoOnRangeLoad(from,to){
-  try{const d=await kApi(`/online/range?from=${from}&to=${to}`);KHO.onRange={from,to,data:d};renderMain()}catch(e){toast(e.message)}
+  try{const d=await kApi(`/online/range?from=${from}&to=${to}`);KHO.onRange={from,to,data:d};renderMain()}catch(e){KHO.onRange={from,to,data:null};toast(e.message)}
 }
 function khoOnRangeBind(m){
   const iso=n=>{const d=new Date(Date.now()+7*3600e3-n*864e5);return d.toISOString().slice(0,10)};
@@ -1163,7 +1168,7 @@ function khoOnRangeBind(m){
   if(q("#rg-x"))q("#rg-x").onclick=async()=>{
     if(typeof XLSX==="undefined"){toast("Chưa tải được công cụ Excel");return}
     let R=KHO.onRange&&KHO.onRange.data;
-    if(!R){const f=q("#rg-f").value||iso(29),t=q("#rg-t").value||iso(0);try{R=await kApi(`/online/range?from=${f}&to=${t}`)}catch(e){toast(e.message);return}}
+    if(!R){const f=PERIOD.from,t=PERIOD.to;try{R=await kApi(`/online/range?from=${f}&to=${t}`)}catch(e){toast(e.message);return}}
     const CHN={TIKTOK:"TikTok",SHOPEE:"Shopee",FACEBOOK:"Facebook"},CD={TIKTOK:"TT",SHOPEE:"SP",FACEBOOK:"FB"};
     const no=(c,d,cd)=>"XL-"+(cd||CD[c])+"-"+String(d).replace(/-/g,"");/* Shopee tách theo shop: máy chủ trả cd/label (16/11) */
     const s1=[["Ngày","Số phiếu","Kênh","Số đơn","Sản phẩm đã trừ kho","Chưa có mã"]].concat(R.runs.map(r=>[r.day,no(r.channel,r.day,r.cd),r.label||CHN[r.channel]||r.channel,r.orders==null?"":r.orders,r.qty,r.unmapped_qty]));
