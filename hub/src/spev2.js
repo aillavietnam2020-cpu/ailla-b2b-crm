@@ -121,7 +121,7 @@ function spbAdmDon(ky){const t=iso(new Date()),from=PERIOD.from.slice(0,7)===ky?
   const co=typeof tqCo==="function"?tqCo(from,to):null,n=co?co.SHOPEE||0:null,last=(SPE.sums||[]).reduce((a,s)=>{const d=s.den||tbKyEnd(s.ky);return d>a?d:a},"");
   const wait=l=>`<div style="opacity:.45">${kpi(l,"—","chờ tải báo cáo Shopee "+tsbKyL(ky))}</div>`;
   return `<div class="note">Tháng ${tsbKyL(ky)} chưa có báo cáo Shopee${last?` (mới có số đến ${spbDd(last)})`:""}: dưới đây là số đơn xuất kho, <b>chưa phải doanh thu thực</b>.</div>
-   <div class="grid kpis">${kpi("Số đơn theo đơn đã lên",n==null?"…":nf(n),"đơn xuất kho Poscake, "+spbDd(from)+"–"+spbDd(to))}${wait("Doanh thu")}${wait("Phí sàn")}${wait("Giá vốn")}${wait("Quảng cáo")}${wait("Lãi đóng góp kênh")}</div>
+   ${typeof kc4Kp==="function"&&typeof KC4_CSS==="string"/* CEO 11/12: tháng chưa có báo cáo cũng theo khuôn ô mới, giữ đúng 6 chỉ số */?KC4_CSS+kc4Kp([{l:"Số đơn theo đơn đã lên",v:n==null?"…":nf(n),s:"đơn xuất kho Poscake, "+spbDd(from)+"–"+spbDd(to)}].concat(["Doanh thu","Phí sàn","Giá vốn","Quảng cáo","Lãi đóng góp kênh"].map(l=>({l,na:"chờ báo cáo",s:"chờ tải báo cáo Shopee "+tsbKyL(ky)})))):`<div class="grid kpis">${kpi("Số đơn theo đơn đã lên",n==null?"…":nf(n),"đơn xuất kho Poscake, "+spbDd(from)+"–"+spbDd(to))}${wait("Doanh thu")}${wait("Phí sàn")}${wait("Giá vốn")}${wait("Quảng cáo")}${wait("Lãi đóng góp kênh")}</div>`}
    <section class="card"><p class="hint">Shopee chưa có số tiền theo đơn trên web, nên doanh thu, phí sàn, giá vốn, quảng cáo, lãi: <span class="hint">chờ tải báo cáo</span>. Web không ước số; có báo cáo (kể cả bản đến ngày X) là tự hiện.</p></section>`}
 function spbAdmPage(m){
   if(!SPE.sums){speLoad();m.innerHTML=H("Kênh Shopee","Đang tải…");return}
