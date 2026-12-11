@@ -120,7 +120,7 @@ function pPLCty(m){
     return `<td class="n ${k}${ck?" plc-ck":""}"${ck}>${v==null?`<span class="hint">—</span>`:plcM(op.neg?-v:v)}</td>`}).join("")}</tr>`;
   const pct=(l,fa,fb)=>`<tr class="plc-pct"><td>${l}</td>${C.map(c=>`<td class="n ${cc(c)}">${c.gap||c.cmp?"":plcPc(val(c,fa),val(c,fb))}</td>`).join("")}</tr>`;
   const tagOf=c=>{const o=c.one;return c.cmp?"":c.gap?`<span class="plc-tag chua">chưa có số</span>`:o?(o.chot?`<span class="plc-tag ok">Đã chốt</span>`:`<span class="plc-tag du">Dự kiến${o.part?" · đến "+o.part.slice(8,10)+"/"+o.part.slice(5,7):""}</span>`):""};
-  const head=t=>`<tr class="plc-sec"><td>${t}</td>${C.map(c=>`<td class="n ${cc(c)}">${c.h}${tagOf(c)}</td>`).join("")}</tr>`;
+  const head=t=>`<tr class="plc-sec"><td>${t}</td>${C.map(c=>`<td class="n ${cc(c)}">${c.h}</td>`).join("")}</tr>`;/* nhãn Đã chốt / Dự kiến chỉ ở bảng Tóm tắt (cột hẹp bị cắt chữ) */
   /* các dòng của một mục; dòng con (par) nằm dưới dòng cha */
   const secRows=(sec,neg)=>{const rows=[],seen=new Set();U.forEach(o=>o.L.filter(l=>l.sec===sec).forEach(l=>{const k=(l.par||"")+"|"+l.row;if(!seen.has(k)){seen.add(k);rows.push(l)}}));
     const rk=r=>/^(Phí sàn|Quảng cáo)/.test(r.row)?0:1;rows.sort((a,b)=>rk(a)-rk(b));
