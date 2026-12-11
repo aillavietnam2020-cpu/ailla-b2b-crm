@@ -160,8 +160,15 @@ function tb3Don(ky,D){
     if(!co)co=kc4CoWait("Cơ cấu GMV","chưa có GMV theo nguồn");
     const side=kc4SideWait([["amb",`Chờ báo cáo quyết toán TikTok ${tsbKyL(ky)}: doanh thu thực, phí sàn, giá vốn, lãi`]].concat(D.last?[["",`Số đơn có đến ngày ${tbDdmm(D.last)}`]]:[]));
     const costR=[{l:"Giá vốn hàng bán",v:null,col:"#3c9a2e"},{l:"Phí sàn TikTok",v:null,col:"#1e5bb8"},{l:"Quảng cáo GMV Max (đã VAT)",v:D.ads,col:"#f58a1f"},{l:"CP Booking KOC",v:bk,col:"#b06ab3",h:"cast KOC + hàng mẫu, lấy từ Sổ chi phí của kênh",sub:bkR},{l:"Chi phí riêng khác của kênh",v:null,col:"#8a6fb0"}];
-    return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x kc4x">`+kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4CostWait(costR,"tb4w"),flow:kc4Flow(null,null,null,null,null)})+`</div>`}
+    return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x kc4x">`+kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4CostWait(costR,"tb4w"),flow:kc4Flow(null,null,null,null,null)})+tb3DonTop(ky)+`</div>`}
   return tb3Lay(T,"",tb3Ft(ky))}
+/* CEO 12/12: tháng đang chạy chưa có báo cáo bán theo sản phẩm, lấy tháng gần nhất đã có báo cáo (cùng cách trang vận hành), ghi rõ tháng */
+function tb3DonTop(ky){const d=new Date(Date.UTC(+ky.slice(0,4),+ky.slice(5,7)-2,1)),a=d.toISOString().slice(0,10),b=new Date(Date.UTC(+ky.slice(0,4),+ky.slice(5,7)-1,0)).toISOString().slice(0,10);
+  if(typeof tbOpsLoad!=="function")return "";tbOpsLoad(a,b);const R=TB.ops[a+"|"+b+"|"+(TSB.vshop||"all")];if(R===undefined)return `<section class="card"><h2>Top sản phẩm bán chạy</h2><p class="hint">Đang tải…</p></section>`;
+  const MS=(R&&R.months)||[],k=MS.map(x=>x.ky).sort().pop(),g={};MS.filter(x=>x.ky===k).forEach(x=>(x.goc&&x.goc.length?x.goc:x.sp||[]).forEach(p=>{const z=g[p.n]||(g[p.n]={n:p.n,q:0,dt:0});z.q+=+p.q||0;z.dt+=+p.dt||0}));
+  const sp=Object.values(g).sort((x,y)=>y.dt-x.dt),T=sp.reduce((s1,x)=>s1+x.dt,0);
+  return `<section class="card"><div class="card-h"><h2>Top sản phẩm bán chạy${k?" · tháng "+(+k.slice(5,7)):""}</h2><span class="hint">tháng ${+ky.slice(5,7)} chưa có báo cáo quyết toán theo sản phẩm, đang hiện tháng gần nhất đã có</span></div>
+   ${sp.length?tbl(["#","Sản phẩm","Số bán","Doanh thu thực","% kênh"],sp.slice(0,8).map((p,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(p.n.slice(0,70))}</td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n">${kc4P(p.dt,T)}</td></tr>`)):`<p class="empty">Chưa có báo cáo bán hàng theo sản phẩm.</p>`}</section>`}
 function tb3Md(i){
   const x=TB3.V[i];if(!x)return;
   openPop(`<div class="tq3-md"><div class="tq3-mh">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<div><h2>${esc(x.t)}</h2><p>${esc(x.s||"")}</p></div></div>${x.de?`<div class="tq3-mde">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</div>`:""}
