@@ -206,6 +206,10 @@ tiktokRoutes.get('/months', async (c) => {
 
 type PlRow = { id?: string; ss?: string; pn?: string; vr?: string; q?: number; dt?: number };
 
+/** CEO 11/12 duyệt bản demo: các mùi, mã của cùng một sản phẩm gộp một dòng. */
+const gopTen = (n: string) =>
+  n.replace(/^tinh dầu giặt sấy\s*80\s*ml.*$/i, 'Tinh dầu giặt sấy Ailla 80ml').replace(/^xịt (muỗi|ruồi) ailla(\s*300\s*ml)?$/i, (_, x: string) => `Xịt ${x.toLowerCase()} Ailla 300ml`);
+
 /** Gom doanh số các dòng SKU của tháng theo sản phẩm chính trong bảng quy đổi mã TikTok (bỏ bao bì; combo lấy món có tên trùng tên đăng nhất). */
 async function tenGocLoader(db: D1Database) {
   const map = await loadMapVersions(db, 'TIKTOK');
@@ -234,7 +238,7 @@ async function tenGocLoader(db: D1Database) {
         if (!best || score > best.score) best = { n, score };
       }
       // Mã chưa quy đổi: lấy phần đầu tên đăng cho gọn.
-      const n = best?.n ?? String(r.pn ?? '').split(/\s[-–|]\s|,/)[0]!.trim();
+      const n = gopTen(best?.n ?? String(r.pn ?? '').split(/\s[-–|]\s|,/)[0]!.trim());
       const g = acc.get(n) ?? { n, q: 0, dt: 0 };
       g.q += Number(r.q) || 0;
       g.dt += Number(r.dt) || 0;

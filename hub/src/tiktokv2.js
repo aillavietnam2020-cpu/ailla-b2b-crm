@@ -253,89 +253,125 @@ function tbOpsPage(m){
   const MG=k=>typeof ttsMerge==="function"?ttsMerge(k,from,to):null,kc=MG("koc"),vl=MG("videos"),kvM=MG("kocvideos");/* gộp mọi khoảng trong kỳ (agent nạp từng ngày), inhouse và KOC tách riêng */
   const W=ttbcWeeks(TSB.all.days,ky,TT_ADS_VAT),last2=ttbcLast2(W);
   const T=ttbcTeams({km:K,ads:S.ads,adsV,dt,lgRate,hoaHong,live:S.nLive?S.live:null,koc:kc?kc.data:(()=>{/* chưa có Transaction Analysis: lấy video KOC (Video › Chi tiết › Tài khoản liên kết) agent nạp */const kv=kvM;if(!kv)return null;const x=kv.data||{},T=x.top||[];return {"Nhà sáng tạo đã đăng nội dung":new Set(T.map(v=>v.u).filter(Boolean)).size,"Video":+x.n||T.length,"Video có doanh số":+x.nCoDon||T.filter(v=>v.don>0).length,"GMV nhờ nhà sáng tạo":+x.gmv||0}})(),videos:vl?vl.data:null,last2});
-  m.innerHTML=H("TikTok Shop","")+tbDash({from,to,S,K,T,adsV,dt:dtThat,OM})
-   +tbMang({from,to,S,K,adsV,vl,kvM,kc})
+  m.innerHTML=H("TikTok Shop","")+tbDash({from,to,T,adsV,OM,vl,kvM})
    +(tsbCanUp()?tsbNapLine():"");
   tsbOpsBind(m);
-  m.querySelectorAll("[data-tbmang]").forEach(b=>b.onclick=()=>{TB.mang=b.dataset.tbmang;m.querySelectorAll("[data-tbmang]").forEach(x=>x.classList.toggle("on",x===b));m.querySelectorAll("[data-tbpane]").forEach(x=>x.hidden=x.dataset.tbpane!==TB.mang)});
+  tbdBind(m);
 }
-/* CEO 11/12: số chi tiết hiện luôn, chia mục bấm như trang "Số liệu phân tích" của TikTok (không gom vào dòng phải bấm mới mở). */
-function tbMang(I){
-  const {from,to,S,K}=I,D=(TSB.all&&TSB.all.days)||{},V=1+TT_ADS_VAT,gmv=K.gmv||0,L=S.live,so=v=>v?tsbN(v):"—",x2=(a,b)=>b?(a/b).toFixed(2).replace(".",","):"—";
-  const days=pDays().filter(d=>d>=from&&d<=to&&D[d]).reverse(),dd=d=>d.slice(8,10)+"/"+d.slice(5,7);
-  const T=(head,rows,empty)=>rows.length?`<div class="tbd-x"><table class="tbd-t"><thead><tr>${head.map((h,i)=>`<th${i?' class="n"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:`<p class="hint">${empty||"Kỳ này chưa có số."}</p>`;
-  const tr1=c=>`<tr>${c.map((v,i)=>`<td${i?' class="n"':""}>${v}</td>`).join("")}</tr>`,ten=v=>`<div style="white-space:normal;min-width:220px">${esc(v||"(không có tiêu đề)")}</div>`;
-  const ks=L2=>`<div class="grid kpis">${L2.map(x=>kpi(x[0],x[1],x[2]||"")).join("")}</div>`,h3=t=>`<h3 style="margin:16px 0 8px">${t}</h3>`;
-  const ngay=(head,has,row)=>h3("Theo từng ngày")+T(["Ngày",...head],days.filter(d=>has(D[d])).map(d=>tr1([dd(d),...row(D[d])])));
-  const pct=v=>tbP(v||0,gmv);
-  const ads=(S.nAds?ks([["Chi phí quảng cáo (đã VAT)",tr(I.adsV)],["GMV / quảng cáo",x2(gmv,I.adsV),"GMV cả shop chia chi phí"],["GMV do quảng cáo",tr(S.ads.gmv),"TikTok tự khai"],["Đơn từ quảng cáo",nf(S.ads.don)],["Chi / đơn",S.ads.don?nf(Math.round(S.ads.chi*V/S.ads.don))+"đ":"—"]]):"")
-    +ngay(["Chi quảng cáo (đã VAT)","GMV cả shop","GMV / quảng cáo","Đơn từ quảng cáo"],x=>x.ads,x=>{const a=Math.round((x.ads.chi||0)*V),g=x.km?+x.km.gmv||0:0;return [so(a),so(g),x2(g,a),nf(x.ads.don||0)]});
-  const v=I.vl&&I.vl.data,vid=(v?ks([["GMV video inhouse",tr(K.vInh||0),pct(K.vInh)+" GMV cả shop"],["Video mới đăng",nf(v.nDang),nf(v.nDangCoDon)+" video ra đơn"],["Video có đơn",nf(v.nCoDon),"trên "+nf(v.n)+" video có lượt xem"],["Lượt xem",nf(v.vv)]])+h3("Video bán tốt nhất")+T(["Video","Ngày đăng","Lượt xem","Đơn","GMV"],(v.top||[]).slice(0,15).map(x=>tr1([ten(x.t),x.post?dd(x.post):"—",nf(x.vv),nf(x.don),so(x.gmv)]))):`<p class="hint">Kỳ này chưa có file Video inhouse.</p>`)
-    +ngay(["GMV video inhouse","% GMV cả shop"],x=>x.km,x=>[so(x.km.vInh),tbP(x.km.vInh||0,x.km.gmv||0)]);
-  const M=(I.kc&&I.kc.data)||null,kv=I.kvM&&I.kvM.data,cr=typeof ttsMerge==="function"?ttsMerge("creators",from,to):null,top=cr&&cr.data&&cr.data.top;
-  const koc=ks([["GMV video KOC",tr(K.vKoc||0),pct(K.vKoc)+" GMV cả shop"],["GMV LIVE của KOC",tr(K.lKoc||0),pct(K.lKoc)+" GMV cả shop"]].concat(M?[["Nhà sáng tạo có doanh số",nf(M["Nhà sáng tạo có doanh số"]),nf(M["Nhà sáng tạo đã đăng nội dung"])+" người đã đăng"],["Video có doanh số",nf(M["Video có doanh số"]),"trên "+nf(M["Video"])+" video"],["Hàng mẫu đã gửi",nf(M["Hàng mẫu đã vận chuyển"])]]:kv?[["Video có đơn",nf(kv.nCoDon),"trên "+nf(kv.n)+" video"]]:[]))
-    +(top?h3("Nhà sáng tạo bán tốt nhất")+T(["Nhà sáng tạo","GMV","Đơn","Hoa hồng ước tính"],top.slice(0,15).map(x=>tr1([esc(x.u),so(x.gmv),nf(x.don),so(x.hh)]))):kv&&(kv.top||[]).length?h3("Video KOC bán tốt nhất")+T(["Video","KOC","Lượt xem","Đơn","GMV"],kv.top.slice(0,15).map(x=>tr1([ten(x.t),esc(x.u||"—"),nf(x.vv),nf(x.don),so(x.gmv)]))):"")
-    +ngay(["GMV video KOC","GMV LIVE của KOC"],x=>x.km,x=>[so(x.km.vKoc),so(x.km.lKoc)]);
-  const the=ks([["GMV thẻ sản phẩm",tr(K.the||0)],["% GMV cả shop",pct(K.the)]])+ngay(["GMV thẻ sản phẩm","GMV cả shop","% GMV cả shop"],x=>x.km,x=>[so(x.km.the),so(x.km.gmv),tbP(x.km.the||0,x.km.gmv||0)]);
-  const live=ks([["GMV LIVE người bán",tr(K.lShop||0),pct(K.lShop)+" GMV cả shop"]].concat(S.nLive?[["Buổi LIVE",nf(L.phien),nf(L.phienGmv)+" buổi có GMV"],["GMV từ buổi LIVE",tr(L.gmv),nf(L.don)+" đơn"],["Lượt xem",nf(L.xem)]]:[]))
-    +(S.nLive?ngay(["Buổi","Buổi có GMV","GMV","Đơn","Lượt xem"],x=>x.live,x=>[nf(x.live.phien||0),nf(x.live.phienGmv||0),so(x.live.gmv),nf(x.live.don||0),nf(x.live.xem||0)]):`<p class="hint">Kỳ này chưa có file Livestream.</p>`);
-  const tabs=[["ads","Quảng cáo",ads],["video","Video inhouse",vid],["koc","Booking KOC",koc],["the","Thẻ sản phẩm",the],["live","Livestream",live]],cur=TB.mang||"ads";
-  return `<div class="card"><div class="tbd-tabs">${tabs.map(([k,t])=>`<button type="button" class="${k===cur?"on":""}" data-tbmang="${k}">${t}</button>`).join("")}</div>${tabs.map(([k,,h])=>`<div data-tbpane="${k}"${k===cur?"":" hidden"}>${h}</div>`).join("")}</div>`;
-}
-/* CEO 11/12 duyệt bản demo "bảng điều khiển": 4–5 ô số so cùng ngày tháng trước, biểu đồ doanh số và quảng cáo theo ngày,
-   vấn đề cần xử lý, phân tích chỉ số từng team, sản phẩm bán chạy. Trang vận hành KHÔNG hiện giá vốn, phí sàn, lãi. */
-const TBD_CSS=`<style>.tbd-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}.tbd-k .card{display:flex;gap:14px;align-items:center;margin:0}.tbd-ic{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.tbd-ic svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tbd-k small{display:block;color:var(--muted,#6b7280);font-size:12px}.tbd-k .v{font-size:25px;font-weight:700;line-height:1.25;white-space:nowrap}
-.tbd-r1{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;margin-bottom:12px}.tbd-r2{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}.tbd-r1>.card,.tbd-r2>.card{margin:0;min-width:0}.tbd-h{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:8px}.tbd-lg{font-size:12px;color:#6b7280;display:inline-flex;gap:6px;align-items:center}.tbd-lg i{width:10px;height:10px;border-radius:3px}.tbd-svg{width:100%;height:auto}.tbd-svg text{font-size:11px;fill:#8a91a5}.tbd-svg text.val{fill:#1f2433;font-weight:600}
-.tbd-tabs{display:flex;gap:26px;flex-wrap:wrap;border-bottom:1px solid #eef0f5;margin-bottom:14px}.tbd-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:4px 0 10px;font:inherit;font-weight:600;color:#6b7280;cursor:pointer}.tbd-tabs button.on{color:#1f2433;border-bottom-color:#4b54d1}
-.tbd-al{border-radius:12px;padding:9px 12px;margin-bottom:8px;background:#fff4e2}.tbd-al.r{background:#fdecea}.tbd-al span{display:block;font-size:12.5px;color:#5b6275}.tbd-x{overflow-x:auto}.tbd-t{width:100%;border-collapse:collapse;font-size:13.5px}.tbd-t th{text-align:left;font-size:12px;font-weight:500;color:#6b7280;padding:0 8px 6px 0;white-space:nowrap}.tbd-t td{padding:9px 8px 9px 0;border-top:1px solid #eef0f5;white-space:nowrap}.tbd-t .n{text-align:right}.tbd-bar{height:12px;border-radius:6px;background:#f1f2f7;min-width:70px}.tbd-bar i{display:block;height:12px;border-radius:6px}.tbd-ads{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px;background:#f7f8fc;border-radius:12px;padding:9px 12px}
-@media(max-width:900px){.tbd-r1,.tbd-r2{grid-template-columns:minmax(0,1fr)}}</style>`;
+/* CEO 11/12 duyệt bản "dashboard ghép": 5 ô số, GMV theo nguồn + 4 ô nhỏ (bấm mở chi tiết ngay bên dưới), biểu đồ ngày, tỷ lệ có đơn,
+   video, sản phẩm, so sánh shop, cột "Việc cần làm" thu gọn được. Trang vận hành KHÔNG hiện giá vốn, phí sàn, lãi.
+   Bảng đặt thẳng trong khung (khung có từ 2 phần tử) để khuonbang.js không gập cột; không dùng .kpi/.card-h để lớp che vận hành không xoá. */
+const TBD_CSS=`<style>.tbx{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:12px;align-items:start}.tbx.closed{grid-template-columns:minmax(0,1fr)}.tbx.closed>aside{display:none}.tbx>div{min-width:0}.tbx .card{margin:0;min-width:0;overflow-x:auto}.tbx h3{font-size:14px;margin:0 0 8px}
+.tbd-k{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:10px}.tbd-k small,.tbd-q small{display:block;color:var(--muted,#6b7280);font-size:12px}.tbd-v{font-size:23px;font-weight:700;margin:4px 0 2px;white-space:nowrap}.tbd-hd{display:flex;gap:9px;align-items:center}.tbd-ic{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.tbd-ic svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tbd-up{color:#17915f}.tbd-dn{color:#d92d20}
+.tbd-g{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.tbd-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tbd-q svg{width:100%;height:42px;display:block;margin-top:4px}.tbd-tile{cursor:pointer;position:relative}.tbd-tile:hover{border-color:#4b54d1}.tbd-tile.sel{outline:2px solid #4b54d1;background:#f6f6fe}.tbd-go{position:absolute;right:10px;top:8px;font-size:11px;color:#4b54d1;font-weight:600}
+.tbd-donut{display:flex;flex-wrap:wrap;gap:14px;align-items:center}.tbd-donut>svg{width:170px;flex:none}.tbd-donut>table{flex:1 1 260px;width:auto}.tbd-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}.tbd-svg{width:100%;height:auto}.tbd-svg text{font-size:11px;fill:#8a91a5}.tbd-lg{font-size:12px;color:#6b7280;display:inline-flex;gap:6px;align-items:center;margin-right:12px}.tbd-lg i{width:10px;height:10px;border-radius:3px}
+.tbd-t{width:100%;border-collapse:collapse;font-size:13.5px}.tbd-t th{text-align:left;font-size:11.5px;font-weight:500;color:#6b7280;padding:6px 7px;white-space:nowrap}.tbd-t td{padding:8px 7px;border-top:1px solid #eef0f5;white-space:nowrap;text-align:left}.tbd-t .n{text-align:right}.tbd-t td.t{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}.tbd-t a{color:inherit;text-decoration:none}.tbd-t a:hover{color:#4b54d1;text-decoration:underline}
+.tbd-rate{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid #eef0f5}.tbd-bar{height:8px;border-radius:5px;background:#eef0f6}.tbd-bar i{display:block;height:8px;border-radius:5px}
+#tbd-pn{margin-bottom:10px;border:2px solid #4b54d1}.tbd-ph{display:flex;align-items:center;margin-bottom:10px}.tbd-ph h3{margin:0 auto 0 0}.tbd-mets{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-bottom:10px}.tbd-met{border:1px solid #e8eaf1;border-radius:10px;padding:9px 12px;background:#fff;text-align:left;font:inherit;color:inherit}.tbd-met[data-mi]{cursor:pointer}.tbd-met.on{background:#f3faf9;border-color:#0e9384;box-shadow:inset 3px 0 0 #0e9384}.tbd-met small{display:block;color:#6b7280;font-size:12px}.tbd-met b{display:block;font-size:19px}
+.tbd-x{border:0;background:#f2f3f8;border-radius:8px;padding:5px 11px;cursor:pointer;font:inherit}.tbd-al{display:flex;gap:10px;padding:10px 0;border-top:1px solid #eef0f5}.tbd-al b{display:block;font-size:13px}.tbd-al span.s{color:#6b7280;font-size:12px}.tbd-open{display:none;margin:0 0 10px auto;background:#4b54d1;color:#fff;border:0;border-radius:9px;padding:7px 13px;cursor:pointer;font:inherit}.tbx.closed .tbd-open{display:block}
+@media(max-width:1380px){.tbx,.tbx.closed{grid-template-columns:minmax(0,1fr)}.tbx>aside{display:none;position:fixed;right:0;top:0;bottom:0;width:290px;z-index:60;overflow:auto;box-shadow:-10px 0 30px rgba(20,24,50,.18)}.tbx.drawer>aside{display:block}.tbd-open{display:block}}
+@media(max-width:900px){.tbd-g{grid-template-columns:minmax(0,1fr)}.tbd-k{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>`;
 const tbdIco=(i,c)=>`<span class="tbd-ic" style="background:${c}"><svg viewBox="0 0 24 24">${typeof KPI_SVG!=="undefined"?KPI_SVG[i]||"":""}</svg></span>`;
 /* cùng ngày của tháng trước; ngày không có ở tháng trước (31/11…) trả "" */
 const tbdPrev=d=>{const y=+d.slice(0,4),mm=+d.slice(5,7)-1,dd=+d.slice(8,10),x=new Date(Date.UTC(y,mm-1,dd));return x.getUTCDate()===dd?x.toISOString().slice(0,10):""};
-function tbDash(I){
-  const D0=(TSB.all&&TSB.all.days)||{},V=1+TT_ADS_VAT;
-  const has=Object.keys(D0).filter(d=>d>=I.from&&d<=I.to&&(D0[d].km||D0[d].ads)).sort(),last=has[has.length-1]||"";
+const tbdDm=d=>d.slice(8,10)+"/"+d.slice(5,7),tbdPc=(a,b)=>b?(a/b*100).toFixed(1).replace(".",",")+"%":"—",tbdX2=v=>v==null?"—":v.toFixed(2).replace(".",",");
+const tbdTbl=(head,rows,empty)=>rows.length?`<table class="tbd-t"><thead><tr>${head.map(h=>/^n:/.test(h)?`<th class="n">${h.slice(2)}</th>`:`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`:`<p class="hint">${empty||"Kỳ này chưa có số."}</p>`;
+const tbdLink=x=>{const t=esc(x.t||"(không có tiêu đề)");return x.id&&x.u?`<a href="https://www.tiktok.com/@${encodeURIComponent(x.u)}/video/${encodeURIComponent(x.id)}" target="_blank" rel="noopener" title="Xem video trên TikTok">▶ ${t}</a>`:t};
+const tbdVid=(top,koc,n)=>tbdTbl(["Video"].concat(koc?["KOC"]:["Ngày đăng"],["n:Lượt xem","n:Đơn","n:GMV"]),(top||[]).slice(0,n).map(x=>`<tr><td class="t">${tbdLink(x)}</td><td>${koc?esc(x.u||"—"):x.post?tbdDm(x.post):"—"}</td><td class="n">${nf(x.vv)}</td><td class="n">${nf(x.don)}</td><td class="n"><b>${tr(x.gmv)}</b></td></tr>`),"Kỳ này chưa có file video.");
+/* Số của kỳ đang chọn và cùng ngày tháng trước. Chụp lại D lúc vẽ: sau khi vẽ xong, bộ chọn shop trả TSB về "Tất cả". */
+function tbdData(from,to){
+  const D=(TSB.all&&TSB.all.days)||{},V=1+TT_ADS_VAT;
+  const has=Object.keys(D).filter(d=>d>=from&&d<=to&&(D[d].km||D[d].ads)).sort(),last=has[has.length-1]||"";
   const days=[];if(last)for(let t=Date.parse(has[0]);t<=Date.parse(last)&&days.length<62;t+=864e5)days.push(new Date(t).toISOString().slice(0,10));
-  const at=d=>{const x=D0[d]||{};return {km:x.km?1:0,gmv:x.km?+x.km.gmv||0:0,don:x.km?+x.km.don||0:0,ads:x.ads?Math.round((+x.ads.chi||0)*V):0}};
-  const sum=L=>L.reduce((o,d)=>{const x=at(d);for(const k in o)o[k]+=x[k];return o},{km:0,gmv:0,don:0,ads:0});
-  const cur=sum(days),old=sum(days.map(tbdPrev)),cmpOk=days.length&&days.length<=31;
-  const dd=d=>d.slice(8,10)+"/"+d.slice(5,7),pm=last?+tbdPrev(last.slice(0,8)+"01").slice(5,7):0;
-  const chg=(a,b,tot,good)=>{if(!cmpOk||!b||!a)return "&nbsp;";const v=tot?a-b:(a-b)/b,up=v>=0,txt=tot?Math.abs(v).toFixed(2).replace(".",","):(Math.abs(v)*100).toFixed(1).replace(".",",")+"%";return `<b style="color:${up===good?"#17915f":"#d92d20"}">${up?"▲":"▼"} ${txt}</b> so tháng ${pm}`};
-  const gmv=cur.km?cur.gmv:null,roas=gmv!=null&&cur.ads?gmv/cur.ads:null,roasOld=old.km&&old.ads?old.gmv/old.ads:null,x2=v=>v==null?"—":v.toFixed(2).replace(".",",");
-  const k=(i,c,l,v,s)=>`<div class="card">${tbdIco(i,c)}<div><small>${l}</small><div class="v">${v}</div><small>${s}</small></div></div>`;
-  const kp=`<div class="tbd-k">${k("money","#3c9a2e","GMV"+(last?" đến "+dd(last):""),gmv==null?"Chưa cập nhật":tr(gmv),chg(gmv,old.km?old.gmv:0,0,true))}${k("cart","#1e5bb8","Đơn hàng",gmv==null?"—":nf(cur.don),chg(cur.don,old.don,0,true))}${k("wallet","#f58a1f","Chi phí quảng cáo",tr(I.adsV||cur.ads),chg(cur.ads,old.ads,0,false))}${k("up","#7253e0","GMV / quảng cáo",x2(roas),roas!=null&&roasOld!=null?chg(roas,roasOld,1,true):"&nbsp;")}${I.dt==null?"":k("dollar","#17915f","Doanh thu thực",tr(I.dt),"theo báo cáo quyết toán")}</div>`;
+  const at=d=>{const x=D[d]||{},k=x.km||{},a=x.ads||{},l=x.live||{};return {nKm:x.km?1:0,nLive:x.live?1:0,gmv:+k.gmv||0,don:+k.don||0,vInh:+k.vInh||0,vKoc:+k.vKoc||0,the:+k.the||0,lShop:+k.lShop||0,
+    ads:Math.round((+a.chi||0)*V),adsDon:+a.don||0,adsGmv:+a.gmv||0,phien:+l.phien||0,phienGmv:+l.phienGmv||0,liveGmv:+l.gmv||0,liveDon:+l.don||0,xem:+l.xem||0}};
+  const cur=days.map(at),old=days.map(d=>at(tbdPrev(d))),sum=(A,k)=>A.reduce((s,x)=>s+x[k],0);
+  const cmpOk=days.length&&days.length<=31,pm=last?+tbdPrev(last.slice(0,8)+"01").slice(5,7):0;
+  /* mũi tên so cùng ngày tháng trước; low = số giảm là tốt */
+  const chg=(a,b,low)=>{if(!cmpOk||!b||a==null)return "&nbsp;";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tbd-up":"tbd-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b> so tháng ${pm}`};
+  return {days,cur,old,sum,chg,pm,last,cmpOk};
+}
+/* Khung chi tiết của một mảng (mở dưới ô vừa bấm). */
+function tbdPane(P,tab,mi){
+  const {days,cur,old,sum,chg}=P.D;
+  const M=(l,k,fm,low)=>({l,fm:fm||tr,low,get:x=>x[k],agg:A=>sum(A,k)});
+  const R=(l,a,b,fm,low)=>({l,fm,low,get:x=>x[b]?x[a]/x[b]:0,agg:A=>sum(A,b)?sum(A,a)/sum(A,b):0});
+  const v=P.vl,kv=P.kv,nL=sum(cur,"nLive"),pill=(l,val,s)=>`<div class="tbd-met"><small>${l}</small><b>${val}</b><small>${s||"&nbsp;"}</small></div>`;
+  const T={ads:["Quảng cáo",[M("Chi quảng cáo (đã VAT)","ads",tr,1),R("GMV / quảng cáo","gmv","ads",tbdX2),M("GMV do quảng cáo","adsGmv"),M("Đơn từ quảng cáo","adsDon",nf),R("Chi / đơn","ads","adsDon",x=>nf(Math.round(x))+"đ",1)]],
+    video:["Video inhouse",[M("GMV video inhouse","vInh"),R("Tỷ trọng GMV cả shop","vInh","gmv",x=>tbdPc(x,1))],v?pill("Video mới đăng",nf(v.nDang),nf(v.nDangCoDon)+" video ra đơn")+pill("Video có đơn",nf(v.nCoDon),"trên "+nf(v.n)+" video")+pill("Lượt xem",nf(v.vv)):"",v&&["Video bán tốt nhất",tbdVid(v.top,false,10)]],
+    koc:["Booking KOC",[M("GMV video KOC","vKoc"),R("Tỷ trọng GMV cả shop","vKoc","gmv",x=>tbdPc(x,1))],kv?pill("Video KOC",nf(kv.n),nf(kv.nCoDon)+" video ra đơn")+pill("Tỷ lệ video có đơn",tbdPc(kv.nCoDon,kv.n))+pill("Lượt xem",nf(kv.vv)):"",kv&&["Video KOC bán tốt nhất",tbdVid(kv.top,true,10)]],
+    the:["Thẻ sản phẩm",[M("GMV thẻ sản phẩm","the"),R("Tỷ trọng GMV cả shop","the","gmv",x=>tbdPc(x,1))]],
+    live:["Livestream",nL?[M("GMV theo file buổi LIVE","liveGmv"),M("Đơn từ LIVE","liveDon",nf),M("Buổi LIVE","phien",nf),M("Buổi có đơn","phienGmv",nf),M("Lượt xem","xem",nf)]:[M("GMV LIVE của shop","lShop")]]}[tab];
+  const [ten,mets,them,list]=T,m=mets[mi]||mets[0];
+  const o=old.map(m.get),c=cur.map(m.get),coOld=P.D.cmpOk&&o.some(x=>x);
+  let chart=`<p class="hint">Kỳ này chưa có số theo ngày.</p>`;
+  if(days.length){const W=1100,H=210,L=56,B=22,T0=12,n=days.length,mx=Math.max(...c,...(coOld?o:[]),1e-9)*1.1,x=i=>n>1?L+i*(W-L-18)/(n-1):(W+L)/2,y=q=>H-B-q/mx*(H-B-T0),pts=a=>a.map((q,i)=>x(i)+","+y(q)).join(" ");
+    chart=`<div><span class="tbd-lg"><i style="background:#0e9384"></i>${m.l}</span>${coOld?`<span class="tbd-lg"><i style="background:#b8bfd0"></i>cùng ngày tháng ${P.D.pm}</span>`:""}</div><svg class="tbd-svg" viewBox="0 0 ${W} ${H}">${[0,1,2,3].map(i=>`<line x1="${L}" x2="${W}" y1="${y(mx*i/3.3)}" y2="${y(mx*i/3.3)}" stroke="#eef0f5"/><text x="${L-8}" y="${y(mx*i/3.3)+4}" text-anchor="end">${m.fm(i?mx*i/3.3:0)}</text>`).join("")}${days.map((d,i)=>n<=16||i%Math.ceil(n/12)===0?`<text x="${x(i)}" y="${H-5}" text-anchor="middle">${tbdDm(d)}</text>`:"").join("")}${coOld?`<polyline fill="none" stroke="#b8bfd0" stroke-width="2" stroke-dasharray="5 4" points="${pts(o)}"/>`:""}<polyline fill="none" stroke="#0e9384" stroke-width="2.5" points="${pts(c)}"/>${c.map((q,i)=>`<circle cx="${x(i)}" cy="${y(q)}" r="3.5" fill="#0e9384"><title>${tbdDm(days[i])} · ${m.fm(q)}</title></circle>`).join("")}</svg>`}
+  const kocNote=tab==="koc"&&P.kocTo?` · số theo ngày có đến ${tbdDm(P.kocTo)}`:"";
+  return `<div class="tbd-ph"><h3>Chi tiết · ${ten}${kocNote}</h3><button type="button" class="tbd-x" data-dong>Đóng ✕</button></div><div class="tbd-mets">${mets.map((z,i)=>{const val=z.agg(cur),pv=coOld||z!==m?z.agg(old):0;return `<button type="button" class="tbd-met ${z===m?"on":""}" data-mi="${i}"><small>${z.l}</small><b>${z.fm(val)}</b><small>${pv?chg(val,pv,z.low):"&nbsp;"}</small></button>`}).join("")}${them||""}</div>${chart}${list?`<h3 style="margin-top:12px">${list[0]}</h3>${list[1]}`:""}`;
+}
+function tbDash(I){
+  const D=tbdData(I.from,I.to),{days,cur,old,sum,chg}=D,T=I.T;
+  const g=sum(cur,"gmv"),go=sum(old,"gmv"),don=sum(cur,"don"),donO=sum(old,"don"),ads=sum(cur,"ads"),adsO=sum(old,"ads"),coGmv=sum(cur,"nKm")>0;
+  const roas=coGmv&&ads?g/ads:null,roasO=go&&adsO?go/adsO:null,aov=coGmv&&don?g/don:null;
+  /* GMV KOC theo ngày có thể về chậm hơn các nguồn khác: ghi rõ có đến ngày nào */
+  const kocLast=days.filter((d,i)=>cur[i].vKoc).pop()||"",kocTo=kocLast&&kocLast<D.last?kocLast:"";
+  const vl=I.vl&&I.vl.data,kv=I.kvM&&I.kvM.data,P={D,vl,kv,kocTo};
+  const k=(i,c,l,v,s,open)=>`<div class="card${open?` tbd-tile" data-open="${open}`:""}">${open?'<span class="tbd-go">Xem ▾</span>':""}<div class="tbd-hd">${tbdIco(i,c)}<small>${l}</small></div><div class="tbd-v">${v}</div><small>${s}</small></div>`;
+  const kp=`<div class="tbd-k">${k("money","#3c9a2e","GMV"+(D.last?" đến "+tbdDm(D.last):""),coGmv?tr(g):"Chưa cập nhật",chg(coGmv?g:null,go))}${k("cart","#1e5bb8","Đơn hàng",coGmv?nf(don):"—",chg(coGmv?don:null,donO))}${k("dollar","#0e9384","Giá trị đơn trung bình",aov?nf(Math.round(aov))+"đ":"—",chg(aov,donO?go/donO:0))}${k("wallet","#f58a1f","Chi quảng cáo",tr(I.adsV||ads),chg(ads,adsO,1),"ads")}${k("up","#7253e0","GMV / quảng cáo",tbdX2(roas),chg(roas,roasO))}</div>`;
+  /* vòng tròn GMV theo nguồn (quảng cáo trùng các nguồn nên không nằm trong vòng) */
+  const S=[["Video KOC"+(kocTo?" (đến "+tbdDm(kocTo)+")":""),"vKoc","#f58a1f"],["Video inhouse","vInh","#7253e0"],["Thẻ sản phẩm","the","#0e9384"],["Livestream","lShop","#e5383b"]].map(([n,key,c])=>[n,sum(cur,key),sum(old,key),c,key]);
+  const khac=g-S.reduce((a,x)=>a+x[1],0);if(khac>0)S.push(["Khác, chưa tách nguồn",khac,0,"#c3c9d8"]);
+  let off=25;
+  const donut=g?`<div class="tbd-donut"><svg viewBox="0 0 42 42">${S.map(x=>{const p=x[1]/g*100,h=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="${x[3]}" stroke-width="5.5" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"><title>${x[0]} ${tr(x[1])}</title></circle>`;off-=p;return h}).join("")}<text x="21" y="21" text-anchor="middle" font-size="5.2" font-weight="700">${tr(g)}</text><text x="21" y="26" text-anchor="middle" font-size="3" fill="#8a91a5">GMV</text></svg>${tbdTbl(["Nguồn","n:GMV","n:Tỷ trọng","n:So kỳ trước"],S.map(x=>`<tr><td><i class="tbd-dot" style="background:${x[3]}"></i>${x[0]}</td><td class="n"><b>${tr(x[1])}</b></td><td class="n">${tbdPc(x[1],g)}</td><td class="n">${x[2]&&!(x[4]==="vKoc"&&kocTo)?chg(x[1],x[2]).replace(/ so tháng \d+/,""):"—"}</td></tr>`))}</div>`:`<p class="hint">Kỳ này chưa có số GMV theo ngày.</p>`;
+  const spark=(key,col,upto)=>{const a=cur.map(x=>x[key]).slice(0,upto||cur.length);if(a.length<2)return "";const mx=Math.max(...a,1),pts=a.map((q,i)=>`${i*100/(a.length-1)},${38-q/mx*34}`).join(" ");return `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><polygon points="0,40 ${pts} 100,40" fill="${col}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`};
+  const tile=(open,i,c,l,key,sub,upto)=>`<div class="card tbd-tile" data-open="${open}"><span class="tbd-go">Xem ▾</span><div class="tbd-hd">${tbdIco(i,c)}<small>${l}</small></div><div class="tbd-v">${coGmv?tr(sum(cur,key)):"—"}</div><small>${sub}</small>${spark(key,c,upto)}</div>`;
+  const q=`<div class="tbd-q">${tile("video","film","#7253e0","Video inhouse","vInh",chg(sum(cur,"vInh"),sum(old,"vInh")))}${tile("koc","users","#f58a1f","Booking KOC","vKoc",kocTo?"đến "+tbdDm(kocTo):chg(sum(cur,"vKoc"),sum(old,"vKoc")),kocTo?days.indexOf(kocTo)+1:0)}${tile("live","bell","#e5383b","Livestream","lShop",chg(sum(cur,"lShop"),sum(old,"lShop")))}${tile("the","box","#0e9384","Thẻ sản phẩm","the",chg(sum(cur,"the"),sum(old,"the")))}</div>`;
   /* biểu đồ theo ngày */
   let chart=`<p class="hint">Kỳ này chưa có số theo ngày.</p>`;
-  if(days.length){const W=860,Ht=250,L=40,B=26,P=14,n=days.length,step=(W-L)/n,bw=Math.max(2,Math.min(22,step/2-3));
-    const V1=days.map(at),O=days.map(d=>{const q=tbdPrev(d);return q&&D0[q]&&D0[q].km?at(q).gmv:null});
-    const top=Math.max(1,...V1.map(x=>Math.max(x.gmv,x.ads)),...O.map(v=>v||0)),unit=Math.pow(10,Math.floor(Math.log10(top/3))),st=[1,2,5,10].map(z=>z*unit).find(z=>z*4>=top)||10*unit,max=st*4;
-    const y=v=>Ht-B-v/max*(Ht-B-P),cx=i=>L+(i+.5)*step,fm=v=>(v/1e6).toLocaleString("vi-VN",{maximumFractionDigits:1});
-    let g=[0,1,2,3,4].map(i=>`<line x1="${L}" x2="${W}" y1="${y(st*i)}" y2="${y(st*i)}" stroke="#eef0f5"/><text x="${L-6}" y="${y(st*i)+4}" text-anchor="end">${fm(st*i)}</text>`).join("");
-    V1.forEach((v,i)=>{const t=`<title>${dd(days[i])} · GMV ${tr(v.gmv)} · quảng cáo ${tr(v.ads)}</title>`;
-      g+=`<rect x="${cx(i)-bw-1}" y="${y(v.gmv)}" width="${bw}" height="${Ht-B-y(v.gmv)}" rx="2" fill="#4b54d1">${t}</rect><rect x="${cx(i)+1}" y="${y(v.ads)}" width="${bw}" height="${Ht-B-y(v.ads)}" rx="2" fill="#f58a1f">${t}</rect>`;
-      if(n<=16&&v.gmv)g+=`<text class="val" x="${cx(i)-bw/2-1}" y="${y(v.gmv)-5}" text-anchor="middle">${Math.round(v.gmv/1e6)}</text>`;
-      if(n<=16||i%Math.ceil(n/12)===0)g+=`<text x="${cx(i)}" y="${Ht-8}" text-anchor="middle">${dd(days[i])}</text>`});
-    const pts=O.map((v,i)=>v==null?"":`${cx(i)-bw/2-1},${y(v)}`).filter(Boolean).join(" ");
-    chart=`<svg class="tbd-svg" viewBox="0 0 ${W} ${Ht}">${g}${pts?`<polyline fill="none" stroke="#9aa1b5" stroke-width="2" stroke-dasharray="5 4" points="${pts}"/>`:""}</svg>`}
+  if(days.length){const W=640,H=215,L=40,B=22,T0=10,n=days.length,st=(W-L)/n,bw=Math.max(2,Math.min(18,st/2-3));
+    const mx=Math.max(1,...cur.map(x=>Math.max(x.gmv,x.ads)),...(D.cmpOk?old.map(x=>x.gmv):[]))*1.08,y=v=>H-B-v/mx*(H-B-T0),cx=i=>L+(i+.5)*st;
+    const pts=D.cmpOk?old.map((x,i)=>x.nKm?cx(i)+","+y(x.gmv):"").filter(Boolean).join(" "):"";
+    chart=`<svg class="tbd-svg" viewBox="0 0 ${W} ${H}">${[0,1,2,3].map(i=>`<line x1="${L}" x2="${W}" y1="${y(mx*i/3.2)}" y2="${y(mx*i/3.2)}" stroke="#eef0f5"/><text x="${L-6}" y="${y(mx*i/3.2)+4}" text-anchor="end">${Math.round(mx*i/3.2/1e6)}tr</text>`).join("")}${cur.map((x,i)=>`<rect x="${cx(i)-bw-1}" y="${y(x.gmv)}" width="${bw}" height="${H-B-y(x.gmv)}" rx="2" fill="#4b54d1"><title>${tbdDm(days[i])} · GMV ${tr(x.gmv)}</title></rect><rect x="${cx(i)+1}" y="${y(x.ads)}" width="${bw}" height="${H-B-y(x.ads)}" rx="2" fill="#f58a1f"><title>${tbdDm(days[i])} · quảng cáo ${tr(x.ads)}</title></rect>${n<=16||i%Math.ceil(n/10)===0?`<text x="${cx(i)}" y="${H-6}" text-anchor="middle">${tbdDm(days[i])}</text>`:""}`).join("")}${pts?`<polyline fill="none" stroke="#9aa1b5" stroke-width="2" stroke-dasharray="5 4" points="${pts}"/>`:""}</svg>`}
   const lg=(c,t)=>`<span class="tbd-lg"><i style="background:${c}"></i>${t}</span>`;
-  /* vấn đề cần xử lý: quy tắc cũ của từng team + shop đang chạy quảng cáo mà chưa có GMV */
-  const T=I.T,ten={Live:"Live",Ads:"Ads (GMV Max)",Booking:"Booking KOC",Content:"Video inhouse"};
-  const tit=x=>/buổi live có đơn/.test(x.t)?"Tỷ lệ buổi live có đơn thấp":/video KOC chưa ra đơn/.test(x.t)?"Tỷ lệ video KOC có đơn thấp":/video mới đăng chưa ra đơn/.test(x.t)?"Video mới chưa phát sinh đơn":ten[x.team]||x.team;
-  const al=T.todo.map(x=>`<div class="tbd-al ${x.lv==="r"?"r":""}"><b>${esc(tit(x))}</b><span>${esc(x.t)}</span></div>`);
-  if(TSB.vshop==="all"&&TSB.raw&&typeof bcShops==="function")bcShops("tts").forEach(s=>{const A=Object.entries((TSB.raw.byShop||{})[s.id]||{}).filter(([d])=>d>=I.from&&d<=I.to).map(e=>e[1]),chi=A.reduce((a,x)=>a+(x.ads?+x.ads.chi||0:0),0);
-    if(chi&&!A.some(x=>x.km))al.push(`<div class="tbd-al"><b>${esc(s.ten)} chưa cập nhật GMV</b><span>Chi phí quảng cáo đã phát sinh ${tr(Math.round(chi*V))}</span></div>`)});
-  /* phân tích chỉ số */
-  const rows=[["Booking KOC","#f58a1f",T.koc,T.has.koc,T.koc.videoDon,T.koc.video,"video"],["Video inhouse","#7253e0",T.content,!!T.has.videos,T.content.nDangCoDon,T.content.nDang,"video mới"],["Live","#e5383b",T.live,T.has.live,T.live.phienGmv,T.live.phien,"buổi"]];
-  const mx=Math.max(1,...rows.map(r=>r[3]||r[0]==="Video inhouse"?+r[2].gmv||0:0));
-  const team=rows.map(([nm,c,o,ok,got,all,u])=>{const gv=(ok||nm==="Video inhouse")&&I.S.nKm?+o.gmv||0:null;return `<tr><td><b>${nm}</b></td><td style="width:100%"><div class="tbd-bar"><i style="width:${gv?Math.max(2,gv/mx*100):0}%;background:${c}"></i></div></td><td class="n">${gv==null?"—":`<b>${tr(gv)}</b> · ${tbP(gv,I.K.gmv||0)}`}</td><td class="n">${ok?nf(got)+" / "+nf(all)+" "+u:`<span class="hint">chưa có file</span>`}</td><td class="n">${ok&&all?tbP(got,all):"—"}</td><td>${ok?tbPill(o.st):""}</td></tr>`}).join("");
-  const phan=`<div class="card"><div class="tbd-h"><b>Phân tích chỉ số</b></div><div class="tbd-x"><table class="tbd-t"><thead><tr><th>Team</th><th colspan="2">GMV</th><th class="n">Có đơn / Tổng</th><th class="n">Tỷ lệ</th><th>Tình trạng</th></tr></thead><tbody>${team}</tbody></table></div><div class="tbd-ads"><b>Ads (GMV Max)</b><span>Chi / đơn <b>${gmv!=null&&T.ads.cpo?nf(Math.round(T.ads.cpo))+"đ":"—"}</b></span><span>GMV / quảng cáo <b>${x2(roas)}</b></span><span style="margin-left:auto">${gmv!=null&&cur.ads?tbPill(T.ads.st):""}</span></div></div>`;
+  const rate=(l,a,b,col)=>`<div class="tbd-rate"><span>${l}</span><span class="tbd-bar"><i style="width:${b?Math.min(100,a/b*100):0}%;background:${col}"></i></span><span>${b?`<b>${tbdPc(a,b)}</b> · ${nf(a)}/${nf(b)}`:`<span class="hint">chưa có file</span>`}</span></div>`;
+  const cpo=coGmv&&sum(cur,"adsDon")?nf(Math.round(ads/sum(cur,"adsDon")))+"đ":"—";
+  const rates=rate("Video KOC",T.has.koc?T.koc.videoDon:0,T.has.koc?T.koc.video:0,"#f58a1f")+rate("Video mới",T.has.videos?T.content.nDangCoDon:0,T.has.videos?T.content.nDang:0,"#7253e0")+rate("Livestream",T.has.live?T.live.phienGmv:0,T.has.live?T.live.phien:0,"#e5383b")+`<div class="tbd-rate"><span>Quảng cáo</span><span></span><span><b>${cpo}</b> / đơn</span></div>`;
+  /* việc cần làm */
+  const ten={Live:"Live",Ads:"Ads (GMV Max)",Booking:"Booking KOC",Content:"Video inhouse"},col={Live:"#e5383b",Ads:"#f58a1f",Booking:"#f58a1f",Content:"#7253e0"};
+  const tit=x=>/buổi live có đơn/.test(x.t)?"Live ít có đơn":/video KOC chưa ra đơn/.test(x.t)?"Video KOC chưa ra đơn":/video mới đăng chưa ra đơn/.test(x.t)?"Video mới chưa ra đơn":ten[x.team]||x.team;
+  const al=T.todo.map(x=>[col[x.team]||"#f58a1f",tit(x),x.t]);
+  /* so sánh shop + shop có quảng cáo mà chưa có GMV */
+  let cmp="";
+  if(TSB.vshop==="all"&&TSB.raw&&typeof bcShops==="function"){const L=bcShops("tts").map(s=>{const o={gmv:0,don:0,chi:0,n:0};Object.entries((TSB.raw.byShop||{})[s.id]||{}).forEach(([d,x])=>{if(d<I.from||d>I.to)return;if(x.km){o.gmv+=+x.km.gmv||0;o.don+=+x.km.don||0;o.n++}if(x.ads)o.chi+=+x.ads.chi||0});o.chi=Math.round(o.chi*(1+TT_ADS_VAT));return {s,o}});
+    L.forEach(({s,o})=>{if(o.chi&&!o.n)al.push(["#e5383b",s.ten+" có quảng cáo, chưa có GMV","Chi "+tr(o.chi)])});
+    if(L.length>1)cmp=`<div class="card"><h3>So sánh ${L.length} shop</h3>${tbdTbl(["Shop","n:GMV","n:Đơn","n:Quảng cáo","n:GMV/QC"],L.map(({s,o})=>`<tr><td class="t">${esc(s.ten)}</td><td class="n"><b>${o.n?tr(o.gmv):"—"}</b></td><td class="n">${o.n?nf(o.don):"—"}</td><td class="n">${tr(o.chi)}</td><td class="n">${o.n&&o.chi?tbdX2(o.gmv/o.chi):"—"}</td></tr>`))}</div>`}
   /* sản phẩm bán chạy: tháng trong kỳ nếu đã có báo cáo, chưa có thì tháng liền trước */
   let MS=I.OM;
   if(!MS.length){const y=+I.to.slice(0,4),mm=+I.to.slice(5,7),a=new Date(Date.UTC(y,mm-2,1)).toISOString().slice(0,10),b=new Date(Date.UTC(y,mm-1,0)).toISOString().slice(0,10);tbOpsLoad(a,b);const R=TB.ops[a+"|"+b+"|"+(TSB.vshop||"all")];MS=(R&&R.months)||[]}
-  /* "Tất cả" trả mỗi shop một dòng tháng: lấy tháng mới nhất rồi cộng sản phẩm của các shop */
-  const ky=MS.map(x=>x.ky).sort().pop(),gop={};MS.filter(x=>x.ky===ky).forEach(x=>(x.goc&&x.goc.length?x.goc:x.sp||[]).forEach(p=>{const g=gop[p.n]||(gop[p.n]={n:p.n,q:0,dt:0});g.q+=+p.q||0;g.dt+=+p.dt||0}))
+  const ky=MS.map(x=>x.ky).sort().pop(),gop={};MS.filter(x=>x.ky===ky).forEach(x=>(x.goc&&x.goc.length?x.goc:x.sp||[]).forEach(p=>{const z=gop[p.n]||(gop[p.n]={n:p.n,q:0,dt:0});z.q+=+p.q||0;z.dt+=+p.dt||0}));
   const sp=Object.values(gop).sort((a,b)=>b.dt-a.dt).slice(0,6);
-  const spc=`<div class="card"><div class="tbd-h"><b>Sản phẩm bán chạy${ky?" · tháng "+(+ky.slice(5,7)):""}</b></div>${sp.length?`<div class="tbd-x"><table class="tbd-t"><thead><tr><th>Sản phẩm</th><th class="n">Số bán</th><th class="n">Doanh thu</th></tr></thead><tbody>${sp.map(p=>`<tr><td style="width:100%;white-space:normal;min-width:180px">${esc(p.n)}</td><td class="n">${nf(p.q)}</td><td class="n"><b>${tr(p.dt)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Chưa có báo cáo bán hàng của tháng.</p>`}</div>`;
-  return TBD_CSS+kp+`<div class="tbd-r1"><div class="card"><div class="tbd-h"><b>Doanh số và chi phí quảng cáo theo ngày (triệu đồng)</b>${lg("#4b54d1","GMV")}${lg("#f58a1f","Quảng cáo")}${lg("#9aa1b5","GMV cùng ngày tháng trước")}</div>${chart}</div><div class="card"><div class="tbd-h"><b>Vấn đề cần xử lý</b></div>${al.join("")||`<p class="hint">Không có vấn đề gấp.</p>`}</div></div><div class="tbd-r2">${phan}${spc}</div>`;
+  const spc=`<div class="card"><h3>Sản phẩm bán chạy${ky?" · tháng "+(+ky.slice(5,7)):""}</h3>${tbdTbl(["Sản phẩm","n:Số bán","n:Doanh thu"],sp.map(p=>`<tr><td class="t" title="${esc(p.n)}">${esc(p.n)}</td><td class="n">${nf(p.q)}</td><td class="n"><b>${tr(p.dt)}</b></td></tr>`),"Chưa có báo cáo bán hàng của tháng.")}</div>`;
+  const alerts=al.map(([c,t,s])=>`<div class="tbd-al">${tbdIco("alert",c)}<div><b>${esc(t)}</b><span class="s">${esc(s)}</span></div></div>`).join("")||`<p class="hint">Không có việc gấp.</p>`;
+  TB.pane=P;
+  return TBD_CSS+`<div class="tbx${TB.hideAl?" closed":""}"><div><button type="button" class="tbd-open" data-alopen>Việc cần làm (${al.length})</button>${kp}
+<div class="tbd-g"><div class="card"><h3>GMV theo nguồn</h3>${donut}</div>${q}</div>
+<div class="card" id="tbd-pn"${TB.mang?"":" hidden"}>${TB.mang?tbdPane(P,TB.mang,TB.mi||0):""}</div>
+<div class="tbd-g"><div class="card"><h3>GMV và chi quảng cáo theo ngày</h3><div>${lg("#4b54d1","GMV")}${lg("#f58a1f","Quảng cáo")}${D.cmpOk?lg("#9aa1b5","GMV tháng trước"):""}</div>${chart}</div><div class="card"><h3>Tỷ lệ có đơn</h3>${rates}</div></div>
+<div class="tbd-g"><div class="card"><h3>Video inhouse bán tốt</h3>${tbdVid(vl&&vl.top,false,5)}</div><div class="card"><h3>Video KOC bán tốt</h3>${tbdVid(kv&&kv.top,true,5)}</div></div>
+<div class="tbd-g">${spc}${cmp}</div></div><aside class="card"><div class="tbd-ph"><h3>Việc cần làm</h3><button type="button" class="tbd-x" data-alclose>Ẩn</button></div>${alerts}</aside></div>`;
+}
+/* Bấm trong trang: mở / đóng chi tiết, đổi chỉ số trên biểu đồ, ẩn / hiện cột việc cần làm. */
+function tbdBind(m){
+  const box=m.querySelector(".tbx");if(!box)return;const P=TB.pane,pn=box.querySelector("#tbd-pn");
+  const mark=()=>box.querySelectorAll("[data-open]").forEach(x=>x.classList.toggle("sel",x.dataset.open===TB.mang));
+  const draw=()=>{pn.hidden=!TB.mang;pn.innerHTML=TB.mang?tbdPane(P,TB.mang,TB.mi||0):"";mark()};
+  mark();
+  box.onclick=e=>{const el=s=>e.target.closest(s);let x;
+    if((x=el("[data-open]"))){TB.mang=TB.mang===x.dataset.open?"":x.dataset.open;TB.mi=0;draw();if(TB.mang)pn.scrollIntoView({behavior:"smooth",block:"nearest"})}
+    else if(el("[data-dong]")){TB.mang="";draw()}
+    else if((x=el("[data-mi]"))){TB.mi=+x.dataset.mi;draw()}
+    else if(el("[data-alclose]")){if(innerWidth>1380){TB.hideAl=1;box.classList.add("closed")}else box.classList.remove("drawer")}
+    else if(el("[data-alopen]")){if(innerWidth>1380){TB.hideAl=0;box.classList.remove("closed")}else box.classList.toggle("drawer")}};
 }
 PAGES.bc_tiktok=m=>{if(tsbAdm())return tbAdmPage(m);tbOpsPage(m)};
