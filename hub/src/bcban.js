@@ -15,7 +15,7 @@ function bcbLine(r){
   const P=String(r.src||"").split(" · ").map(s=>s.trim()).filter(Boolean),dau=(P.shift()||"").replace(/^chưa chốt – /,"").replace(/^đã chốt /,"chốt ngày "),
     chot=r.chot==="chot"&&r.frozen,
     li=[dau,...P,"Cùng số với Tổng quan công ty, P&L, So sánh kênh, Đối chiếu doanh thu"].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join("");
-  /* CEO 11/12: một tên "Doanh thu thực tế" (đã trừ hủy, hoàn), nhãn chưa chốt / đã chốt cho biết tình trạng */
+  /* CEO 11/12: một tên "Doanh thu thực" (đã trừ hủy, hoàn), nhãn chưa chốt / đã chốt cho biết tình trạng */
   /* 10/12: dòng ngắn ở góc phải (nhãn + số + Cách tính); diễn giải dài nằm trong Cách tính */
   return `<div class="dt-ban" style="display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:13px">`
     +`<span class="bcb-r" style="margin-left:auto;display:flex;align-items:center;gap:8px;white-space:nowrap">`+(r.chot?pill(chot?"đã chốt":"chưa chốt",chot?"grn":"amb"):"")
