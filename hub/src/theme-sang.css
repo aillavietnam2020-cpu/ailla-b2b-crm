@@ -658,7 +658,13 @@ body .dq .dqk>div,body .cwkp.k4>div,body .tqkpis>.tqc,body .plc-kpis>.plc-kpi,bo
 body .dq .dqk small,body .cwkp.k4 small,body .tqkpis .l,body .plc-kpi .plc-kl,body .tq2-skt>span{font-size:13px;font-weight:400;color:#7a8190}
 body .dq .dqk b,body .cwkp.k4 b,body .tqkpis .v,body .plc-kpi .plc-kv,body .tq2-skt b{font-size:20px;font-weight:600;line-height:1.35;margin:2px 0}
 body .dq .dqk i,body .cwkp.k4 i,body .tqkpis .f,body .plc-kpi .plc-km,body .tq2-skt small{font-size:12.5px;color:#7a8190}
-body .cwkp.k4 small svg,body .tqkpis .tqdot,body .plc-kpi .plc-ic{display:none}
+body .cwkp.k4 small svg,body .tqkpis .tqdot{display:none}
+/* 11/12 chị Hoa duyệt: biểu tượng tròn màu đặc kiểu Pancake cạnh tên ô (kpico.js), tên ô đậm */
+.kpic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}
+body .kpic svg,body .cwkp.k4 small .kpic svg{display:block;width:16px;height:16px;margin:0;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body .dq .dqk.sm .kpic{width:22px;height:22px;margin-right:6px}body .dq .dqk.sm .kpic svg{width:12px;height:12px}
+body .dq .dqk>div>small,body .cwkp.k4>div>small,body .tqkpis .tqc .l,body .plc-kpis .plc-kpi .plc-kl,body .tq2-sk .tq2-skt>span:first-child{display:block;color:#1f2433;font-weight:600;margin-bottom:6px}
+body .tq2-sk .tq2-skt>span:first-child::before{display:none}
 body .plc-kpis>.plc-kpi:hover,body .tq2-sk>.tq2-skt:hover,body .tqkpis>.tqc:hover{background:#fafbfc}
 /* Tổng quan công ty: giữ màu tình trạng bằng chấm nhỏ trước nhãn */
 body .tq2-skt>span:first-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9cfdb;margin-right:6px;vertical-align:middle}

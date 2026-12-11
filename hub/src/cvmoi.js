@@ -736,8 +736,8 @@ function cwPerf(){const P=cwPer(CWS.per),td=cwTd(),me=ME.id,S=cwStat(),A=S.filte
   const tm=cwTeamOfU(ME),TA=S.filter(t=>t.nguoi!==me&&cwTeamOfU(userBy(t.nguoi))===tm),TD0=cwDoneIn(TA,P.a,P.b),np=[...new Set(TD0.map(t=>t.nguoi))].length,tavg=np?Math.round(TD0.length/np):0,to=cwOtp(TD0);
   const mxN=Math.max(D0.length,tavg,1);
   return `<div class="cwtb"><span class="sp"></span>${cwPerSeg()}</div>
-  <div class="cwkp k4"><div><small>${cwI("chk")}Việc đã xong</small><b style="color:#2f9e5b">${D0.length}</b><i>cùng kỳ ${P.pv} ${PD.length}</i></div><div><small>${cwI("target")}Đúng hạn</small><b>${cwPct(o)}</b><i>cùng kỳ ${P.pv} ${cwPct(po)}</i></div>
-   <div><small>${cwI("alert")}Đang trễ</small><b style="color:#d93a3a">${lt.length}</b><i>cần làm ngay</i></div><div><small>${cwI("list")}Còn phải làm</small><b>${rest.length}</b><i>đang làm + cần làm + chờ duyệt</i></div></div>
+  <div class="cwkp k4"><div><small>${kpIco("Việc đã xong")}Việc đã xong</small><b style="color:#2f9e5b">${D0.length}</b><i>cùng kỳ ${P.pv} ${PD.length}</i></div><div><small>${kpIco("Đúng hạn")}Đúng hạn</small><b>${cwPct(o)}</b><i>cùng kỳ ${P.pv} ${cwPct(po)}</i></div>
+   <div><small>${kpIco("Đang trễ")}Đang trễ</small><b style="color:#d93a3a">${lt.length}</b><i>cần làm ngay</i></div><div><small>${kpIco("Còn phải làm")}Còn phải làm</small><b>${rest.length}</b><i>đang làm + cần làm + chờ duyệt</i></div></div>
   <div class="cwtwo">${cwChart("Việc tôi xong theo "+P.bl,A,P)}
    <div><section class="cwcard"><h3>${cwI("users")}So với trung bình ${tm&&tm!=="all"?esc(cwPhong(tm).replace(/^Phòng /,"phòng ")):"phòng"}<span class="c">không hiện tên người khác</span></h3><div class="cwpad">${np?cwCmp("Việc xong · tôi",D0.length,D0.length/mxN*100,"var(--nv-active,#4b54d1)")+cwCmp("Việc xong · TB phòng",tavg,tavg/mxN*100,"#c9c3ef")+cwCmp("Đúng hạn · tôi",cwPct(o),o||0,"#2f9e5b")+cwCmp("Đúng hạn · TB phòng",cwPct(to),to||0,"#a9dcbd"):`<p class="cwempty" style="padding:0">${tm==="all"?"CEO không thuộc phòng nào, so sánh các phòng ở tab Công ty.":"Phòng chưa có ai khác xong việc trong kỳ này để so."}</p>`}</div></section>
    </div></div>

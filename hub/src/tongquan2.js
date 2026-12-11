@@ -134,7 +134,7 @@ function tq2Page(m){
     <div class="tq2-head"><!-- tên trang đã ở thanh trên (chị Hoa 10/12: bên dưới không cần) --><span class="tq2-tag ${chot?"ok":""}">Tháng ${vn} · ${chot?"đã chốt":"dự kiến · chốt ngày 10/"+plYmAdd(N.ym,1).slice(5,7)}</span>
      </div>
     <section class="card"><div class="tq2-ch"><h2>Sức khỏe công ty</h2><span class="hint">xanh: ổn · vàng: cần để ý · đỏ: cần xử lý · xám: chưa có số · bấm ô để xem chi tiết</span></div>
-     <div class="tq2-sk">${HL.map((x,i)=>`<button type="button" class="tq2-skt s-${x.st}" data-tq2h="${i}"><span>${esc(x.l)}</span><b>${esc(x.v)}</b><small>${esc(x.sub)}</small></button>`).join("")}</div></section>
+     <div class="tq2-sk">${HL.map((x,i)=>`<button type="button" class="tq2-skt s-${x.st}" data-tq2h="${i}"><span>${kpIco(x.l,x.st)}${esc(x.l)}</span><b>${esc(x.v)}</b><small>${esc(x.sub)}</small></button>`).join("")}</div></section>
     <div class="tq2-blks">${blk("Kênh bán lẻ","bc_tong",bLe)}${blk("Kênh phân phối","bc_b2b",bPp)}${blk("Content & Media","bang_video",bCt)}${blk("Sản xuất & kho","sx_tq",bKho)}</div>
     ${vc}${warn}</div>`;
   m.innerHTML=html;
