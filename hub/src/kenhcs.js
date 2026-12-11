@@ -67,3 +67,51 @@ function kc4Co2(h,lb){return h.replace('<table class="tb2-t">',`<table class="tb
 function kc4Chg(a,b,low){if(a==null||!b)return "";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b>`}
 /* bấm "▸ chi tiết" trong cơ cấu chi phí */
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kc4t]");if(!t)return;const k=t.dataset.kc4t,R=document.querySelectorAll(`[data-kc4s="${k}"]`),o=R.length&&R[0].hidden;R.forEach(r=>r.hidden=!o);t.textContent=o?"▾ thu gọn":"▸ chi tiết"});
+/* CEO 11/12: Tổng quan công ty (web vận hành) theo khuôn dashboard các kênh (kenhcs.js): giữ đúng chỉ số đang có, chỉ bày lại.
+   Số đọc từ các khối đã vẽ (dải 6 ô, bảng kênh, 4 khối phòng ban); khung Cần chị quan tâm và Mục tiêu tháng giữ nguyên, chỉ chuyển chỗ. */
+function cqtKc4(m){
+  if(typeof kc4Lay!=="function")return;
+  const st=m.querySelector(".xkstrip.cqtks"),row=m.querySelector(".xrow2.cqtrow"),kenh=m.querySelector(".xkenh"),att=m.querySelector(".cqtbox"),blk=[...m.querySelectorAll(".xrow3 .xblk")];
+  if(!st||!row||!kenh||!att||m.querySelector(".cqt4"))return;
+  const tx=e=>e?e.textContent.trim():"";
+  /* 6 ô chính */
+  const kp=[...st.querySelectorAll(".cqtk")].map(k=>{const sm=k.querySelector("small");return {l:tx(k.querySelector(".kpl")||k.querySelector("span")).replace(/\s+/g," "),v:esc(tx(k.querySelector("b"))),ch:sm?sm.innerHTML:""}});
+  /* bảng kênh → vòng tròn + bảng */
+  const TC=["#3b5bdb","#e8357c","#f5a04a","#7a4fe0","#ee5a2f","#9aa1b5"];
+  const body=[...kenh.querySelectorAll("tbody tr")],rows=body.filter(r=>!r.classList.contains("tot")),tots=body.filter(r=>r.classList.contains("tot"));
+  const cell=(r,i)=>r.children[i]?r.children[i].innerHTML:"",val=r=>typeof cqtNum==="function"?cqtNum(tx(r.children[2])):0;
+  const T=rows.reduce((a,r)=>a+val(r),0);let acc=0;
+  const cg=rows.map((r,i)=>{const a0=acc;acc+=T?val(r)/T*100:0;return `${TC[i%TC.length]} ${a0.toFixed(2)}% ${acc.toFixed(2)}%`}).join(",")||"#e5e7ef 0 100%";
+  const all=tots[tots.length-1];
+  const co=`<section class="card cqt4-co"><h2>Doanh số theo kênh</h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh số<b>${all?esc(tx(all.children[2])):""}</b></div></div>
+    <table class="tb2-t cqt4-t"><thead><tr><th>Kênh</th><th class="n">Doanh số</th><th class="n">Kỳ trước</th></tr></thead><tbody>
+    ${body.map(r=>{const i=rows.indexOf(r),tt=i<0,nm=tx(r.children[0].querySelector("b")||r.children[0]),mt=tx(r.children[4]);
+      return `<tr class="${tt?"tot":"clk"}"${tt?"":` data-cqt4k="${i}"`}><td>${tt?"":`<span class="tb-dot" style="background:${TC[i%TC.length]}"></span>`}${esc(nm)}${tt?"":" "+cell(r,1)}<small>${cell(r,3)} đơn${mt&&!/^[—–-]$/.test(mt)?" · "+cell(r,4)+" mục tiêu":""}</small></td><td class="n"><b>${cell(r,2)}</b></td><td class="n">${cell(r,5)}</td></tr>`}).join("")}</tbody></table></div></section>`;
+  /* 4 khối phòng ban → 4 ô phụ: dòng đầu là số chính, các dòng còn lại giữ nguyên bên dưới */
+  const sub=blk.map((b,i)=>{const dt=[...b.querySelectorAll("dt")],dd=[...b.querySelectorAll("dd")],al=b.querySelector(".xal1");
+    const li=dt.slice(1).map((d,j)=>`<div><span>${esc(tx(d))}</span><b class="${dd[j+1]&&dd[j+1].className.match(/t-(red|amb)/)?"t-"+RegExp.$1:""}">${esc(tx(dd[j+1]))}</b></div>`).join("");
+    return {l:tx(b.querySelector("h2")),v:esc(tx(dd[0])),red:!!(dd[0]&&/t-red/.test(dd[0].className)),s:esc(tx(dt[0])),sp:`<div class="kc4-li cqt4-li">${li}</div>${al?`<div class="cqt4-al">${al.innerHTML}</div>`:""}`,o:"b"+i}});
+  const lay=kc4Lay({kp,co,sub,side:`<div class="cqt4-side"></div>`,at:"data-cqt4o"});
+  const box=document.createElement("div");box.className="cqt4 tq3x kc4x";
+  box.innerHTML=(typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<style>
+.cqt4 .kc4-r1{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 290px}.cqt4 .kc4-q{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cqt4 .kc4-r1>.cqtbox{margin:0;min-height:0;max-height:none}.cqt4 .kc4-r1>.cqtbox .card-h h2{font-size:14px}
+.cqt4 .cqt4-t td small{display:block;font-size:11.5px;color:#6b7280;margin-top:1px}.cqt4 .cqt4-t td small .pill{display:none}
+.cqt4 .cqt4-t td,.cqt4 .cqt4-t th{padding:6px 6px;font-size:13px;white-space:nowrap;vertical-align:top}.cqt4 .cqt4-t td:first-child{white-space:normal}.cqt4 .cqt4-t tr.tot td{font-weight:600;border-top:1px solid #eef0f5}
+.cqt4 .cqt4-t .pill{font-size:11px;padding:0 7px;line-height:18px}.cqt4 .cqt4-t tr.clk{cursor:pointer}.cqt4 .cqt4-t tr.clk:hover td{background:#f6f6fe}
+.cqt4 .cqt4-li{margin-top:8px}.cqt4 .cqt4-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.cqt4 .cqt4-li span{color:#6b7280;white-space:normal}.cqt4 .cqt4-li b{font-weight:500}
+.cqt4 .cqt4-al{margin-top:8px;padding-top:6px;border-top:1px solid #eef0f5;font-size:12px;color:#4b5263;display:flex;gap:6px;align-items:baseline}
+.cqt4 .cqt4-co .tb-donut{width:180px;height:180px}.cqt4 .cqt4-co .tb-donut::after{inset:30px}.cqt4 .cqt4-co .tb-donut .ct b{font-size:20px}
+@media(max-width:1100px){.cqt4{grid-template-columns:1fr}.cqt4 .kc4-r1{grid-template-columns:1fr!important}}
+</style>${lay}`;
+  /* giữ nguyên khối cũ (ẩn) để các nút Chi tiết, bấm dòng kênh vẫn chạy đúng như trước */
+  const keep=document.createElement("div");keep.hidden=true;keep.className="cqt4-old";
+  st.replaceWith(box);box.querySelector(".cqt4-side").replaceWith(att);row.replaceWith(keep);keep.appendChild(row);keep.appendChild(st);
+  const r3=m.querySelector(".xrow3");if(r3)keep.appendChild(r3);
+  box.querySelectorAll("[data-cqt4o]").forEach(t=>t.onclick=()=>{const b=blk[+t.dataset.cqt4o.slice(1)],l=b&&b.querySelector(".card-h .lnk");if(l)l.click()});
+  box.querySelectorAll("[data-cqt4k]").forEach(t=>t.onclick=()=>{const r=rows[+t.dataset.cqt4k];if(r)r.click()});
+}
+{const _ex=PAGES.exec;if(_ex)PAGES.exec=function(m){
+  const r=_ex.apply(this,arguments);
+  try{if(typeof IS_ADMIN_HOST==="function"&&IS_ADMIN_HOST())return r;if(typeof execFull==="function"&&execFull())cqtKc4(m)}catch(e){console.error(e)}
+  return r}}
