@@ -89,7 +89,9 @@ function ddWireActs(m,fn){m.querySelectorAll("[data-dda]").forEach(b=>b.onclick=
 function pDdTon(m){
   const ok=ddFrame(m,"Đồ dùng & thiết bị","Số lượng tồn, vị trí, người đang giữ",()=>{
     const d=DDS.d,n=DDS.noi,q=foldName(DDS.q),hr=ddMe().hr;
-    const L=d.items.filter(i=>i.active&&ddLoc(i,DDS.loai)&&(!q||foldName(i.ten+" "+i.ma).includes(q))&&(i.ton[n]||ddDangMuon(i.id,n)||i["min_"+n]||i["cho_"+n]||DDS.q||DDS.all));
+    /* Máy đã có mã riêng ở phần Thiết bị thì không hiện lại ở đây. */
+    const coMa=new Set(TBS.d?TBS.d.tb.map(t=>t.item_id).filter(Boolean):[]);
+    const L=d.items.filter(i=>i.active&&!coMa.has(i.id)&&ddLoc(i,DDS.loai)&&(!q||foldName(i.ten+" "+i.ma).includes(q))&&(i.ton[n]||ddDangMuon(i.id,n)||i["min_"+n]||i["cho_"+n]||DDS.q||DDS.all));
     return `<div class="filters" style="gap:6px">${DD_LOC.map(([k,t])=>`<button class="btn sm${DDS.loai===k?" pri":""}" data-ddloai="${k}">${t}</button>`).join("")}
      <input id="dd-q" placeholder="Tìm tên, mã" value="${esc(DDS.q)}" style="max-width:200px;margin-left:auto"><label class="inl"><input type="checkbox" id="dd-all"${DDS.all?" checked":""}> Cả đồ chưa có ở ${DD_NOI[n]}</label>${hr?`<button class="btn pri" id="dd-them">＋ Thêm đồ</button><button class="btn" id="dd-kk">Kiểm kê</button>`:""}</div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th class="n">Trên kệ</th><th class="n">Đang mượn</th><th>Ai đang giữ</th><th>Để ở đâu</th><th class="n">Mức tối thiểu</th><th>Trạng thái</th></tr></thead><tbody>
@@ -121,7 +123,7 @@ function ddFormItem(it){if(typeof khoLoad==="function"&&!(KHO.items&&KHO.items.s
       else await ddPost("/item",{...b,loai:$("#ddf-loai").value,kho_code:$("#ddf-kho").value.trim(),ton_vp:+$("#ddf-ton-vp").value||0,ton_nm:+$("#ddf-ton-nm").value||0});
       closeDrawer();ddRe("Đã lưu")}catch(er){$("#ddf-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
 }
-function ddKiemKe(){const n=DDS.noi,L=DDS.d.items.filter(i=>i.active&&(i.ton[n]||i["min_"+n]||i["cho_"+n]));
+function ddKiemKe(){const n=DDS.noi,coMa=new Set(TBS.d?TBS.d.tb.map(t=>t.item_id).filter(Boolean):[]),L=DDS.d.items.filter(i=>i.active&&!coMa.has(i.id)&&(i.ton[n]||i["min_"+n]||i["cho_"+n]));
   ddOpen(`<h2>Kiểm kê đồ dùng · ${DD_NOI[n]}</h2><p class="hint">Đếm thực tế trên kệ (không tính đồ đang cho mượn). Đồ tiêu hao: số chênh coi là đã dùng. Thiết bị thiếu thì ghi lý do.</p>
    <label class="field" style="max-width:200px">Ngày kiểm<input type="date" id="ddk-d" value="${ddToday()}" max="${ddToday()}"></label>
    <div class="tbl"><table><thead><tr><th>Đồ</th><th class="n">Sổ</th><th class="n">Đếm được</th><th class="n">Chênh</th><th>Ghi chú</th></tr></thead><tbody>${L.map(i=>`<tr data-kid="${i.id}"><td>${esc(i.ten)}<div class="hint" style="margin:0">${DD_LOAI[i.loai]}</div></td><td class="n">${ddN(i.ton[n])}</td><td class="n"><input type="number" class="ddk-dem" value="${i.ton[n]}" data-so="${i.ton[n]}" style="width:76px;text-align:right"></td><td class="n ddk-c">0</td><td><input class="ddk-n" placeholder="${ddMuonTra(i.loai)?"VD: hỏng 1":""}"></td></tr>`).join("")}</tbody></table></div>
