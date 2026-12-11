@@ -45,6 +45,9 @@ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><
 const KPI_MAU={g:"#3c9a2e",b:"#1e5bb8",o:"#f58a1f",t:"#17915f",x:"#8a93a8",p:"#7253e0",r:"#e5383b",c:"#14a3b8"};
 /* thứ tự quan trọng: dòng trên khớp trước */
 const KPI_LUAT=[
+[/% ?CP|chi phí \/ doanh/i,"pie","p"],[/lương/i,"money","g"],[/hợp đồng/i,"receipt","o"],[/thử việc/i,"time","o"],[/nhân viên|nhân sự/i,"users","b"],
+[/quá hạn/i,"alert","r"],[/kiểm tra|xác minh/i,"search","p"],[/khách mới/i,"plus","g"],[/quay lại/i,"refresh","p"],[/phân công/i,"users","o"],
+[/\bads\b|\bqc\b|quảng cáo/i,"wallet","o"],[/roas/i,"up","t"],[/tin nhắn|data/i,"send","b"],[/đơn (tb|trung bình)/i,"tag","b"],
 [/sau thuế/i,"receipt","x"],[/cộng dồn/i,"layers","p"],[/ròng/i,"dollar","t"],[/gộp|đóng góp/i,"up","b"],
 [/ngân sách/i,"pie","p"],[/chi phí|quảng cáo|hoa hồng/i,"wallet","o"],[/tiền đủ/i,"clock","c"],
 [/vật tư/i,"flask","p"],[/âm|trễ|hao hụt|cần sửa|<1k|chưa nhân bản/i,"alert","r"],[/sắp hết|đang thiếu/i,"down","o"],
