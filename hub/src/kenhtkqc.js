@@ -72,7 +72,7 @@ function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)retur
     if(L.length>1&&(tong||!adm)){const sel=tsbSel(),ph=m.querySelector(".ph h1");
       /* chị Hoa duyệt bản mẫu 10/12: nút chọn shop nằm trên thanh trên cùng, cạnh tên trang (không đứng lẻ một dòng) */
       /* CEO 11/12: bên vận hành ô chọn shop nằm ngay trên hàng ô số, có chữ "Phân tích chuyên sâu" đứng trước */
-      const kp=!adm&&m.querySelector(".tbd-k");
+      const kp=!adm&&m.querySelector(".tbx");
       if(kp)kp.insertAdjacentHTML("beforebegin",`<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 12px"><b style="font-size:15px">Phân tích chuyên sâu</b>${sel}</div>`);
       else if(ph)ph.insertAdjacentHTML("afterend",sel);else{const acts=m.querySelector(".tb-acts");if(acts)acts.insertAdjacentHTML("afterbegin",sel)}
       }
