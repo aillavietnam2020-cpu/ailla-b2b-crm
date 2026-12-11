@@ -321,7 +321,7 @@ function kp3(m,c){
   /* CEO 11/12 duyệt demo nhóm chỉ số trang kênh (kenhcs.js): 6 ô chính → cơ cấu doanh số | 5 chỉ số phụ | Việc cần làm → cơ cấu chi phí | dòng lợi nhuận.
      Doanh số = đơn đã duyệt (đã xuất kho + chưa xuất). Cơ cấu theo cấp khách, công nợ, khách quá chu kỳ, bảng sale, top giữ ở dưới. */
   if(typeof kc4Lay==="function"){
-    const ds=dt+K.du.v,pX=ds?dt/ds*100:0,cpP=P?(P.gv||0)+(P.cp||0):null;
+    const ds=dt+K.du.v,cpP=P?(P.gv||0)+(P.cp||0):null;
     const kpT=[{l:"Doanh số",v:tr(ds),s:nf(X.orders+K.du.n)+" đơn đã duyệt",tt:`đã xuất kho ${tr(dt)} + đã duyệt chưa xuất ${tr(K.du.v)}${K.du.cd?` · chưa tính ${nf(K.du.cd)} đơn chờ duyệt ${tr(K.du.cdv)}`:""}`},
       {l:"Doanh thu thực",v:tr(dt),ch:chg(dt,P&&P.dt),s:"đã xuất kho · "+nf(X.orders)+" đơn",o:"don"},
       {l:"Chi phí kênh",v:tr(CP),ch:chg((gv||0)+cp,cpP,1),s:kpP(CP,dt)+" doanh thu thực"},
@@ -333,16 +333,14 @@ function kp3(m,c){
       {l:"Phải thu",v:D2?tr(D2.debt):"…",red:!!(D2&&D2.b90p),s:D2?(D2.dso!=null?"DSO "+D2.dso+" ngày · ":"")+"quá 90 ngày "+tr(D2.b90p):"đang tải công nợ",o:"no"},
       {l:"Khách quá chu kỳ",v:nf(K.late.length)+" khách",s:"chu kỳ 30 ngày"+(lt?" · lâu nhất "+lt.days+" ngày":""),o:"late"},
       {l:"Chưa xuất kho",v:tr(K.du.v),s:nf(K.du.n)+" đơn đã duyệt"+(K.du.cu?" · "+tr(K.du.cu)+" đặt từ trước kỳ":" đặt trong kỳ"),wide:1,o:"xuat"}];
-    const co4=`<section class="card"><h2>Cơ cấu doanh số <span class="hint" style="font-weight:400;font-size:12px">đã xuất kho và chờ xuất</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(#0e9384 0 ${pX.toFixed(2)}%,#9ad8cf ${pX.toFixed(2)}% 100%)"><div class="ct">Doanh số<b>${tr(ds)}</b></div></div>
-      <table class="tb2-t"><thead><tr><th>Phần</th><th class="n">Số tiền</th><th class="n">Tỷ trọng</th><th class="n">Đơn</th></tr></thead><tbody>
-      <tr><td><span class="tb-dot" style="background:#0e9384"></span>Đã xuất kho (doanh thu thực)</td><td class="n"><b>${tr(dt)}</b></td><td class="n">${kpP(dt,ds)}</td><td class="n">${nf(X.orders)} đơn</td></tr>
-      <tr><td><span class="tb-dot" style="background:#9ad8cf"></span>Đã duyệt, chưa xuất kho</td><td class="n"><b>${tr(K.du.v)}</b></td><td class="n">${kpP(K.du.v,ds)}</td><td class="n">${nf(K.du.n)} đơn</td></tr></tbody></table></div></section>`;
+    /* CEO 11/12: ô cơ cấu hàng 1 dùng Cơ cấu doanh thu theo cấp khách (bỏ Cơ cấu doanh số), bảng gọn hai dòng */
+    const coT=co.replace('<table class="tb-src kp3-t">',`<table class="tb-src kp3-t kc4-5l" style="--l5:'cả tháng ${K.pym.slice(5)}: '">`);
     const costR=[{l:"Giá vốn hàng bán",v:X.cover?gv:null,col:"#3c9a2e",h:X.cover?`giá vốn SKU của ${tr(cv)} hàng`:"chưa có giá vốn"}]
       .concat(ngv?[{l:`Hàng chưa có giá vốn (${miss.length} mã)`,v:ngv,col:"#8fd18a",h:"không ước, không tính lãi phần này",sub:missL}]:[])
       .concat([{l:"Chi phí kênh (ship, thưởng, hoa hồng…)",v:cp,col:"#1e5bb8",h:cpL.length?"Sổ chi phí":"chưa có khoản nào",sub:cpL}]);
     m.innerHTML=head+(typeof FBV3_CSS==="string"?FBV3_CSS:"")+KP3_CSS+`<div class="tq3x kc4x${KP3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-kp3al>Việc cần làm (${nAl})</button></div>
-     ${kc4Lay({kp:kpT,co:co4,sub:subT,side:sideH,cost:kc4Cost(costR,dt,CP,"kp4"),flow:kc4Flow(dt,CP,lai,hasChia?chia:null,ln),on:KP3.mang,at:"data-kp3o"})}
-     <div class="tq3-bot"><section class="card tq3-pn" id="kp3-pn"${KP3.mang?"":" hidden"}></section><div class="tq3-g kp3-eq">${no3}${lateH}</div>${co}<div class="kp3-sale">${sale}</div>${top}</div></div>`
+     ${kc4Lay({kp:kpT,co:coT,sub:subT,side:sideH,cost:kc4Cost(costR,dt,CP,"kp4"),flow:kc4Flow(dt,CP,lai,hasChia?chia:null,ln),on:KP3.mang,at:"data-kp3o"})}
+     <div class="tq3-bot"><section class="card tq3-pn" id="kp3-pn"${KP3.mang?"":" hidden"}></section><div class="tq3-g kp3-eq">${no3}${lateH}</div><div class="kp3-sale">${sale}</div>${top}</div></div>`
      +srcNote(src+(P?` So kỳ trước: ${kpVn(P.pf)}–${kpVn(P.pt)}/${P.pt.slice(0,4)} (cùng ngày tháng trước).`:""));
     return}
   m.innerHTML=head+(typeof FBV3_CSS==="string"?FBV3_CSS:"")+KP3_CSS+`<div class="tq3x${KP3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-kp3al>Việc cần làm (${nAl})</button></div>
