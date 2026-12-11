@@ -62,7 +62,7 @@ function kpCalc(d){
   const tiem=[...C.values()].filter(c=>!+c.n_orders),tiemMoi=PERIOD.from>="2026-11-01"?tiem.filter(c=>String(c.created_at||"").slice(0,10)>=PERIOD.from&&String(c.created_at||"").slice(0,10)<=PERIOD.to).length:null;
   /* doanh thu dự kiến (chị Hoa 06/12): đơn đã duyệt đặt đến hết kỳ mà kho chưa xuất; đơn chưa duyệt đếm riêng */
   const duL=ok.filter(o=>o.delivery_status==="CHUA_XUAT"&&o.order_date<=PERIOD.to),cdL=O.filter(o=>(o.approval_status==="PENDING_APPROVAL"||o.approval_status==="DRAFT")&&o.order_date<=PERIOD.to);
-  const du={n:duL.length,v:sumR(duL),cu:sumR(duL.filter(o=>o.order_date<PERIOD.from)),cd:cdL.length,cdv:sumR(cdL)};
+  const du={L:duL,n:duL.length,v:sumR(duL),cu:sumR(duL.filter(o=>o.order_date<PERIOD.from)),cd:cdL.length,cdv:sumR(cdL)};
   return {today,ref,pym,cur,prev,dt,du,pdt:sumR(prev),buyers,pBuyers,re,pRe,moi,pMoi,W,hn:{n:hn.length,v:sumR(hn)},late,owe,wait,C,
     tiers:[...tiers.values()].sort((a,b)=>b.v-a.v),owners,topOwn,conc,noTier,noTierV,tiem,tiemMoi};
 }
@@ -328,11 +328,22 @@ function kp3(m,c){
       {l:"Chi phí chung phân bổ",v:hasChia?tr(chia):"",na:hasChia?"":"chưa phân bổ",s:hasChia?kpP(chia,dt)+" doanh thu thực":"chưa chia cho kênh",o:"ln"},
       {l:"Lãi đóng góp kênh",v:lai==null?"":`<span class="${lai<0?"tq3-dn":""}">${tr(lai)}</span>`,na:lai==null?"chưa có số":"",ch:lai==null?"":chg(lai,P&&P.lai),s:lai==null?"chưa có giá vốn":kpP(lai,dt)+" doanh thu thực",st:lai==null?"":lai<0?"red":"grn",o:"ln"},
       {l:"Lợi nhuận ròng kênh",v:ln==null?"":tr(ln),na:ln==null?"chưa có số":"",s:ln==null?"chờ chi phí chung":kpP(ln,dt)+" doanh thu thực",o:"ln"}];
-    const subT=[{l:"Số đơn",v:nf(X.orders),s:`đã xuất kho · ${K.buyers.length} khách mua, ${K.moi.length} mới`+(P?" · "+chg(K.cur.length,P.don,0,1):""),o:"don"},
-      {l:"Giá trị đơn TB",v:X.orders?tr(dt/X.orders):"—",s:"doanh thu thực / đơn",o:"don"},
-      {l:"Phải thu",v:D2?tr(D2.debt):"…",red:!!(D2&&D2.b90p),s:D2?(D2.dso!=null?"DSO "+D2.dso+" ngày · ":"")+"quá 90 ngày "+tr(D2.b90p):"đang tải công nợ",o:"no"},
-      {l:"Khách quá chu kỳ",v:nf(K.late.length)+" khách",s:"chu kỳ 30 ngày"+(lt?" · lâu nhất "+lt.days+" ngày":""),o:"late"},
-      {l:"Chưa xuất kho",v:tr(K.du.v),s:nf(K.du.n)+" đơn đã duyệt"+(K.du.cu?" · "+tr(K.du.cu)+" đặt từ trước kỳ":" đặt trong kỳ"),wide:1,o:"xuat"}];
+    /* CEO 11/12: thêm KHTN mới, Khách mua lần đầu; ô có biểu đồ nhỏ theo ngày / tuổi nợ cho khỏi trống */
+    const dd=[];for(let d=PERIOD.from;d<=PERIOD.to&&d<=K.today;d=kpAdd(d,1))dd.push(d);
+    const byD=f=>dd.map(d=>K.cur.filter(o=>o.ship_day===d).reduce((a,o)=>a+f(o),0)),spD=(a,c)=>typeof tq3Sp==="function"?tq3Sp(a,c):"";
+    const nD=byD(()=>1),vD=byD(kpRev);
+    const agB=D2&&D2.debt?`<div class="kc4-ag">${[[D2.b30,"#17804a"],[D2.b60,"#f0a020"],[D2.b90,"#e07a3f"],[D2.b90p,"#c0392b"],[D2.old,"#d8604f"]].filter(a=>a[0]>0).map(a=>`<i style="width:${(a[0]/D2.debt*100).toFixed(2)}%;background:${a[1]}"></i>`).join("")}</div><div style="display:flex;gap:6px;white-space:nowrap;font-size:10.5px;color:#8a91a5;margin-top:4px">${[["≤30","#17804a"],["31–90","#f0a020"],[">90","#c0392b"]].map(([n,c])=>`<span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${c};margin-right:3px"></i>${n}</span>`).join("")}</div>`:"";
+    const nm=id=>(K.C.get(id)||{}).name||"",li=R=>R.length?`<div class="kc4-li">${R.slice(0,3).map(([a,b])=>`<div><span title="${esc(a)}">${esc(a)}</span><b>${b}</b></div>`).join("")}</div>`:"";
+    const tmL=(K.tiem||[]).filter(c=>String(c.created_at||"").slice(0,10)>=PERIOD.from&&String(c.created_at||"").slice(0,10)<=PERIOD.to).map(c=>[c.name||"",kpVn(String(c.created_at).slice(0,10))]);
+    const moiL=K.moi.map(id=>[nm(id),K.cur.filter(o=>o.customer_id===id).reduce((a,o)=>a+kpRev(o),0)]).sort((a,b)=>b[1]-a[1]).map(([n,v])=>[n,tr(v)]);
+    const duTop=(K.du.L||[]).slice().sort((a,b)=>kpRev(b)-kpRev(a)).map(o=>[nm(o.customer_id)+" · đặt "+kpVn(o.order_date),tr(kpRev(o))]);
+    const subT=[{l:"Số đơn",v:nf(X.orders),s:"đã xuất kho · "+K.buyers.length+" khách mua"+(P?" · "+chg(K.cur.length,P.don,0,1):""),sp:spD(nD,"#1e5bb8"),o:"don"},
+      {l:"Giá trị đơn TB",v:X.orders?tr(dt/X.orders):"—",s:"doanh thu thực / đơn",sp:spD(vD,"#7a5af8"),o:"don"},
+      {l:"Phải thu",v:D2?tr(D2.debt):"…",red:!!(D2&&D2.b90p),s:D2?(D2.dso!=null?"DSO "+D2.dso+" ngày · ":"")+"quá 90 ngày "+tr(D2.b90p):"đang tải công nợ",sp:agB,o:"no"},
+      {l:"KHTN mới",v:K.tiemMoi==null?"—":nf(K.tiemMoi),s:K.tiemMoi==null?"CRM đếm theo ngày tạo khách từ 11/2026":"khách tiềm năng tạo trên CRM trong kỳ · "+nf(K.tiem.length)+" KHTN chưa mua",sp:li(tmL),o:"don"},
+      {l:"Khách mua lần đầu",v:nf(K.moi.length),s:(K.buyers.length?kpP(K.moi.length,K.buyers.length)+" khách mua":"")+" · kỳ trước "+nf(K.pMoi.length),sp:li(moiL),o:"don"},
+      {l:"Khách quá chu kỳ",v:nf(K.late.length)+" khách",s:"chu kỳ 30 ngày"+(lt?" · lâu nhất "+lt.days+" ngày":""),sp:li(K.late.map(x=>[x.name,x.days+" ngày"])),o:"late"},
+      {l:"Chưa xuất kho",v:tr(K.du.v),s:nf(K.du.n)+" đơn đã duyệt"+(K.du.cu?" · "+tr(K.du.cu)+" đặt từ trước kỳ":" đặt trong kỳ"),sp:li(duTop),wide:3,o:"xuat"}];
     /* CEO 11/12: ô cơ cấu hàng 1 dùng Cơ cấu doanh thu theo cấp khách (bỏ Cơ cấu doanh số), bảng gọn hai dòng */
     const coT=co.replace('<table class="tb-src kp3-t">',`<table class="tb-src kp3-t kc4-5l" style="--l5:'cả tháng ${K.pym.slice(5)}: '">`);
     const costR=[{l:"Giá vốn hàng bán",v:X.cover?gv:null,col:"#3c9a2e",h:X.cover?`giá vốn SKU của ${tr(cv)} hàng`:"chưa có giá vốn"}]

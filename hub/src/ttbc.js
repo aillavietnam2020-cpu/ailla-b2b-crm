@@ -4,7 +4,7 @@
    chỉ đọc số tháng đã lưu (P) và số theo ngày team tải (Key metrics, LIVE, Campaign overview, Transaction Analysis).
    Cảnh báo chỉ dựng từ số thật; thiếu số thì không cảnh báo, không đoán.
    ===================================================================== */
-const TTBC_LANES=[["vInh","Video inhouse","#5b4bdb"],["koc","KOC (video + live)","#e0607e"],["the","Thẻ sản phẩm / tìm kiếm","#f0a020"],["lShop","LIVE của shop","#2a9d8f"]];
+const TTBC_LANES=[["vInh","Video inhouse","#5b4bdb"],["koc","KOC (video + live)","#e0607e"],["the","Thẻ sản phẩm","#f0a020"],["lShop","Live inhouse","#2a9d8f"]];
 const ttbcPct=(a,b)=>b?a/b:0;
 
 /* Cơ cấu doanh thu theo nguồn (GMV, TikTok chỉ chia nguồn theo GMV). km = tổng Key metrics của kỳ; hoaHong = hoa hồng KOC thật. */
