@@ -244,7 +244,7 @@ function tbBind(m){
 async function tbOpsLoad(from,to){const sh=TSB.vshop||"all",k=from+"|"+to+"|"+sh;if(TB.ops[k]!==undefined||TB.opsBusy[k])return;TB.opsBusy[k]=1;
   try{TB.ops[k]=await tsbApi(`/ops?from=${from}&to=${to}&shop=${encodeURIComponent(sh)}`)}catch(e){TB.ops[k]=null}TB.opsBusy[k]=0;if(PAGE==="bc_tiktok")renderMain()}
 function tbOpsPage(m){
-  if(!TSB.all){tsbLoadAll();m.innerHTML=H("TikTok Shop · Hiệu quả Marketing","Đang tải số liệu…");return}
+  if(!TSB.all){tsbLoadAll();m.innerHTML=H("TikTok Shop","Đang tải số liệu…");return}
   const from=PERIOD.from,to=PERIOD.to,key=from+"|"+to+"|"+(TSB.vshop||"all");tbOpsLoad(from,to);
   const OR=TB.ops[key]||{},OM=OR.months||[],S=tsbOpsAgg(from,to),K=S.km,ky=to.slice(0,7),last=(TSB.all.last||[]).find(r=>r.src==="km");
   const sum=f=>OM.reduce((a,x)=>a+(+x[f]||0),0),dtThat=OM.length?sum("dt"):null,DKs=OM.map(x=>ttbcDuKien(x,OR.closed)),duKien=OM.some(x=>x.den),dkOk=DKs.every(d=>d.dk!=null),dt=dtThat==null?null:duKien&&dkOk?DKs.reduce((a,d)=>a+d.dk,0):dtThat,denMax=OM.reduce((m,x)=>x.den&&x.den>m?x.den:m,""),don=sum("don"),mon=sum("mon"),hh=sum("hh");
@@ -253,7 +253,7 @@ function tbOpsPage(m){
   const MG=k=>typeof ttsMerge==="function"?ttsMerge(k,from,to):null,kc=MG("koc"),vl=MG("videos"),kvM=MG("kocvideos");/* gộp mọi khoảng trong kỳ (agent nạp từng ngày), inhouse và KOC tách riêng */
   const W=ttbcWeeks(TSB.all.days,ky,TT_ADS_VAT),last2=ttbcLast2(W);
   const T=ttbcTeams({km:K,ads:S.ads,adsV,dt,lgRate,hoaHong,live:S.nLive?S.live:null,koc:kc?kc.data:(()=>{/* chưa có Transaction Analysis: lấy video KOC (Video › Chi tiết › Tài khoản liên kết) agent nạp */const kv=kvM;if(!kv)return null;const x=kv.data||{},T=x.top||[];return {"Nhà sáng tạo đã đăng nội dung":new Set(T.map(v=>v.u).filter(Boolean)).size,"Video":+x.n||T.length,"Video có doanh số":+x.nCoDon||T.filter(v=>v.don>0).length,"GMV nhờ nhà sáng tạo":+x.gmv||0}})(),videos:vl?vl.data:null,last2});
-  m.innerHTML=H("TikTok Shop · Hiệu quả Marketing","")+tbDash({from,to,S,K,T,adsV,dt:dtThat,OM})
+  m.innerHTML=H("TikTok Shop","")+tbDash({from,to,S,K,T,adsV,dt:dtThat,OM})
    +`<details class="card"><summary><b>Số chi tiết: 5 làn GMV, quảng cáo theo ngày, video & LIVE, KOC, từng ngày</b></summary>${tsbOpsBody()}</details>`
    +(tsbCanUp()?tsbNapLine():"");
   tsbOpsBind(m);
