@@ -87,10 +87,12 @@ if(typeof b2bChannel==="function"){const _b=b2bChannel;b2bChannel=function(ch){c
 const DT_NKC_ROW={tts:"tts",fb:"fb",spe:"spe",B2B:"b2b",GIA_CONG:"gc"};
 /* Tháng đã chạy khấu hao / phân bổ trên trang Tài sản: bỏ dòng khấu hao MISA của tháng đó (scChiDoiChieu, chỉ đối chiếu) và cộng dòng
    tsChiPhiThang(ym).dong (không ghi vào fin.nkc) — báo của chat Sổ chi phí 28/10. Ngày của dòng tài sản là cuối tháng, kéo về `to` nếu kỳ dừng giữa tháng. */
-function dtSoCp(from,to){const f=typeof D==="function"&&D()&&D().fin;if(!f||!f.nkc)return null;
+/* Các dòng Sổ chi phí của kỳ (đã bỏ dòng đối chiếu, tạm ứng; cộng khấu hao và phiếu vận chuyển). Trang P&L công ty dùng để liệt kê phiếu (11/12). */
+function dtSoCpNkc(from,to){const f=typeof D==="function"&&D()&&D().fin;if(!f||!f.nkc)return null;
   let nkc=(typeof scChiDoiChieu==="function"?f.nkc.filter(x=>!scChiDoiChieu(x)):f.nkc).filter(x=>x.src!=="tamung"); /* tạm ứng lương: không phải chi phí thêm */
   if(typeof tsChiPhiThang==="function"){const ts=[];for(let ym=from.slice(0,7);ym<=to.slice(0,7);ym=plYmAdd(ym,1)){try{const r=tsChiPhiThang(ym);if(r&&r.chay)r.dong.forEach(x=>ts.push({...x,d:x.d>to?to:x.d}))}catch(e){}}if(ts.length)nkc=nkc.concat(ts)}
-  nkc=nkc.concat(dtVcRows(f.nkc,from,to));
+  return nkc.concat(dtVcRows(f.nkc,from,to))}
+function dtSoCp(from,to){const nkc=dtSoCpNkc(from,to);if(!nkc)return null;
   return dtNkcKenh(nkc,from,to,g=>typeof scG==="function"?scG(g).lo:"")}
 /* Phiếu chi vận chuyển cộng vào kênh như Sổ chi phí (scAuto, chat Sổ chi phí 29/10): kênh theo đơn được chở (scVcKenh) —
    r.skip ("ts" cước đơn tài sản vào nguyên giá, "trung" đã có trong chứng từ đơn mua) thì không tính; đơn mua → Sản xuất, đơn khách OEM → Kênh OEM,

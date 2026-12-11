@@ -47,7 +47,7 @@ function bindPeriodPicker(){
   const presets=PP_PRESETS.map(k=>[k,L[k],()=>{const r=presetRange(k);return {from:r.from,to:r.to}}]);
   b.onclick=e=>{e.stopPropagation();drpOpen(b,{from:PERIOD.from,to:PERIOD.to,preset:PERIOD.k},presets,r=>{
     if(r.preset&&PP_PRESETS.includes(r.preset))setPeriod(presetRange(r.preset));
-    else setPeriod({k:"c",from:r.from,to:r.to,label:"Tùy chọn"})})};
+    else setPeriod({k:"c",from:r.from,to:r.to,label:r.label||"Tùy chọn"})})};
 }
 /* ---------- Khối "trong kỳ đã chọn" cho từng trang ---------- */
 function periodBlock(kind){
