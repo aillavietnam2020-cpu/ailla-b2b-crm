@@ -167,7 +167,7 @@ function splProdOpen(code,C){
     <p class="hint">Mã bán Kênh phân phối: ${crm.length?esc(crm.join(", ")):"—"}</p>
     <h3 style="margin:14px 0 6px">Nằm trong ${used.length} combo đang dùng</h3>
     ${used.length?tbl(["Kênh","Mã trên sàn","Phân loại"].concat(C.g?["Giá vốn 1 combo"]:[]),used.slice(0,80).map(c=>{const x=C.g?spcCost(c.parts,C.g):null;return `<tr><td>${esc(SPC_CHN(c.ch))}</td><td class="mono">${esc(c.sku)}</td><td>${esc(c.variant||"")}</td>${C.g?`<td class="n">${x.u==null?"chưa tính được":nf(x.u)}</td>`:""}</tr>`})):""}
-    <p class="hint">Sửa sản phẩm và giá vốn ở web Quản trị (Kế toán, CEO).</p>`);
+    <p class="hint">Sửa sản phẩm ở tab Sản phẩm gốc; giá vốn sửa ở web Quản trị (Kế toán, CEO).</p>`);
 }
 /* Lưu một combo từ bảng (Lưu nháp hoặc Xác nhận nguyên trạng). */
 async function spcSaveInline(c,parts,msg){
@@ -186,10 +186,9 @@ function spcProdView(C){
   L.sort((a,b)=>b.used-a.used||a.code.localeCompare(b.code));
   const fo=[["on","Đang dùng"],["combo","Đang nằm trong combo"]].concat(C.g?[["nogv","Chưa có giá vốn"]]:[],[["nokpp","Hàng hóa / quà chưa có mã bán"],["kpwait","Mã bán chờ duyệt"],["off","Ngừng dùng"]]);
   const bar=`<div class="filters"><select id="spc-pf">${opt(fo,SPCB.pf)}</select><input id="spc-pq" placeholder="Tìm mã, tên…" value="${esc(SPCB.pq)}" style="max-width:240px"><span class="hint">${nf(L.length)} mã</span></div>`;
-  /* Web vận hành: chỉ xem + thêm sản phẩm (không giá). Sửa sản phẩm, giá vốn ở web Quản trị (CEO 11/12). */
-  if(APP_MODE!=="admin")return SPL_CSS+`<section class="card flush"><div class="card-h pad">${bar}<button class="btn pri" data-spadd="1">+ Thêm sản phẩm</button></div>${spcProdLite(C,L)}${L.length>400?`<p class="hint pad">Đang hiện 400 / ${nf(L.length)}. Gõ vào ô tìm để thu hẹp.</p>`:""}</section>`;
+  /* Hai web cùng bảng sửa được; giá vốn chỉ hiện ở Quản trị (spcSeeCost). Ai cũng thêm được sản phẩm (CEO 11/12). */
   return `<section class="card flush"><div class="card-h pad"><div class="filters"><select id="spc-pf">${opt(fo,SPCB.pf)}</select><input id="spc-pq" placeholder="Tìm mã, tên…" value="${esc(SPCB.pq)}" style="max-width:240px"><span class="hint">${nf(L.length)} mã</span></div>
-    ${SPCB.can?`<button class="btn pri" data-spadd="1">+ Thêm sản phẩm</button>`:""}</div>
+    <button class="btn pri" data-spadd="1">+ Thêm sản phẩm</button></div>
    ${spcKpBanner()}<p class="hint pad" style="padding-top:0">Sản phẩm gốc = mã kho/MISA (thành phẩm, hàng hóa, quà). Một mã dùng chung cho kho, Kênh phân phối và combo các sàn.${C.g?" Giá vốn lấy ở Giá vốn SKU, chưa có thì lấy giá nhập kho bình quân.":""}</p>
    ${tbl(["Mã kho / MISA","Tên","ĐVT","Loại","Mã bán Kênh phân phối"].concat(C.g?["Giá vốn"]:[],["Trong combo",""]),L.slice(0,400).map(p=>`<tr${p.active?"":' style="opacity:.55"'}><td class="mono"><b>${esc(p.code)}</b></td><td>${esc(p.name)}${p.active?"":" <small class='hint'>(ngừng dùng)</small>"}</td><td>${esc(p.unit)}</td><td>${p.cls==="TP"?"Thành phẩm":"Hàng hóa / quà"}</td><td>${spcKpCell(p)}</td>
      ${C.g?`<td class="n">${SPCB.can&&p.active?`<input class="spp-gvi n" inputmode="numeric" data-c="${esc(p.code)}" data-n="${esc(p.name)}" value="${p.gv&&/^Giá vốn SKU/.test(p.gv.src)?Math.round(p.gv.u):""}" placeholder="${p.gv?nf(p.gv.u):"chưa có"}" style="width:110px${p.gv?"":";border-color:#f79009"}">`:p.gv?nf(p.gv.u)+"đ":pill("chưa có","amb")}${p.gv?`<br><small style="color:#667085;font-weight:400">${esc(p.gv.src)}</small>`:""}</td>`:""}<td class="n">${p.used||""}</td><td>${SPCB.can?`<button class="btn sm" data-spp="${esc(p.code)}">Sửa</button>`:""}</td></tr>`))}
