@@ -318,7 +318,8 @@ sanphamRoutes.get('/products', async (c) => {
 /** Thêm sản phẩm một bước: mã kho/MISA + (tuỳ chọn) mã bán Kênh phân phối cùng mã + nối mã hệ số 1. Giá vốn ghi ở trình duyệt (Giá vốn SKU). */
 sanphamRoutes.post('/products', async (c) => {
   const auth = c.get('auth');
-  if (!canEditCombo(auth)) throw forbidden('Chỉ CEO hoặc kế toán thêm sản phẩm');
+  // Ai đăng nhập cũng thêm được sản phẩm mới (web vận hành, CEO 11/12); mã bán Kênh phân phối vẫn chỉ CEO/kế toán.
+  const canKpp = canEditCombo(auth);
   const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
   const code = String(b?.code ?? '').trim();
   const name = String(b?.name ?? '').trim();
@@ -328,7 +329,7 @@ sanphamRoutes.post('/products', async (c) => {
   if (!/^[\w.\-+]{2,40}$/.test(code)) throw badRequest('BAD_CODE', 'Mã kho chỉ gồm chữ không dấu, số, dấu chấm, gạch (2–40 ký tự)');
   if (name.length > 200) throw badRequest('TOO_LONG', 'Tên quá dài');
   if (await c.env.DB.prepare('SELECT 1 FROM kho_items WHERE lower(code) = lower(?)').bind(code).first()) throw conflict('DUP_CODE', 'Mã kho này đã có');
-  const kpp = b?.kpp === true;
+  const kpp = b?.kpp === true && canKpp;
   if (kpp && (await c.env.DB.prepare('SELECT 1 FROM products WHERE lower(sku) = lower(?)').bind(code).first())) {
     throw conflict('DUP_SKU', 'Đã có mã bán Kênh phân phối trùng mã này');
   }

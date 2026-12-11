@@ -10,7 +10,8 @@ const spcApi=(p,o)=>svApi("/api/hub/sanpham"+p,o);
 const spcKy=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,7);
 const spcToday=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
 /* Thấy giá vốn: CEO hoặc người có quyền xem số tiền (kế toán). */
-const spcSeeCost=()=>typeof SV!=="undefined"&&!!SV.me&&(SV.me.role==="CEO"||(SV.perms||[]).includes("debt.read.all")||(SV.perms||[]).includes("order.accounting.confirm"));
+/* Giá vốn chỉ hiện ở web Quản trị, cho CEO và kế toán (CEO 11/12). */
+const spcSeeCost=()=>APP_MODE==="admin"&&typeof SV!=="undefined"&&!!SV.me&&(SV.me.role==="CEO"||(SV.perms||[]).includes("debt.read.all")||(SV.perms||[]).includes("order.accounting.confirm"));
 const spcPage=()=>PAGE==="dutru"||PAGE==="spcombo"||PAGE==="kho_combo"||PAGE==="kho_qd";
 async function spcLoad(force){
   if(SPCB.busy)return;if(!force&&SPCB.at&&Date.now()-SPCB.at<60000)return;
@@ -166,7 +167,7 @@ function splProdOpen(code,C){
     <p class="hint">Mã bán Kênh phân phối: ${crm.length?esc(crm.join(", ")):"—"}</p>
     <h3 style="margin:14px 0 6px">Nằm trong ${used.length} combo đang dùng</h3>
     ${used.length?tbl(["Kênh","Mã trên sàn","Phân loại"].concat(C.g?["Giá vốn 1 combo"]:[]),used.slice(0,80).map(c=>{const x=C.g?spcCost(c.parts,C.g):null;return `<tr><td>${esc(SPC_CHN(c.ch))}</td><td class="mono">${esc(c.sku)}</td><td>${esc(c.variant||"")}</td>${C.g?`<td class="n">${x.u==null?"chưa tính được":nf(x.u)}</td>`:""}</tr>`})):""}
-    <p class="hint">Sửa sản phẩm ở web vận hành › Cấu hình › Sản phẩm và combo.</p>`);
+    <p class="hint">Sửa sản phẩm và giá vốn ở web Quản trị (Kế toán, CEO).</p>`);
 }
 /* Lưu một combo từ bảng (Lưu nháp hoặc Xác nhận nguyên trạng). */
 async function spcSaveInline(c,parts,msg){
@@ -185,7 +186,8 @@ function spcProdView(C){
   L.sort((a,b)=>b.used-a.used||a.code.localeCompare(b.code));
   const fo=[["on","Đang dùng"],["combo","Đang nằm trong combo"]].concat(C.g?[["nogv","Chưa có giá vốn"]]:[],[["nokpp","Hàng hóa / quà chưa có mã bán"],["kpwait","Mã bán chờ duyệt"],["off","Ngừng dùng"]]);
   const bar=`<div class="filters"><select id="spc-pf">${opt(fo,SPCB.pf)}</select><input id="spc-pq" placeholder="Tìm mã, tên…" value="${esc(SPCB.pq)}" style="max-width:240px"><span class="hint">${nf(L.length)} mã</span></div>`;
-  if(APP_MODE==="admin")return SPL_CSS+`<section class="card flush"><div class="card-h pad">${bar}</div>${spcProdLite(C,L)}${L.length>400?`<p class="hint pad">Đang hiện 400 / ${nf(L.length)}. Gõ vào ô tìm để thu hẹp.</p>`:""}</section>`;
+  /* Web vận hành: chỉ xem + thêm sản phẩm (không giá). Sửa sản phẩm, giá vốn ở web Quản trị (CEO 11/12). */
+  if(APP_MODE!=="admin")return SPL_CSS+`<section class="card flush"><div class="card-h pad">${bar}<button class="btn pri" data-spadd="1">+ Thêm sản phẩm</button></div>${spcProdLite(C,L)}${L.length>400?`<p class="hint pad">Đang hiện 400 / ${nf(L.length)}. Gõ vào ô tìm để thu hẹp.</p>`:""}</section>`;
   return `<section class="card flush"><div class="card-h pad"><div class="filters"><select id="spc-pf">${opt(fo,SPCB.pf)}</select><input id="spc-pq" placeholder="Tìm mã, tên…" value="${esc(SPCB.pq)}" style="max-width:240px"><span class="hint">${nf(L.length)} mã</span></div>
     ${SPCB.can?`<button class="btn pri" data-spadd="1">+ Thêm sản phẩm</button>`:""}</div>
    ${spcKpBanner()}<p class="hint pad" style="padding-top:0">Sản phẩm gốc = mã kho/MISA (thành phẩm, hàng hóa, quà). Một mã dùng chung cho kho, Kênh phân phối và combo các sàn.${C.g?" Giá vốn lấy ở Giá vốn SKU, chưa có thì lấy giá nhập kho bình quân.":""}</p>
@@ -321,8 +323,8 @@ function spcProd(p){
     <label class="inl">Mã kho / MISA <input id="spp-code" class="mono" value="${esc(p?p.code:"")}" ${p?"readonly":""} placeholder="web tự gợi ý từ tên"></label>
     ${g?`<label class="inl">Giá vốn tháng ${spcKy().slice(5)}/${spcKy().slice(0,4)} (đ) <input id="spp-gv" inputmode="numeric" value="${gv?Math.round(gv.u):""}" style="width:130px"></label>`:""}</div>
    ${p?`<p class="hint">Mã kho không đổi được (đã có phiếu kho, MISA dùng). Mã bán Kênh phân phối: ${crm.map(esc).join(", ")||"chưa có"}.${gv?" Giá vốn đang dùng: "+nf(gv.u)+"đ ("+esc(gv.src)+").":""}</p>`
-     :`<label class="inl"><input type="checkbox" id="spp-kpp" checked style="width:auto"> Bán cho Kênh phân phối (tạo mã bán cùng mã và nối mã kho)</label>
-       <div class="note" style="margin-top:8px">Bấm Lưu là web tự: tạo mã kho/MISA · tạo mã bán Kênh phân phối cùng mã · nối mã bán ↔ mã kho (hệ số 1)${g?" · ghi giá vốn vào Giá vốn SKU":""}. Giá bán 8 cấp vẫn đặt ở Bảng giá.</div>`}
+     :`${SPCB.can?`<label class="inl"><input type="checkbox" id="spp-kpp" checked style="width:auto"> Bán cho Kênh phân phối (tạo mã bán cùng mã và nối mã kho)</label>`:""}
+       <div class="note" style="margin-top:8px">Bấm Lưu là web tự: tạo mã kho/MISA${SPCB.can?" · tạo mã bán Kênh phân phối cùng mã · nối mã bán ↔ mã kho (hệ số 1)":""}${g?" · ghi giá vốn vào Giá vốn SKU":""}. Giá bán 8 cấp vẫn đặt ở Bảng giá.</div>`}
    ${p?`<h3 style="margin:16px 0 6px">Lịch sử giá vốn và sửa sản phẩm</h3><div id="spp-hist" style="max-height:220px;overflow:auto;font-size:13px"><p class="hint">Đang tải…</p></div>`:""}
    <div class="filters" style="margin-top:14px"><button class="btn pri" id="spp-save">Lưu</button>${p?(p.active?`<button class="btn" id="spp-off" style="margin-left:auto">Ngừng dùng</button>`:`<button class="btn" id="spp-on" style="margin-left:auto">Dùng lại</button>`):""}</div>`);
   if(p)spcApi("/cost-history?code="+encodeURIComponent(p.code)).then(L=>{const el=$("#spp-hist");if(!el)return;const t=x=>String(x||"");
@@ -336,7 +338,7 @@ function spcProd(p){
     try{
       if(p){await spcApi("/products/"+encodeURIComponent(p.code),{method:"PATCH",body:JSON.stringify({name,unit})});if(v&&(!gv||Math.round(gv.u)!==Math.round(v)))setGv(p.code,name,v);toast("Đã lưu "+p.code)}
       else{const code=$("#spp-code").value.trim();if(!code){toast("Cần mã kho");return}
-        const r=await spcApi("/products",{method:"POST",body:JSON.stringify({code,name,unit,cls:$("#spp-c").value,kpp:$("#spp-kpp").checked})});
+        const r=await spcApi("/products",{method:"POST",body:JSON.stringify({code,name,unit,cls:$("#spp-c").value,kpp:!!($("#spp-kpp")&&$("#spp-kpp").checked)})});
         setGv(r.code,name,v);toast("Đã tạo "+r.code+": mã kho"+(r.product_id?", mã bán Kênh phân phối, nối mã":"")+(v>0?", giá vốn":""));SPCB.pq=r.code;SPCB.pf="on"}
       closeDrawer();if(typeof KHO!=="undefined")KHO.cat=null;spcLoad(true)}catch(e){toast(e.message)}};
   const act=a=>async()=>{if(!a&&!confirm(p.code+" sẽ không chọn được cho combo mới; combo cũ vẫn tính. Ngừng dùng?"))return;
