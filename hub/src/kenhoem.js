@@ -129,7 +129,8 @@ function koAdm(m,K,X,r){
       <table class="tb2-t"><thead><tr><th>Đối tác</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th></tr></thead><tbody>${P.map((x,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc((K.C.get(x.id)||{}).name||"")}${mainSp(x.id)?" · "+esc(mainSp(x.id)):""}</td><td class="n"><b>${tr(x.v)}</b></td><td class="n">${kpP(x.v,pT)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">Kỳ này chưa có đơn OEM.</td></tr>`}</tbody></table></div></section>`;
     const li=R=>R.length?`<div class="kc4-li">${R.slice(0,3).map(([a1,b1])=>`<div><span title="${esc(a1)}">${esc(a1)}</span><b>${b1}</b></div>`).join("")}</div>`:"";
     const agB=K.debt?`<div class="kc4-ag">${[[K.b30,"#17804a"],[K.b60,"#f0a020"],[K.bx,"#c0392b"],[K.old,"#7a5af8"]].filter(x=>x[0]>0).map(x=>`<i style="width:${(x[0]/K.debt*100).toFixed(2)}%;background:${x[1]}"></i>`).join("")}</div>`:"";
-    const kpT=[{l:"Doanh số",na:"chưa có số",s:"chờ chốt cách tính đơn OEM"},
+    /* CEO 11/12: Doanh số OEM tính như Kênh phân phối = đã xuất kho + đã duyệt chưa xuất */
+    const kpT=[{l:"Doanh số",v:tr(dt+K.du.v),s:nf(X.orders+K.du.n)+" đơn đã duyệt",tt:`đã xuất kho ${tr(dt)} + đã duyệt chưa xuất ${tr(K.du.v)}${K.du.cd?` · chưa tính ${nf(K.du.cd)} đơn chờ duyệt ${tr(K.du.cdv)}`:""}`},
       {l:"Doanh thu thực",v:tr(dt),ch:K.pdt?kc4Chg(dt,K.pdt)+" so T"+pm:"T"+pm+" chưa có số",s:"đã xuất kho · "+nf(X.orders)+" đơn"},
       {l:"Chi phí kênh",v:tr(CPk),s:kpP(CPk,dt)+" doanh thu thực"},
       {l:"Chi phí chung phân bổ",v:hasChia?tr(chia):"",na:hasChia?"":"chưa phân bổ",s:hasChia?kpP(chia,dt)+" doanh thu thực":"chưa chia cho kênh"},
