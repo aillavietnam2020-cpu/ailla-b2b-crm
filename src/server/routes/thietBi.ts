@@ -126,6 +126,19 @@ thietBiRoutes.put('/:id', async (c) => {
   return ok(c, { id: t.id });
 });
 
+/** Xóa máy khai nhầm: chỉ khi chưa ai giữ và chưa có việc gì ngoài lần thêm, chưa vào đợt kiểm kê nào. */
+thietBiRoutes.delete('/:id', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  const t = await getTb(db, c.req.param('id'));
+  needQl(v, t.noi);
+  const ls = await db.prepare("SELECT COUNT(*) AS n FROM dd_tb_ls WHERE tb_id = ? AND kind <> 'them'").bind(t.id).first<{ n: number }>();
+  const kk = await db.prepare('SELECT COUNT(*) AS n FROM dd_kk_kq WHERE tb_id = ?').bind(t.id).first<{ n: number }>();
+  if (t.giu_name || (ls?.n ?? 0) > 0 || (kk?.n ?? 0) > 0) throw conflict('TB_CONFLICT', 'Máy đã có người giữ hoặc đã có lịch sử, không xóa được. Dùng Báo hỏng, mất (thanh lý).');
+  await db.batch([db.prepare('DELETE FROM dd_tb_ls WHERE tb_id = ?').bind(t.id), db.prepare('DELETE FROM dd_tb WHERE id = ?').bind(t.id)]);
+  return ok(c, { id: t.id });
+});
+
 /* ================= Cấp phát, thu hồi, xác nhận nhận ================= */
 thietBiRoutes.post('/:id/cap', async (c) => {
   const db = c.env.DB;

@@ -84,6 +84,16 @@ describe('thiết bị từng máy', () => {
     expect(t.ls.at(-1).chi_phi).toBe(350000);
   });
 
+  it('xóa máy khai nhầm khi chưa có việc gì; đã cấp phát thì không xóa được', async () => {
+    const a = (await them({ ten: 'Khai nhầm' })).body.data.id;
+    const b = (await them({ ten: 'Đã cấp' })).body.data.id;
+    await req(`/${b}/cap`, HCNS, { giu_id: 'user-nv' });
+    expect((await req(`/${a}`, NV, undefined, 'DELETE')).status).toBe(403);
+    expect((await req(`/${a}`, HCNS, undefined, 'DELETE')).status).toBe(200);
+    expect((await req(`/${b}`, HCNS, undefined, 'DELETE')).status).toBe(409);
+    expect((await list()).tb.map((t: { id: string }) => t.id)).toEqual([b]);
+  });
+
   it('Kho quản lý máy Nhà máy, không quản lý Văn phòng', async () => {
     expect((await them({ ten: 'Laptop VP' }, KHO)).status).toBe(403);
     expect((await them({ ten: 'Máy hàn', nhom: 'Máy móc xưởng', noi: 'nm' }, KHO)).status).toBe(200);
