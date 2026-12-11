@@ -133,7 +133,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--blue);font-size:14px}
 .login{background:#fff;border-radius:20px;padding:30px 30px 24px;width:min(420px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .login .llogo{height:70px;width:auto;align-self:center}.login h1{margin:0;text-align:center;font-size:24px}.login p{margin:-8px 0 4px;text-align:center;color:var(--muted)}
 .demo{font-size:12.5px;color:var(--muted);background:var(--gray-soft);border-radius:10px;padding:10px 12px;line-height:1.8}.demo code{background:#fff;border:1px solid var(--line);border-radius:6px;padding:0 5px;font-family:var(--fm)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;font-size:14.5px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;font-size:14.5px;z-index:100000;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.2)}
 /* ---- điện thoại ---- */
 @media (max-width:1100px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}.mini-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cols3,.cols4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){
