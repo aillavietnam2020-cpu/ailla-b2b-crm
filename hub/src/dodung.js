@@ -540,12 +540,15 @@ const tbNoi=n=>{DDS.noi=n;try{localStorage.setItem("dd_noi",n)}catch(e){}PAGE=n=
 function pDdHub(m){
   if(!document.getElementById("dd-css")){const s=document.createElement("style");s.id="dd-css";s.textContent=DD_CSS;document.head.appendChild(s)}
   const t=DDS.noi?DD_NOI[DDS.noi]:"Tất cả";
-  if(!TBS.d||!DDS.d){m.innerHTML=H("Thiết bị – đồ dùng",t)+(TBS.err||DDS.err?`<div class="note red">${esc(TBS.err||DDS.err)}</div>`:`<p class="hint">Đang tải…</p>`);Promise.all([tbLoad(),ddLoad()]).then(ddRerender).catch(()=>ddRerender());return}
+  /* Phần thiết bị chưa sẵn sàng (máy chủ chưa có bảng mới): phần cũ vẫn dùng được, thử lại lần sau. */
+  if(!TBS.d&&TBS.err&&DDS.d)TBS.d={me:DDS.d.me,nhom:[],tb:[],kk:[],loi:TBS.err};
+  if(TBS.d&&TBS.d.loi&&!TBS.busy&&Date.now()-TBS.at>60000){TBS.at=Date.now();TBS.busy=tbApi("").then(d=>{TBS.d=d;TBS.err="";TBS.busy=null;ddRerender()}).catch(()=>{TBS.busy=null})}
+  if(!TBS.d||!DDS.d){m.innerHTML=H("Thiết bị – đồ dùng",t)+(TBS.err||DDS.err?`<div class="note red">${esc(TBS.err||DDS.err)}</div>`:`<p class="hint">Đang tải…</p>`);Promise.allSettled([tbLoad(),ddLoad()]).then(ddRerender);return}
   if(TBS.qr){const x=tbBy(TBS.qr);TBS.qr="";try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}if(x){TBS.sel=x.id;TBS.tab="tt";TBS.open=true;DDS.view="tb";if(DDS.noi&&x.noi!==DDS.noi)tbNoi("")}}
   const me=TBS.d.me,c=ddCho()||{},v=DD_VIEW.some(x=>x[0]===DDS.view)?DDS.view:"tq",ql=tbQl("vp")||tbQl("nm"),ch=tbChuY().length+tbViecCu().length;
   m.innerHTML=H("Thiết bị – đồ dùng",t)+`
    <div class="filters" style="gap:6px;margin-bottom:10px"><span style="margin-left:auto"></span>${ql?`<button class="btn pri" data-tbh="cap">Cấp phát</button><button class="btn" data-tbh="thu">Thu hồi</button>`:""}<button class="btn" data-tbh="quet">Quét QR</button>${ql?`<button class="btn" data-tbh="them">＋ Thêm thiết bị</button>`:""}</div>
-   <div class="filters ddview" style="gap:6px;margin-bottom:12px;flex-wrap:nowrap">${DD_VIEW.map(([k,x])=>`<button class="btn sm${v===k?" pri":""}" data-ddv="${k}">${x}${k==="tq"&&ch?` <b>${ch}</b>`:k==="ph"&&(c.lay+c.mau+c.mua)?` <b>${c.lay+c.mau+c.mua}</b>`:""}</button>`).join("")}</div><div id="dd-sub"></div>`;
+   <div class="filters ddview" style="gap:6px;margin-bottom:12px;flex-wrap:nowrap">${DD_VIEW.map(([k,x])=>`<button class="btn sm${v===k?" pri":""}" data-ddv="${k}">${x}${k==="tq"&&ch?` <b>${ch}</b>`:k==="ph"&&(c.lay+c.mau+c.mua)?` <b>${c.lay+c.mau+c.mua}</b>`:""}</button>`).join("")}</div>${TBS.d.loi?`<div class="note amb">Phần thiết bị chưa mở được (${esc(TBS.d.loi)}). Phần đồ đếm số lượng, lấy đồ, mẫu, mua vẫn dùng bình thường.</div>`:""}<div id="dd-sub"></div>`;
   m.querySelectorAll("[data-ddv]").forEach(b=>b.onclick=()=>{DDS.view=b.dataset.ddv;TBS.open=false;try{localStorage.setItem("dd_view",DDS.view)}catch(e){}renderMain()});
   const H2={cap:()=>{const L=TBS.d.tb.filter(x=>tbNoiOk(x)&&!x.giu_name&&["tot","cu"].includes(x.tt)&&tbQl(x.noi));tbChon("Cấp phát: chọn máy",L,"cap")},thu:()=>{const L=TBS.d.tb.filter(x=>tbNoiOk(x)&&x.giu_name&&tbQl(x.noi));tbChon("Thu hồi: chọn máy",L,"thu")},quet:()=>tbQuet(""),them:()=>tbFormTb(null)};
   m.querySelectorAll("[data-tbh]").forEach(b=>b.onclick=()=>H2[b.dataset.tbh]());
