@@ -167,21 +167,25 @@ function spb3(ky,c){
   const sumsP=(SPE.sums||[]).filter(s=>s.ky===pk&&shops.includes(s.shop)),MP=sumsP.length===shops.length?speBcMonth(sumsP.map(s=>({s,rows:null}))):null,pm="T"+(+pk.slice(5));
   const chg=(a,b,low)=>{if(!MP||!b||a==null)return "";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b> so ${pm}`};
   const SD={grn:"#17915f",amb:"#f5a524",red:"#d92d20"};
-  const kt=(l,v,ch,sub,st)=>`<div class="card tq3-k"><div class="tq3-hd">${kpIco(l)}<small>${esc(l)}</small>${st?`<i class="tq3-sd" style="background:${SD[st]}"></i>`:""}</div><div class="tq3-v">${v}</div>${ch?`<small>${ch}</small>`:""}${sub?`<small class="tq3-s2">${sub}</small>`:""}</div>`;
+  const kt=(l,v,ch,sub,st)=>`<div class="card tq3-k"><div class="tq3-hd">${kpIco(l)}<small>${esc(l)}</small>${st?`<i class="tq3-sd" style="background:${SD[st]}"></i>`:""}</div><div class="tq3-v">${v}</div>${ch?`<small>${ch}</small>`:""}${tq3Ln(sub)}</div>`;
   const phiUp=MP&&MP.dt&&M.phi/dt>MP.phi/MP.dt+0.01,qcHi=adsMax&&M.ads/dt>adsMax;
   const kp=`<div class="tq3-kp">${kt("Doanh thu thực",tr(dt),chg(dt,MP&&MP.dt),nf(M.don)+" đơn · TB "+tr(M.aov)+"/đơn")}
-   ${kt("Giá vốn",tr(M.gv),chg(M.gv,MP&&MP.gv,1),M.dtUocGv?tbP(M.gv,dt-M.dtUocGv)+" doanh thu có giá vốn":tbP(M.gv,dt)+" doanh thu")}
-   ${kt("Phí sàn",tr(M.phi),chg(M.phi,MP&&MP.phi,1),tbP(M.phi,dt)+" doanh thu"+(MP&&MP.dt?" · "+pm+" "+tbP(MP.phi,MP.dt):""),phiUp?"amb":"")}
-   ${kt("Quảng cáo Shopee",qcHi?`<span class="tq3-dn">${tr(M.ads)}</span>`:tr(M.ads),chg(M.ads,MP&&MP.ads,1),tbP(M.ads,dt)+" · ngưỡng "+tbP(adsMax,1),qcHi?"red":"")}
-   ${kt("Lãi đóng góp kênh",`<span class="${M.lai<0?"tq3-dn":""}">${tr(M.lai)}</span>`,chg(M.lai,MP&&MP.lai),tbP(M.lai,dt)+" · trước chi chung",M.lai<0?"red":"grn")}</div>`
+   ${kt("Giá vốn",tr(M.gv),chg(M.gv,MP&&MP.gv,1),M.dtUocGv?tbP(M.gv,dt-M.dtUocGv)+" doanh thu · phần có giá vốn":tbP(M.gv,dt)+" doanh thu")}
+   ${kt("Phí sàn",tr(M.phi),chg(M.phi,MP&&MP.phi,1),tbP(M.phi,dt)+" doanh thu"+(MP&&MP.dt?" · "+pm+": "+tbP(MP.phi,MP.dt):""),phiUp?"amb":"")}
+   ${kt("Quảng cáo",qcHi?`<span class="tq3-dn">${tr(M.ads)}</span>`:tr(M.ads),chg(M.ads,MP&&MP.ads,1),tbP(M.ads,dt)+" doanh thu · ngưỡng "+tbP(adsMax,1),qcHi?"red":"")}
+   ${kt("Lãi đóng góp kênh",`<span class="${M.lai<0?"tq3-dn":""}">${tr(M.lai)}</span>`,chg(M.lai,MP&&MP.lai),tbP(M.lai,dt)+" doanh thu · trước chi chung",M.lai<0?"red":"grn")}</div>`
    +(M.dtUocGv?`<div class="tb2-note">⚠ Giá vốn chưa tính ${tr(M.dtUocGv)} doanh thu (chưa khai Quy đổi mã kênh Shopee), nên lãi thật có thể thấp hơn.</div>`:"");
   /* bốn ô bấm mở chi tiết */
-  const ln=CO.ln,sh2=M.shops.length>1,shs=f=>sh2?M.shops.map(s=>L(s.shop)+" "+f(s)).join(" · "):"";
-  const q4=[["don","Đơn hàng",nf(M.don),chg(M.don,MP&&MP.don),"TB "+tr(M.aov)+"/đơn"+(MP&&MP.don?" · "+pm+" "+tr(MP.aov):"")],
-    ["hh","Hủy / hoàn",tbP(M.hhRate,1),shs(s=>tbP(s.hhRate,1)),tr(M.hh)+" giá trị hủy, hoàn"],
-    ["roi","ROI quảng cáo",tbX(M.roi),"quảng cáo "+tbP(M.ads,dt)+" doanh thu",shs(s=>tbX(s.roi))],
-    ["ln","Lợi nhuận ròng kênh",ln==null?"chưa có số":tr(ln),ln==null?"chờ Sổ chi phí đủ số":tbP(ln,dt)+" · sau chi chung",ln==null?"chi riêng, chi chung chưa ghi đủ":"đã trừ chi riêng, chi chung"]];
-  const qH=`<style>/* CEO 11/12 (tối): 4 ô phụ 2×2 cạnh khung cơ cấu, giống Tổng quan công ty và Facebook */.tq3-src .tb2-rev{flex-direction:column;align-items:center;gap:14px}.tq3-src .tb2-rev>table,.tq3-src .tb2-rev>div:not(.tb-donut){width:100%}.spb3-ss td,.spb3-ss th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important}.spb3-ss small{color:#6b7280!important}@media(max-width:1000px){.spb3-q4{grid-template-columns:repeat(2,minmax(0,1fr))}}</style><div class="tq3-q spb3-q4">${q4.map(([k,l,v,s1,s2])=>`<div class="card tq3-tile${SPB3.mang===k?" sel":""}" data-spb3o="${k}"><div class="tq3-hd">${kpIco(l)}<small class="tq3-tl">${esc(l)}</small></div><div class="tq3-v">${v}</div><small>${s1||"&nbsp;"}</small><small class="hint">${s2||"&nbsp;"}</small><span class="tq3-go">Xem chi tiết ▾</span></div>`).join("")}</div>`;
+  /* CEO 11/12: biểu đồ nhỏ theo ngày như Facebook (số ngày lấy từ báo cáo từng shop đang xem) */
+  const dS={};(SPE.sums||[]).filter(s=>s.ky===ky&&shops.includes(s.shop)).forEach(s=>Object.entries(s.days||{}).forEach(([d,x])=>{const o=dS[d]||(dS[d]=[0,0,0,0,0,0]);for(let i=0;i<6;i++)o[i]+=+x[i]||0}));
+  const dK=Object.keys(dS).sort(),FT={don:tq3Sp(dK.map(d=>dS[d][4]),"#1e5bb8"),roi:tq3Sp(dK.map(d=>dS[d][5]?dS[d][0]/dS[d][5]:0),"#f58a1f"),
+    hh:`<div class="tq3-ft" style="flex-direction:column;align-items:stretch;justify-content:flex-end;gap:5px">${M.shops.map(s=>`<div style="display:flex;gap:6px;align-items:center;font-size:11.5px;color:#6b7280"><span style="width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(L(s.shop))}</span><span class="tq3-bar" style="flex:1"><i style="width:${Math.min(100,(s.hhRate||0)*400)}%;background:#d92d20"></i></span><b>${tbP(s.hhRate,1)}</b></div>`).join("")}</div>`};
+  const ln=CO.ln;
+  const q4=[["don","Đơn hàng",nf(M.don),chg(M.don,MP&&MP.don),"TB "+tr(M.aov)+"/đơn"],
+    ["hh","Hủy / hoàn",tbP(M.hhRate,1),tr(M.hh)+" giá trị hủy, hoàn",""],
+    ["roi","ROI quảng cáo",tbX(M.roi),"quảng cáo "+tr(M.ads),""],
+    ["ln","Lợi nhuận ròng kênh",ln==null?"chưa có số":tr(ln),ln==null?"chờ Sổ chi phí đủ số":tbP(ln,dt)+" doanh thu",ln==null?"":"sau chi riêng, chi chung"]];
+  const qH=`<style>/* CEO 11/12 (tối): 4 ô phụ 2×2 cạnh khung cơ cấu, giống Tổng quan công ty và Facebook */.tq3-src .tb2-rev{flex-direction:column;align-items:center;gap:14px}.tq3-src .tb2-rev>table,.tq3-src .tb2-rev>div:not(.tb-donut){width:100%}.spb3-ss td,.spb3-ss th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important}.spb3-ss small{color:#6b7280!important}@media(max-width:1000px){.spb3-q4{grid-template-columns:repeat(2,minmax(0,1fr))}}</style><div class="tq3-q spb3-q4">${q4.map(([k,l,v,s1,s2])=>`<div class="card tq3-tile${SPB3.mang===k?" sel":""}" data-spb3o="${k}"><div class="tq3-hd">${kpIco(l)}<small class="tq3-tl">${esc(l)}</small></div><div class="tq3-v">${v}</div><small>${s1||"&nbsp;"}</small><small class="hint">${s2||"&nbsp;"}</small>${FT[k]||tq3Ft("")}<span class="tq3-go">Xem chi tiết ▾</span></div>`).join("")}</div>`;
   const kv=(l,v,s2)=>`<div class="tq2-kv"><span>${l}</span><b>${v}</b>${s2?`<small class="hint">${s2}</small>`:""}</div>`;
   SPB3.pn={don:["Đơn hàng",()=>kv("Đơn có doanh thu",nf(M.don),chg(M.don,MP&&MP.don))+kv("Giá trị TB / đơn",tr(M.aov),chg(M.aov,MP&&MP.aov))+M.shops.map(s=>kv(L(s.shop),nf(s.don)+" đơn",tr(s.dt))).join("")],
     hh:["Hủy / hoàn",()=>kv("Cả kênh",tbP(M.hhRate,1),tr(M.hh)+" giá trị")+M.shops.map(s=>kv(L(s.shop),tbP(s.hhRate,1),tr(s.hh)+" giá trị")).join("")],
@@ -227,6 +231,29 @@ function spb3(ky,c){
   /* so sánh shop: cùng số bảng cũ, số và % xuống hai dòng cho vừa nửa trang */
   const t2=(v,d)=>`${tr(v)}<br><small class="hint">${tbP(v,d)}</small>`;
   const ss2=ss?`<section class="card"><h2>So sánh ${shops.length} shop <span class="hint" style="font-weight:400;font-size:12px">chọn shop ở ô trên để xem riêng</span></h2><div class="tq3-tw"><table class="tq3-t spb3-ss"><thead><tr><th>Shop</th><th class="n">Doanh thu thực</th><th class="n">Đơn</th><th class="n">Phí sàn</th><th class="n">Quảng cáo</th><th class="n">ROI</th><th class="n">Hủy, hoàn</th><th class="n">Lãi đóng góp</th></tr></thead><tbody>${M.shops.map(x=>`<tr><td class="w">${esc(L(x.shop))}${x.den?` <small class="hint">· đến ${speVn(x.den).slice(0,5)}</small>`:""}</td><td class="n">${tr(x.dt)}</td><td class="n">${nf(x.don)}</td><td class="n">${t2(x.phi,x.dt)}</td><td class="n">${t2(x.ads,x.dt)}</td><td class="n">${tbX(x.roi)}</td><td class="n${x.hhRate>0.15?" tq3-dn":""}">${tbP(x.hhRate,1)}</td><td class="n${x.lai<0?" tq3-dn":""}">${t2(x.lai,x.dt)}</td></tr>`).join("")}${miss.map(x=>`<tr><td class="w">${esc(L(x))}</td><td colspan="7" class="hint">Chưa có báo cáo tháng này. Bấm Nhập hoặc chờ agent nạp.</td></tr>`).join("")}${M.shops.length>1?`<tr class="tot"><td class="w"><b>Cộng</b></td><td class="n"><b>${tr(dt)}</b></td><td class="n"><b>${nf(M.don)}</b></td><td class="n"><b>${t2(M.phi,dt)}</b></td><td class="n"><b>${t2(M.ads,dt)}</b></td><td class="n"><b>${tbX(M.roi)}</b></td><td class="n"><b>${tbP(M.hhRate,1)}</b></td><td class="n"><b>${t2(M.lai,dt)}</b></td></tr>`:""}</tbody></table></div></section>`:"";
+  /* CEO 11/12 duyệt demo nhóm chỉ số trang kênh (kenhcs.js): 6 ô chính → cơ cấu | 5 chỉ số phụ | Việc cần làm → cơ cấu chi phí | dòng lợi nhuận.
+     Doanh số Shopee chờ báo cáo tuần (báo cáo tháng chỉ có doanh thu thực). Báo cáo tháng gộp hủy và hoàn. So sánh shop, top sản phẩm giữ ở dưới. */
+  if(typeof kc4Lay==="function"){
+    const Ch=so.chung&&so.chung.length?C:null,CPk=CP+(R||0),laiK=dt-CPk,CPp=MP?MP.gv+MP.phi+MP.ads:null,qr=dt?M.ads/dt:0;
+    const kpT=[{l:"Doanh số",na:"chưa có số",s:"chờ báo cáo tuần"},
+      {l:"Doanh thu thực",v:tr(dt),ch:chg(dt,MP&&MP.dt),s:nf(M.don)+" đơn thành công"},
+      {l:"Chi phí kênh",v:tr(CPk),ch:chg(CP,CPp,1),s:kc4P(CPk,dt)+" doanh thu thực"},
+      {l:"Chi phí chung phân bổ",v:Ch==null?"":tr(Ch),na:Ch==null?"chưa phân bổ":"",s:Ch==null?"chưa chia cho kênh":kc4P(Ch,dt)+" doanh thu thực"},
+      {l:"Lãi đóng góp kênh",v:`<span class="${laiK<0?"tq3-dn":""}">${tr(laiK)}</span>`,ch:chg(M.lai,MP&&MP.lai),s:kc4P(laiK,dt)+" doanh thu thực",st:laiK<0?"red":"grn",o:"ln"},
+      {l:"Lợi nhuận ròng kênh",v:ln==null?"":tr(ln),na:ln==null?"chưa có số":"",s:ln==null?"chờ chi phí chung":kc4P(ln,dt)+" doanh thu thực",o:"ln"}];
+    const subT=[{l:"Số đơn",v:nf(M.don),s:"thành công"+(MP?" · "+chg(M.don,MP.don):""),sp:FT.don,o:"don"},
+      {l:"Tỷ lệ hoàn",v:tbP(M.hhRate,1),s:tr(M.hh)+" · báo cáo tháng gộp cả hủy",sp:FT.hh,o:"hh"},
+      {l:"Giá trị đơn TB",v:tr(M.aov),s:"doanh thu thực / đơn"+(MP?" · "+chg(M.aov,MP.aov):""),sp:tq3Sp(dK.map(d=>dS[d][4]?dS[d][0]/dS[d][4]:0),"#7a5af8"),o:"don"},
+      {l:"ROI quảng cáo",v:tbX(M.roi),s:"doanh thu thực / quảng cáo",sp:FT.roi,o:"roi"},
+      {l:"Quảng cáo sau thuế / doanh thu thực",v:kc4P(M.ads,dt),red:!!(adsMax&&qr>adsMax),s:tr(M.ads)+" quảng cáo"+(adsMax?" · ngưỡng "+tbP(adsMax,1):""),ng:[qr,adsMax||null],wide:1,o:"roi"}];
+    const costR=[{l:"Giá vốn hàng bán",v:M.gv,col:"#3c9a2e",h:M.dtUocGv?"chưa tính giá vốn của "+tr(M.dtUocGv)+" doanh thu (chưa khai Quy đổi mã kênh Shopee), không ước":"theo Quy đổi mã các sàn và Giá vốn SKU"},
+      {l:"Phí sàn Shopee",v:M.phi,col:"#1e5bb8",sub:(M.fees||[]).filter(x=>Math.round(x.t))},
+      {l:"Quảng cáo Shopee",v:M.ads,col:"#f58a1f",h:"Dịch vụ Hiển thị, đã bỏ tiền nạp ví"+(sh?" · "+sh:"")},
+      {l:"Chi phí riêng khác của kênh",v:R,col:"#8a6fb0",h:so.rieng?"Sổ chi phí":so.whyR,sub:so.rieng}];
+    return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x kc4x${SPB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-spb3al>Việc cần làm (${nAl})</button></div>
+     ${kc4Lay({kp:kpT,co,sub:subT,side:sideH,cost:kc4Cost(costR,dt,CPk,"sp4",M.vou?["Mã giảm giá người bán chịu",Math.abs(M.vou),"Shopee đã trừ trong doanh thu thực, không cộng thêm vào chi phí"]:null),flow:kc4Flow(dt,CPk,laiK,Ch,ln),on:SPB3.mang,at:"data-spb3o"})}
+     <div class="tq3-bot"><section class="card tq3-pn" id="spb3-pn"${SPB3.mang?"":" hidden"}></section>${ss2}${top}</div></div>`
+     +srcNote("Báo cáo doanh thu và phí từng đơn của Shopee (tải theo tháng), giá vốn theo Quy đổi mã kênh Shopee, quảng cáo Shopee (Dịch vụ Hiển thị)."+(MP?` So kỳ trước: tháng ${pk.slice(5)}/${pk.slice(0,4)}.`:""))}
   return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x${SPB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-spb3al>Việc cần làm (${nAl})</button></div>
    <div>${kp}<div class="tq3-g tq3-src">${co}${qH}</div></div>${sideH}
    <div class="tq3-bot"><section class="card tq3-pn" id="spb3-pn"${SPB3.mang?"":" hidden"}></section><div class="tq3-g">${ss2}${plH}</div>${top}</div></div>`

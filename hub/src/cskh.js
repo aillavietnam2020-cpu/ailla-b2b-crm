@@ -211,6 +211,8 @@ function csKdHtml(pg){csKdCss();
   /* ---------- CEO / Lead CSKH: tab nhóm chỉ số ---------- */
   /* CEO 11/12: trang bên vận hành không hiện giá vốn, lãi lỗ (chỉ bên quản trị) */
   const gvOk=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin",hasC=gvOk&&!!cost,hasL=!!lg,cp=r=>r.gv+r.ship+(hasL?r.luong:0),lai=r=>r.dt-cp(r);
+  /* CEO 11/12 duyệt demo nhóm chỉ số trang kênh: trang CSKH cũ bên quản trị gộp 5 tab thành một trang theo khuôn các kênh (kenhcs.js) */
+  if(pg==="cskh_cu"&&gvOk&&typeof kc4Lay==="function")return csKd4(K,T,TP,days,A,per,cost,lg,hasC,hasL,cp,lai);
   const tabs=[["kq","Kết quả kinh doanh"],["don","Đơn hàng"],["kh","Khách & chăm sóc"],["sp","Sản phẩm"],["ns","Nhân sự"]];
   const tab=tabs.some(x=>x[0]===CSKD.tab)?CSKD.tab:"kq";
   const nav=`<nav class="fbd-tabs">${tabs.map(([k,t])=>`<button type="button" data-cskdtab="${k}" class="${tab===k?"on":""}">${t}</button>`).join("")}</nav>`;
@@ -244,6 +246,39 @@ function csKdHtml(pg){csKdCss();
     det=`<div class="pc-2">${csKdTopNv(per)}${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),csKdPct(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`}
   FBD_LW=tab==="kq"?900:1500;const mp=fbdMetPanel("cskd_"+tab,defs,days,pdays,"",tab==="kq"?csKdTopNv(per):null);FBD_LW=900;
   return nav+`<div class="cskd-s">${mp}</div>`+`<div class="cskd-g">${det}</div>`}
+/* 6 ô chính → cơ cấu doanh thu theo hạng khách | 5 chỉ số phụ | Việc cần làm → cơ cấu chi phí | dòng lợi nhuận → các bảng của 5 tab cũ (không bỏ). */
+function csKd4(K,T,TP,days,A,per,cost,lg,hasC,hasL,cp,lai){
+  const ch=(a,b,low)=>{const x=kc4Chg(a,b,low);return x?x+" so kỳ trước":""},run=T.dang>0,sp=(f,col)=>tq3Sp(days.map(k=>f(A[k]||{})),col),pc=csKdPct;
+  const CP=hasC?cp(T):null,L=hasC?lai(T):null,qua=K.own.reduce((a,o)=>a+o.qua,0);
+  const kpT=[{l:"Doanh số chốt",na:"chưa có số",s:nf(T.gui)+" đơn gửi đi"},
+    {l:"Doanh thu thực",v:tr(T.dt),ch:ch(T.dt,TP.dt),s:nf(T.giao)+" đơn giao thành công"},
+    {l:"Chi phí kênh",v:CP==null?"":tr(CP),na:CP==null?"đang tính":"",ch:CP==null?"":ch(CP,hasC?cp(TP):0,1),s:CP==null?"giá vốn, ship từ số Facebook":kc4P(CP,T.dt)+" doanh thu thực"},
+    {l:"Chi phí chung phân bổ",na:"chưa phân bổ",s:"chưa chia cho kênh"},
+    {l:"Lãi đóng góp kênh",v:L==null?"":`<span class="${L<0?"tq3-dn":""}">${tr(L)}</span>`,na:L==null?"đang tính":"",ch:L==null?"":ch(L,lai(TP)),s:L==null?"":kc4P(L,T.dt)+" doanh thu thực"+(hasL?"":" · chưa trừ lương"),st:L==null?"":L<0?"red":"grn"},
+    {l:"Lợi nhuận ròng kênh",na:"chưa có số",s:"chờ chi phí chung"}];
+  const subT=[run?{l:"Số đơn (tạm chốt)",v:nf(T.gui),s:"đơn gửi đi · "+nf(T.giao)+" đã nhận",sp:sp(r=>r.gui||0,"#1e5bb8")}:{l:"Số đơn",v:nf(T.giao),s:"thành công · "+nf(T.gui)+" đơn gửi",sp:sp(r=>r.giao||0,"#1e5bb8")},
+    {l:"Tỷ lệ hoàn",v:pc(T.hoan,T.gui),s:nf(T.hoan)+" đơn hoàn / "+nf(T.gui)+" đơn gửi",sp:sp(r=>r.gui?r.hoan/r.gui:0,"#d92d20")},
+    {l:"Giá trị đơn TB",v:T.giao?tr(T.dt/T.giao):"—",s:"doanh thu thực / đơn",sp:sp(r=>r.giao?r.dt/r.giao:0,"#7a5af8")},
+    {l:"Cuộc gọi",v:nf(T.goi),s:nf(K.cared)+" khách được gọi",sp:sp(r=>r.goi||0,"#0e9384")},
+    {l:"Tỷ lệ chốt",v:pc(T.chot,T.goi),red:!!(T.goi&&!T.chot),s:nf(T.chot)+" cuộc chốt đơn / "+nf(T.goi)+" cuộc gọi",sp:sp(r=>r.goi?r.chot/r.goi:0,"#3c9a2e"),wide:1}];
+  const TC=["#4b54d1","#a9aef0","#7a5af8","#0e9384","#f58a1f"],tt=K.tiers.reduce((a,t)=>a+(+t.dt||0),0);let acc=0;
+  const cg=K.tiers.map((t,i)=>{const a=acc;acc+=tt?t.dt/tt*100:0;return `${TC[i%TC.length]} ${a.toFixed(2)}% ${acc.toFixed(2)}%`}).join(",")||"#e5e7ef 0 100%";
+  const co=`<section class="card"><h2>Cơ cấu doanh thu <span class="hint" style="font-weight:400;font-size:12px">theo hạng khách</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${tr(T.dt)}</b></div></div>
+    <table class="tb2-t"><thead><tr><th>Hạng khách</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th><th class="n">Khách</th></tr></thead><tbody>${K.tiers.map((t,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(t.n)}</td><td class="n"><b>${tr(t.dt)}</b></td><td class="n">${pc(t.dt,tt)}</td><td class="n">${nf(t.khach)} khách</td></tr>`).join("")}</tbody></table></div></section>`;
+  const al=(c,t,s2)=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",c)}<span class="tq3-at"><b>${esc(t)}</b>${s2?`<small>${esc(s2)}</small>`:""}</span></div>`;
+  const V=[];if(qua)V.push(al("red",nf(qua)+" khách quá hạn gọi","chia lại lịch gọi cho nhân viên CSKH"));
+  if(T.goi&&T.chot/T.goi<0.05)V.push(al("amb",nf(T.goi)+" cuộc gọi, chốt "+nf(T.chot)+" đơn",K.results.length?"nhiều nhất: "+(K.results.slice().sort((a,b)=>b.n-a.n)[0].result||"khác"):""));
+  if(hasL&&lg.tam)V.push(al("","Lương CSKH là số tạm tính","bảng lương tháng chưa chốt"));if(!hasL)V.push(al("","Chưa trừ lương CSKH","chỉ CEO, kế toán xem lương"));
+  if(cost&&cost.thieu)V.push(al("amb",nf(cost.thieu)+" dòng sản phẩm chưa có giá thành","chưa vào giá vốn"));
+  const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${V.length?V.join(""):`<p class="hint">Không có việc nào.</p>`}</aside>`;
+  const costR=[{l:"Giá vốn hàng bán",v:hasC?T.gv:null,col:"#3c9a2e",h:cost&&cost.thieu?nf(cost.thieu)+" dòng chưa có giá thành":""},{l:"Chi phí vận chuyển",v:cost?T.ship:null,col:"#1e5bb8"},
+    {l:"Lương CSKH"+(hasL&&lg.tam?" (lương tháng chưa chốt)":""),v:hasL?T.luong:null,col:"#f58a1f",h:hasL?"lương nhân sự phòng CSKH trong Bảng lương, chia theo số ngày của kỳ"+(lg.miss.length?" · chưa có bảng lương tháng "+lg.miss.map(x=>+x.slice(5)).join(", "):""):"chỉ CEO, kế toán xem"}];
+  const nG=K.results.reduce((a,r)=>a+r.n,0);
+  const more=`<div class="cskd-g"><div class="pc-3">${csKdTopNv(per)}${csKdCard("Kết quả cuộc gọi",nf(nG)+" cuộc",K.results.length?csKdTbl(["Kết quả","Cuộc","Tỷ lệ"],K.results.map(r=>csKdTr([esc(r.result||"Khác"),nf(r.n),pc(r.n,nG)])).concat([csKdTr(["Chốt đơn",nf(T.chot),pc(T.chot,T.goi)])])):`<p class="cskd-note">Kỳ này chưa có cuộc gọi nào được ghi.</p>`)}${csKdTopSp(csKdProds(K),10)}</div>
+    <div class="pc-2">${csKdCard("Đơn gửi đi trong kỳ theo tình trạng","tính trên đơn gửi hàng trong kỳ",csKdTbl(["Tình trạng","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>csKdTr([n,nf(v),pc(v,T.gui)])).concat([csKdTr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)])))}${csKdTopCb(csKdCombos(K),10)}</div>
+    ${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),pc(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`;
+  return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<style>.pc-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}@media(max-width:1000px){.pc-3{grid-template-columns:minmax(0,1fr)}}</style><div class="tq3x kc4x">`
+    +kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4Cost(costR,T.dt,CP||0,"cs4"),flow:kc4Flow(T.dt,CP,L,null,null)})+`</div>`+more}
 function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
 
 function pCsTq(m){

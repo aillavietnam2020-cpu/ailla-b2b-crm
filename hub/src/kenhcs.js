@@ -1,0 +1,54 @@
+/* ---------- 11/12 CEO duyệt demo "Nhóm chỉ số trang kênh" (demo-chi-so-kenh-11-12.html) ----------
+   Khuôn chung cho TikTok, Shopee, Facebook, Kênh phân phối, CSKH cũ:
+   hàng 6 ô chính (Doanh số · Doanh thu thực · Chi phí kênh · Chi phí chung phân bổ · Lãi đóng góp kênh · Lợi nhuận ròng kênh)
+   → hàng cơ cấu doanh thu | 5 chỉ số phụ (Số đơn, Tỷ lệ hoàn, Giá trị đơn TB, ROI, Quảng cáo sau thuế / doanh thu thực) | Việc cần làm
+   → hàng Cơ cấu chi phí kênh | Từ doanh thu đến lợi nhuận (trải hết bề ngang). Phần dưới mỗi trang giữ như cũ.
+   Số đơn: tháng đã chốt = đơn khách đã nhận; tháng đang chạy tên "Số đơn (tạm chốt)" (CEO 11/12). */
+const KC4_CSS=`<style>.tq3x.kc4x{display:block}.tq3x.kc4x>.tq2-head{display:none}.tq3x.kc4x.closed>.tq2-head{display:flex}
+.kc4-kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:10px}.kc4-kp .card{margin:0}
+.kc4-k .kc4-v{font-size:22px;font-weight:700;margin:6px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:30px;line-height:30px}.kc4-k .kc4-v.na{font-size:16px;color:#9aa0b4;font-weight:600}
+.tq3x .kc4-k small.kc4-l,.kc4-t small.kc4-l{display:block;white-space:nowrap;color:#6b7280;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc4-r1{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 260px;gap:10px;margin-bottom:10px;align-items:stretch}.kc4-r1>.card,.kc4-r1>.kc4-q>.card{margin:0}
+.tq3x.closed .kc4-r1{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kc4-r1>section{overflow:hidden}.kc4-r1 .tb2-t td,.kc4-r1 .tb2-t th{white-space:normal}.kc4-r1 .tb2-t{font-size:12.5px}.tq3x.closed .kc4-r1>aside{display:none}.kc4-r1.nco{grid-template-columns:minmax(0,1fr)}
+.kc4-r1 .tb2-rev{flex-direction:column;align-items:center;gap:14px}.kc4-r1 .tb2-rev>table,.kc4-r1 .tb2-rev>div:not(.tb-donut){width:100%}.kc4-r1>aside.tq3-side{position:static;display:block;width:auto;box-shadow:none;max-height:none;overflow:auto;contain:size}
+.kc4-q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}.kc4-q .wide{grid-column:span 2}.kc4-q.c5{grid-template-columns:repeat(5,minmax(0,1fr))}.kc4-q.c5 .wide{grid-column:auto}
+.kc4-t{display:flex;flex-direction:column}.kc4-t{cursor:pointer}.kc4-t:hover{border-color:#4b54d1}.kc4-k:not(.kc4-t),.kc4-t.nogo{cursor:default}.kc4-t.nogo:hover{border-color:#eceef4}.kc4-t .tq3-hd small{white-space:normal;-webkit-line-clamp:2}
+.kc4-t .kc4-v{font-size:22px;font-weight:700;margin:4px 0 2px;white-space:nowrap}.kc4-t .kc4-v.red{color:#d92d20}.kc4-t small.kc4-l{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em;line-height:1.3}
+.kc4-t .tq3-sp,.kc4-t .tq3-ft{flex:1 1 40px;min-height:40px}.kc4-ng{position:relative;height:10px;border-radius:6px;background:#eef0f6;margin:10px 0 4px}.kc4-ng i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.kc4-lg{font-size:11.5px;color:#6b7280;display:flex;justify-content:space-between}.kc4-sp{flex:1}
+.kc4-r2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.kc4-r2>.card{margin:0}
+.kc4-cr{display:grid;grid-template-columns:minmax(150px,250px) minmax(0,1fr) 82px 48px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #f0f1f6;font-size:13px}
+.kc4-cr .n{text-align:right;font-variant-numeric:tabular-nums}.kc4-cr .p{text-align:right;color:#6b7280;font-size:12px}.kc4-cr.sub{font-size:12px;color:#6b7280;padding:4px 0 4px 18px}
+.kc4-cr.tot{font-weight:700;border-top:1px solid #e3e5ee}.kc4-bar{height:8px;border-radius:5px;background:#eef0f6;overflow:hidden}.kc4-bar i{display:block;height:100%;border-radius:5px}
+.kc4-sq{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}.kc4-tg{color:#4b54d1;font-size:11.5px;margin-left:6px;cursor:pointer;white-space:nowrap}
+.kc4-fl{display:grid;grid-template-columns:1fr auto;font-size:13.5px}.kc4-fl>div{padding:9px 0;border-top:1px solid #f0f1f6}.kc4-fl .r{text-align:right;font-weight:600;padding-right:8px}
+.kc4-fl .h{background:#f5f6ff;font-weight:700;padding-left:8px}.kc4-fl .na{color:#9aa0b4;font-weight:500}
+@media(max-width:1380px){.kc4-kp{grid-template-columns:repeat(3,minmax(0,1fr))}.kc4-r1{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kc4-r1>aside.tq3-side{grid-column:1/-1;contain:none;max-height:360px}}
+@media(max-width:900px){.kc4-kp{grid-template-columns:repeat(2,minmax(0,1fr))}.kc4-r1,.kc4-r2{grid-template-columns:minmax(0,1fr)}.kc4-q,.kc4-q.c5{grid-template-columns:repeat(2,minmax(0,1fr))}.kc4-cr{grid-template-columns:minmax(110px,1fr) 60px 70px 44px}}</style>`;
+const kc4P=(a,b)=>a==null||!b?"—":(a/b*100).toFixed(1).replace(".",",")+"%";
+const KC4_SD={grn:"#17915f",amb:"#f5a524",red:"#d92d20"};
+/* ô chính: {l, v, na (chữ khi chưa có số), ch (so kỳ trước), s (dòng phụ), st (chấm màu), o (khoá chi tiết)} */
+function kc4Kp(T,on,at){at=at||"data-kc4o";return `<div class="kc4-kp">${T.map(t=>`<div class="card tq3-k kc4-k${t.o?" kc4-t":""}${t.o&&on===t.o?" sel":""}"${t.o?` ${at}="${t.o}"`:""} title="${esc(t.tt||"")}"><div class="tq3-hd">${kpIco(t.l)}<small>${esc(t.l)}</small>${t.st?`<i class="tq3-sd" style="background:${KC4_SD[t.st]}"></i>`:""}</div>`
+  +`<div class="kc4-v${t.na?" na":""}">${t.na||t.v}</div><small class="kc4-l">${t.ch||"&nbsp;"}</small><small class="kc4-l">${t.s||"&nbsp;"}</small></div>`).join("")}</div>`}
+/* chỉ số phụ: {l, v, s, sp (biểu đồ nhỏ), ng [tỷ lệ, ngưỡng], red, wide, o} */
+function kc4Sub(S,on,at){at=at||"data-kc4o";return S.map(s=>{const body=s.ng?`<div class="kc4-ng"><i style="width:${Math.min(100,Math.max(0,s.ng[0])/0.6*100).toFixed(1)}%;background:${s.ng[1]!=null&&s.ng[0]>s.ng[1]?"#d92d20":"#3c9a2e"}"></i></div><div class="kc4-lg"><span>0%</span><span>${s.ng[1]!=null?"ngưỡng "+kc4P(s.ng[1],1):""}</span><span>60%</span></div><div class="kc4-sp"></div>`:(s.sp||`<div class="kc4-sp"></div>`);
+  return `<div class="card tq3-tile kc4-t${s.o?"":" nogo"}${s.wide?" wide":""}${s.o&&on===s.o?" sel":""}"${s.o?` ${at}="${s.o}"`:""} title="${esc(s.tt||"")}"><div class="tq3-hd"><small>${esc(s.l)}</small></div><div class="kc4-v${s.red?" red":""}">${s.v}</div><small class="kc4-l">${s.s||"&nbsp;"}</small>${body}${s.o?`<span class="tq3-go">Xem chi tiết ▾</span>`:""}</div>`}).join("")}
+/* cơ cấu chi phí kênh: R = [{l, v (null = chưa có số), col, h, sub:[{n,t}]}] */
+function kc4Cost(R,dt,tot,id,note){const mx=Math.max(1,...R.map(x=>+x.v||0));id=id||"kc4";
+  return `<section class="card"><h2>Cơ cấu chi phí kênh <small class="hint" style="font-weight:400">so với doanh thu thực ${tr(dt)}</small></h2>${R.map((x,i)=>{const has=x.sub&&x.sub.length;
+    return `<div class="kc4-cr"><span><i class="kc4-sq" style="background:${x.col}"></i>${esc(x.l)}${x.h?` <span class="tb2-i" title="${esc(x.h)}">ⓘ</span>`:""}${has?`<span class="kc4-tg" data-kc4t="${id}${i}">▸ chi tiết</span>`:""}</span><span class="kc4-bar">${x.v==null?"":`<i style="width:${Math.max(0,x.v)/mx*100}%;background:${x.col}"></i>`}</span><b class="n">${x.v==null?'<span class="hint">chưa có số</span>':tr(x.v)}</b><span class="p">${x.v==null?"":kc4P(x.v,dt)}</span></div>`
+     +(has?x.sub.map(c=>`<div class="kc4-cr sub" data-kc4s="${id}${i}" hidden><span>${esc(c.n)}</span><span class="kc4-bar"><i style="width:${Math.max(0,+c.t||0)/mx*100}%;background:${x.col};opacity:.55"></i></span><span class="n">${tr(+c.t||0)}</span><span class="p">${kc4P(+c.t||0,dt)}</span></div>`).join(""):"")}).join("")}
+   ${note?`<div class="kc4-cr"><span style="color:#6b7280"><i class="kc4-sq" style="background:#d6d9e6"></i>${esc(note[0])}</span><span class="hint">${esc(note[2]||"")}</span><span class="n" style="color:#6b7280">${tr(note[1])}</span><span></span></div>`:""}
+   <div class="kc4-cr tot"><span>Tổng chi phí kênh</span><span></span><span class="n">${tr(tot)}</span><span class="p">${kc4P(tot,dt)}</span></div></section>`}
+/* từ doanh thu đến lợi nhuận: chung = chi phí chung phân bổ (null = chưa phân bổ), ln = lợi nhuận ròng kênh */
+function kc4Flow(dt,cp,lai,chung,ln,lbl){const r=(v,na)=>v==null?`<div class="r na">${na}</div>`:`<div class="r">${tr(v)}</div>`;
+  return `<section class="card"><h2>Từ doanh thu đến lợi nhuận</h2><div class="kc4-fl"><div>${lbl||"Doanh thu thực"}</div>${r(dt,"chưa có số")}<div>− Chi phí kênh</div>${r(cp,"chưa có số")}
+   <div class="h">= Lãi đóng góp kênh</div><div class="r h${lai==null?" na":""}">${lai==null?"chưa có số":`<span class="${lai<0?"tq3-dn":""}">${tr(lai)}</span> · ${kc4P(lai,dt)}`}</div>
+   <div>− Chi phí chung phân bổ</div>${r(chung,"chưa phân bổ")}<div class="h">= Lợi nhuận ròng kênh</div><div class="r h${ln==null?" na":""}">${ln==null?"chưa có số":`<span class="${ln<0?"tq3-dn":""}">${tr(ln)}</span> · ${kc4P(ln,dt)}`}</div></div></section>`}
+/* ghép: kp (6 ô) + hàng 1 (cơ cấu | chỉ số phụ | việc cần làm) + hàng 2 (chi phí | dòng lợi nhuận) */
+function kc4Lay(o){const r1=o.co?`<div class="kc4-r1">${o.co}<div class="kc4-q">${kc4Sub(o.sub,o.on,o.at)}</div>${o.side||""}</div>`:`<div class="kc4-r1 nco"><div class="kc4-q c5">${kc4Sub(o.sub,o.on,o.at)}</div></div>`;
+  return KC4_CSS+kc4Kp(o.kp,o.on,o.at)+r1+(o.cost||o.flow?`<div class="kc4-r2">${o.cost||""}${o.flow||""}</div>`:"")}
+/* so kỳ trước dạng "↑ 3,1%" (low = giảm là tốt) */
+function kc4Chg(a,b,low){if(a==null||!b)return "";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b>`}
+/* bấm "▸ chi tiết" trong cơ cấu chi phí */
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kc4t]");if(!t)return;const k=t.dataset.kc4t,R=document.querySelectorAll(`[data-kc4s="${k}"]`),o=R.length&&R[0].hidden;R.forEach(r=>r.hidden=!o);t.textContent=o?"▾ thu gọn":"▸ chi tiết"});

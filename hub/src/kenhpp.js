@@ -318,6 +318,33 @@ function kp3(m,c){
      <div class="kp3-sc"><table><thead><tr><th>Khách</th><th class="n">Đang nợ</th><th class="n">≤30</th><th class="n">31–60</th><th class="n">61–90</th><th class="n">Quá 90</th><th class="n" title="Nợ cũ chưa có ngày đơn">Chưa có ngày</th><th class="n">Lâu nhất</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="kp3-nm" title="${esc(x.customer_name)}">${esc(x.customer_name)}</td><td class="n"><b>${t2(x.official_debt)}</b></td><td class="n">${t2(x.b30)}</td><td class="n">${t2(x.b60)}</td><td class="n">${t2(x.b90)}</td><td class="n${x.b90p?" t-red":""}">${t2(x.b90p)}</td><td class="n${x.old?" t-red":""}">${t2(x.old)}</td><td class="n">${x.oldest_days?x.oldest_days+" ngày":"—"}</td></tr>`).join("")}</tbody></table></div></section>`})();
   const lateH=`<section class="card"><h2>Khách quá chu kỳ đặt hàng <span class="hint" style="font-weight:400;font-size:12px">${nf(K.late.length)} khách · chu kỳ mặc định 30 ngày</span></h2>
    ${K.late.length?`<div class="kp3-sc"><table><thead><tr><th>Khách</th><th>Cấp</th><th class="n">Quá chu kỳ</th><th class="n">Đã mua</th></tr></thead><tbody>${K.late.map(x=>`<tr><td class="kp3-nm" title="${esc(x.name)}">${esc(x.name)}</td><td>${esc(x.tier||"")}</td><td class="n${x.days>x.cyc+15?" t-red":""}">${x.days} ngày</td><td class="n">${x.spent?tr(x.spent):"—"}</td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Không có khách nào quá chu kỳ.</p>`}</section>`;
+  /* CEO 11/12 duyệt demo nhóm chỉ số trang kênh (kenhcs.js): 6 ô chính → cơ cấu doanh số | 5 chỉ số phụ | Việc cần làm → cơ cấu chi phí | dòng lợi nhuận.
+     Doanh số = đơn đã duyệt (đã xuất kho + chưa xuất). Cơ cấu theo cấp khách, công nợ, khách quá chu kỳ, bảng sale, top giữ ở dưới. */
+  if(typeof kc4Lay==="function"){
+    const ds=dt+K.du.v,pX=ds?dt/ds*100:0,cpP=P?(P.gv||0)+(P.cp||0):null;
+    const kpT=[{l:"Doanh số",v:tr(ds),s:nf(X.orders+K.du.n)+" đơn đã duyệt",tt:`đã xuất kho ${tr(dt)} + đã duyệt chưa xuất ${tr(K.du.v)}${K.du.cd?` · chưa tính ${nf(K.du.cd)} đơn chờ duyệt ${tr(K.du.cdv)}`:""}`},
+      {l:"Doanh thu thực",v:tr(dt),ch:chg(dt,P&&P.dt),s:"đã xuất kho · "+nf(X.orders)+" đơn",o:"don"},
+      {l:"Chi phí kênh",v:tr(CP),ch:chg((gv||0)+cp,cpP,1),s:kpP(CP,dt)+" doanh thu thực"},
+      {l:"Chi phí chung phân bổ",v:hasChia?tr(chia):"",na:hasChia?"":"chưa phân bổ",s:hasChia?kpP(chia,dt)+" doanh thu thực":"chưa chia cho kênh",o:"ln"},
+      {l:"Lãi đóng góp kênh",v:lai==null?"":`<span class="${lai<0?"tq3-dn":""}">${tr(lai)}</span>`,na:lai==null?"chưa có số":"",ch:lai==null?"":chg(lai,P&&P.lai),s:lai==null?"chưa có giá vốn":kpP(lai,dt)+" doanh thu thực",st:lai==null?"":lai<0?"red":"grn",o:"ln"},
+      {l:"Lợi nhuận ròng kênh",v:ln==null?"":tr(ln),na:ln==null?"chưa có số":"",s:ln==null?"chờ chi phí chung":kpP(ln,dt)+" doanh thu thực",o:"ln"}];
+    const subT=[{l:"Số đơn",v:nf(X.orders),s:`đã xuất kho · ${K.buyers.length} khách mua, ${K.moi.length} mới`+(P?" · "+chg(K.cur.length,P.don,0,1):""),o:"don"},
+      {l:"Giá trị đơn TB",v:X.orders?tr(dt/X.orders):"—",s:"doanh thu thực / đơn",o:"don"},
+      {l:"Phải thu",v:D2?tr(D2.debt):"…",red:!!(D2&&D2.b90p),s:D2?(D2.dso!=null?"DSO "+D2.dso+" ngày · ":"")+"quá 90 ngày "+tr(D2.b90p):"đang tải công nợ",o:"no"},
+      {l:"Khách quá chu kỳ",v:nf(K.late.length)+" khách",s:"chu kỳ 30 ngày"+(lt?" · lâu nhất "+lt.days+" ngày":""),o:"late"},
+      {l:"Chưa xuất kho",v:tr(K.du.v),s:nf(K.du.n)+" đơn đã duyệt"+(K.du.cu?" · "+tr(K.du.cu)+" đặt từ trước kỳ":" đặt trong kỳ"),wide:1,o:"xuat"}];
+    const co4=`<section class="card"><h2>Cơ cấu doanh số <span class="hint" style="font-weight:400;font-size:12px">đã xuất kho và chờ xuất</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(#0e9384 0 ${pX.toFixed(2)}%,#9ad8cf ${pX.toFixed(2)}% 100%)"><div class="ct">Doanh số<b>${tr(ds)}</b></div></div>
+      <table class="tb2-t"><thead><tr><th>Phần</th><th class="n">Số tiền</th><th class="n">Tỷ trọng</th><th class="n">Đơn</th></tr></thead><tbody>
+      <tr><td><span class="tb-dot" style="background:#0e9384"></span>Đã xuất kho (doanh thu thực)</td><td class="n"><b>${tr(dt)}</b></td><td class="n">${kpP(dt,ds)}</td><td class="n">${nf(X.orders)} đơn</td></tr>
+      <tr><td><span class="tb-dot" style="background:#9ad8cf"></span>Đã duyệt, chưa xuất kho</td><td class="n"><b>${tr(K.du.v)}</b></td><td class="n">${kpP(K.du.v,ds)}</td><td class="n">${nf(K.du.n)} đơn</td></tr></tbody></table></div></section>`;
+    const costR=[{l:"Giá vốn hàng bán",v:X.cover?gv:null,col:"#3c9a2e",h:X.cover?`giá vốn SKU của ${tr(cv)} hàng`:"chưa có giá vốn"}]
+      .concat(ngv?[{l:`Hàng chưa có giá vốn (${miss.length} mã)`,v:ngv,col:"#8fd18a",h:"không ước, không tính lãi phần này",sub:missL}]:[])
+      .concat([{l:"Chi phí kênh (ship, thưởng, hoa hồng…)",v:cp,col:"#1e5bb8",h:cpL.length?"Sổ chi phí":"chưa có khoản nào",sub:cpL}]);
+    m.innerHTML=head+(typeof FBV3_CSS==="string"?FBV3_CSS:"")+KP3_CSS+`<div class="tq3x kc4x${KP3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-kp3al>Việc cần làm (${nAl})</button></div>
+     ${kc4Lay({kp:kpT,co:co4,sub:subT,side:sideH,cost:kc4Cost(costR,dt,CP,"kp4"),flow:kc4Flow(dt,CP,lai,hasChia?chia:null,ln),on:KP3.mang,at:"data-kp3o"})}
+     <div class="tq3-bot"><section class="card tq3-pn" id="kp3-pn"${KP3.mang?"":" hidden"}></section><div class="tq3-g kp3-eq">${no3}${lateH}</div>${co}<div class="kp3-sale">${sale}</div>${top}</div></div>`
+     +srcNote(src+(P?` So kỳ trước: ${kpVn(P.pf)}–${kpVn(P.pt)}/${P.pt.slice(0,4)} (cùng ngày tháng trước).`:""));
+    return}
   m.innerHTML=head+(typeof FBV3_CSS==="string"?FBV3_CSS:"")+KP3_CSS+`<div class="tq3x${KP3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-kp3al>Việc cần làm (${nAl})</button></div>
    <div>${kp}${qH}</div>${sideH}
    <div class="tq3-bot"><section class="card tq3-pn" id="kp3-pn"${KP3.mang?"":" hidden"}></section><div class="tq3-g kp3-eq">${no3}${plH}</div><div class="tq3-g kp3-eq">${co}${lateH}</div><div class="kp3-sale">${sale}</div>${top}</div></div>`
