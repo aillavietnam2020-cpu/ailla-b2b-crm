@@ -67,6 +67,10 @@ function kc4Co2(h,lb){return h.replace('<table class="tb2-t">',`<table class="tb
 function kc4Chg(a,b,low){if(a==null||!b)return "";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b>`}
 /* bấm "▸ chi tiết" trong cơ cấu chi phí */
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kc4t]");if(!t)return;const k=t.dataset.kc4t,R=document.querySelectorAll(`[data-kc4s="${k}"]`),o=R.length&&R[0].hidden;R.forEach(r=>r.hidden=!o);t.textContent=o?"▾ thu gọn":"▸ chi tiết"});
+/* CEO 12/12: tháng đang chạy (chưa có báo cáo) cũng đủ các khối như tháng đã chốt; phần chưa có số ghi "chờ báo cáo", không ước */
+function kc4CoWait(t,h){return `<section class="card"><h2>${t}</h2><div class="tb2-rev"><div class="tb-donut" style="background:#eef0f5"><div class="ct">Doanh thu<b style="color:#9aa0b4">chờ báo cáo</b></div></div><p class="hint" style="text-align:center;margin:0">${h}</p></div></section>`}
+function kc4CostWait(R,id){const tot=R.reduce((a,x)=>a+(x.v==null?0:+x.v||0),0);return kc4Cost(R,0,tot,id).replace(/so với doanh thu thực [^<]*/,"doanh thu thực chờ báo cáo")}
+function kc4SideWait(L){return `<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${L.map(x=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",x[0])}<span class="tq3-at"><b>${x[1]}</b></span></div>`).join("")}</aside>`}
 /* CEO 11/12: Tổng quan công ty (web vận hành) theo khuôn dashboard các kênh (kenhcs.js): giữ đúng chỉ số đang có, chỉ bày lại.
    Số đọc từ các khối đã vẽ (dải 6 ô, bảng kênh, 4 khối phòng ban); khung Cần chị quan tâm và Mục tiêu tháng giữ nguyên, chỉ chuyển chỗ. */
 function cqtKc4(m){

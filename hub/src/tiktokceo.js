@@ -151,8 +151,16 @@ function tb3Don(ky,D){
       {l:"Tỷ lệ hoàn",v:D.gmv?kc4P(hoT,D.gmv):"—",s:tr(hoT)+" hoàn tiền / GMV",sp:sp(d=>km(d).gmv?(+km(d).hoan||0)/km(d).gmv:0,"#d92d20")},
       {l:"Giá trị đơn TB",v:D.don?tr(D.gmv/D.don):"—",s:"GMV / đơn đặt",sp:sp(d=>km(d).don?(+km(d).gmv||0)/km(d).don:0,"#7a5af8")},
       {l:"ROI quảng cáo",v:D.ads?tbX(D.gmv/D.ads):"—",s:"GMV / quảng cáo, chờ doanh thu thực",sp:sp(d=>adD(d)?(+km(d).gmv||0)/adD(d):0,"#f58a1f")},
-      {l:"Quảng cáo sau thuế / GMV",v:kc4P(D.ads,D.gmv),red:!!(adsMax&&qr>adsMax),s:tr(D.ads)+" quảng cáo (đã VAT) · chờ doanh thu thực",ng:[qr,adsMax||null]}];
-    return kc4Lay({kp:kpT,sub:subT})}
+      {l:"Quảng cáo sau thuế / GMV",v:kc4P(D.ads,D.gmv),red:!!(adsMax&&qr>adsMax),s:tr(D.ads)+" quảng cáo (đã VAT) · chờ doanh thu thực",ng:[qr,adsMax||null],wide:1}];
+    /* CEO 12/12: thêm vòng GMV theo nguồn (cùng số trang vận hành), Việc cần làm, cơ cấu chi phí, dòng lợi nhuận như tháng đã chốt */
+    let co="";try{const Q=tbdData(D.from,D.to),g=Q.sum(Q.cur,"gmv");if(g){const S=[["Video KOC","vKoc","#f58a1f"],["Video inhouse","vInh","#7253e0"],["Thẻ sản phẩm","the","#0e9384"],["Livestream","lShop","#e5383b"]].map(([n,k,cl])=>[n,Q.sum(Q.cur,k),cl]),kh=g-S.reduce((a,x)=>a+x[1],0);if(kh>0)S.push(["Khác, chưa tách nguồn",kh,"#c3c9d8"]);
+      let ac=0;const cg=S.map(x=>{const a=ac/g*100;ac+=x[1];return `${x[2]} ${a.toFixed(2)}% ${(ac/g*100).toFixed(2)}%`}).join(",");
+      co=`<section class="card"><h2>Cơ cấu GMV <span class="hint" style="font-weight:400;font-size:12px">theo nguồn, theo đơn đã lên</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">GMV<b>${tr(g)}</b></div></div>
+       <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">GMV</th><th class="n">Tỷ trọng</th></tr></thead><tbody>${S.map(x=>`<tr><td><span class="tb-dot" style="background:${x[2]}"></span>${x[0]}</td><td class="n"><b>${tr(x[1])}</b></td><td class="n">${kc4P(x[1],g)}</td></tr>`).join("")}</tbody></table></div></section>`}}catch(e){console.error(e)}
+    if(!co)co=kc4CoWait("Cơ cấu GMV","chưa có GMV theo nguồn");
+    const side=kc4SideWait([["amb",`Chờ báo cáo quyết toán TikTok ${tsbKyL(ky)}: doanh thu thực, phí sàn, giá vốn, lãi`]].concat(D.last?[["",`Số đơn có đến ngày ${tbDdmm(D.last)}`]]:[]));
+    const costR=[{l:"Giá vốn hàng bán",v:null,col:"#3c9a2e"},{l:"Phí sàn TikTok",v:null,col:"#1e5bb8"},{l:"Quảng cáo GMV Max (đã VAT)",v:D.ads,col:"#f58a1f"},{l:"CP Booking KOC",v:bk,col:"#b06ab3",h:"cast KOC + hàng mẫu, lấy từ Sổ chi phí của kênh",sub:bkR},{l:"Chi phí riêng khác của kênh",v:null,col:"#8a6fb0"}];
+    return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x kc4x">`+kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4CostWait(costR,"tb4w"),flow:kc4Flow(null,null,null,null,null)})+`</div>`}
   return tb3Lay(T,"",tb3Ft(ky))}
 function tb3Md(i){
   const x=TB3.V[i];if(!x)return;
