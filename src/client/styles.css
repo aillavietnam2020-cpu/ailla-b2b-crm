@@ -2431,3 +2431,8 @@ table.data.wide.debt-table tbody tr:hover td { background: #f5f8ff; }
 /* Phiếu gửi khách: tài khoản MB công ty + mã QR bên phải (07/12) */
 .print-bank-qr { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .print-qr { width: 110px; height: 110px; flex: 0 0 110px; }
+
+/* 11/12 chị Hoa duyệt: biểu tượng tròn màu cạnh tên ô số (KpIco.tsx), tên ô đậm — cùng kiểu trang quản trị */
+.kpic { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-right: 8px; vertical-align: middle; flex: none; }
+.kpic svg { display: block; width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size: 13px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }

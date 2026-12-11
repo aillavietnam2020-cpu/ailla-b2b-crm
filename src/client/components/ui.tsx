@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { STAGE_LABELS, ORDER_STATUS_LABELS } from '@shared/enums';
 import type { CustomerStage } from '@shared/enums';
+import { KpIco } from './KpIco';
 
 /* ------------------------------------------------------------------ Toast */
 interface ToastMessage {
@@ -171,7 +172,10 @@ export function Kpi({
 }) {
   return (
     <div className="kpi">
-      <div className="label">{label}</div>
+      <div className="label kpl">
+        <KpIco label={label} />
+        {label}
+      </div>
       <div className="value">{value}</div>
       {hint && <div className={`hint ${tone ?? ''}`}>{hint}</div>}
     </div>

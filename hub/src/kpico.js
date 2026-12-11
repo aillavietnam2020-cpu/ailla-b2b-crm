@@ -73,11 +73,14 @@ function kpIco(l,st){
 }
 /* 11/12 chị Hoa: ô số nào cũng phải có biểu tượng. Dải ô số trên web làm theo nhiều kiểu riêng,
    nên tự gắn vào tên ô của các kiểu còn lại (cách làm như oinfo.js); chỉ chèn biểu tượng, không vẽ lại trang. */
-const KP_AUTO=".kpi .l,.xkstrip .xk .xkl,.cqtk>span,.hs-k>small,.cwdkk>div>span";
+const KP_AUTO=".kpi .l,.xkstrip .xk .xkl,.cqtk>span,.hs-k>small,.cwdkk>div>span,.tctile>span";
+/* ô số kiểu chung: tên ô (.l) đứng ngay trên con số (.v) — Nhân sự, Báo cáo quảng cáo, TikTok, Facebook, Digital... */
+function kpLaOSo(el){const n=el.nextElementSibling;return !!n&&n.classList.contains("v")&&!el.closest("table")}
 function kpAuto(root){
-  (root||document).querySelectorAll(KP_AUTO).forEach(el=>{
-    if(el.dataset.kpi||el.querySelector(".kpic"))return;const t=(el.textContent||"").trim();if(!t)return;
-    el.dataset.kpi="1";el.insertAdjacentHTML("afterbegin",kpIco(t))})
+  const R=root||document;
+  [...R.querySelectorAll(KP_AUTO),...[...R.querySelectorAll(".l")].filter(kpLaOSo)].forEach(el=>{
+    if(el.dataset.kpi||el.querySelector(".kpic"))return;const t=(el.textContent||"").trim();if(!t||t.length>40)return;
+    el.dataset.kpi="1";el.classList.add("kpl");el.insertAdjacentHTML("afterbegin",kpIco(t))})
 }
 if(typeof document!=="undefined"&&typeof MutationObserver!=="undefined"){
   let kpT=0;new MutationObserver(()=>{clearTimeout(kpT);kpT=setTimeout(()=>{try{kpAuto(document)}catch(e){}},40)}).observe(document.documentElement,{childList:true,subtree:true});

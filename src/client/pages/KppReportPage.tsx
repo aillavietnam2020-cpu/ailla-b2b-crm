@@ -17,6 +17,7 @@ import type { AlertItem, ApprovalItem, CustomerListItem, TaskItem } from '@share
 import { Card, Modal, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import { ChannelTag } from '../components/ChannelTicks';
+import { KpIco } from '../components/KpIco';
 import { PromoTracking, describePromo, type Promo } from './KppPromoPage';
 import { LEAD_STAGE_LABELS, type LeadStage } from '@shared/kpp';
 import { ApprovalTable } from './OrdersPage';
@@ -140,7 +141,10 @@ function Delta({ now, prev, points, lowerBetter }: { now: number | null; prev: n
 function Tile({ label, value, children, onClick }: { label: string; value: string; children?: React.ReactNode; onClick?: () => void }) {
   return (
     <button className="pk-tile dq-tile" onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
-      <span className="pk-lb dq-1l">{label}</span>
+      <span className="pk-lb dq-1l kpl">
+        <KpIco label={label} />
+        {label}
+      </span>
       <span className="pk-v">{value}</span>
       {children}
     </button>
@@ -458,7 +462,10 @@ function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales'
       <div className="dq-do">
         {boxes.map(([k, label, n, sub, btn]) => (
           <div key={k} className={cur === k ? 'sel' : undefined} title={sub}>
-            <span className="pk-lb dq-1l">{label}</span>
+            <span className="pk-lb dq-1l kpl">
+              <KpIco label={label} />
+              {label}
+            </span>
             <b className={n ? 'pk-dn' : undefined}>{n == null ? '…' : n}</b>
             <button className="btn sm" onClick={() => setCur(cur === k ? '' : k)} disabled={k === 'apv' && !can('order.approve.normal')}>
               {btn}
