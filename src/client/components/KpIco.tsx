@@ -55,7 +55,7 @@ const KPI_LUAT: Array<[RegExp, string, string]> =[
 [/còn phải làm|chưa giao/i,"list","o"],[/trung bình/i,"users","b"],[/bán ra|đơn|mua/i,"cart","g"],
 [/video|view|sản xuất|tiềm năng/i,"film","p"],[/chờ|kiểm/i,"bell","b"]
 ];
-const KPI_TEN: Record<string, string> ={"Lệnh hôm nay":"list:b","Đơn cần xuất hôm nay":"truck:o","Giờ công trực tiếp hôm nay":"clock:g","Giờ công gián tiếp hôm nay":"tool:p",
+const KPI_TEN: Record<string, string> ={"Tiền đã thu":"money:g","Công nợ chính thức":"receipt:b","Chờ ghi nợ":"edit:o","Chờ tiền về":"clock:c","Công nợ dự kiến":"receipt:p","Nợ quá 30 ngày ›":"alert:r","Lệnh hôm nay":"list:b","Đơn cần xuất hôm nay":"truck:o","Giờ công trực tiếp hôm nay":"clock:g","Giờ công gián tiếp hôm nay":"tool:p",
 "Tổng chi phí trong sổ":"wallet:o","Chi phí phân bổ theo kênh":"share:b","Chi chung, chờ phân bổ":"pie:p","Chờ xác minh":"search:r","Đã phân bổ":"check:g","Còn chưa phân bổ":"minus:r",
 "Chi phí ghi nhận được":"wallet:o","Chi phí / doanh thu thực":"pie:p","So với kỳ trước":"trenddown:b","Nhận phân bổ chi chung":"scale:c","Ghi thẳng cho kênh":"edit:g",
 "Số đơn":"cart:g","Số mã sàn khác nhau":"tag:b","Tổng số lượng trên đơn":"hash:p","Trừ kho":"check:t","Chưa trừ (thiếu quy tắc / thiếu mã)":"minus:r",

@@ -190,7 +190,10 @@ function Lifecycle({ board, onOpen }: { board: Record<string, BoardCol>; onOpen:
         const items = cells.flatMap((k) => board[k] ?? []);
         return (
           <button key={n} onClick={() => onOpen(n, items.map((x) => ({ id: x.id, kind: x.kind, code: x.code, name: x.name, detail: x.info ?? n, owner_name: x.owner_name })))}>
-            <span className="pk-lb dq-1l">{n}</span>
+            <span className="pk-lb dq-1l kpl">
+              <KpIco label={n} />
+              {n}
+            </span>
             <b className={bad ? 'pk-dn' : ''}>{items.length}</b>
           </button>
         );
@@ -275,33 +278,51 @@ function MoneyCard({ d, channel, onOpen }: { d: Report; channel: Channel; onOpen
     <Card title="Thu tiền & công nợ">
       <div className="dq-st6">
         <div>
-          <span className="pk-lb dq-1l">Tiền đã thu</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Tiền đã thu" />
+            Tiền đã thu
+          </span>
           <b>{short(d.collected)}</b>
           <span className="pk-c muted dq-1l">trong kỳ, kế toán đã xác nhận</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Công nợ chính thức</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Công nợ chính thức" />
+            Công nợ chính thức
+          </span>
           <b>{v(T?.receivable ?? T?.official_debt)}</b>
           <span className="pk-c muted dq-1l">kế toán đã chốt</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Chờ ghi nợ</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Chờ ghi nợ" />
+            Chờ ghi nợ
+          </span>
           <b>{v(T?.pending_charges)}</b>
           <span className="pk-c muted dq-1l">đơn đã xuất, chưa chốt</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Chờ tiền về</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Chờ tiền về" />
+            Chờ tiền về
+          </span>
           <b>{v(T?.pending_cash)}</b>
           <span className="pk-c muted dq-1l">sale báo đã thu, chờ kế toán</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Công nợ dự kiến</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Công nợ dự kiến" />
+            Công nợ dự kiến
+          </span>
           <b>{v(T?.projected_debt)}</b>
           <span className="pk-c muted dq-1l">dùng để cảnh báo hạn mức</span>
         </div>
         <div>
           <button className="dq-link" onClick={onOpen}>
-            <span className="pk-lb dq-1l">Nợ quá 30 ngày ›</span>
+            <span className="pk-lb dq-1l kpl">
+            <KpIco label="Nợ quá 30 ngày ›" />
+            Nợ quá 30 ngày ›
+          </span>
             <b className="pk-dn">{short(d.debt.d30)}</b>
           </button>
           <span className={`pk-c dq-1l ${ok ? 'pk-up' : 'pk-dn'}`} title={`Mục tiêu ≤ ${short(d.debt.limit30)} (${d.thresholds.debt30_pct ?? 10}% doanh số)`}>
