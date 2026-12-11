@@ -136,12 +136,12 @@ async function ddThe(id){const i=ddIt(id),n=DDS.noi,hr=ddMe().hr,mu=ddMuon(id,n)
   const K={dau:"Khai báo",kk:"Kiểm kê",giao:"Giao đi",tra:"Trả lại",hong:"Hỏng / mất",mau:"Kho xuất mẫu về",mua:"Mua về"},rf=r=>!r||/^(pc|ts)/i.test(r)?"":String(r).replace(/^PMR:.*/,"");
   const draw=ls=>ddOpen(`<h2>${esc(i.ten)}</h2><p class="hint">${esc(i.ma)} · ${ddLoaiTxt(i)}${i["cho_"+n]?" · để ở "+esc(i["cho_"+n]):""}</p>
    <div class="grid kpis">${Object.entries(DD_NOI).map(([k,t])=>kpi("Trên kệ "+t,ddN(i.ton[k])+" "+esc(i.dvt),ddMuonTra(i.loai)?ddN(ddDangMuon(id,k))+" đang mượn":"")).join("")}${i.gia?kpi("Giá mua",ddN(i.gia)+" đ"):""}</div>
-   ${mu.length?`<p><b>Ai đang giữ:</b> ${mu.map(x=>`${esc(x.p.user_name)} ${ddN(x.sl)} (${x.p.id}, hạn ${ddHan(x.p.han)})`).join("; ")}</p>`:""}
+   ${mu.length?`<h3>Ai đang giữ</h3>${mu.map(x=>`<div class="ddrow"><div>${esc(x.p.user_name)} · ${ddN(x.sl)} ${esc(i.dvt)} <span class="hint">(${x.p.id}, hạn ${ddHan(x.p.han)})</span></div>${hr?`<button class="btn sm" data-ddthu="${x.p.id}">Thu hồi</button>`:""}</div>`).join("")}`:""}
    ${i.kt?`<p class="hint">Có ở sổ ${i.kt==="TS"?"Tài sản cố định":"Công cụ dụng cụ"} của Kế toán${i.ts_ma?" ("+esc(i.ts_ma)+")":""}: giá trị và phân bổ tính ở đó; ở đây theo dõi số lượng, để đâu, ai giữ.</p>`:""}
    <h3>Lịch sử</h3><div class="tbl"><table><tbody>${ls?ls.map(r=>`<tr><td>${ddDmy(r.ngay)}</td><td>${DD_NOI[r.noi]}</td><td>${K[r.kind]||r.kind}${rf(r.ref)?" · "+esc(rf(r.ref)):""}<div class="hint" style="margin:0">${esc(r.note||"")} · ${esc(r.by_name||"")}</div></td><td class="n">${r.qty>0?"+":""}${ddN(r.qty)}</td></tr>`).join("")||'<tr><td class="hint">Chưa có</td></tr>':'<tr><td class="hint">Đang tải…</td></tr>'}</tbody></table></div>
    ${hr?`<div id="ddh" hidden><div class="row4"><label class="field">Số lượng<input type="number" id="ddh-sl" value="1"></label><label class="field" style="grid-column:span 3">Lý do<input id="ddh-ly" placeholder="Hỏng gì / mất ở đâu"></label></div><div id="ddh-e"></div><p><button class="btn pri" id="ddh-ok">Ghi hỏng / mất (${DD_NOI[n]})</button></p></div>`:""}
-   <div class="filters" style="justify-content:flex-end;margin-top:12px">${hr?`<button class="btn" id="ddt-h">Báo hỏng / mất</button><button class="btn" id="ddt-s">Sửa</button>`:""}<button class="btn" onclick="closeDrawer()">Đóng</button></div>`);
-  const wire=()=>{if(!hr)return;$("#ddt-s").onclick=()=>ddFormItem(i);$("#ddt-h").onclick=()=>{$("#ddh").hidden=false};
+   <div class="filters" style="justify-content:flex-end;margin-top:12px">${hr?`<button class="btn" id="ddt-h">Báo hỏng / mất</button><button class="btn" id="ddt-s">Sửa</button>${mu.length===1?`<button class="btn" data-ddthu="${mu[0].p.id}">Thu hồi</button>`:""}${(i.ton[n]||0)>0?`<button class="btn pri" id="ddt-cap">Cấp phát</button>`:""}`:""}<button class="btn" onclick="closeDrawer()">Đóng</button></div>`);
+  const wire=()=>{if(!hr)return;$("#ddt-s").onclick=()=>ddFormItem(i);if($("#ddt-cap"))$("#ddt-cap").onclick=()=>ddPhieu(id);$$("#drawerIn [data-ddthu]").forEach(b=>b.onclick=()=>{const p=mu.find(x=>x.p.id===b.dataset.ddthu);if(p)ddTra(p.p)});$("#ddt-h").onclick=()=>{$("#ddh").hidden=false};
     $("#ddh-ok").onclick=async()=>{try{await ddPost("/hong",{item_id:id,noi:n,sl:+$("#ddh-sl").value,ly_do:$("#ddh-ly").value});closeDrawer();ddRe("Đã ghi")}catch(er){$("#ddh-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}}};
   draw(null);wire();try{const ls=await ddApi("/item/"+id);if(!$("#drawer").hidden){draw(ls);wire()}}catch(e){}
 }
@@ -169,17 +169,17 @@ function pDdLay(m){
       else if(k==="huy"){if(!confirm("Hủy phiếu "+id+"?"))return;await ddPost("/lay/"+id+"/huy",{ly_do:"Hủy"});ddRe("Đã hủy")}
       else if(k==="tra")ddTra(p);else if(k==="in")ddIn(p)}catch(er){ddErr(er)}});
 }
-function ddPhieu(){
+function ddPhieu(pre){
   const n=DDS.noi,me=ddMe(),S=ddShoots(),I=DDS.d.items.filter(i=>i.active&&(i.ton[n]||0)>0);
   if(!I.length){toast("Chưa có đồ nào trên kệ "+DD_NOI[n]);return}
   const row=(id,sl)=>`<tr><td><select class="ddp-i">${opt(I.map(i=>[i.id,`${i.ten} (còn ${ddN(i.ton[n])} ${i.dvt})`]),id)}</select></td><td class="n"><input type="number" class="ddp-s" value="${sl}" min="1" style="width:64px;text-align:right"></td><td><button class="btn sm" type="button" onclick="this.closest('tr').remove()">✕</button></td></tr>`;
   const han=ddToday()+"T18:00";
-  ddOpen(`<h2>Phiếu lấy đồ · ${DD_NOI[n]}</h2><form class="frm" onsubmit="return false">
+  ddOpen(`<h2>${pre?"Cấp phát":"Phiếu lấy đồ"} · ${DD_NOI[n]}</h2><form class="frm" onsubmit="return false">
    <div class="row4">${me.hr?`<label class="field">Người lấy<select id="ddp-u">${opt(ddCrm(),me.id)}</select></label>`:`<label class="field">Người lấy<input value="${esc(me.name)}" disabled></label>`}
    <label class="field" style="grid-column:span 2">Buổi quay (từ Lịch quay)<select id="ddp-sq">${opt([["","Không thuộc buổi quay"]].concat(S.map(s=>[s.id,s.txt])),S[0]&&S[0].mine?S[0].id:"")}</select></label>
    <label class="field">Hạn trả<input type="datetime-local" id="ddp-han" value="${han}"></label></div>
    <label class="field" id="ddp-mdw">Lấy để làm gì<input id="ddp-md" placeholder="VD: quay livestream, chụp ảnh sản phẩm"></label>
-   <div class="tbl"><table><thead><tr><th>Đồ</th><th class="n">Số lượng</th><th></th></tr></thead><tbody id="ddp-rows">${row(I[0].id,1)}</tbody></table></div>
+   <div class="tbl"><table><thead><tr><th>Đồ</th><th class="n">Số lượng</th><th></th></tr></thead><tbody id="ddp-rows">${row(pre&&I.some(i=>i.id===pre)?pre:I[0].id,1)}</tbody></table></div>
    <p><button class="btn sm" type="button" id="ddp-add">＋ Thêm dòng</button></p>
    ${me.hr?`<label class="inl"><input type="checkbox" id="ddp-giao" checked> HCNS giao luôn (trừ kệ ngay)</label>`:`<p class="hint">Gửi xong: HCNS bấm "Giao đồ" khi đưa đồ; người lấy bấm "Đã nhận đủ" để ký nhận.</p>`}
    <div id="ddp-e"></div><div class="filters" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDrawer()">Đóng</button><button class="btn pri" id="ddp-ok">Gửi phiếu</button></div></form>`);
@@ -505,9 +505,10 @@ function tbFormTb(t){const N=Object.keys(DD_NOI).filter(n=>tbQl(n)),n0=t?t.noi:N
   tbForm(t?`Sửa ${esc(t.ma)}`:"Thêm thiết bị",`<label class="field">Tên<input id="tb-ten" value="${esc(t?t.ten:"")}" placeholder="VD: Laptop Dell Vostro 3520"></label>
    <div class="row4"><label class="field">Loại<select id="tb-nh">${TBS.d.nhom.map(n=>`<option${(t?t.nhom:"Laptop")===n?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="field">Nơi<select id="tb-noi">${N.map(n=>`<option value="${n}"${n===n0?" selected":""}>${DD_NOI[n]}</option>`).join("")}</select></label><label class="field" style="grid-column:span 2">Để ở<input id="tb-cho" value="${esc(t?t.cho:"")}" placeholder="VD: Tầng 2, Khu đóng gói"></label></div>
    <div class="row4"><label class="field">Tháng mua<input type="month" id="tb-mua" value="${esc(t&&t.ngay_mua?t.ngay_mua.slice(0,7):"")}"></label><label class="field">Bảo hành đến<input type="month" id="tb-bh" value="${esc(t&&t.bh_den?t.bh_den.slice(0,7):"")}"></label><label class="field" style="grid-column:span 2">Món ở danh mục đồ dùng (nếu có)<select id="tb-it"><option value="">Không</option>${I.map(i=>`<option value="${i.id}"${t&&t.item_id===i.id?" selected":""}>${esc(i.ma)} · ${esc(i.ten)}</option>`).join("")}</select></label></div>
-   <label class="field">Ghi chú<input id="tb-gc" value="${esc(t?t.ghi_chu:"")}" placeholder="VD: số serial, cấu hình"></label>${t?"":`<p class="hint">Web tự cấp mã theo loại. In tem QR dán lên máy.</p>`}`,"Lưu");
+   <label class="field">Ghi chú<input id="tb-gc" value="${esc(t?t.ghi_chu:"")}" placeholder="VD: số serial, cấu hình"></label>${t?"":tbNguoi("").replace("Người nhận","Giao cho").replace('<option value="">Chọn người</option>','<option value="">Để chung, chưa giao ai</option>')+`<p class="hint">Web tự cấp mã theo loại. In tem QR dán lên máy.</p>`}`,"Lưu");
+  if(!t)tbNguoiWire();
   tbSend(()=>{const b={ten:$("#tb-ten").value,nhom:$("#tb-nh").value,noi:$("#tb-noi").value,cho:$("#tb-cho").value,ngay_mua:$("#tb-mua").value,bh_den:$("#tb-bh").value,item_id:$("#tb-it").value,ghi_chu:$("#tb-gc").value};
-    return t?tbApi("/"+t.id,{method:"PUT",body:JSON.stringify(b)}):tbPost("",b).then(r=>{TBS.sel=r.id;DDS.view="tb";TBS.open=true;return r})},r=>t?"Đã lưu":"Đã thêm "+r.ma)
+    return t?tbApi("/"+t.id,{method:"PUT",body:JSON.stringify(b)}):tbPost("",b).then(async r=>{const g=tbNguoiVal();TBS.sel=r.id;DDS.view="tb";TBS.open=true;if(g.giu_id||g.giu_name){try{await tbPost("/"+r.id+"/cap",g);r.cap=1}catch(e){toast("Đã thêm "+r.ma+", chưa cấp phát được: "+e.message)}}return r})},r=>t?"Đã lưu":"Đã thêm "+r.ma+(r.cap?", đã cấp phát":""))
   /* Máy chưa có việc gì (chưa cấp phát, chưa kiểm kê): xóa được nếu khai nhầm. */
   if(t&&!t.giu_name&&!t.ls.some(l=>l.kind!=="them")){const x=document.createElement("button");x.className="btn danger";x.textContent="Xóa (khai nhầm)";$("#tb-ok").before(x);
     x.onclick=async()=>{if(!confirm("Xóa "+t.ma+" · "+t.ten+"?"))return;try{await tbApi("/"+t.id,{method:"DELETE"});TBS.sel="";closeDrawer();tbRe("Đã xóa "+t.ma)}catch(er){$("#tb-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}}}}
