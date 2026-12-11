@@ -343,7 +343,12 @@ function kp3Md(i){
   const g=p.querySelector("[data-kp3go]");if(g)g.onclick=()=>{closePop(true);try{x.go.f()}catch(e){console.error(e)}};
   p.querySelector("[data-kp3bo]").onclick=()=>tq3BoSet("kpp",x.t);
   p.querySelector("[data-kp3give]").onclick=()=>{closePop(true);ccGive({k:"kpp3:"+PERIOD.from+":"+x.t,t:x.t,s:x.s,de:x.de||x.t,who:x.who})}}
-function kp3Bind(m){tq3BoBind(m);
+function kp3Bind(m){
+  /* CEO 11/12: trang không có dòng "Phân tích kênh" nên nút "Việc cần làm" (khi đã Ẩn cột phải) lên thanh tiêu đề, không chiếm một hàng riêng */
+  setTimeout(()=>{document.querySelectorAll(".topbar .kp3-top").forEach(x=>x.remove());const h=m.querySelector(".tq3x>.tq2-head"),ob=h&&h.querySelector(".tq3-open"),ph=document.querySelector(".topbar .ph");
+    if(ob&&ph&&h.children.length===1){const c=ob.cloneNode(true);[...c.attributes].forEach(a=>{if(a.name.startsWith("data-"))c.removeAttribute(a.name)});c.classList.add("kp3-top");Object.assign(c.style,{margin:"0 0 0 14px",fontSize:"13px",padding:"6px 12px"});
+      c.onclick=()=>ob.isConnected?ob.click():c.remove();ph.append(c);h.style.display="none";
+      if(!document.getElementById("kp3-top-css")){const st=document.createElement("style");st.id="kp3-top-css";st.textContent=".topbar .kp3-top{display:none!important}body:has(.tq3x.closed .kp3-q5) .topbar .kp3-top{display:inline-block!important}";document.head.append(st)}}},0);tq3BoBind(m);
   const box=m.querySelector(".tq3x");if(!box)return;const pn=box.querySelector("#kp3-pn");
   const draw=()=>{box.querySelectorAll("[data-kp3o]").forEach(x=>x.classList.toggle("sel",x.dataset.kp3o===KP3.mang));const p=KP3.pn[KP3.mang];pn.hidden=!p;
     pn.innerHTML=p?`<div class="tq3-ph"><h2>Chi tiết · ${p[0]}</h2><button type="button" class="tq3-x" data-kp3x>Đóng ✕</button></div><div class="tq3-mets">${p[1]()}</div>`:""};
