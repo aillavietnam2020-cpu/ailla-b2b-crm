@@ -36,6 +36,11 @@ function fbdAdvice(x){
   if(!x.OP||!x.OP.has)L.push(["blu","Chi phí vận hành chưa nhập","Lợi nhuận trên đây chưa trừ lương, kho, mặt bằng, quản lý. Nhập ở tab Nhập chi phí, lợi nhuận tự tính lại."]);
   return L;
 }
+/* 11/12 CEO duyệt bố cục dashboard: tab Digital, Team Sale xếp dải chỉ số thành lưới ô số có biểu tượng (giống Tổng quan), không bỏ ô nào */
+const FBD_DASH_CSS=`<style>.fbv3-dash .pc-strip{background:none;border:0;box-shadow:none;padding:0;overflow:visible}.fbv3-dash .pc-ms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;overflow:visible;border:0}
+.fbv3-dash .pc-m{background:#fff;border:1px solid #e9ebf2;border-radius:12px;align-items:flex-start;text-align:left;padding:12px 14px;gap:4px;min-width:0}.fbv3-dash .pc-m:last-child{border-right:1px solid #e9ebf2}
+.fbv3-dash .pc-m .l{white-space:normal;display:flex;align-items:center;gap:8px;font-size:12.5px;line-height:1.3}.fbv3-dash .pc-m b{font-size:20px}.fbv3-dash .pc-m.on{border-color:#4b54d1;box-shadow:inset 0 0 0 1px #4b54d1;background:#f6f6fe}.fbv3-dash .pc-m.on .l{color:#4b54d1}
+@media(max-width:900px){.fbv3-dash .pc-ms{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>`;
 function pFbPL(m){
   adfLoad();fbsLoad();fbcLoad();adfMergeDays();
   const head=H("Facebook","Lãi lỗ (P&L) kênh Facebook · doanh thu từ Pancake, giá vốn và vận chuyển từ Sheet Pancake, quảng cáo từ Facebook Ads");
@@ -43,12 +48,12 @@ function pFbPL(m){
   const bind=()=>{m.querySelectorAll("[data-fbdtab]").forEach(b=>b.onclick=()=>{FBD.tab=b.dataset.fbdtab;renderMain()});fbdBindMet(m)};
   const all=fbdRange(PERIOD.from,PERIOD.to),lastK=all.filter(k=>(DAYD.fb||{})[k]).pop()||PERIOD.to,days=all.filter(k=>k<=lastK),A=fbdAgg(days),len=days.length;
   const meta=`<div class="fbd-meta"><span>Số đến ${days.length?fbdVN(days[days.length-1]):"—"}${A.n<len?" · thiếu số "+(len-A.n)+" ngày":""}</span></div>`;/* chị Hoa 28/10: chỉ ghi số đến ngày nào, bỏ "x/y ngày có số" */
-  if(FBD.tab==="bh"){const t=document.createElement("div");pFbdash(t,true);const body=t.innerHTML.replace(/^<div class="ph">[\s\S]*?<\/div><\/div>/,"");m.innerHTML=head+tabs+body;bind();return}
-  if(FBD.tab==="sale"){m.innerHTML=head+tabs+meta+fbdSaleView();bind();return}
+  if(FBD.tab==="bh"){const t=document.createElement("div");pFbdash(t,true);const body=t.innerHTML.replace(/^<div class="ph">[\s\S]*?<\/div><\/div>/,"");m.innerHTML=head+tabs+FBD_DASH_CSS+'<div class="fbv3-dash">'+body+"</div>";bind();return}
+  if(FBD.tab==="sale"){m.innerHTML=head+tabs+meta+FBD_DASH_CSS+'<div class="fbv3-dash">'+fbdSaleView()+"</div>";bind();return}
   if(FBD.tab==="nc"){fbdRenderNc(m,head,tabs);bind();return}
   const C=fbdCost(days),pdays=days.map(fbdShiftMonth),Cp=fbdCost(pdays);
   if(FBD.tab==="sp"){const nhom=fbdNhomCard(days,true);
-    m.innerHTML=head+tabs+meta+`<div class="fbd-grid">${fbdProdCard(days)||'<section class="fbd-card fbd-wide"><p class="empty">Kỳ này chưa có số theo sản phẩm.</p></section>'}${nhom}</div>`;bind();return}
+    m.innerHTML=head+tabs+meta+(typeof fbv3SpKp==="function"?fbv3SpKp():"")+`<div class="fbd-grid">${fbdProdCard(days)||'<section class="fbd-card fbd-wide"><p class="empty">Kỳ này chưa có số theo sản phẩm.</p></section>'}${nhom}</div>`;bind();return}
   if(!C.n){m.innerHTML=head+tabs+meta+`<section class="fbd-card"><p class="empty">Kỳ này chưa có giá vốn và chi phí vận chuyển thật nên chưa dựng được P&L. Số thật có từ 01/08 đến 21/10; chọn kỳ trong khoảng đó.</p></section>`;bind();return}
   const OP=fbdOpex(days),OPp=fbdOpex(pdays),tot=fbdCostTot(C,A.hasQc)+OP.amt,prof=C.dt-tot,margin=C.dt?prof/C.dt*100:0,totP=fbdCostTot(Cp,true)+OPp.amt,profP=Cp.dt-totP;
   const items=[{n:"Giá vốn hàng bán",v:C.gv,c:"#7048e8"},{n:"Chi phí vận chuyển",v:C.ship,c:"#3b5bdb"},{n:"Ship đơn hoàn hai chiều",v:C.shipRet,c:"#0ca678"},{n:"Chi phí quảng cáo (gồm thuế)",v:A.hasQc?C.qcT:0,c:"#f59f00"}].concat(OP.has?[{n:"Chi phí vận hành (phân bổ cho Facebook)",v:OP.amt,c:"#868e96"}]:[]);
@@ -125,10 +130,10 @@ function fbdSaleView(){
   if(!R)return `<section class="pc-card"><p class="empty">Đang tải số bán hàng theo người từ Pancake…</p></section>`;
   const lastK=all.filter(k=>R[k]).pop(),days=lastK?all.filter(k=>k<=lastK):[];
   if(!days.length)return `<section class="pc-card"><p class="empty">Kỳ đã chọn chưa có số bán hàng theo người. Số có từ 30/09/2026.</p></section>`;
-  const len=days.length,pf=iso(addD(pdate(PERIOD.from),-len)),pt=iso(addD(pdate(PERIOD.from),-1)),pall=fbdRange(pf,pt),havePrev=pall.filter(k=>R[k]).length>=len*.8,pdays=havePrev?pall:[];
+  const len=days.length,cmpM=len<=31,pf=cmpM?fbdShiftMonth(days[0]):iso(addD(pdate(PERIOD.from),-len)),pt=cmpM?fbdShiftMonth(days[len-1]):iso(addD(pdate(PERIOD.from),-1)),pall=fbdRange(pf,pt)/* 11/12 CEO: so cùng ngày tháng trước */,havePrev=pall.filter(k=>R[k]).length>=len*.8,pdays=havePrev?pall:[];
   const rows=k=>R[k]||[],S=(k,f)=>sum(rows(k),f),tao=k=>S(k,r=>r.tao),huy=k=>S(k,r=>r.huy),chot=k=>tao(k)-huy(k),dt=k=>S(k,r=>r.dt-(r.hoanDt||0));
   const giao=k=>S(k,r=>r.giao),hoan=k=>S(k,r=>r.hoan),hoanDt=k=>S(k,r=>r.hoanDt||0);
-  const defs=[{l:"Doanh thu ghi nhận",t:"m",n:dt},{l:"Đơn tạo",t:"n",n:tao},{l:"Đơn chốt",t:"n",n:chot},{l:"Đơn giao thành công",t:"n",n:giao},{l:"Tỷ lệ chốt",t:"p",n:chot,d:tao},{l:"Tỷ lệ hủy",t:"p",rev:true,warn:v=>v>.2,n:huy,d:tao},{l:"Tỷ lệ hoàn",t:"p",rev:true,warn:v=>v>.09,n:hoan,d:k=>giao(k)+hoan(k)},{l:"Giá trị TB / đơn chốt",t:"d",n:dt,d:chot},{l:"Doanh thu hoàn",t:"m",rev:true,n:hoanDt}];
+  const defs=[{l:"Doanh số đã trừ hoàn, hủy",t:"m",n:dt},{l:"Đơn tạo",t:"n",n:tao},{l:"Đơn chốt",t:"n",n:chot},{l:"Đơn giao thành công",t:"n",n:giao},{l:"Tỷ lệ chốt",t:"p",n:chot,d:tao},{l:"Tỷ lệ hủy",t:"p",rev:true,warn:v=>v>.2,n:huy,d:tao},{l:"Tỷ lệ hoàn",t:"p",rev:true,warn:v=>v>.09,n:hoan,d:k=>giao(k)+hoan(k)},{l:"Giá trị TB / đơn chốt",t:"d",n:dt,d:chot},{l:"Doanh thu hoàn",t:"m",rev:true,n:hoanDt}];
   const panel=fbdMetPanel("sale",defs,days,pdays,"Bán hàng theo người xử lý đơn","",true);
   const P=fbsPeople(days),Pp=havePrev?fbsPeople(pdays):null,pm={};(Pp?Pp.list:[]).forEach(x=>pm[x.n]=x);
   const fold=t=>String(t).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").toLowerCase().trim(),isK=x=>FBS_KPI.some(n=>fold(n)===fold(x.n));

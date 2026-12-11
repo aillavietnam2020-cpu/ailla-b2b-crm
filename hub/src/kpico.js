@@ -76,7 +76,7 @@ function kpIco(l,st){
 }
 /* 11/12 chị Hoa: ô số nào cũng phải có biểu tượng. Dải ô số trên web làm theo nhiều kiểu riêng,
    nên tự gắn vào tên ô của các kiểu còn lại (cách làm như oinfo.js); chỉ chèn biểu tượng, không vẽ lại trang. */
-const KP_AUTO=".kpi .l,.xkstrip .xk .xkl,.cqtk>span,.hs-k>small,.cwdkk>div>span,.tctile>span";
+const KP_AUTO=".fbv3-dash .pc-m>.l,.kpi .l,.xkstrip .xk .xkl,.cqtk>span,.hs-k>small,.cwdkk>div>span,.tctile>span";
 /* ô số kiểu chung: tên ô (.l) đứng ngay trên con số (.v) — Nhân sự, Báo cáo quảng cáo, TikTok, Facebook, Digital... */
 function kpLaOSo(el){const n=el.nextElementSibling;return !!n&&n.classList.contains("v")&&!el.closest("table")}
 function kpAuto(root){

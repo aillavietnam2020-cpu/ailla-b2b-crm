@@ -335,6 +335,18 @@ const FBV3_CSS=`<style>.fbv3-tq{display:grid;gap:10px}.fbv3-tq .card{margin:0}.f
 .fbv3-ck{display:flex;gap:8px;padding:6px 2px;border-top:1px solid #eef0f5;font-size:12.5px}.fbv3-ck i{font-style:normal}
 @media(max-width:1100px){.fbv3-tq{grid-template-columns:repeat(2,minmax(0,1fr))!important}}</style>`;
 
+/* 11/12 CEO: tab Sản phẩm, Báo cáo các tháng thêm hàng ô số trên cùng (kiểu Tổng quan); bảng bên dưới giữ nguyên */
+function fbv3Kp(list){return `<div class="tq3-kp">${list.map(([l,v,ch,sub,st])=>`<div class="card tq3-k"><div class="tq3-hd">${kpIco(l,st||"")}<small>${esc(l)}</small></div><div class="tq3-v">${v}</div>${ch?`<small>${ch}</small>`:""}${sub?`<small class="tq3-s2">${sub}</small>`:""}</div>`).join("")}</div>`}
+const fbv3Chg=(a,b,low)=>{if(!b||a==null)return "";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b> so kỳ trước`};
+function fbv3SpKp(){try{
+  const X0=fbvData(),X=X0.tam?{...X0,gv:X0.tam.gv,ship:X0.tam.ship,shipRet:X0.tam.shipRet,lai:X0.tam.lai}:X0;if(!X.days.length)return "";
+  const L=fbvLines(X),S=a=>a.reduce((s,x)=>s+x.q,0),dt=L.dtAll,q=S(L.lines),lg=L.lines.reduce((s,x)=>s+x.lg,0),ok=L.lines.filter(x=>x.spend&&!/Lỗ|Dưới/.test(x.dg)).length,ads=L.lines.filter(x=>x.spend).length;
+  /* không so kỳ trước: số theo sản phẩm tháng 11 lấy cách khác (thấp hơn doanh số chốt cùng kỳ), so sẽ ra mức tăng ảo */
+  const LP=null,lgP=0,SPx=fbv3Sp(),miss=(FBM.miss||[]).length;
+  return fbv3Kp([["Doanh thu theo sản phẩm",tr(dt),LP?fbv3Chg(dt,LP.dtAll):"",nf(L.lines.length)+" nhóm hàng"],["Số lượng bán",nf(q),LP?fbv3Chg(q,S(LP.lines)):"","sản phẩm"],
+    ["Lãi gộp sản phẩm",tr(lg),LP?fbv3Chg(lg,lgP):"",(dt?tbP(lg,dt):"—")+" biên gộp · chưa trừ ship, quảng cáo"],
+    ["Nhóm gánh được quảng cáo",ads?nf(ok)+"/"+nf(ads):"—","",ads-ok?nf(ads-ok)+" nhóm dưới hòa vốn hoặc lỗ":"không nhóm nào dưới hòa vốn",ads-ok?"amb":"grn"],
+    ["Sản phẩm đang chạy",SPx?nf(SPx.run):"—","",(SPx?nf(SPx.gift)+" quà tặng · "+nf(SPx.cb)+" combo":"")+(miss?" · "+nf(miss)+" mã chưa có giá thành":""),miss?"amb":""]])}catch(e){console.error("Ô số tab Sản phẩm lỗi:",e);return ""}}
 /* ---------- Vận hành ---------- */
 function fbvOps(m){
   adfLoad();fbsLoad();fbcLoad();adfMergeDays();

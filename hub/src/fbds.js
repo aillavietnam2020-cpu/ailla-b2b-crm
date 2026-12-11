@@ -45,7 +45,12 @@ function fdsThang(){fdsLoad();bcAllLoad();const M=FDS.m||{},ks=bcMonths("fb",Obj
       <td class="n">${s?nf(s.don):"—"}</td><td class="n">${s?nf(s.dt):"—"}</td><td class="n">${s&&s.g&&s.g.chua?nf(s.g.chua[0])+" đơn":"—"}</td><td class="n">${s?nf(s.ship):"—"}</td>
       <td>${s?esc(s.by||"")+`<br><small class="hint">${vn(at)} ${vt.slice(11,16)}</small>`:`<span class="hint">—</span>`}</td>
       <td>${bcFileBtns("fb",ky)}</td><td>${bcLinkBtns("fb",ky)}</td></tr>`}).join("");
-  return `<section class="card" id="fds-thang"><div class="card-h"><h2>Báo cáo tiền về các tháng</h2><span class="hint">lưu đủ mọi tháng · số này vào Lãi lỗ, Tổng quan, Đối chiếu doanh thu</span></div>
+  /* 11/12 CEO: hàng ô số trên cùng — tháng gần nhất đã nạp, so với tháng liền trước */
+  let kp="";try{const kk=Object.keys(M).filter(k=>M[k]&&M[k].dt>0).sort(),k=kk[kk.length-1],s=M[k],p=M[kk[kk.length-2]];
+    if(s&&typeof fbv3Kp==="function"){const ch=(a,b,low)=>p&&b?fbv3Chg(a,b,low).replace(" so kỳ trước"," so T"+kk[kk.length-2].slice(5)):"",chua=s.g&&s.g.chua?s.g.chua[0]:null,cur=plYmNow();
+      kp=fbv3Kp([["Tháng gần nhất đã nạp","T"+(+k.slice(5))+"/"+k.slice(0,4),"",nf(kk.length)+" tháng đã nạp"+(M[cur]&&M[cur].dt>0?"":" · T"+(+cur.slice(5))+" chưa nạp")],["Tiền hãng đã trả",tr(s.dt),ch(s.dt,p&&p.dt),"tháng T"+(+k.slice(5))],["Đơn đã về tiền",nf(s.don),ch(s.don,p&&p.don),""],
+        ["Chưa về tiền",chua==null?"—":nf(chua)+" đơn","",s.g&&s.g.chua?tr(s.g.chua[1])+" chưa về":"",chua?"amb":""],["Phí hãng",tr(s.ship),ch(s.ship,p&&p.ship,1),s.dt?tbP(s.ship,s.dt)+" tiền hãng trả":""]])}}catch(e){kp=""}
+  return kp+`<section class="card" id="fds-thang"><div class="card-h"><h2>Báo cáo tiền về các tháng</h2><span class="hint">lưu đủ mọi tháng · số này vào Lãi lỗ, Tổng quan, Đối chiếu doanh thu</span></div>
    <div class="tbl"><table><thead><tr><th>Tháng</th><th>Số liệu</th><th class="n">Đơn đã về tiền</th><th class="n">Tiền hãng đã trả</th><th class="n">Chưa về tiền</th><th class="n">Phí hãng</th><th>Ai nạp</th><th>File</th><th>Link Drive</th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="hint" style="margin:8px 0 0">Mỗi tháng một dòng; nạp lại thì số mới thay số cũ, file cũ vẫn giữ trên Drive. "Điền" để dán link thư mục Drive kế toán đang giữ file của tháng đó.</p></section>`}
 function fdsCard(){const ky=FDS.ky||plYmNow(),R=FDS.run,vn=v=>nf(Math.round(v))+"đ";
