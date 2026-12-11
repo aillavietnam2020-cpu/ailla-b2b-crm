@@ -665,6 +665,8 @@ body .kpic svg,body .cwkp.k4 small .kpic svg{display:block;width:16px;height:16p
 body .dq .dqk .kpic{width:22px;height:22px;margin-right:6px}body .dq .dqk .kpic svg{width:12px;height:12px}
 body .dq .dqk>div>small,body .cwkp.k4>div>small,body .tqkpis .tqc .l,body .plc-kpis .plc-kpi .plc-kl,body .tq2-sk .tq2-skt>span:first-child{display:block;color:#1f2433;font-weight:600;margin-bottom:6px}
 body .tq2-sk .tq2-skt>span:first-child::before{display:none}
+/* đợt 2: 9 trang dùng khung ô riêng — tên ô có biểu tượng thì in đậm như 5 trang trên */
+body .kpi .l:has(>.kpic),body .kpi .hint:has(>.kpic),body .sckpi .l:has(>.kpic),body .sxk small:has(>.kpic),body .tm-kpi small:has(>.kpic){display:block;color:#1f2433;font-weight:600;font-size:13px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body .plc-kpis>.plc-kpi:hover,body .tq2-sk>.tq2-skt:hover,body .tqkpis>.tqc:hover{background:#fafbfc}
 /* Tổng quan công ty: giữ màu tình trạng bằng chấm nhỏ trước nhãn */
 body .tq2-skt>span:first-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9cfdb;margin-right:6px;vertical-align:middle}

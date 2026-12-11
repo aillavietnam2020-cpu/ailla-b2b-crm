@@ -181,10 +181,10 @@ function pDtHome(m){
   (DT.err?`<div class="note red">${esc(DT.err)}</div>`:"")+
   (me.ceo&&pend.length?`<div class="warn">Có <b>${pend.length}</b> tài liệu cần duyệt: ${pend.map(d=>`<a href="#" data-dtopen="${esc(d.id)}">${esc(d.title)}</a>`).join(", ")}</div>`:"")+
   `<div class="dt-kpis">
-    <div class="kpi"><div class="l">Lộ trình onboarding</div><div class="v">${pct}%</div><div class="dt-bar"><i style="width:${pct}%"></i></div></div>
-    <div class="kpi"><div class="l">Bắt buộc chưa đọc</div><div class="v${todo.length?" t-red":""}">${todo.length}</div><div class="h">trên ${req.length} tài liệu bắt buộc</div></div>
-    <div class="kpi"><div class="l">Đã xác nhận hiểu</div><div class="v">${P.filter(dtDone).length}</div><div class="h">tài liệu</div></div>
-    <div class="kpi"><div class="l">Có bản mới cần đọc lại</div><div class="v${old.length?" t-amb":""}">${old.length}</div><div class="h">${old.length?esc(old.map(d=>d.title).join(", ")):"không có"}</div></div></div>
+    <div class="kpi"><div class="l">${kpIco("Lộ trình onboarding")}Lộ trình onboarding</div><div class="v">${pct}%</div><div class="dt-bar"><i style="width:${pct}%"></i></div></div>
+    <div class="kpi"><div class="l">${kpIco("Bắt buộc chưa đọc")}Bắt buộc chưa đọc</div><div class="v${todo.length?" t-red":""}">${todo.length}</div><div class="h">trên ${req.length} tài liệu bắt buộc</div></div>
+    <div class="kpi"><div class="l">${kpIco("Đã xác nhận hiểu")}Đã xác nhận hiểu</div><div class="v">${P.filter(dtDone).length}</div><div class="h">tài liệu</div></div>
+    <div class="kpi"><div class="l">${kpIco("Có bản mới cần đọc lại")}Có bản mới cần đọc lại</div><div class="v${old.length?" t-amb":""}">${old.length}</div><div class="h">${old.length?esc(old.map(d=>d.title).join(", ")):"không có"}</div></div></div>
   <div class="grid cols2">
     <section class="card"><div class="card-h"><h2>Lộ trình nhân viên mới</h2></div>
       <div class="dt-chips" style="margin-bottom:6px">${Object.entries(DT_LT).map(([k,n])=>`<button class="btn sm${DT.road===k?" pri":""}" data-dtroad="${k}">${n} <b>${road.filter(d=>d.lo_trinh===k&&dtDone(d)).length}/${road.filter(d=>d.lo_trinh===k).length}</b></button>`).join("")}</div>

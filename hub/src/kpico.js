@@ -22,6 +22,24 @@ box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
 down:'<path d="M12 4v14M6 12l6 6 6-6"/>',
 flask:'<path d="M9 3h6M10 3v6L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L14 9V3"/>',
 bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+truck:'<path d="M2 6h11v10H2zM13 10h5l3 3v3h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+tool:'<path d="M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>',
+share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+scale:'<path d="M12 3v18M5 21h14M4 8h16"/><path d="M4 8l-2 6h4zM20 8l-2 6h4z"/>',
+tag:'<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+hash:'<path d="M5 9h14M5 15h14M10 3L8 21M16 3l-2 18"/>',
+minus:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+building:'<path d="M4 21V5l8-3v19M12 8h8v13"/><path d="M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/>',
+trenddown:'<path d="M4 6l5 6 4-3 7 8"/><path d="M15 17h5v-5"/>',
+bot:'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13h.5M15 13h.5M9 17h6"/>',
+power:'<path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+route:'<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H17a3.5 3.5 0 0 0 0-7H7a3.5 3.5 0 0 1 0-7h8.5"/>',
+book:'<path d="M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v15h-7"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M4 3v5h5M20 21v-5h-5"/>',
+folder:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.4.6 4 2.8 4 6"/>'
 };
 const KPI_MAU={g:"#3c9a2e",b:"#1e5bb8",o:"#f58a1f",t:"#17915f",x:"#8a93a8",p:"#7253e0",r:"#e5383b",c:"#14a3b8"};
@@ -35,9 +53,20 @@ const KPI_LUAT=[
 [/còn phải làm|chưa giao/i,"list","o"],[/trung bình/i,"users","b"],[/bán ra|đơn|mua/i,"cart","g"],
 [/video|view|sản xuất|tiềm năng/i,"film","p"],[/chờ|kiểm/i,"bell","b"]
 ];
+/* Đợt 2 (11/12 chị Hoa duyệt ảnh 9 trang): tên ô đúng nguyên văn → hình, màu. Khớp trước luật chung. */
+const KPI_TEN={"Lệnh hôm nay":"list:b","Đơn cần xuất hôm nay":"truck:o","Giờ công trực tiếp hôm nay":"clock:g","Giờ công gián tiếp hôm nay":"tool:p",
+"Tổng chi phí trong sổ":"wallet:o","Chi phí phân bổ theo kênh":"share:b","Chi chung, chờ phân bổ":"pie:p","Chờ xác minh":"search:r","Đã phân bổ":"check:g","Còn chưa phân bổ":"minus:r",
+"Chi phí ghi nhận được":"wallet:o","Chi phí / doanh thu thực":"pie:p","So với kỳ trước":"trenddown:b","Nhận phân bổ chi chung":"scale:c","Ghi thẳng cho kênh":"edit:g",
+"Số đơn":"cart:g","Số mã sàn khác nhau":"tag:b","Tổng số lượng trên đơn":"hash:p","Trừ kho":"check:t","Chưa trừ (thiếu quy tắc / thiếu mã)":"minus:r",
+"Nguyên giá":"building:b","Giá trị công cụ":"building:b","Giá trị còn lại":"money:g","Còn chờ phân bổ (TK 242)":"money:g","Khấu hao tài sản":"trenddown:o","Phân bổ công cụ":"trenddown:o","Vào sản xuất (TK 154)":"tool:b","Vào chi phí bán hàng, quản lý":"wallet:o",
+"Cần quyết định":"bell:r","Đơn chờ xuất":"truck:o","Mã thiếu cho đơn chờ":"box:p","Đang sản xuất":"tool:b","Hàng chờ nhập":"truck:b","Chờ kiểm kê":"search:p",
+"Lộ trình onboarding":"route:b","Bắt buộc chưa đọc":"book:o","Đã xác nhận hiểu":"check:g","Có bản mới cần đọc lại":"refresh:p",
+"File đang lưu":"folder:b","Thêm mới 7 ngày":"plus:g","Việc cần xử lý":"list:o"};
 /* st: tình trạng của ô (grn/amb/red) nếu trang có — màu tình trạng thắng màu mặc định */
 function kpIco(l,st){
-  const r=KPI_LUAT.find(([re])=>re.test(String(l||"")))||[0,"list","b"];
+  /* st dạng "hình:màu" thì dùng thẳng */
+  const t=String(st||"").includes(":")?st:KPI_TEN[l]||(/^(Khấu hao|Phân bổ) tháng/.test(l)?"trenddown:o":"");
+  const r=t?[0,...t.split(":")]:KPI_LUAT.find(([re])=>re.test(String(l||"")))||[0,"list","b"];
   const m={grn:"#17915f",amb:"#f08c00",red:"#e5383b"}[st]||KPI_MAU[r[2]];
   return `<span class="kpic" style="background:${m}"><svg viewBox="0 0 24 24" aria-hidden="true">${KPI_SVG[r[1]]}</svg></span>`;
 }

@@ -323,7 +323,7 @@ function khoReconCard(R,rd,runs){
   const idx=new Map((R.rows||[]).map((r,i)=>[r,i]));
   const inKho=label=>{if(!KHO.items)return true;const c=String(label).split(" - ")[0].trim();return !!(KHO.items&&(KHO.items.get(c)||[...KHO.items.keys()].some(x=>x.toLowerCase()===c.toLowerCase())))};
   const period=R.from===R.to?wd(R.to)+" "+kDd(R.to):kDd(R.from)+" → "+kDd(R.to);
-  const box=(t,b)=>`<div class="kpi"><div class="hint">${t}</div><div style="font-size:1.4em;font-weight:700">${b}</div></div>`;
+  const box=(t,b)=>`<div class="kpi"><div class="hint">${kpIco(t)}${t}</div><div style="font-size:1.4em;font-weight:700">${b}</div></div>`;
   const step=(n,t,h)=>`<h3 class="pad" style="margin-top:18px">${n} ${t}</h3>${h?`<p class="hint pad">${h}</p>`:""}`;
   /* ② từng mã sàn */
   const rule=r=>r.rule==="NONE"?`<span class="tag amb">Chưa có quy tắc</span>`

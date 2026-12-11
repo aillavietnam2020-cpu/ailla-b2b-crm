@@ -27,7 +27,7 @@ function scXL(x,qt){
   return SC_KENH.includes(x.k)?"Ghi thẳng":"Chờ"}
 const SC_XLC={"Trùng sổ, không tính":"p-c","Ghi tăng tài sản":"p-c","Ghi thẳng":"p-ok","Phân bổ":"p-a","Không chia":"p-c","Vào giá thành":"p-c","Vào giá thành theo định mức":"p-c","Chờ":"p-ra","Chờ duyệt":"p-a","Chặn":"p-do"};
 const scXLP=t=>`<span class="scp ${SC_XLC[t]||"p-c"}">${esc(t)}</span>`;
-const scKpi=(l,v,h,cls)=>`<div class="sckpi${cls?" "+cls:""}"><div class="l">${l}</div><div class="v${v==null?" na":""}">${v==null?"chưa có số":v}</div><div class="h">${h||""}</div></div>`;
+const scKpi=(l,v,h,cls)=>`<div class="sckpi${cls?" "+cls:""}"><div class="l">${kpIco(l)}${l}</div><div class="v${v==null?" na":""}">${v==null?"chưa có số":v}</div><div class="h">${h||""}</div></div>`;
 const SC_CS='<span class="scna">chưa có số</span>';
 const scDl=(t,p)=>{if(p==null||t==null)return '<span class="hint">—</span>';if(!p)return t?'<span class="hint">mới</span>':'<span class="hint">—</span>';const r=(t-p)/p;return `<span class="${r>0.2?"scup":r<-0.2?"scdn":"hint"}">${r>0?"▲":"▼"} ${scPc(Math.abs(t-p),p)}</span>`};
 const scKyNhan=PV=>PV?esc(PV.nhan):"";

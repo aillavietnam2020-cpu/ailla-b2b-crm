@@ -113,7 +113,7 @@ function aopRender(auto){
   aopLoad(false); // làm mới ngầm; lần vẽ sau dùng số mới
 }
 function aopKpi(){const L=AOP.data.agents,n=s=>L.filter(a=>aopSt(a)===s).length,tok=L.reduce((s,a)=>s+(a.status&&a.status.tokens_today||0),0);
-  return `<div class="grid kpis aoc-kp">${[["Đang làm",n("work"),"lượt đang chạy","t-grn"],["Chờ · kẹt · lỗi",n("wait")+n("stuck")+n("err"),"cần để ý","t-red"],["Rảnh · tắt",n("idle")+n("off"),n("off")+" agent đang tắt",""],["Token hôm nay",tok?Math.round(tok/1000)+"k":"—",AOP.data.status_fresh?"theo máy chủ agent":"chưa có số",""]].map(([l,v,h,c])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="h">${h}</div></div>`).join("")}</div>`}
+  return `<div class="grid kpis aoc-kp">${[["Đang làm",n("work"),"lượt đang chạy","t-grn","bot:g"],["Chờ · kẹt · lỗi",n("wait")+n("stuck")+n("err"),"cần để ý","t-red","alert:r"],["Rảnh · tắt",n("idle")+n("off"),n("off")+" agent đang tắt","","power:x"],["Token hôm nay",tok?Math.round(tok/1000)+"k":"—",AOP.data.status_fresh?"theo máy chủ agent":"chưa có số","","cpu:p"]].map(([l,v,h,c,ic])=>`<div class="kpi"><div class="l">${kpIco(l,ic)}${l}</div><div class="v ${c}">${v}</div><div class="h">${h}</div></div>`).join("")}</div>`}
 function aopNode(a,big){
   if(a==="ceo")return `<div class="og-n og-ceo" id="${aopId("ceo")}"><span class="aoc-av" style="--c:#e7357b">👩‍💼</span><div><b>CEO</b><small>Giao việc, duyệt, chốt quyết định</small></div></div>`;
   if(typeof a==="string")return `<div class="og-n og-p" id="${aopId("p:"+a)}"><span class="aoc-av" style="--c:#c4b5fd">👤</span><div><b>${esc(a)}</b><small>người thật</small></div></div>`;
