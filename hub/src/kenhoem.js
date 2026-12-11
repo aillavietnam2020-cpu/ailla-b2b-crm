@@ -121,6 +121,37 @@ function koAdm(m,K,X,r){
   const tTP=[...tPM.values()].sort((p,q)=>tby==="sl"?q.qty-p.qty||q.rev-p.rev:q.rev-p.rev||q.qty-p.qty);
   const ttg=(k,t)=>`<button class="btn sm${tby===k?" pri":""}" data-kotop="${k}">${t}</button>`;
   const top=`<section class="card"><div class="card-h"><h2>Top 5 sản phẩm bán chạy</h2><span class="hint">${esc(pLabel())} · ${tPM.size} sản phẩm</span><span style="margin-left:auto;display:flex;gap:6px">${ttg("dt","Theo doanh thu")}${ttg("sl","Theo số lượng")}</span></div><div class="ko-w">${tTP.length?tbl(["#","Sản phẩm","Số lượng","Doanh thu","Giá vốn","Lãi gộp","Khách mua"],tTP.slice(0,5).map((x,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.name)} <small class="hint mono">${esc(x.sku)}</small></td><td class="n">${tby==="sl"?`<b>${nf(x.qty)}</b>`:nf(x.qty)}</td><td class="n">${tby==="dt"?`<b>${tr(x.rev)}</b>`:tr(x.rev)}</td><td class="n">${x.noCost?`<span class="pill p-gry">chưa có giá vốn</span>`:tr(x.cost)}</td><td class="n">${x.noCost?"—":tr(x.rev-x.cost)}</td><td>${esc([...x.kh].map(K.name).join(", "))}</td></tr>`)):`<p class="hint">Kỳ này chưa có đơn OEM đã duyệt.</p>`}</div></section>`;
+  /* CEO 11/12 duyệt demo: Kênh OEM theo khuôn chung các kênh (kenhcs.js); công nợ, top đối tác, top sản phẩm giữ ở dưới */
+  if(typeof kc4Lay==="function"){
+    const CPk=(X.cover?gv:0)+cp,TC=["#7a5af8","#a9aef0","#0e9384","#f58a1f","#e8317a","#1e5bb8"],pT=P.reduce((a,x)=>a+x.v,0);let acc=0;
+    const cg=P.map((x,i)=>{const a0=acc;acc+=pT?x.v/pT*100:0;return `${TC[i%TC.length]} ${a0.toFixed(2)}% ${acc.toFixed(2)}%`}).join(",")||"#e5e7ef 0 100%";
+    const co=`<section class="card"><h2>Cơ cấu doanh thu <span class="hint" style="font-weight:400;font-size:12px">theo đối tác OEM</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${tr(dt)}</b></div></div>
+      <table class="tb2-t"><thead><tr><th>Đối tác</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th></tr></thead><tbody>${P.map((x,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc((K.C.get(x.id)||{}).name||"")}${mainSp(x.id)?" · "+esc(mainSp(x.id)):""}</td><td class="n"><b>${tr(x.v)}</b></td><td class="n">${kpP(x.v,pT)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">Kỳ này chưa có đơn OEM.</td></tr>`}</tbody></table></div></section>`;
+    const li=R=>R.length?`<div class="kc4-li">${R.slice(0,3).map(([a1,b1])=>`<div><span title="${esc(a1)}">${esc(a1)}</span><b>${b1}</b></div>`).join("")}</div>`:"";
+    const agB=K.debt?`<div class="kc4-ag">${[[K.b30,"#17804a"],[K.b60,"#f0a020"],[K.bx,"#c0392b"],[K.old,"#7a5af8"]].filter(x=>x[0]>0).map(x=>`<i style="width:${(x[0]/K.debt*100).toFixed(2)}%;background:${x[1]}"></i>`).join("")}</div>`:"";
+    const kpT=[{l:"Doanh số",na:"chưa có số",s:"chờ chốt cách tính đơn OEM"},
+      {l:"Doanh thu thực",v:tr(dt),ch:K.pdt?kc4Chg(dt,K.pdt)+" so T"+pm:"T"+pm+" chưa có số",s:"đã xuất kho · "+nf(X.orders)+" đơn"},
+      {l:"Chi phí kênh",v:tr(CPk),s:kpP(CPk,dt)+" doanh thu thực"},
+      {l:"Chi phí chung phân bổ",v:hasChia?tr(chia):"",na:hasChia?"":"chưa phân bổ",s:hasChia?kpP(chia,dt)+" doanh thu thực":"chưa chia cho kênh"},
+      {l:"Lãi đóng góp kênh",v:lai==null?"":`<span class="${lai<0?"tq3-dn":""}">${tr(lai)}</span>`,na:lai==null?"chưa có số":"",s:lai==null?"chờ giá vốn":kpP(lai,dt)+" doanh thu thực",st:lai==null?"":lai<0?"red":"grn"},
+      {l:"Lợi nhuận ròng kênh",v:ln==null?"":tr(ln),na:ln==null?"chưa có số":"",s:ln==null?"chờ chi phí chung":kpP(ln,dt)+" doanh thu thực"}];
+    const subT=[{l:"Số đơn",v:nf(X.orders),s:"đã xuất kho · "+K.buyers.length+" đối tác",o:"dt"},
+      {l:"Giá trị đơn TB",v:X.orders?tr(dt/X.orders):"—",s:"doanh thu thực / đơn",o:"dt"},
+      {l:"Phải thu",v:tr(K.debt),red:!!K.bx,s:(K.dso==null?"":"DSO "+K.dso+" ngày · ")+nKh+" khách · "+K.no.length+" chứng từ",sp:agB,o:"no"},
+      {l:"KHTN mới",v:K.tiemMoi==null?"—":nf(K.tiemMoi),s:"khách tiềm năng OEM tạo trên CRM trong kỳ"},
+      {l:"Khách mua lần đầu",v:nf(K.moi.length),s:"kỳ trước "+nf(K.pMoi.length),sp:li(K.moi.map(id=>[K.name(id),tr(K.cur.filter(o=>o.customer_id===id).reduce((a1,o)=>a1+kpRev(o),0))])),o:"dt"},
+      {l:"Đối tác mua trong kỳ",v:nf(K.buyers.length)+" / "+nf(K.C.size),s:"đối tác có bảng giá riêng",o:"dt"},
+      {l:"Tuổi nợ",v:tr(K.b60+K.bx),red:!!K.bx,s:"quá 30 ngày · 31–60 ngày "+tr(K.b60)+" · trên 60 ngày "+tr(K.bx)+(K.old?" · nợ đầu kỳ còn "+tr(K.old):"")+" · ≤30 ngày "+tr(K.b30),sp:agB,wide:3,o:"no"}];
+    const AA=AL.c.concat(AL.d),cl={r:"red",a:"amb",b:""};
+    const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${AA.length?AA.map(x=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",cl[x[0]]||"")}<span class="tq3-at"><b>${esc(x[1])}</b></span></div>`).join(""):`<p class="hint">Không có việc gì cần làm.</p>`}</aside>`;
+    const costR=[{l:"Giá vốn (NVL + bao bì + sản xuất)",v:X.cover?gv:null,col:"#3c9a2e",h:ngv?tr(ngv)+" hàng chưa có giá vốn":"",sub:gvSub.filter(x=>x.t!=null)},{l:"Chi phí kênh (Sổ chi phí)",v:cp,col:"#1e5bb8",sub:cpL}];
+    m.innerHTML=H("Kênh OEM","Khách dùng bảng giá riêng · đơn OEM đã xuất kho trên CRM · "+pLabel())+(typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x kc4x">`
+      +kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4Cost(costR,dt,CPk,"ko4"),flow:kc4Flow(dt,CPk,lai,hasChia?chia:null,ln),at:"data-ko4o"})+`</div>`
+      +`<div id="ko4-no">${no}</div><div id="ko4-dt">${doiTac}</div>${top}`
+      +srcNote("Đơn OEM đã xuất kho / đã giao trên CRM, tính theo ngày xuất (khách chỉ dùng bảng giá riêng, không có cấp giá) · giá vốn SKU / định mức, không ước phần chưa có · chi phí từ Sổ chi phí.");
+    m.querySelectorAll("[data-ko4o]").forEach(b=>b.onclick=()=>{const t=m.querySelector("#ko4-"+b.dataset.ko4o);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
+    m.querySelectorAll("[data-kotop]").forEach(b=>b.onclick=()=>{KO.topBy=b.dataset.kotop;renderMain()});
+    return}
   m.innerHTML=H("Kênh OEM","Khách dùng bảng giá riêng · đơn OEM đã xuất kho trên CRM · "+pLabel())+kp+`<div class="ko-lay"><div>${no}${coCp}</div>${side}</div>${doiTac}${top}`+
     srcNote("Đơn OEM đã xuất kho / đã giao trên CRM, tính theo ngày xuất (khách chỉ dùng bảng giá riêng, không có cấp giá) · giá vốn SKU / định mức, không ước phần chưa có · chi phí từ Sổ chi phí.");
   m.querySelectorAll("[data-kotop]").forEach(b=>b.onclick=()=>{KO.topBy=b.dataset.kotop;renderMain()});
