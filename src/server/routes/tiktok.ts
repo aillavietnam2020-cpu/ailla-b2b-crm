@@ -7,6 +7,7 @@ import { pack, unpack } from '../lib/pack';
 import { requirePermission } from '../middleware/rbac';
 import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { ttsKey, ttsShopOf, ttsSplit } from '../services/ttsShop';
+import { loadMapVersions, pickMap } from '../services/poscake';
 
 /**
  * Báo cáo kênh TikTok Shop (chị Hoa duyệt 24/10/2026).
@@ -203,6 +204,46 @@ tiktokRoutes.get('/months', async (c) => {
   );
 });
 
+type PlRow = { id?: string; ss?: string; pn?: string; vr?: string; q?: number; dt?: number };
+
+/** Gom doanh số các dòng SKU của tháng theo sản phẩm chính trong bảng quy đổi mã TikTok (bỏ bao bì; combo lấy món có tên trùng tên đăng nhất). */
+async function tenGocLoader(db: D1Database) {
+  const map = await loadMapVersions(db, 'TIKTOK');
+  const low = (x: unknown) => String(x ?? '').trim().toLowerCase();
+  const items = new Map(
+    ((await db.prepare('SELECT code, name, grp FROM kho_items').all<{ code: string; name: string; grp: string }>()).results ?? []).map((i) => [low(i.code), i]),
+  );
+  const alias = new Map(
+    ((await db.prepare('SELECT label, item FROM channel_alias').all<{ label: string; item: string }>()).results ?? []).map((a) => [low(a.label), a.item]),
+  );
+  const words = (x: string) => new Set(low(x).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1));
+  return (rows: PlRow[], day: string) => {
+    const acc = new Map<string, { n: string; q: number; dt: number }>();
+    for (const r of rows) {
+      if (!r.q && !r.dt) continue;
+      const v = pickMap(map, String(r.id ?? ''), r.vr ?? '', day) ?? (r.ss ? pickMap(map, r.ss, r.vr ?? '', day) : undefined);
+      const title = words(r.pn ?? '');
+      let best: { n: string; score: number } | null = null;
+      for (const p of v?.rows ?? []) {
+        const label = String(p.item_label).trim();
+        const code = alias.get(low(label)) ?? label.split(' - ')[0]!.trim();
+        const it = items.get(low(code));
+        const n = it?.name || label.split(' - ').slice(1).join(' - ') || label;
+        if (/^bỏ qua$/i.test(code) || /đóng gói|hộp|thùng|bao bì/i.test(`${it?.grp ?? ''} ${n}`)) continue;
+        const score = [...words(n)].filter((w) => title.has(w)).length * 1000 + (Number(p.qty) || 0);
+        if (!best || score > best.score) best = { n, score };
+      }
+      // Mã chưa quy đổi: lấy phần đầu tên đăng cho gọn.
+      const n = best?.n ?? String(r.pn ?? '').split(/\s[-–|]\s|,/)[0]!.trim();
+      const g = acc.get(n) ?? { n, q: 0, dt: 0 };
+      g.q += Number(r.q) || 0;
+      g.dt += Number(r.dt) || 0;
+      acc.set(n, g);
+    }
+    return [...acc.values()].sort((a, b) => b.dt - a.dt).slice(0, 10);
+  };
+}
+
 /** Mức ưu tiên quảng cáo của sản phẩm (giống ttbcPri ở hub/src/ttbc.js): team thấy kết luận, không thấy số lãi. */
 function priOf(p: { dt: number; lg: number; bien: number | null }, ng2: number, dtAll: number): string {
   if (p.bien == null) return 'Chưa tính giá vốn';
@@ -229,10 +270,12 @@ tiktokRoutes.get('/ops', async (c) => {
   const rows = (rows0.results ?? [])
     .map((r) => ({ ...r, ...ttsSplit(r.ky) }))
     .filter((r) => r.base >= from.slice(0, 7) && r.base <= to.slice(0, 7) && (allShop || r.shop === shop));
+  // CEO 11/12: bảng sản phẩm bán chạy ghi tên gốc sản phẩm (danh mục kho) theo bảng quy đổi mã, không ghi tên đăng dài trên sàn.
+  const tenGoc = await tenGocLoader(c.env.DB);
   const out = [];
   for (const r of rows) {
     const s = JSON.parse(r.summary) as Record<string, unknown>;
-    const d = JSON.parse(await unpack(r.data)) as { pl?: { sp?: Array<{ n: string; q: number; dt: number; lg: number; bien: number | null }>; ng2?: number; fees?: Array<[string, number]> } };
+    const d = JSON.parse(await unpack(r.data)) as { pl?: { rows?: PlRow[]; sp?: Array<{ n: string; q: number; dt: number; lg: number; bien: number | null }>; ng2?: number; fees?: Array<[string, number]> } };
     const pl = d.pl ?? {};
     const dt = Number(s.dt) || 0;
     const kocFee = (pl.fees ?? []).find((f) => /affiliate|KOC/i.test(f[0]));
@@ -251,6 +294,7 @@ tiktokRoutes.get('/ops', async (c) => {
       // Tỷ lệ lãi gộp lộ ra giá vốn: chỉ CEO / kế toán nhận (02/11, trang vận hành không dùng số này).
       lgRate: money ? (dt ? (Number(s.lg) || 0) / dt : 0) : null,
       hoaHong: kocFee ? -kocFee[1] : null,
+      goc: tenGoc(pl.rows ?? [], `${r.base}-31`),
       sp: (pl.sp ?? []).slice(0, 10).map((p) => ({ n: p.n, q: p.q, dt: p.dt, pri: priOf(p, Number(pl.ng2) || 0, dt) })),
     });
   }

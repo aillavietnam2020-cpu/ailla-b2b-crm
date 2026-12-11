@@ -269,7 +269,7 @@ function tbMang(I){
   const ngay=(head,has,row)=>h3("Theo từng ngày")+T(["Ngày",...head],days.filter(d=>has(D[d])).map(d=>tr1([dd(d),...row(D[d])])));
   const pct=v=>tbP(v||0,gmv);
   const ads=(S.nAds?ks([["Chi phí quảng cáo (đã VAT)",tr(I.adsV)],["GMV / quảng cáo",x2(gmv,I.adsV),"GMV cả shop chia chi phí"],["GMV do quảng cáo",tr(S.ads.gmv),"TikTok tự khai"],["Đơn từ quảng cáo",nf(S.ads.don)],["Chi / đơn",S.ads.don?nf(Math.round(S.ads.chi*V/S.ads.don))+"đ":"—"]]):"")
-    +ngay(["Chi phí (đã VAT)","GMV cả shop","GMV / quảng cáo","Đơn từ quảng cáo"],x=>x.ads,x=>{const a=Math.round((x.ads.chi||0)*V),g=x.km?+x.km.gmv||0:0;return [so(a),so(g),x2(g,a),nf(x.ads.don||0)]});
+    +ngay(["Chi quảng cáo (đã VAT)","GMV cả shop","GMV / quảng cáo","Đơn từ quảng cáo"],x=>x.ads,x=>{const a=Math.round((x.ads.chi||0)*V),g=x.km?+x.km.gmv||0:0;return [so(a),so(g),x2(g,a),nf(x.ads.don||0)]});
   const v=I.vl&&I.vl.data,vid=(v?ks([["GMV video inhouse",tr(K.vInh||0),pct(K.vInh)+" GMV cả shop"],["Video mới đăng",nf(v.nDang),nf(v.nDangCoDon)+" video ra đơn"],["Video có đơn",nf(v.nCoDon),"trên "+nf(v.n)+" video có lượt xem"],["Lượt xem",nf(v.vv)]])+h3("Video bán tốt nhất")+T(["Video","Ngày đăng","Lượt xem","Đơn","GMV"],(v.top||[]).slice(0,15).map(x=>tr1([ten(x.t),x.post?dd(x.post):"—",nf(x.vv),nf(x.don),so(x.gmv)]))):`<p class="hint">Kỳ này chưa có file Video inhouse.</p>`)
     +ngay(["GMV video inhouse","% GMV cả shop"],x=>x.km,x=>[so(x.km.vInh),tbP(x.km.vInh||0,x.km.gmv||0)]);
   const M=(I.kc&&I.kc.data)||null,kv=I.kvM&&I.kvM.data,cr=typeof ttsMerge==="function"?ttsMerge("creators",from,to):null,top=cr&&cr.data&&cr.data.top;
@@ -333,7 +333,7 @@ function tbDash(I){
   let MS=I.OM;
   if(!MS.length){const y=+I.to.slice(0,4),mm=+I.to.slice(5,7),a=new Date(Date.UTC(y,mm-2,1)).toISOString().slice(0,10),b=new Date(Date.UTC(y,mm-1,0)).toISOString().slice(0,10);tbOpsLoad(a,b);const R=TB.ops[a+"|"+b+"|"+(TSB.vshop||"all")];MS=(R&&R.months)||[]}
   /* "Tất cả" trả mỗi shop một dòng tháng: lấy tháng mới nhất rồi cộng sản phẩm của các shop */
-  const ky=MS.map(x=>x.ky).sort().pop(),gop={};MS.filter(x=>x.ky===ky).forEach(x=>(x.sp||[]).forEach(p=>{const g=gop[p.n]||(gop[p.n]={n:p.n,q:0,dt:0});g.q+=+p.q||0;g.dt+=+p.dt||0}))
+  const ky=MS.map(x=>x.ky).sort().pop(),gop={};MS.filter(x=>x.ky===ky).forEach(x=>(x.goc&&x.goc.length?x.goc:x.sp||[]).forEach(p=>{const g=gop[p.n]||(gop[p.n]={n:p.n,q:0,dt:0});g.q+=+p.q||0;g.dt+=+p.dt||0}))
   const sp=Object.values(gop).sort((a,b)=>b.dt-a.dt).slice(0,6);
   const spc=`<div class="card"><div class="tbd-h"><b>Sản phẩm bán chạy${ky?" · tháng "+(+ky.slice(5,7)):""}</b></div>${sp.length?`<div class="tbd-x"><table class="tbd-t"><thead><tr><th>Sản phẩm</th><th class="n">Số bán</th><th class="n">Doanh thu</th></tr></thead><tbody>${sp.map(p=>`<tr><td style="width:100%;white-space:normal;min-width:180px">${esc(p.n)}</td><td class="n">${nf(p.q)}</td><td class="n"><b>${tr(p.dt)}</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Chưa có báo cáo bán hàng của tháng.</p>`}</div>`;
   return TBD_CSS+kp+`<div class="tbd-r1"><div class="card"><div class="tbd-h"><b>Doanh số và chi phí quảng cáo theo ngày (triệu đồng)</b>${lg("#4b54d1","GMV")}${lg("#f58a1f","Quảng cáo")}${lg("#9aa1b5","GMV cùng ngày tháng trước")}</div>${chart}</div><div class="card"><div class="tbd-h"><b>Vấn đề cần xử lý</b></div>${al.join("")||`<p class="hint">Không có vấn đề gấp.</p>`}</div></div><div class="tbd-r2">${phan}${spc}</div>`;
