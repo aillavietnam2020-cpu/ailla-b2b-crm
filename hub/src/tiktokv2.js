@@ -261,7 +261,7 @@ function tbOpsPage(m){
 /* CEO 11/12 duyệt bản "dashboard ghép": 5 ô số, GMV theo nguồn + 4 ô nhỏ (bấm mở chi tiết ngay bên dưới), biểu đồ ngày, tỷ lệ có đơn,
    video, sản phẩm, so sánh shop, cột "Việc cần làm" thu gọn được. Trang vận hành KHÔNG hiện giá vốn, phí sàn, lãi.
    Bảng đặt thẳng trong khung (khung có từ 2 phần tử) để khuonbang.js không gập cột; không dùng .kpi/.card-h để lớp che vận hành không xoá. */
-const TBD_CSS=`<style>.tbx{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;align-items:start}.tbx.closed{grid-template-columns:minmax(0,1fr)}.tbx.closed>aside{display:none}.tbx>div{min-width:0}.tbx .card{margin:0;min-width:0;overflow-x:auto}.tbx h3{font-size:14px;margin:0 0 8px}
+const TBD_CSS=`<style>.tbx{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:0 12px;align-items:stretch}.tbx>.tbd-bot{grid-column:1/-1}.tbx>aside.card{margin:0 0 10px}.tbx.closed{grid-template-columns:minmax(0,1fr)}.tbx.closed>aside{display:none}.tbx>div{min-width:0}.tbx .card{margin:0;min-width:0;overflow-x:auto}.tbx h3{font-size:14px;margin:0 0 8px}
 .tbd-k{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:10px}.tbd-k small,.tbd-q small{display:block;color:var(--muted,#6b7280);font-size:12px}.tbd-v{font-size:23px;font-weight:700;margin:4px 0 2px;white-space:nowrap}.tbd-hd{display:flex;gap:9px;align-items:center}.tbd-ic{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.tbd-ic svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tbd-up{color:#17915f}.tbd-dn{color:#d92d20}
 .tbd-g{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.tbd-src{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.tbd-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tbd-q svg{width:100%;height:42px;display:block;margin-top:4px}.tbd-tile{cursor:pointer;position:relative}.tbd-tile:hover{border-color:#4b54d1}.tbd-tile.sel{outline:2px solid #4b54d1;background:#f6f6fe}.tbd-go{position:absolute;right:10px;top:8px;font-size:11px;color:#4b54d1;font-weight:600}
 .tbd-donut{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center}.tbd-donut>svg{width:170px;flex:none}.tbx .tbd-donut>table{flex:1 1 380px}.tbd-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}.tbd-svg{width:100%;height:auto}.tbd-svg text{font-size:11px;fill:#8a91a5}.tbd-lg{font-size:12px;color:#6b7280;display:inline-flex;gap:6px;align-items:center;margin-right:12px}.tbd-lg i{width:10px;height:10px;border-radius:3px}
@@ -355,11 +355,12 @@ function tbDash(I){
   const alerts=al.map(([c,t,s])=>`<div class="tbd-al">${tbdIco("alert",c)}<div><b>${esc(t)}</b><span class="s">${esc(s)}</span></div></div>`).join("")||`<p class="hint">Không có việc gấp.</p>`;
   TB.pane=P;
   return TBD_CSS+`<div class="tbx${TB.hideAl?" closed":""}"><div><button type="button" class="tbd-open" data-alopen>Việc cần làm (${al.length})</button>${kp}
-<div class="tbd-g tbd-src"><div class="card"><h3>GMV theo nguồn</h3>${donut}</div>${q}</div>
-<div class="card" id="tbd-pn"${TB.mang?"":" hidden"}>${TB.mang?tbdPane(P,TB.mang,TB.mi||0):""}</div>
+<div class="tbd-g tbd-src"><div class="card"><h3>GMV theo nguồn</h3>${donut}</div>${q}</div></div>
+<aside class="card"><div class="tbd-ph"><h3>Việc cần làm</h3><button type="button" class="tbd-x" data-alclose>Ẩn</button></div>${alerts}</aside>
+<div class="tbd-bot"><div class="card" id="tbd-pn"${TB.mang?"":" hidden"}>${TB.mang?tbdPane(P,TB.mang,TB.mi||0):""}</div>
 <div class="tbd-g"><div class="card"><h3>GMV và chi quảng cáo theo ngày</h3><div>${lg("#4b54d1","GMV")}${lg("#f58a1f","Quảng cáo")}${D.cmpOk?lg("#9aa1b5","GMV tháng trước"):""}</div>${chart}</div><div class="card"><h3>Tỷ lệ có đơn</h3>${rates}</div></div>
 <div class="tbd-g"><div class="card"><h3>Video inhouse bán tốt</h3>${tbdVid(vl&&vl.top,false,5)}</div><div class="card"><h3>Video KOC bán tốt</h3>${tbdVid(kv&&kv.top,true,5)}</div></div>
-<div class="tbd-g">${spc}${cmp}</div></div><aside class="card"><div class="tbd-ph"><h3>Việc cần làm</h3><button type="button" class="tbd-x" data-alclose>Ẩn</button></div>${alerts}</aside></div>`;
+<div class="tbd-g">${spc}${cmp}</div></div></div>`;
 }
 /* Bấm trong trang: mở / đóng chi tiết, đổi chỉ số trên biểu đồ, ẩn / hiện cột việc cần làm. */
 function tbdBind(m){
