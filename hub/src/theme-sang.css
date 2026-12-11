@@ -660,7 +660,7 @@ body .dq .dqk b,body .cwkp.k4 b,body .tqkpis .v,body .plc-kpi .plc-kv,body .tq2-
 body .dq .dqk i,body .cwkp.k4 i,body .tqkpis .f,body .plc-kpi .plc-km,body .tq2-skt small{font-size:12.5px;color:#7a8190}
 body .cwkp.k4 small svg,body .tqkpis .tqdot{display:none}
 /* 11/12 chị Hoa duyệt: biểu tượng tròn màu đặc kiểu Pancake cạnh tên ô (kpico.js), tên ô đậm */
-.kpic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}
+.kpic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}html body span.kpic.kpic{display:inline-grid;flex:none}
 body .kpic svg,body .cwkp.k4 small .kpic svg{display:block;width:16px;height:16px;margin:0;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 body .dq .dqk .kpic{width:22px;height:22px;margin-right:6px}body .dq .dqk .kpic svg{width:12px;height:12px}
 body .dq .dqk>div>small,body .cwkp.k4>div>small,body .tqkpis .tqc .l,body .plc-kpis .plc-kpi .plc-kl,body .tq2-sk .tq2-skt>span:first-child{display:block;color:#1f2433;font-weight:600;margin-bottom:6px}
