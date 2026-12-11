@@ -61,7 +61,8 @@ const KPI_TEN={"Lệnh hôm nay":"list:b","Đơn cần xuất hôm nay":"truck:o
 "Nguyên giá":"building:b","Giá trị công cụ":"building:b","Giá trị còn lại":"money:g","Còn chờ phân bổ (TK 242)":"money:g","Khấu hao tài sản":"trenddown:o","Phân bổ công cụ":"trenddown:o","Vào sản xuất (TK 154)":"tool:b","Vào chi phí bán hàng, quản lý":"wallet:o",
 "Cần quyết định":"bell:r","Đơn chờ xuất":"truck:o","Mã thiếu cho đơn chờ":"box:p","Đang sản xuất":"tool:b","Hàng chờ nhập":"truck:b","Chờ kiểm kê":"search:p",
 "Lộ trình onboarding":"route:b","Bắt buộc chưa đọc":"book:o","Đã xác nhận hiểu":"check:g","Có bản mới cần đọc lại":"refresh:p",
-"File đang lưu":"folder:b","Thêm mới 7 ngày":"plus:g","Việc cần xử lý":"list:o"};
+"File đang lưu":"folder:b","Thêm mới 7 ngày":"plus:g","Việc cần xử lý":"list:o",
+"Giá trị đơn trung bình":"tag:b","ROAS Ads Facebook":"up:t","Tỷ lệ hủy Facebook":"minus:r","Chưa có hạn":"time:x","Xong tuần này":"check:g","Hoàn thành":"check:g","Đang mở":"list:b"};
 /* st: tình trạng của ô (grn/amb/red) nếu trang có — màu tình trạng thắng màu mặc định */
 function kpIco(l,st){
   /* st dạng "hình:màu" thì dùng thẳng */
@@ -69,4 +70,15 @@ function kpIco(l,st){
   const r=t?[0,...t.split(":")]:KPI_LUAT.find(([re])=>re.test(String(l||"")))||[0,"list","b"];
   const m={grn:"#17915f",amb:"#f08c00",red:"#e5383b"}[st]||KPI_MAU[r[2]];
   return `<span class="kpic" style="background:${m}"><svg viewBox="0 0 24 24" aria-hidden="true">${KPI_SVG[r[1]]}</svg></span>`;
+}
+/* 11/12 chị Hoa: ô số nào cũng phải có biểu tượng. Dải ô số trên web làm theo nhiều kiểu riêng,
+   nên tự gắn vào tên ô của các kiểu còn lại (cách làm như oinfo.js); chỉ chèn biểu tượng, không vẽ lại trang. */
+const KP_AUTO=".kpi .l,.xkstrip .xk .xkl,.cqtk>span,.hs-k>small,.cwdkk>div>span";
+function kpAuto(root){
+  (root||document).querySelectorAll(KP_AUTO).forEach(el=>{
+    if(el.dataset.kpi||el.querySelector(".kpic"))return;const t=(el.textContent||"").trim();if(!t)return;
+    el.dataset.kpi="1";el.insertAdjacentHTML("afterbegin",kpIco(t))})
+}
+if(typeof document!=="undefined"&&typeof MutationObserver!=="undefined"){
+  let kpT=0;new MutationObserver(()=>{clearTimeout(kpT);kpT=setTimeout(()=>{try{kpAuto(document)}catch(e){}},40)}).observe(document.documentElement,{childList:true,subtree:true});
 }
