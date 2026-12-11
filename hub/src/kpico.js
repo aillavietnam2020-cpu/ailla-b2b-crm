@@ -62,7 +62,7 @@ const KPI_TEN={"Lệnh hôm nay":"list:b","Đơn cần xuất hôm nay":"truck:o
 "Cần quyết định":"bell:r","Đơn chờ xuất":"truck:o","Mã thiếu cho đơn chờ":"box:p","Đang sản xuất":"tool:b","Hàng chờ nhập":"truck:b","Chờ kiểm kê":"search:p",
 "Lộ trình onboarding":"route:b","Bắt buộc chưa đọc":"book:o","Đã xác nhận hiểu":"check:g","Có bản mới cần đọc lại":"refresh:p",
 "File đang lưu":"folder:b","Thêm mới 7 ngày":"plus:g","Việc cần xử lý":"list:o",
-"Giá trị đơn trung bình":"tag:b","ROAS Ads Facebook":"up:t","Tỷ lệ hủy Facebook":"minus:r","Chưa có hạn":"time:x","Xong tuần này":"check:g","Hoàn thành":"check:g","Đang mở":"list:b"};
+"Giá trị đơn trung bình":"tag:b","ROAS Ads Facebook":"up:t","Tỷ lệ hủy Facebook":"minus:r","Chưa có hạn":"time:x","Xong tuần này":"check:g","Hoàn thành":"check:g","Đang mở":"list:b","Tổng việc":"list:b","Quá hạn":"alert:r","Hạn 3 ngày":"time:o","Hạn 7 ngày":"time:b"};
 /* st: tình trạng của ô (grn/amb/red) nếu trang có — màu tình trạng thắng màu mặc định */
 function kpIco(l,st){
   /* st dạng "hình:màu" thì dùng thẳng */
