@@ -113,7 +113,7 @@ function fbvAlerts(X,L){
 /* ---------- Quản trị ---------- */
 function fbvAdm(m){
   adfLoad();fbsLoad();fbcLoad();adfMergeDays();
-  const X0=fbvData(),X=X0.tam?{...X0,gv:X0.tam.gv,ship:X0.tam.ship,shipRet:X0.tam.shipRet,lai:X0.tam.lai}:X0,dt=X0.tam?X0.tam.base:X0.dt,cs=X0.tam?"doanh thu dự kiến":"doanh thu thực",ky=PERIOD.from.slice(0,7),oneMonth=ky===PERIOD.to.slice(0,7)&&PERIOD.from.slice(8)==="01"&&PERIOD.to===tbKyEnd(ky);
+  const X0=fbvData(),X=X0.tam?{...X0,gv:X0.tam.gv,ship:X0.tam.ship,shipRet:X0.tam.shipRet,lai:X0.tam.lai}:X0,dt=X0.tam?X0.tam.base:X0.dt,cs=X0.tam?"doanh thu tính cả đơn đang giao":"doanh thu thực",ky=PERIOD.from.slice(0,7),oneMonth=ky===PERIOD.to.slice(0,7)&&PERIOD.from.slice(8)==="01"&&PERIOD.to===tbKyEnd(ky);
   const head=H("Kênh Facebook",`Báo cáo quản trị · ${esc(pLabel())}${X.nhan?" · "+esc(X.nhan.replace(/ · dự kiến.*$/,"")):""}`)+fbvTabs();
   if(!X.days.length||!dt){m.innerHTML=head+`<section class="card"><p class="empty">Kỳ này chưa có số Facebook.</p></section>`;fbvBind(m);return}
   const L=fbvLines(X),AL=fbvAlerts(X,L),so=oneMonth?bcSoCP(ky,["Facebook"],"Facebook"):{rieng:null,chung:null,whyR:"Chọn đủ một tháng để lấy Sổ chi phí",whyC:"Chọn đủ một tháng để lấy Sổ chi phí"};
@@ -123,8 +123,8 @@ function fbvAdm(m){
   const qcHi=X.qcT/(X.dk||dt)>adsMax;
   const kp=tb2K([X.dk!=null?tb2C("Doanh thu dự kiến",tr(X.dk),`đã giao ${tr(X.dt)} · đang giao ${tr(X.dang.v)} · − hoàn dự kiến ${tbP(X.RT.r,1)}: ${tr(X.dang.v*X.RT.r)}`,"main"):tb2C("Doanh thu thực",tr(dt),nf(X.A.giao)+" đơn giao · TB "+tr(X.A.giao?dt/X.A.giao:0)+"/đơn","main"),
     tb2C("Giá vốn",tr(X.gv),tbP(X.gv,dt)+" "+cs+(X0.tam?" · "+X0.tam.gvSrc:"")),tb2C("Vận chuyển",tr(X.ship+X.shipRet),tbP(X.ship+X.shipRet,dt)+" · gồm ship hoàn "+tr(X.shipRet)),
-    tb2C("Quảng cáo (gồm thuế)",qcHi?`<span class="t-red">${tr(X.qcT)}</span>`:tr(X.qcT),tbP(X.qcT,X.dk||dt)+(X.dk!=null?" doanh thu dự kiến":"")+" · ngưỡng "+tbP(adsMax,1)),
-    tb2C("Lãi đóng góp kênh",`<span class="${X.lai<0?"t-red":"up"}">${tr(X.lai)}</span>`,tbP(X.lai,dt)+(X0.tam?" · tạm tính trên doanh thu dự kiến":" · trước chi chung")),
+    tb2C("Quảng cáo (gồm thuế)",qcHi?`<span class="t-red">${tr(X.qcT)}</span>`:tr(X.qcT),tbP(X.qcT,X.dk||dt)+(X.dk!=null?" doanh thu gồm đơn đang giao":"")+" · ngưỡng "+tbP(adsMax,1)),
+    tb2C("Lãi đóng góp kênh",`<span class="${X.lai<0?"t-red":"up"}">${tr(X.lai)}</span>`,tbP(X.lai,dt)+(X0.tam?" · tạm tính, gồm đơn đang giao":" · trước chi chung")),
     tb2C("Lợi nhuận ròng kênh",ln==null?"chưa có số":`<span class="up">${tr(ln)}</span>`,ln==null?"chờ Sổ chi phí đủ số":tbP(ln,dt)+" · sau chi riêng, chi chung",ln==null?"na":"")]);
   /* Cơ cấu doanh thu theo nguồn đơn (Pancake): quảng cáo chuyển đổi gán cho trang bán hàng, quảng cáo tin nhắn gán cho inbox. */
   const S=AL.src,sTot=S.reduce((a,x)=>a+x.rev,0),cw=AL.camps.filter(c=>c.typ!=="Tin nhắn").reduce((a,c)=>a+c.spend,0)*X.tax,ci=AL.camps.filter(c=>c.typ==="Tin nhắn").reduce((a,c)=>a+c.spend,0)*X.tax;
@@ -204,11 +204,13 @@ function fbv3(m,c){
   const kt=(l,v,ch,sub,st)=>`<div class="card tq3-k"><div class="tq3-hd">${kpIco(l)}<small>${esc(l)}</small>${st?`<i class="tq3-sd" style="background:${SD[st]}"></i>`:""}</div><div class="tq3-v">${v}</div>${ch?`<small>${ch}</small>`:""}${sub?`<small class="tq3-s2">${sub}</small>`:""}</div>`;
   /* 1. năm ô số chính */
   const pDt=XP?(XP.dk!=null?XP.dk:XP.dt):0;
-  const kp=`<div class="tq3-kp">${X.dk!=null?kt("Doanh thu dự kiến",tr(X.dk),chg(X.dk,pDt),`đã giao ${tr(X.dt)} · đang giao ${tr(X.dang.v)} · − hoàn dự kiến ${tbP(X.RT.r,1)}: ${tr(X.dang.v*X.RT.r)}`):kt("Doanh thu thực",tr(dt),chg(dt,pDt),nf(A.giao)+" đơn giao · TB "+tr(A.giao?dt/A.giao:0)+"/đơn")}
+  /* CEO 11/12: ô đầu luôn là Doanh thu thực (đơn khách đã nhận); tháng đang chạy không đổi thành "Doanh thu dự kiến".
+     Lãi đóng góp kênh tháng đang chạy vẫn tạm tính theo công thức cũ (tính cả đơn đang giao trừ hoàn theo tỷ lệ các tháng trước). */
+  const kp=`<div class="tq3-kp">${kt("Doanh thu thực",tr(X.dt),X.dk!=null?"":chg(X.dt,XP&&XP.dt),nf(A.giao)+" đơn giao"+(X.dk!=null?" · đang giao "+tr(X.dang.v):" · TB "+tr(A.giao?X.dt/A.giao:0)+"/đơn"))}
    ${kt("Giá vốn",tr(X.gv),chg(X.gv,XP&&XP.gv,1),tbP(X.gv,dt)+" "+cs+(X0.tam?" · "+esc(X0.tam.gvSrc):""))}
    ${kt("Vận chuyển",tr(X.ship+X.shipRet),chg(X.ship+X.shipRet,XP&&XP.ship+XP.shipRet,1),tbP(X.ship+X.shipRet,dt)+" · gồm ship hoàn "+tr(X.shipRet))}
-   ${kt("Quảng cáo (gồm thuế)",qcHi?`<span class="tq3-dn">${tr(X.qcT)}</span>`:tr(X.qcT),chg(X.qcT,XP&&XP.qcT,1),tbP(X.qcT,X.dk||dt)+(X.dk!=null?" doanh thu dự kiến":"")+" · ngưỡng "+tbP(adsMax,1),qcHi?"red":"")}
-   ${kt("Lãi đóng góp kênh",`<span class="${X.lai<0?"tq3-dn":""}">${tr(X.lai)}</span>`,chg(X.lai,XP&&XP.lai),tbP(X.lai,dt)+(X0.tam?" · tạm tính trên doanh thu dự kiến":" · trước chi chung"),X.lai<0?"red":"grn")}</div>`;
+   ${kt("Quảng cáo (gồm thuế)",qcHi?`<span class="tq3-dn">${tr(X.qcT)}</span>`:tr(X.qcT),chg(X.qcT,XP&&XP.qcT,1),tbP(X.qcT,X.dk||dt)+(X.dk!=null?" doanh thu gồm đơn đang giao":"")+" · ngưỡng "+tbP(adsMax,1),qcHi?"red":"")}
+   ${kt("Lãi đóng góp kênh",`<span class="${X.lai<0?"tq3-dn":""}">${tr(X.lai)}</span>`,chg(X.lai,XP&&XP.lai),tbP(X.lai,dt)+(X0.tam?" · tạm tính, gồm đơn đang giao":" · trước chi chung"),X.lai<0?"red":"grn")}</div>`;
   /* 2. Phân tích chuyên sâu: mỗi ô tóm tắt một tab */
   const Pp=AL.P,fold=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").toLowerCase().trim(),isK=x=>(typeof FBS_KPI!=="undefined"?FBS_KPI:[]).some(n=>fold(n)===fold(x.n));
   const K=Pp?Pp.list.filter(isK).sort((a,b)=>b.dt-a.dt):[],cg=Pp?Pp.list.find(x=>x.n==="(chưa gán)"):null,huyK=K.filter(x=>x.tao>=20&&x.huy/x.tao>FBBC_HUY);
@@ -271,7 +273,7 @@ function fbv3(m,c){
   const nh=`<section class="card"><div class="tq3-ph"><h2>Nhóm hàng và sản phẩm <span class="tb2-i" title="${esc(nhTip)}">ⓘ</span></h2><a data-fbdtab="sp">Xem tất cả sản phẩm ở tab Sản phẩm ›</a></div>${L.lines.length?`<div class="tq3-tw"><table class="tq3-t"><thead><tr><th>Nhóm hàng</th><th class="n">SL</th><th class="n">Doanh thu</th><th class="n">% kênh</th><th class="n">Giá vốn</th><th class="n">Lãi gộp</th><th class="n">Biên gộp</th><th class="n">Quảng cáo · ROAS</th><th class="n">Còn lại</th><th>Đánh giá</th></tr></thead><tbody>${nhRows}</tbody></table></div>`:`<p class="hint">Kỳ này chưa có số theo sản phẩm.</p>`}</section>`;
   /* 8. cột phải: cảnh báo cũ (tuần / cả kỳ) + việc đọc từ số của cả 5 tab + tình trạng số liệu */
   const V=[],camps=AL.camps||[],tax=X.tax,dkB=X.dk||dt;
-  if(qcHi)V.push({c:"red",t:`Quảng cáo ${tbP(X.qcT,dkB)} ${X.dk!=null?"doanh thu dự kiến":"doanh thu"}`,s:`${A.dtChot?"= "+tbP(A.qcT,A.dtChot)+" doanh số chốt (tab Digital) · ":""}ngưỡng ${tbP(adsMax,1)} · chi ${tr(X.qcT)} gồm thuế`,de:`Đặt trần quảng cáo ≤ ${tbP(adsMax,1)} doanh thu, tắt chiến dịch nhóm dưới hòa vốn.`,tab:"bh",who:/digital|ads/i,
+  if(qcHi)V.push({c:"red",t:`Quảng cáo ${tbP(X.qcT,dkB)} ${X.dk!=null?"doanh thu gồm đơn đang giao":"doanh thu"}`,s:`${A.dtChot?"= "+tbP(A.qcT,A.dtChot)+" doanh số chốt (tab Digital) · ":""}ngưỡng ${tbP(adsMax,1)} · chi ${tr(X.qcT)} gồm thuế`,de:`Đặt trần quảng cáo ≤ ${tbP(adsMax,1)} doanh thu, tắt chiến dịch nhóm dưới hòa vốn.`,tab:"bh",who:/digital|ads/i,
     hd:["Nhóm hàng","Quảng cáo · ROAS","Đánh giá"],rows:L.lines.filter(x=>x.spend).map(x=>[x.n,tr(x.qcT)+" · "+tbX(x.roas),x.dg||"—"])});
   L.lines.filter(x=>/Lỗ|Dưới/.test(x.dg)).forEach(x=>V.push({c:"amb",t:`${x.n} ${x.dg.toLowerCase()}`,s:`ROAS ${tbX(x.roas)} · hòa vốn ${String(FBBC_ROAS_HV).replace(".",",")} · quảng cáo ${tr(x.qcT)}`,de:`Giảm hoặc tắt quảng cáo nhóm ${x.n}, dồn ngân sách sang nhóm gánh được ads.`,tab:"bh",who:/digital|ads/i,
     hd:["Nhóm hàng","Doanh thu","Quảng cáo · ROAS","Còn lại"],rows:[[x.n,tr(x.dt),tr(x.qcT)+" · "+tbX(x.roas),x.conPct==null?"—":tbP(x.conPct,1)]]}));

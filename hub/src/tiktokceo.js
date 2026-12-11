@@ -47,7 +47,7 @@ function tb3(ky,c){
     ["hh","Hủy / hoàn",hhR==null?"—":tbP(hhR,1),"",hhR==null?"chưa có số":tr(hh)+" giá trị hủy, hoàn","theo số tháng từng shop · bấm xem cùng chi tiết doanh thu",hhR==null?1:0],
     ["bk","CP Booking KOC",bk==null?"—":tr(bk),"",bk==null?"chưa có số":tbP(bk,dt)+" doanh thu","cast KOC + hàng mẫu gửi đi, lấy từ Sổ chi phí của kênh"],
     ["lai","Lãi đóng góp kênh",`<span class="${P.lai<0?"tq3-dn":""}">${tr(P.lai)}</span>`,chg(P.lai,MP&&MP.lai),tbP(P.lai,dt)+" doanh thu","trước booking và chi phí chung · so "+pm,0,P.lai<0?"red":""],
-    ["ln","Lợi nhuận ròng",ln==null?"—":tr(ln),"",ln==null?"chờ Sổ chi phí":tbP(ln,dt)+" doanh thu","sau booking và chi phí chung"]];
+    ["ln","Lợi nhuận ròng kênh",ln==null?"—":tr(ln),"",ln==null?"chờ Sổ chi phí":tbP(ln,dt)+" doanh thu","sau booking và chi phí chung"]];
   /* chi tiết từng ô */
   const RS2=RS.map(r=>({n:shL(r.shop),x:r.summary})),per=f=>RS2.length>1?RS2.map(r=>f(r.n,r.x)).join(""):"";
   TB3.pn={gmv:["GMV và đơn hàng",()=>kv("GMV (doanh số lúc đặt)",S.nKm?tr(K.gmv||0):"chưa có số",S.nKm?nf(K.don||0)+" đơn · trước hủy, hoàn":"chưa nạp Key metrics")+(KP?kv("GMV "+pm,tr(KP.gmv||0),nf(KP.don||0)+" đơn"):"")+kv("Đơn có doanh thu",nf(P.don),chg(P.don,MP&&MP.don))+kv("Giá trị TB / đơn",tr(P.aov),"")+(S.nKm&&K.gmv?kv("Doanh thu / GMV",tbP(dt,K.gmv),"phần còn lại là hủy, hoàn, giảm giá"):"")],
@@ -108,7 +108,7 @@ function tb3Don(ky,D){
     ["dt","Doanh thu thực","—","",w,"chưa hết tháng nên chưa có doanh thu",1],["gv","Giá vốn","—","",w,"",1],["phi","Phí sàn","—","",w,"",1],
     ["qc","Quảng cáo",tr(D.ads),c(D.ads,O.ads,1),D.gmv?tbP(D.ads,D.gmv)+" GMV":"","đã VAT · "+tt,2],
     ["bk","CP Booking KOC",bk==null?"—":tr(bk),"",bk==null?"chưa có số":"Sổ chi phí","cast KOC + hàng mẫu gửi đi, lấy từ Sổ chi phí của kênh",2],
-    ["hh","Hủy / hoàn","—","",w,"",1],["lai","Lãi đóng góp kênh","—","",w,"",1],["ln","Lợi nhuận ròng","—","",w,"",1]];
+    ["hh","Hủy / hoàn","—","",w,"",1],["lai","Lãi đóng góp kênh","—","",w,"",1],["ln","Lợi nhuận ròng kênh","—","",w,"",1]];
   return tb3Lay(T,"")}
 function tb3Md(i){
   const x=TB3.V[i];if(!x)return;
