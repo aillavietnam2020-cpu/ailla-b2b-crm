@@ -156,16 +156,17 @@ function pPLCty(m){
   const sumF=(a,f)=>{const v=a.map(o=>o.T[f]).filter(x=>x!=null);return v.length?v.reduce((x,y)=>x+y,0):null},Ts=f=>sumF(CO,f);
   const dt=Ts("dt"),lg=Ts("lg"),cp=Ts("cp"),ln=Ts("ln"),dtLn=CO.filter(o=>o.T.ln!=null).reduce((a,o)=>a+o.T.dt,0),gom=a=>!a.length?"":a.length>1?plcT(a[0].ym)+"–"+plcT(a[a.length-1].ym):plcT(a[0].ym);
   const vs=(f,cost)=>{if(!PV||PV.gap)return "";const a=val(AC,o=>o.T[f]),p=val(PV,o=>o.T[f]);if(a==null||p==null||!p)return "";const d=(a-p)/Math.abs(p),g=cost?d<0:d>0;
-    return ` · <span class="${g?"plc-up":"plc-dn"}">${d>=0?"▲":"▼"} ${plcPc(Math.abs(d),1)}</span> so ${PV.ms.length===1?plcT(PV.ms[0].ym):"kỳ trước"}`};
+    return `<span class="${g?"plc-up":"plc-dn"}">${d>=0?"▲":"▼"} ${plcPc(Math.abs(d),1)}</span> so ${PV.ms.length===1?plcT(PV.ms[0].ym):"kỳ trước"}`};
   const cdO=U.filter(o=>o.cd!=null&&MS.includes(o.ym)).pop()||[...Object.values(C0)].filter(o=>o.cd!=null).pop();
-  const kp=(l,v,s)=>`<div class="plc-kpi plc-kpi-st"><span class="plc-kl">${l}</span><span class="plc-kv">${v}</span><span class="plc-km">${s}</span></div>`;
-  const kpis=`<div class="plc-kpis">${kp("Doanh thu thực",plcTr(dt),(CO.length>1?gom(CO):"")+vs("dt"))}${kp("Lợi nhuận gộp",plcTr(lg),plcPc(lg,dt)+vs("lg"))}${kp("Tổng chi phí",plcTr(cp),"gồm giá vốn"+vs("cp",1))}
-    ${kp("Lãi/lỗ ròng",plcTr(ln),ln==null?"chưa có chi phí chung":plcPc(ln,dtLn)+" doanh thu"+vs("ln"))}${kp("Lợi nhuận sau thuế","—","chưa có số thuế, thu chi khác")}${kp("Lãi/lỗ cộng dồn năm",cdO?plcTr(cdO.cd):"—",cdO?"đến "+plcT(cdO.ym):"")}</div>`;
+  /* chữ giải thích (plc-km) thành ⓘ theo oinfo.js; dòng so kỳ trước (plc-vs) luôn hiện */
+  const kp=(l,v,s,c)=>`<div class="plc-kpi plc-kpi-st"><span class="plc-kl">${l}</span><span class="plc-kv">${v}</span>${s?`<span class="plc-km">${s}</span>`:""}${c?`<span class="plc-vs">${c}</span>`:""}</div>`;
+  const kpis=`<div class="plc-kpis">${kp("Doanh thu thực",plcTr(dt),CO.length>1?gom(CO):"",vs("dt"))}${kp("Lợi nhuận gộp",plcTr(lg),plcPc(lg,dt)+" doanh thu",vs("lg"))}${kp("Tổng chi phí",plcTr(cp),"gồm giá vốn",vs("cp",1))}
+    ${kp("Lãi/lỗ ròng",plcTr(ln),ln==null?"chưa có chi phí chung":plcPc(ln,dtLn)+" doanh thu",ln==null?"":vs("ln"))}${kp("Lợi nhuận sau thuế","—","chưa có số thuế, thu chi khác")}${kp("Lãi/lỗ cộng dồn năm",cdO?plcTr(cdO.cd):"—",cdO?"đến "+plcT(cdO.ym):"")}</div>`;
   /* Cần xử lý trước khi chốt số (chỉ các tháng trong kỳ) */
   const W=[];{let run=[];const fl=()=>{if(run.length){W.push([plcT(run[0])+(run.length>1?"–"+plcT(run[run.length-1]):""),"Chưa có số trên web",""]);run=[]}};
     MS.forEach(ym=>{if(ym>now)return;const o=mon(ym),mt=plcT(ym);if(!o.co){run.push(ym);return}fl();
       if((o.T.thieu||[]).length){const k=(PLC_K.find(x=>x[1]===o.T.thieu[0])||[])[0],go=k&&o.A.by[k]&&o.A.by[k].go;W.push([mt,o.T.thieu.join(", ")+" chưa có số",go?`${go}|${ym}|Mở trang kênh`:""])}
-      if(o.noGv.length)W.push([mt,`${o.noGv.map(k=>PLC_NOI[k]).join(", ")} chưa có giá vốn: ${plcTr(o.ngvDt)} doanh thu và ${plcTr(o.noGvCp)} chi phí của kênh chưa tính vào lãi`,`gia|${ym}|Mở Giá thành`]);
+      const ng=o.noGv.filter(k=>o.A.cols[k].dt>=1e7);if(ng.length)W.push([mt,`${ng.map(k=>PLC_NOI[k]).join(", ")} chưa có giá vốn: ${plcTr(o.ngvDt)} doanh thu và ${plcTr(o.noGvCp)} chi phí của kênh chưa tính vào lãi`,`gia|${ym}|Mở Giá thành`]);
       if(!o.luong)W.push([mt,"Chưa có lương, lãi đang cao hơn thực tế",`so_cp|${ym}|Mở Sổ chi phí`]);
       else if(o.lgO>1000&&o.lgK<1000)W.push([mt,`Lương mới có ${plcTr(o.lgO)} (xưởng và văn phòng), chưa có lương các kênh bán`,`so_cp|${ym}|Mở Sổ chi phí`]);
       const pv=Object.values(C0).filter(x=>x.ym<ym&&x.co&&x.T.chung&&!x.part).sort((a,c)=>a.ym.localeCompare(c.ym)).slice(-2);
@@ -214,7 +215,7 @@ function pPLCty(m){
 .plc-tag{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap}.plc-tag.du{background:#fff3df;color:#c2810f}.plc-tag.ok{background:#e2f5ec;color:#17915f}.plc-tag.chua{background:#eef0f5;color:#6b7590}
 .plc-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
 .plc-kpi{display:flex;flex-direction:column;align-items:flex-start;background:#fff;border:1px solid #e5e9f0;border-radius:10px;padding:10px 12px}
-.plc-kl{font-size:12px;font-weight:600}.plc-kv{font-size:19px;font-weight:800;margin:4px 0 2px}.plc-km{font-size:11.5px;color:#6b7590}
+.plc-vs{font-size:11.5px;color:#6b7590}.plc-kl{font-size:12px;font-weight:600}.plc-kv{font-size:19px;font-weight:800;margin:4px 0 2px}.plc-km{font-size:11.5px;color:#6b7590}
 .plc-up{color:#17915f;font-weight:700}.plc-dn{color:#d63c3c;font-weight:700}
 .plc-kfull,.plc-todo{margin:0 0 10px;padding:10px 12px}
 .plc-ch{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.plc-ch h2{font-size:13.5px;font-weight:700;margin:0}.plc-ch .hint,.plc-ch .plc-leg{margin-left:auto}
