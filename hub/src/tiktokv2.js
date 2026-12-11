@@ -174,6 +174,8 @@ function tbAdmTong(ky,P,shops){
      <li><i>📅</i><span>Tháng ${tsbKyL(ky)} ${((TSB.months||[]).find(x=>x.ky===ky)||{}).locked_at?"đã chốt sổ":"chưa chốt sổ · chốt ngày "+nk}</span></li></ul></section></div>`;
   /* chị Hoa duyệt bản mẫu 10/12: xem cả kênh thì có bảng từng shop ngay dưới các ô số */
   const cmp=TSB.vshop==="all"&&typeof tsbCmpAdm==="function"?tsbCmpAdm(ky):"";
+  /* CEO 11/12: bố cục dashboard bản CEO (tiktokceo.js); lỗi thì giữ bản cũ bên dưới */
+  if(typeof tb3==="function")try{return tb3(ky,{P,K,S,C,so,AL,DK,cur,den,co,top,side,cmp,adsMax})}catch(e){console.error("TikTok bản CEO bố cục mới lỗi, giữ bản cũ:",e)}
   return kp+cmp+`<div class="tb2-lay"><div class="tb2-main"><div class="tb2-g2">${co}${cost}</div>${top}</div>${side}</div>`;
 }
 
@@ -201,7 +203,7 @@ function tbAdmDon(ky){const t=iso(new Date()),from=PERIOD.from.slice(0,7)===ky?P
   const prev=(TSB.months||[]).filter(x=>x.ky<ky).pop(),pDen=prev&&prev.summary&&prev.summary.den,tre=D.last?D.last<tbAddD(t,-2):true,cho=`<span class="hint">chờ tải báo cáo</span>`;
   const wait=v=>`<div style="opacity:.45">${kpi(v,"—","chờ tải báo cáo quyết toán "+tsbKyL(ky))}</div>`;
   return `<div class="note">Tháng ${tsbKyL(ky)} chưa có báo cáo quyết toán TikTok trên web${pDen?` (báo cáo mới nhất có số đến ngày ${tbDdmm(pDen)})`:""}. Doanh số dưới đây <b>theo đơn đã lên</b> (GMV agent nạp theo ngày, cùng nguồn trang Kinh doanh), <b>chưa phải doanh thu thực</b>; chưa trừ hủy, hoàn.${tre?` <b>Agent chưa nạp số đơn ngày ${tbDdmm(D.last?tbAddD(D.last,1):from)}–${tbDdmm(tbAddD(t,-1))}.</b>`:""}</div>
-   <div class="grid kpis">${kpi("Doanh số theo đơn (GMV)",tr(D.gmv),D.n?`${nf(D.n)} ngày, đến ${tbDdmm(D.last)} · chưa phải doanh thu thực`:"chưa có số ngày nào")}${kpi("Số đơn",nf(D.don),D.don?"TB "+tr(D.gmv/D.don)+"/đơn":"")}${kpi("Quảng cáo (đã VAT)",tr(D.ads),D.gmv?tbP(D.ads,D.gmv)+" GMV":"")}${wait("Phí sàn")}${wait("Giá vốn")}${wait("Lãi đóng góp kênh")}</div>
+   ${(()=>{if(typeof tb3Don==="function")try{return tb3Don(ky,D)}catch(e){console.error("TikTok tháng đang chạy bố cục mới lỗi, giữ bản cũ:",e)}return ""})()||`<div class="grid kpis">${kpi("Doanh số theo đơn (GMV)",tr(D.gmv),D.n?`${nf(D.n)} ngày, đến ${tbDdmm(D.last)} · chưa phải doanh thu thực`:"chưa có số ngày nào")}${kpi("Số đơn",nf(D.don),D.don?"TB "+tr(D.gmv/D.don)+"/đơn":"")}${kpi("Quảng cáo (đã VAT)",tr(D.ads),D.gmv?tbP(D.ads,D.gmv)+" GMV":"")}${wait("Phí sàn")}${wait("Giá vốn")}${wait("Lãi đóng góp kênh")}</div>`}
    <section class="card"><p class="hint">Phí sàn, giá vốn, lãi đóng góp và lợi nhuận: ${cho}. Web không ước số; có báo cáo quyết toán (kể cả bản đến ngày X) là tự hiện.</p></section>`}
 function tbAdmPage(m){
   const v=SUB.bc_tiktok;
@@ -237,6 +239,7 @@ function tbBind(m){
   m.querySelectorAll("[data-tbspt]").forEach(b=>b.onclick=()=>{TB.spt=b.dataset.tbspt;renderMain()});
   m.querySelectorAll("[data-tsbky]").forEach(b=>b.onclick=()=>{TSB.prev=null;TSB.ky=b.dataset.tsbky;TB.noRep="";SUB.bc_tiktok="tong";renderMain()});
   m.querySelectorAll("[data-tbtg]").forEach(tr=>tr.onclick=()=>{const k=tr.dataset.tbtg,L=m.querySelectorAll(`[data-tbs="${k}"]`),open=L.length&&L[0].style.display==="none";L.forEach(r=>r.style.display=open?"":"none");const c=m.querySelector(`[data-car="${k}"]`);if(c)c.textContent=open?"▾":"▸"});
+  if(typeof tb3Bind==="function")tb3Bind(m);
   m.querySelectorAll('[data-go="bc_tiktok_ops"]').forEach(a=>a.onclick=e=>{e.preventDefault();if(typeof OPS_URL!=="undefined"&&OPS_URL)window.open(OPS_URL.replace(/\/$/,"")+"/hub/#bc_tiktok","_blank")});
 }
 
