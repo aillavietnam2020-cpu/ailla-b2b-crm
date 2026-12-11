@@ -160,7 +160,7 @@ function tq2Page(m){
   const q4=[["le","Kênh bán lẻ","Kênh bán lẻ",tr(LD.dt),chg(LD.dt,LP?LP.dt:0),spark(cur.map(x=>x.le),"#d6246c")],["pp","Kênh phân phối","Kênh phân phối",pp?tr(pp.dt):"—",pp?chg(pp.dt,sumR(ppP)):"",spark(cur.map(x=>x.pp),"#0e9384")],
     ["cm","Content & Media","Video đã đăng",nf(C.xong)+" video","đã đăng · "+nf(C.dang)+" chờ đăng",`<div class="tq3-ft"><span class="tq3-dn">${nf(C.late)} thẻ trễ hạn</span></div>`],
     ["sx","Sản xuất & kho","Sắp hết / âm kho",nf(amb.length)+" mã","sắp hết, âm kho",`<div class="tq3-ft"><span class="${need.length?"tq3-dn":""}">${nf(need.length)} vật tư dưới tồn tối thiểu</span></div>`]];
-  const qH=`<div class="tq3-q">${q4.map(([k,l,ic,v,s,ft])=>`<div class="card tq3-tile${TQ2.mang===k?" sel":""}" data-tq3o="${k}"><span class="tq3-go">Xem ▾</span><div class="tq3-hd">${kpIco(ic)}<small>${l}</small></div><div class="tq3-v">${v}</div><small>${s||"&nbsp;"}</small>${ft}</div>`).join("")}</div>`;
+  const qH=`<div class="tq3-q">${q4.map(([k,l,ic,v,s,ft])=>`<div class="card tq3-tile${TQ2.mang===k?" sel":""}" data-tq3o="${k}"><div class="tq3-hd">${kpIco(ic)}<small class="tq3-tl">${l}</small><span class="tq3-go">Xem ▾</span></div><div class="tq3-v">${v}</div><small>${s||"&nbsp;"}</small>${ft}</div>`).join("")}</div>`;
   /* khung chi tiết của 4 mảng: giữ đủ các dòng số của 4 khối cũ */
   const lineCh=(v,o,c,lb)=>{if(days.length<2)return "";const W=1100,H=200,L=56,B=22,T0=12,n=days.length,co=cmp&&o.some(Boolean),mx=Math.max(...v,...(co?o:[]),1)*1.1,x=i=>L+i*(W-L-16)/(n-1),y=q=>H-B-q/mx*(H-B-T0),ln=A=>A.map((q,i)=>x(i)+","+y(q)).join(" ");
     return `<div class="tq3-lg"><span><i style="background:${c}"></i>${lb}</span>${co?`<span><i style="background:#b8bfd0"></i>cùng ngày tháng ${pm}</span>`:""}</div><svg class="tq3-svg" viewBox="0 0 ${W} ${H}">${[0,1,2,3].map(i=>`<line x1="${L}" x2="${W}" y1="${y(mx*i/3.3)}" y2="${y(mx*i/3.3)}" stroke="#eef0f5"/><text x="${L-8}" y="${y(mx*i/3.3)+4}" text-anchor="end">${i?tr(mx*i/3.3):0}</text>`).join("")}${days.map((d,i)=>n<=16||i%Math.ceil(n/12)===0?`<text x="${x(i)}" y="${H-5}" text-anchor="middle">${d.slice(8,10)}/${d.slice(5,7)}</text>`:"").join("")}${co?`<polyline fill="none" stroke="#b8bfd0" stroke-width="2" stroke-dasharray="5 4" points="${ln(o)}"/>`:""}<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${ln(v)}"/></svg>`};
@@ -189,15 +189,17 @@ function tq2Page(m){
   const alW=`<h3>Cảnh báo & đề xuất · ${W.length}</h3><div class="tq3-sub">xếp theo mức ảnh hưởng tới tiền và lãi</div>${W.length?W.map(([c,b,s,de],i)=>`<button type="button" class="tq3-al" data-tq3w="${i}">${kpIco("Cảnh báo",VC2[c]||"")}<span class="tq3-at"><b>${esc(b)}</b><small>${esc(s)}</small>${de?`<span class="tq3-dx">${esc(de)}</span>`:""}</span></button>`).join(""):`<p class="hint">Không có cảnh báo.</p>`}`;
   const html=`<div class="tq2"><!-- chị Hoa 10/12 (theo mẫu): hàng thẻ thay 4 nút; Tổng quan ở đây, các thẻ khác mở tab mới -->
     <div class="tq2-tabs"><button type="button" class="on">Tổng quan</button><button type="button" data-tq2go="pl">Lãi lỗ<i>↗</i></button><button type="button" data-tq2go="tien_lich">Dòng tiền<i>↗</i></button><button type="button" data-tq2sub="gia">Giá thành & cảnh báo<i>↗</i></button><button type="button" data-tq2cd>⚙ Thiết lập</button></div>
-    <div class="tq3x${TQ2.hideAl?" closed":""}"><div>
+    <div class="tq3x${TQ2.hideAl?" closed":""}"><!-- CEO 11/12: nhãn tháng nằm trên cả hai cột, Việc cần làm ngang hàng ô số và cao bằng phần trên (giống trang TikTok) -->
     <div class="tq2-head"><span class="tq2-tag ${chot?"ok":""}">Tháng ${vn} · ${chot?"đã chốt":"dự kiến · chốt ngày 10/"+plYmAdd(N.ym,1).slice(5,7)}</span><button type="button" class="tq3-open" data-tq3al>Việc cần làm (${nAl})</button></div>
-    ${kp}
-    <div class="tq3-g tq3-src"><section class="card"><h2>Doanh số theo kênh</h2>${donut}</section>${qH}</div>
+    <div>${kp}
+    <div class="tq3-g tq3-src"><section class="card"><h2>Doanh số theo kênh</h2>${donut}</section>${qH}</div></div>
+    <aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-tq3hide>Ẩn</button></div>${alV}${alW}</aside>
+    <div class="tq3-bot">
     <section class="card tq3-pn" id="tq3-pn"${TQ2.mang?"":" hidden"}>${TQ2.mang?pnH(TQ2.mang):""}</section>
     <div class="tq3-g"><section class="card"><h2>Doanh số và quảng cáo theo ngày</h2>${chart}</section><section class="card"><h2>Lãi đóng góp theo kênh</h2>${laiH}</section></div>
     <div class="tq3-g">${cH}${q2}</div>
     <section class="card"><h2>Hiệu quả theo kênh</h2><div class="tq3-tw">${tb}</div></section>
-    </div><aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-tq3hide>Ẩn</button></div>${alV}${alW}</aside></div></div>`;
+    </div></div></div>`;
   m.innerHTML=html;
   /* chị Hoa 10/12: 4 nút đầu trang mở trang ở tab mới, Tổng quan vẫn giữ nguyên ở tab cũ */
   m.querySelectorAll(".tq2-tabs [data-tq2go]").forEach(b=>b.onclick=()=>hubTab(b.dataset.tq2go));
@@ -282,7 +284,7 @@ function tq3Bind(m){
 @media(max-width:1100px){.tq2-sk{grid-template-columns:repeat(3,1fr)}.tq2-blks{grid-template-columns:repeat(2,1fr)}.tq2-wa{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.tq2-sk,.tq2-blks{grid-template-columns:1fr 1fr}.tq2-wa{grid-template-columns:1fr}.tq2-gs{grid-template-columns:14px 1fr}.tq2-gs .pill,.tq2-over,.tq2-btns{grid-column:2}}
 /* bố cục dashboard 11/12 */
-.tq3x{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:0 12px;align-items:start}.tq3x>div{min-width:0}.tq3x.closed{grid-template-columns:minmax(0,1fr)}.tq3x.closed>aside{display:none}
+.tq3x{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:0 12px;align-items:stretch}.tq3x>div{min-width:0}.tq3x>.tq2-head,.tq3x>.tq3-bot{grid-column:1/-1}.tq3x.closed{grid-template-columns:minmax(0,1fr)}.tq3x.closed>aside{display:none}
 .tq3x .card{margin:0 0 10px;min-width:0}.tq3x h2{font-size:14px;font-weight:700;margin:0 0 8px}.tq3x .tq2-head{margin:0 0 10px}
 .tq3-kp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:10px}.tq3-kp .card{margin:0}
 .tq3-k small,.tq3-tile small{display:block;color:#6b7280;font-size:12px}.tq3-k .tq3-s2{margin-top:2px;font-size:11.5px}.tq3-ck{cursor:pointer}.tq3-ck:hover{border-color:#4b54d1}
@@ -290,7 +292,7 @@ function tq3Bind(m){
 .tq3-v{font-size:23px;font-weight:700;margin:4px 0 2px;white-space:nowrap}.tq3-up{color:#17915f}.tq3-dn{color:#d92d20}
 .tq3-g{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.tq3-g>.card,.tq3-g>.tq3-q>.card{margin:0}.tq3-src{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .tq3-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}.tq3-tile{cursor:pointer;position:relative}.tq3-tile:hover{border-color:#4b54d1}.tq3-tile.sel{outline:2px solid #4b54d1;background:#f6f6fe}
-.tq3-go{position:absolute;right:10px;top:8px;font-size:11px;color:#4b54d1;font-weight:600}.tq3-sp{width:100%;height:42px;display:block;margin-top:4px}.tq3-ft{height:42px;display:flex;align-items:flex-end;font-size:12px}
+.tq3-go{margin-left:auto;padding-left:8px;flex:none;align-self:flex-start;font-size:11px;color:#4b54d1;font-weight:600;white-space:nowrap}.tq3-tile .tq3-tl{flex:1 1 auto;min-width:0;line-height:1.3}.tq3-sp{width:100%;height:42px;display:block;margin-top:4px}.tq3-ft{height:42px;display:flex;align-items:flex-end;font-size:12px}
 .tq3-donut{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center}.tq3-donut>svg{width:170px;flex:none}.tq3-donut>table{flex:1 1 340px}
 .tq3-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}.tq3-t{width:100%;border-collapse:collapse}.tq3-t th{text-align:left;font-size:11.5px;font-weight:500;color:#6b7280;padding:6px 5px;white-space:nowrap}
 .tq3-t td{font-size:13px;padding:8px 5px;border-top:1px solid #eef0f5;white-space:nowrap}.tq3-t .n{text-align:right}.tq3-t td.w{white-space:normal}.tq3-tot td{font-weight:700;background:#f8f9fc}.tq3-tw{overflow-x:auto}
@@ -302,7 +304,7 @@ function tq3Bind(m){
 .tq3-mets{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin-bottom:10px}.tq3-mets>.tq2-kv{display:flex;flex-direction:column;justify-content:flex-start;border:1px solid #e8eaf1;border-radius:10px;padding:9px 12px;background:#fff}
 .tq3-mets>.tq2-kv span{color:#6b7280;font-size:12px}.tq3-mets>.tq2-kv b{text-align:left;font-size:17px}.tq3-mets>.tq2-note,.tq3-mets>.tq3-lg,.tq3-mets>.tq3-svg{grid-column:1/-1}
 .tq3-open{display:none;margin-left:auto;background:#4b54d1;color:#fff;border:0;border-radius:9px;padding:7px 13px;cursor:pointer;font:inherit}.tq3x.closed .tq3-open{display:block}
-.tq3-side{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.tq3-side h3{font-size:13.5px;margin:12px 0 0}.tq3-sub{font-size:11.5px;color:#6b7280;margin-bottom:4px}
+.tq3-side{overflow:auto;contain:size}.tq3-side h3{font-size:13.5px;margin:12px 0 0}.tq3-sub{font-size:11.5px;color:#6b7280;margin-bottom:4px}
 .tq3-al{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid #eef0f5;padding:9px 4px;cursor:pointer;border-radius:8px}.tq3-al:hover{background:#f6f6fe}
 .tq3-at{flex:1;min-width:0}.tq3-at b{display:block;font-size:13px}.tq3-at small{display:block;color:#6b7280;font-size:12px}.tq3-dx{display:block;font-size:11.5px;color:#4b54d1;margin-top:3px}.tq3-tg{font-size:11.5px;color:#d92d20;white-space:nowrap}
 .tq3-md{background:#fff;border-radius:12px;padding:16px 18px}.tq3-mh{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;padding-right:40px}.tq3-mh h2{font-size:18px;margin:0}.tq3-mh p{margin:3px 0 0;color:#6b7280}
