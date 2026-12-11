@@ -56,9 +56,9 @@ const ddCrm=()=>D().users.filter(u=>u.active!==false&&u.crm).map(u=>[u.crm,u.nam
 /* Ô chọn người: gõ vài chữ thì hiện tên khớp (không dấu cũng được), không bung cả danh sách. */
 const ddPickHtml=(id,label,ph,val,u)=>`<label class="field ddpk">${label}<input id="${id}" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val||"")}" data-u="${esc(u||"")}"><div class="ddpk-l" hidden></div></label>`;
 function ddPickWire(id,L){const i=$("#"+id),box=i.nextElementSibling;
-  const show=()=>{const q=foldName(i.value.trim()),M=q?L.filter(([,n])=>foldName(n).includes(q)).slice(0,8):[];box.innerHTML=M.map(([u,n])=>`<div data-u="${esc(u)}">${esc(n)}</div>`).join("");box.hidden=!M.length};
+  const show=()=>{const q=foldName(i.value.trim()),M=q?L.filter(([,n])=>foldName(n).includes(q)).slice(0,8):[];box.innerHTML=M.map(([u,n,g])=>`<div data-u="${esc(u)}" data-n="${esc(n)}">${esc(n)}${g?`<small>${esc(g)}</small>`:""}</div>`).join("");box.hidden=!M.length};
   i.oninput=()=>{i.dataset.u="";show()};i.onfocus=show;i.onblur=()=>setTimeout(()=>{box.hidden=true},150);
-  box.onmousedown=e=>{const d=e.target.closest("[data-u]");if(!d)return;e.preventDefault();i.value=d.textContent;i.dataset.u=d.dataset.u;box.hidden=true}}
+  box.onmousedown=e=>{const d=e.target.closest("[data-u]");if(!d)return;e.preventDefault();i.value=d.dataset.n;i.dataset.u=d.dataset.u;box.hidden=true}}
 function ddPickVal(id,L){const i=$("#"+id),v=i.value.trim();if(!v)return null;const u=i.dataset.u||(L.find(([,n])=>foldName(n)===foldName(v))||[])[0]||"";return {id:u,name:v}}
 
 /* ---------- khung chung ---------- */
@@ -76,7 +76,7 @@ const DD_CSS=`.ddview{overflow-x:auto;white-space:nowrap;min-width:0}
 .ddbar{display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;border-bottom:1px solid var(--line,#e6e8f0)}.ddbar .ddview{flex:1;flex-wrap:nowrap;margin:0;border-bottom:0;overflow-y:hidden;scrollbar-width:none}.ddbar .ddact{padding-bottom:6px}.ddact{display:flex;gap:6px;flex:none}
 .ddseg{display:inline-flex;border:1px solid var(--line,#e6e8f0);border-radius:10px;overflow:hidden;background:var(--surface,#fff)}.ddseg button{border:0;background:transparent;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}.ddseg button+button{border-left:1px solid var(--line,#e6e8f0)}.ddseg button.on{background:#ece9fd;color:#4b3fd1;font-weight:600}.ddsep{width:1px;align-self:stretch;background:var(--line,#e6e8f0);margin:0 4px}
 @media(max-width:760px){.ddbar{flex-wrap:wrap}.ddact{width:100%;justify-content:flex-end}}
-.ddpk{position:relative}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f1eefe}
+.ddpk{position:relative}.tbtq{cursor:pointer}.tbtq>.kpi{height:100%}.ddpk-l small{color:var(--muted);margin-left:6px;font-weight:400}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f1eefe}
 .tbclk{cursor:pointer}.tbdot{width:9px;height:9px;border-radius:50%;flex:none!important;padding:0!important}
 .tbld{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}.tblist{background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:18px;overflow:auto;max-height:70vh}
 .tbli{display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line,#eef0f5);cursor:pointer}.tbli:first-child{border-top:0}.tbli.on{background:#f0f1ff;box-shadow:inset 3px 0 #4b54d1}
@@ -407,7 +407,11 @@ const tbDot=c=>`<span class="tbdot p-${c}"></span>`;
 /* ---- Cần làm ---- */
 function tbVTq(el){const d=TBS.d,A=d.tb.filter(t=>tbNoiOk(t)&&t.tt!=="tl"),g=A.filter(t=>t.giu_name).length,chung=A.filter(t=>!t.giu_name&&["tot","cu"].includes(t.tt)).length,x=A.filter(t=>["sua","hong","mat"].includes(t.tt)).length;
   const L=tbChuY(),C=tbViecCu(),gd=[];A.forEach(t=>t.ls.filter(l=>["cap","thu","nhan","gui_sua","ve"].includes(l.kind)).forEach(l=>gd.push({...l,t})));gd.sort((a,b)=>String(b.at).localeCompare(String(a.at))||b.id-a.id);
-  el.innerHTML=`<div class="grid kpis">${kpi("Thiết bị đang quản lý",A.length,DDS.noi?DD_NOI[DDS.noi]:`${A.filter(t=>t.noi==="vp").length} văn phòng · ${A.filter(t=>t.noi==="nm").length} nhà máy`)}${kpi("Đang có người giữ",g,A.length?Math.round(g/A.length*100)+"%":"")}${kpi("Để ở chỗ chung",chung,"không giao riêng ai")}${kpi("Sửa, hỏng, mất",x,"cần xử lý",x?"var(--red)":"")}</div>
+  const coMa=new Set(d.tb.map(t=>t.item_id).filter(Boolean)),DI=DDS.d?DDS.d.items.filter(i=>i.active&&!coMa.has(i.id)):[],nn=DDS.noi?[DDS.noi]:["vp","nm"];
+  const dem=l=>DI.filter(i=>ddLop(i)===l&&nn.some(n=>(i.ton[n]||0)>0)).length,may=l=>A.filter(t=>tbLop(t)===l).length,het=DI.filter(i=>ddLop(i)==="th"&&nn.some(n=>i["min_"+n]&&i.ton[n]<i["min_"+n])).length;
+  const nhom=(k,l,v,h)=>`<div class="tbtq" data-ddgo="${k}">${kpi(l,v,h)}</div>`;
+  el.innerHTML=`<div class="grid kpis">${nhom("ts","Tài sản cố định",may("ts")+dem("ts"),"món, từ 30 triệu")}${nhom("cc","Công cụ dụng cụ",may("cc")+dem("cc"),`${may("cc")} máy có mã · ${dem("cc")} loại đếm số lượng`)}${nhom("th","Đồ tiêu hao",dem("th"),het?het+" loại dưới mức tối thiểu":"loại đang có")}</div>
+  <div class="grid kpis" style="margin-top:12px">${kpi("Đã giao người, phòng",g,A.length?Math.round(g/A.length*100)+"% số máy":"")}${kpi("Để ở chỗ chung",chung,"không giao riêng ai")}${kpi("Sửa, hỏng, mất",x,"cần xử lý",x?"var(--red)":"")}</div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
   <section class="card"><div class="card-h"><h2>Cần chú ý</h2><span class="hint">${L.length+C.length} việc</span></div>
    ${L.map((x,i)=>`<div class="ddrow tbclk" data-tbcy="${i}">${tbDot(x[0])}<div><b>${x[1]}</b><div class="hint" style="margin:0">${esc(x[2])}</div></div></div>`).join("")}
@@ -491,10 +495,10 @@ function tbKkNew(){const me=TBS.d.me,N=Object.keys(DD_NOI).filter(n=>tbQl(n)),n0
 /* ---- Hộp thoại ---- */
 const tbForm=(title,body,okTxt)=>ddOpen(`<h2>${title}</h2><form class="frm" onsubmit="return false">${body}<div id="tb-e"></div><div class="filters" style="justify-content:flex-end"><button class="btn" onclick="closeDrawer()">Đóng</button><button class="btn pri" id="tb-ok">${okTxt}</button></div></form>`);
 const tbSend=(fn,msg)=>{$("#tb-ok").onclick=async e=>{e.target.disabled=true;try{const r=await fn();closeDrawer();tbRe(typeof msg==="function"?msg(r):msg)}catch(er){e.target.disabled=false;$("#tb-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}}};
-const tbNguoiL=cur=>ddCrm().filter(([id])=>id!==cur);
-function tbNguoi(cur,label,ph){TBS.ngL=tbNguoiL(cur);return ddPickHtml("tb-g",label||"Người nhận",ph||"Gõ tên để tìm")+`<p class="hint" style="margin-top:-6px">Người chưa có tài khoản web thì gõ đủ tên.</p>`}
+const tbNguoiL=cur=>[...ddCrm().filter(([id])=>id!==cur),...(D().departments||[]).map(p=>["pb:"+p.k,p.n,"Phòng ban"])];
+function tbNguoi(cur,label,ph){TBS.ngL=tbNguoiL(cur);return ddPickHtml("tb-g",label||"Giao cho (người hoặc phòng)",ph||"Gõ tên để tìm")+`<p class="hint" style="margin-top:-6px">Gõ tên người hoặc tên phòng ban. Người chưa có tài khoản web thì gõ đủ tên.</p>`}
 const tbNguoiWire=()=>ddPickWire("tb-g",TBS.ngL||[]);
-const tbNguoiVal=()=>{const p=ddPickVal("tb-g",TBS.ngL||[]);return !p?{}:p.id?{giu_id:p.id}:{giu_name:p.name}};
+const tbNguoiVal=()=>{const p=ddPickVal("tb-g",TBS.ngL||[]);return !p?{}:p.id&&!p.id.startsWith("pb:")?{giu_id:p.id}:{giu_name:p.name}};
 function tbAct(a,t){
   if(a==="tem")return tbIn([t]);
   if(a==="edit")return tbFormTb(t);
@@ -550,7 +554,7 @@ function tbQuet(kkId){const kk=kkId?TBS.d.kk.find(k=>k.id===kkId):null;let strea
     .catch(()=>{$("#tb-vh").textContent="Không mở được camera. Gõ mã bên dưới."})}}
 
 /* ---- Khung trang chung: menu dọc chọn nơi (Tất cả / Văn phòng / Nhà máy) ---- */
-const DD_VIEW=[["tq","Cần làm"],["ts","Tài sản cố định"],["cc","Công cụ dụng cụ"],["th","Đồ tiêu hao"],["ng","Ai đang giữ"],["kk","Kiểm kê"],["ph","Lấy đồ, mẫu, mua"]];
+const DD_VIEW=[["tq","Tổng quan"],["ts","Tài sản cố định"],["cc","Công cụ dụng cụ"],["th","Đồ tiêu hao"],["ng","Ai đang giữ"],["kk","Kiểm kê"],["ph","Lấy đồ, mẫu, mua"]];
 /* Quy định ở Tài sản & CCDC (quản trị): tài sản cố định từ 30 triệu, công cụ dưới 30 triệu dùng nhiều lần, tiêu hao dùng là hết.
    Máy có mã: theo món ở sổ Kế toán (kt TS là tài sản cố định, còn lại công cụ). Đồ đếm: kt TS / loại th / mau / còn lại công cụ. */
 const ddLop=i=>i.kt==="TS"?"ts":i.loai==="th"?"th":i.loai==="mau"?"mau":"cc";
@@ -571,6 +575,7 @@ function pDdHub(m){
   const me=TBS.d.me,c=ddCho()||{},v=DD_VIEW.some(x=>x[0]===DDS.view)?DDS.view:"tq",ql=tbQl("vp")||tbQl("nm"),ch=tbChuY().length+tbViecCu().length;
   m.innerHTML=H("Thiết bị – đồ dùng",t)+`
    <div class="ddbar"><div class="tabs ddview">${DD_VIEW.map(([k,x])=>`<button class="${v===k?"on":""}" data-ddv="${k}">${x}${k==="tq"&&ch?`<span class="cnt">${ch}</span>`:k==="ph"&&(c.lay+c.mau+c.mua)?`<span class="cnt">${c.lay+c.mau+c.mua}</span>`:""}</button>`).join("")}</div><div class="ddact"><button class="btn sm" data-tbh="quet">Quét QR</button>${ql?`<button class="btn sm pri" data-tbh="them">＋ Thêm thiết bị</button>`:""}</div></div>${TBS.d.loi?`<div class="note amb">Phần thiết bị chưa mở được (${esc(TBS.d.loi)}). Phần đồ đếm số lượng, lấy đồ, mẫu, mua vẫn dùng bình thường.</div>`:""}<div id="dd-sub"></div>`;
+  m.querySelectorAll("[data-ddgo]").forEach(b=>b.onclick=()=>{DDS.view=b.dataset.ddgo;renderMain()});
   m.querySelectorAll("[data-ddv]").forEach(b=>b.onclick=()=>{DDS.view=b.dataset.ddv;TBS.open=false;try{localStorage.setItem("dd_view",DDS.view)}catch(e){}renderMain()});
   const H2={quet:()=>tbQuet(""),them:()=>tbFormTb(null)};
   m.querySelectorAll("[data-tbh]").forEach(b=>b.onclick=()=>H2[b.dataset.tbh]());
