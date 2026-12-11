@@ -72,9 +72,11 @@ function tsbCmpOps(from,to){const L=bcShops("tts");if(L.length<2||!TSB.raw)retur
     if(L.length>1&&(tong||!adm)){const sel=tsbSel(),ph=m.querySelector(".ph h1");
       /* chị Hoa duyệt bản mẫu 10/12: nút chọn shop nằm trên thanh trên cùng, cạnh tên trang (không đứng lẻ một dòng) */
       if(ph)ph.insertAdjacentHTML("afterend",sel);else{const acts=m.querySelector(".tb-acts");if(acts)acts.insertAdjacentHTML("afterbegin",sel)}
-      if(sh==="all"&&!adm){const at=m.querySelector(".tb-acts")||m.querySelector(".ph");if(at)at.insertAdjacentHTML("afterend",tsbCmpOps(PERIOD.from,PERIOD.to))}}
+      }
+    /* CEO 11/12: trang vận hành theo bản bảng điều khiển, không bảng 2 shop, không dòng "Doanh thu thực …" */
+    if(!adm){const b=m.querySelector(".dt-ban");if(b)b.remove()}
     document.querySelectorAll("[data-ttsel]").forEach(b=>b.onchange=()=>{TSB.vsel=b.value;TSB.upShop=b.value==="all"?"":b.value;TSB.prev=null;if(typeof TB!=="undefined")TB.pk="";TSB.pk="";renderMain()});
-    if(typeof bcbShopDown==="function")bcbShopDown(m);
+    if(adm&&typeof bcbShopDown==="function")bcbShopDown(m);
   }catch(e){console.warn("TikTok shop",e)}}}
 
 /* ---------- Đủ file chưa (tính từ số đã nạp, cả agent nạp lẫn người tải) ---------- */
