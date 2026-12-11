@@ -37,7 +37,7 @@
         ["Kênh bán hàng",[["kq_nap","Nạp & kiểm báo cáo"],["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cskh_cu","CSKH cũ"],["bc_b2b","Kênh phân phối"],["bc_gc","Kênh OEM"],["bc_tong","So sánh kênh"],["dt_dc","Đối chiếu doanh thu"]]], /* chị Hoa 10/12: nạp và kiểm báo cáo sàn một chỗ, đầu nhóm */
         /* chị Hoa 10/12: bỏ nhóm Kế hoạch & KPI (Kế hoạch doanh thu) khỏi menu; mục tiêu tháng đặt ở Tổng quan vận hành */
         ["Cảnh báo",[["soat_sl","Máy soát số liệu"]]]], /* chị Hoa 18/11: Ngưỡng cảnh báo là cấu hình, chuyển sang Cấu hình › Quy tắc */
-      tc:[["Lãi lỗ",[["pl","P&L công ty"],["dutru","Dự trù giá bán"]]],
+      tc:[["Lãi lỗ",[["pl","Báo cáo P&L"],["dutru","Dự trù giá bán"]]],
         /* Chị Hoa 28/10: Mua hàng về lại kế toán, trong Thu chi. Trang mh_po gồm đơn mua, nhận hàng, chứng từ, trả tiền NCC (bấm vào từng đơn). */
         /* Chị Hoa 18/11: nhóm "Báo cáo dòng tiền" gồm hai dòng: Dòng tiền và Thu chi (Thu chi có tab bên trong). */
         ["Báo cáo dòng tiền",[["tien_lich","Dòng tiền"],["cp_thu","Sổ thu"],["so_cp","Sổ chi phí"],["mh_po","Mua hàng"],["cr_bill","Kho bill giao dịch"],["cr_s_bill","Kho bill giao dịch"],["doisoat","Đối soát tiền về"]]],

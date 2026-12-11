@@ -197,9 +197,8 @@ function pPLCty(m){
   const pies=!CO.length?"":(()=>{const S=(a,f)=>a.reduce((x,o)=>x+(f(o)||0),0),kenh=[...new Set(CO.flatMap(o=>o.L.filter(l=>l.sec==="dt"&&!l.par).map(l=>l.row)))].map(k=>[k,S(CO,o=>sumL(o,l=>l.sec==="dt"&&!l.par&&l.row===k))]);
     const mc=CO.filter(o=>o.T.cp!=null),cpI=mc.length?PLC_SEC.filter(x=>x[0]!=="dt").map(([k,nm])=>[nm.replace(/ \(.*\)/,"").replace("Chi phí ","").replace(/^./,c=>c.toUpperCase()),S(mc,secTot(k))]):[];
     return `<div class="plc-pies">${pie("Cơ cấu doanh thu theo kênh",kenh,gom(CO))}${pie("Cơ cấu chi phí",cpI,mc.length?gom(mc)+" · gồm giá vốn":"chưa có chi phí chung")}</div>`})();
-  const ch=CO.filter(o=>o.chot),du=CO.filter(o=>!o.chot);
-  const tag=!CO.length?`<span class="plc-tag chua">Chưa có số trên web</span>`:`<span class="plc-tag ${du.length?"du":"ok"}">${ch.length?gom(ch)+" đã chốt":""}${ch.length&&du.length?", ":""}${du.length?du.map(o=>plcT(o.ym)).join(", ")+" dự kiến":""}</span>`;
-  m.innerHTML=`<div class="plc"><div class="plc-head"><h1>Báo cáo lãi lỗ (P&L)</h1>${tag}</div>${kpis}${todo}
+  /* 11/12 chị Hoa: bỏ dòng tiêu đề trong trang, tên trang ở thanh trên là "Báo cáo P&L" */
+  m.innerHTML=`<div class="plc">${kpis}${todo}
    <section class="card plc-kfull"><div class="plc-ch"><h2>Tóm tắt lãi lỗ</h2><span class="hint">triệu đồng</span></div>${tom}</section>
    ${chart}${pies}
    <section class="card plc-kfull"><div class="plc-ch"><h2>Chi tiết lãi và lỗ</h2><span class="hint">triệu đồng · bấm một ô để xem các phiếu</span></div>${tbl}</section></div>`;
