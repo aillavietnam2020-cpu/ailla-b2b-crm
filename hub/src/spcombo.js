@@ -301,6 +301,8 @@ async function spcSave(){
 }
 /* Ô điền nhanh giá vốn (bảng Sản phẩm gốc, ô "chưa có giá" trong combo): Enter hoặc bấm ra ngoài là lưu, có lưu vết. */
 function spcGvInput(x,after){x.onkeydown=e=>{if(e.key==="Enter")x.blur()};x.onchange=()=>{const v=+String(x.value).replace(/[^0-9]/g,"");if(!(v>0)){toast("Giá vốn phải lớn hơn 0");return}
+  /* Hỏi lại trước khi lưu (CEO 11/12: ô này từng lưu nhầm giá vốn ARILA2KG 1.434.324đ khi đang lập combo). */
+  if(!confirm("Lưu giá vốn "+x.dataset.c+(x.dataset.n?" ("+x.dataset.n+")":"")+" = "+nf(v)+"đ cho tháng "+spcKy().slice(5)+"/"+spcKy().slice(0,4)+"?\n\nGiá này dùng cho mọi combo và báo cáo lãi lỗ của sản phẩm.")){x.value=x.defaultValue;return}
   if(spcSetGv(x.dataset.c,x.dataset.n,v)){toast("Đã lưu giá vốn "+x.dataset.c+": "+nf(v)+"đ (tháng "+spcKy().slice(5)+")");after()}}}
 /* ---------- Sản phẩm gốc: thêm một bước / sửa ---------- */
 /* Ghi giá vốn tháng hiện tại vào Giá vốn SKU (D().skus), như trang Giá vốn SKU. */
