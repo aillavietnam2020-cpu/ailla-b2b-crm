@@ -41,7 +41,7 @@ async function hubPerms(db: D1Database, crm: string): Promise<string[]> {
 }
 
 export type DdViewer = { id: string; name: string; pb: string; ceo: boolean; hr: boolean; lead: boolean; kho: boolean; ql: boolean; kt: boolean; m: Members };
-async function viewer(db: D1Database, auth: AuthContext): Promise<DdViewer> {
+export async function viewer(db: D1Database, auth: AuthContext): Promise<DdViewer> {
   const [m, hp] = await Promise.all([loadMembers(db, auth.user.id), hubPerms(db, auth.user.id)]);
   const me = m.users[auth.user.id];
   const ceo = auth.user.role === 'CEO' || me?.role === 'admin';
@@ -66,7 +66,7 @@ const needHr = (v: DdViewer) => {
 };
 
 /* -------- Người nhận chuông -------- */
-const hrIds = (m: Members) => {
+export const hrIds = (m: Members) => {
   const L = Object.entries(m.users).filter(([, u]) => u.hr && u.role !== 'admin').map(([id]) => id);
   return L.length ? L : Object.entries(m.users).filter(([, u]) => u.role === 'admin').map(([id]) => id);
 };
@@ -80,7 +80,7 @@ async function qlIds(db: D1Database): Promise<string[]> {
   const L = all.filter((x) => !ceo.has(x));
   return L.length ? L : all;
 }
-const bell = (db: D1Database, ids: string[], me: string, text: string, page: string) =>
+export const bell = (db: D1Database, ids: string[], me: string, text: string, page: string) =>
   bellTo(db, ids.filter((x) => x && x !== me), text, 'page:' + page).catch(() => 0);
 
 /* -------- Tồn -------- */

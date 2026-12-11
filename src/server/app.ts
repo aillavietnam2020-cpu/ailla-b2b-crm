@@ -63,6 +63,7 @@ import { chamCongRoutes } from './routes/chamCong';
 import { nghiPhepRoutes } from './routes/nghiPhep';
 import { thaiSanRoutes } from './routes/thaiSan';
 import { doDungRoutes } from './routes/doDung';
+import { thietBiRoutes } from './routes/thietBi';
 import { taskFileRoutes } from './routes/taskFiles';
 import { chatRoutes } from './routes/chat';
 import { ceoSpendRoutes } from './routes/ceoSpend';
@@ -203,6 +204,7 @@ export function createApp() {
   app.route('/api/hub/chamcong', chamCongRoutes);
   app.route('/api/hub/nghiphep', nghiPhepRoutes);
   app.route('/api/hub/thaisan', thaiSanRoutes);
+  app.route('/api/hub/dodung/tb', thietBiRoutes);
   app.route('/api/hub/dodung', doDungRoutes);
   app.route('/api/hub/task-files', taskFileRoutes);
   app.route('/api/hub/chat', chatRoutes);
