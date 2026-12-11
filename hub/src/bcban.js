@@ -12,9 +12,9 @@ function bcbLine(r){
   const P=String(r.src||"").split(" · ").map(s=>s.trim()).filter(Boolean),dau=(P.shift()||"").replace(/^chưa chốt – /,"").replace(/^đã chốt /,"chốt ngày "),
     chot=r.chot==="chot"&&r.frozen,
     li=[dau,...P,"Cùng số với Tổng quan công ty, P&L, So sánh kênh, Đối chiếu doanh thu"].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join("");
-  /* CEO 11/12: chưa chốt sổ ghi "Doanh thu tạm tính" (số còn giảm vì hoàn, trả), chốt rồi tự thành "Doanh thu thực tế" */
+  /* CEO 11/12: một tên "Doanh thu thực tế" (đã trừ hủy, hoàn), nhãn chưa chốt / đã chốt cho biết tình trạng */
   /* 10/12: dòng ngắn ở góc phải (nhãn + số + Cách tính); diễn giải dài nằm trong Cách tính */
   return `<div class="dt-ban" style="display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:13px">`
     +`<span style="margin-left:auto;display:flex;align-items:center;gap:8px;white-space:nowrap">`+(r.chot?pill(chot?"đã chốt":"chưa chốt",chot?"grn":"amb"):"")
-    +`<span>${r.chot?(chot?"Doanh thu thực tế":"Doanh thu tạm tính"):"Doanh thu thực"} <b>${r.dt==null?"chưa có số":tr(r.dt)}</b></span>`
+    +`<span>Doanh thu thực tế <b>${r.dt==null?"chưa có số":tr(r.dt)}</b></span>`
     +`<details style="font-size:12.5px;position:relative"><summary style="cursor:pointer;color:var(--accent,#2563eb)">Cách tính</summary><ul style="position:absolute;right:0;top:22px;z-index:20;width:420px;white-space:normal;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.12);margin:0;padding:10px 12px 10px 26px">${li}</ul></details></span></div>`}

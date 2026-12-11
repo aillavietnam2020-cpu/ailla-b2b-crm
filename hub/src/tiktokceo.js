@@ -1,6 +1,6 @@
 /* ---------- 11/12 CEO duyệt demo "TikTok Shop bản CEO" (demo-tiktok-ceo-11-12.html) ----------
    Chỉ bản CEO xem (tbAdmTong / tbAdmDon); bản vận hành của team Digital (tbOpsPage) không đổi.
-   8 ô theo luồng doanh thu → chi phí → lợi nhuận: GMV · Doanh thu dự kiến (chốt sổ thì thành Doanh thu thực tế) · Giá vốn · Phí sàn
+   8 ô theo luồng doanh thu → chi phí → lợi nhuận: GMV · Doanh thu thực tế (CEO 11/12: một tên, một số; nhãn chưa chốt/đã chốt cho biết tình trạng) · Giá vốn · Phí sàn
    / Quảng cáo · CP Booking KOC (cast + hàng mẫu, lấy dòng Sổ chi phí của kênh) · Lãi đóng góp · Lợi nhuận ròng.
    Mỗi ô: số + 1 dòng ngắn, chữ dài để ở tooltip và chi tiết; "Chi tiết ▾" ở góc phải ô.
    Dưới: bảng từng shop → cơ cấu doanh thu + doanh thu, chi phí, lợi nhuận → top sản phẩm. Cột phải Việc cần làm.
@@ -30,10 +30,10 @@ function tb3(ky,c){
   const hhKoc=-((P.fees||[]).find(f=>/affiliate|KOC/i.test(f[0]))||[0,0])[1];
   const sum=a=>(a||[]).reduce((s,x)=>s+(+x.t||0),0),bkR=(so.rieng||[]).filter(x=>TB3_BK.test(x.n||"")),bk=bkR.length?sum(bkR):null;
   const rieng=so.rieng?(so.rieng||[]).filter(x=>!TB3_BK.test(x.n||"")):null,R=rieng?sum(rieng):null,CH=so.chung?sum(so.chung):null,ln=C.ln;
-  const dtL=lock?"Doanh thu thực tế":"Doanh thu dự kiến",dtV=lock||DK.dk==null?dt:DK.dk,hoan=lock||DK.dk==null?0:dt-DK.dk;
+  const dtL="Doanh thu thực tế",dtV=dt,hoan=lock||DK.dk==null?0:dt-DK.dk;
   const dd=x=>x?x.slice(8,10)+"/"+x.slice(5,7):"";
   const T=[["gmv","GMV",S.nKm?tr(K.gmv||0):"—",S.nKm&&KP?chg(K.gmv,KP.gmv):"",S.nKm?nf(K.don||0)+" đơn":"chưa có Key metrics",`trước hủy, hoàn${S.nKm&&K.don?" · TB "+tr(K.gmv/K.don)+"/đơn":""} · so ${pm}`],
-    ["dt",dtL,tr(dtV),chg(dtV,MP&&MP.dt),hhR==null?nf(P.don)+" đơn":"hủy, hoàn "+tbP(hhR,1),(den&&!lock?`có số đến ${dd(den)}: ${tr(dt)}`:`${nf(P.don)} đơn`)+(hoan?` − hoàn dự kiến ${tr(hoan)}`:"")+(lock?"":" · chốt sổ thì thành Doanh thu thực tế")+` · so ${pm}`],
+    ["dt",dtL,tr(dtV),chg(dtV,MP&&MP.dt),hhR==null?nf(P.don)+" đơn":"hủy, hoàn "+tbP(hhR,1),(den&&!lock?`có số đến ${dd(den)}: ${tr(dt)}`:`${nf(P.don)} đơn`)+(lock?" · đã chốt sổ":" · chưa chốt sổ, cuối tháng có thể nhích nhẹ vì hoàn về muộn")+` · so ${pm}`],
     ["gv","Giá vốn",tr(P.gv),chg(P.gv,MP&&MP.gv,1),(P.dtUocGv?tbP(P.gv,dt-P.dtUocGv):tbP(P.gv,dt))+" doanh thu",P.dtUocGv?`trên phần doanh thu có giá vốn · còn ${tr(P.dtUocGv)} chưa có giá vốn`:"theo Quy đổi mã kênh TikTok"],
     ["phi","Phí sàn",tr(phi),chg(phi,phiP,1),tbP(phi,dt)+" doanh thu",(MP&&MP.dt?`${pm} ${tbP(phiP,MP.dt)}`:"")+(hhKoc?` · gồm hoa hồng KOC ${tr(hhKoc)}`:"")],
     ["qc","Quảng cáo",qcHi?`<span class="tq3-dn">${tr(P.ads)}</span>`:tr(P.ads),chg(P.ads,MP&&MP.ads,1),"ROI "+tbX(roi),`đã VAT · ${tbP(qcT,dt)} doanh thu trước thuế · ngưỡng ${tbP(adsMax,1)}`,0,qcHi?"red":""],
@@ -43,7 +43,7 @@ function tb3(ky,c){
   /* chi tiết từng ô */
   const RS2=RS.map(r=>({n:shL(r.shop),x:r.summary})),per=f=>RS2.length>1?RS2.map(r=>f(r.n,r.x)).join(""):"";
   TB3.pn={gmv:["GMV và đơn hàng",()=>kv("GMV (doanh số lúc đặt)",S.nKm?tr(K.gmv||0):"chưa có số",S.nKm?nf(K.don||0)+" đơn · trước hủy, hoàn":"chưa nạp Key metrics")+(KP?kv("GMV "+pm,tr(KP.gmv||0),nf(KP.don||0)+" đơn"):"")+kv("Đơn có doanh thu",nf(P.don),chg(P.don,MP&&MP.don))+kv("Giá trị TB / đơn",tr(P.aov),"")+(S.nKm&&K.gmv?kv("Doanh thu / GMV",tbP(dt,K.gmv),"phần còn lại là hủy, hoàn, giảm giá"):"")],
-    dt:["Doanh thu",()=>kv(den&&!lock?"Doanh thu đã có số":"Doanh thu",tr(dt),den&&!lock?"đến "+tsbVn(den):"")+(hoan?kv("Hoàn dự kiến",tr(hoan),"theo tỷ lệ hoàn các tháng trước"):"")+kv(dtL,tr(dtV),lock?"đã chốt sổ":"chốt sổ thì thành Doanh thu thực tế")+(hhR==null?"":kv("Hủy, hoàn",tbP(hhR,1),tr(hh)+" giá trị"))+per((n,x)=>kv(n,tbP(+x.hh||0,(+x.dt||0)+(+x.hh||0)),"hủy, hoàn · "+tr(+x.dt||0)+" doanh thu"))],
+    dt:["Doanh thu",()=>kv(dtL,tr(dtV),lock?"đã chốt sổ":"chưa chốt sổ"+(den?" · có số đến "+tsbVn(den):""))+(hoan?kv("Hoàn có thể về thêm",tr(hoan),"ước theo tỷ lệ hoàn các tháng trước, chưa trừ"):"")+(hhR==null?"":kv("Hủy, hoàn",tbP(hhR,1),tr(hh)+" giá trị"))+per((n,x)=>kv(n,tbP(+x.hh||0,(+x.dt||0)+(+x.hh||0)),"hủy, hoàn · "+tr(+x.dt||0)+" doanh thu"))],
     gv:["Giá vốn",()=>kv("Giá vốn",tr(P.gv),chg(P.gv,MP&&MP.gv,1))+(P.dtUocGv?kv("Doanh thu chưa có giá vốn",tr(P.dtUocGv),"không ước, lãi chưa trừ giá vốn phần này"):"")+per((n,x)=>kv(n,tr(+x.gv||0),tbP(+x.gv||0,+x.dt||0)+" doanh thu"))],
     phi:["Phí sàn",()=>kv("Phí sàn TikTok",tr(phi),chg(phi,phiP,1))+(P.fees||[]).map(f=>kv(esc(f[0]),tr(-f[1]),tbP(-f[1],dt)+" doanh thu")).join("")],
     qc:["Quảng cáo",()=>kv("Quảng cáo GMV Max (đã VAT)",tr(P.ads),chg(P.ads,MP&&MP.ads,1))+kv("% doanh thu (trước thuế)",tbP(qcT,dt),"ngưỡng "+tbP(adsMax,1))+kv("ROI cả kênh",tbX(roi),"")+per((n,x)=>kv(n,"ROI "+(x.ads?tbX(x.dt/x.ads):"—"),tr(+x.ads||0)+" quảng cáo"))],
@@ -97,7 +97,7 @@ function tb3Don(ky,D){
   const so=typeof tbSoCP==="function"?tbSoCP(ky):{},bkR=(so.rieng||[]).filter(x=>TB3_BK.test(x.n||"")),bk=bkR.length?bkR.reduce((s,x)=>s+(+x.t||0),0):null;
   const c=(a,b,l)=>D.n&&O.n?tb3Chg(a,b,l):"",tt=`so cùng ngày ${pm} (${tbDdmm(pf)}–${tbDdmm(pt)})`;
   const T=[["gmv","GMV",tr(D.gmv),c(D.gmv,O.gmv),nf(D.don)+" đơn",`doanh số theo đơn ${D.n?"đến "+tbDdmm(D.last):""}, trước hủy, hoàn · ${tt}`,2],
-    ["dt","Doanh thu dự kiến","—","",w,"chưa hết tháng nên chưa có doanh thu",1],["gv","Giá vốn","—","",w,"",1],["phi","Phí sàn","—","",w,"",1],
+    ["dt","Doanh thu thực tế","—","",w,"chưa hết tháng nên chưa có doanh thu",1],["gv","Giá vốn","—","",w,"",1],["phi","Phí sàn","—","",w,"",1],
     ["qc","Quảng cáo",tr(D.ads),c(D.ads,O.ads,1),D.gmv?tbP(D.ads,D.gmv)+" GMV":"","đã VAT · "+tt,2],
     ["bk","CP Booking KOC",bk==null?"—":tr(bk),"",bk==null?"chưa có số":"Sổ chi phí","cast KOC + hàng mẫu gửi đi, lấy từ Sổ chi phí của kênh",2],
     ["lai","Lãi đóng góp","—","",w,"",1],["ln","Lợi nhuận ròng","—","",w,"",1]];
