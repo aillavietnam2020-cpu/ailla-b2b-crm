@@ -85,7 +85,7 @@ function cqtKc4(m){
   const all=tots[tots.length-1];
   const co=`<section class="card cqt4-co"><h2>Doanh số theo kênh</h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh số<b>${all?esc(tx(all.children[2])):""}</b></div></div>
     <table class="tb2-t cqt4-t"><thead><tr><th>Kênh</th><th class="n">Doanh số</th><th class="n">Kỳ trước</th></tr></thead><tbody>
-    ${body.map(r=>{const i=rows.indexOf(r),tt=i<0,nm=tx(r.children[0].querySelector("b")||r.children[0]),mt=tx(r.children[4]);
+    ${rows.map(r=>{const i=rows.indexOf(r),tt=i<0,nm=tx(r.children[0].querySelector("b")||r.children[0]),mt=tx(r.children[4]);
       return `<tr class="${tt?"tot":"clk"}"${tt?"":` data-cqt4k="${i}"`}><td>${tt?"":`<span class="tb-dot" style="background:${TC[i%TC.length]}"></span>`}${esc(nm)}${tt?"":" "+cell(r,1)}<small>${cell(r,3)} đơn${mt&&!/^[—–-]$/.test(mt)?" · "+cell(r,4)+" mục tiêu":""}</small></td><td class="n"><b>${cell(r,2)}</b></td><td class="n">${cell(r,5)}</td></tr>`}).join("")}</tbody></table></div></section>`;
   /* 4 khối phòng ban → 4 ô phụ: dòng đầu là số chính, các dòng còn lại giữ nguyên bên dưới */
   const sub=blk.map((b,i)=>{const dt=[...b.querySelectorAll("dt")],dd=[...b.querySelectorAll("dd")],al=b.querySelector(".xal1");
@@ -99,14 +99,16 @@ function cqtKc4(m){
 .cqt4 .cqt4-t td small{display:block;font-size:11.5px;color:#6b7280;margin-top:1px}.cqt4 .cqt4-t td small .pill{display:none}
 .cqt4 .cqt4-t td,.cqt4 .cqt4-t th{padding:6px 6px;font-size:13px;white-space:nowrap;vertical-align:top}.cqt4 .cqt4-t td:first-child{white-space:normal}.cqt4 .cqt4-t tr.tot td{font-weight:600;border-top:1px solid #eef0f5}
 .cqt4 .cqt4-t .pill{font-size:11px;padding:0 7px;line-height:18px}.cqt4 .cqt4-t tr.clk{cursor:pointer}.cqt4 .cqt4-t tr.clk:hover td{background:#f6f6fe}
-.cqt4 .cqt4-li{margin-top:8px}.cqt4 .cqt4-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.cqt4 .cqt4-li span{color:#6b7280;white-space:normal}.cqt4 .cqt4-li b{font-weight:500}
+.cqt4 .cqt4-li{margin-top:6px}.cqt4 .kc4-q .tq3-tile{padding:12px 16px}.cqt4 .kc4-q .tq3-hd .kpic{width:26px;height:26px}.cqt4 .kc4-q .tq3-go{padding-top:6px}.cqt4 .kc4-q .kc4-l{min-height:0;height:auto}.cqt4 .cqt4-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.cqt4 .cqt4-li span{color:#6b7280;white-space:normal}.cqt4 .cqt4-li b{font-weight:500}
 .cqt4 .cqt4-al{margin-top:8px;padding-top:6px;border-top:1px solid #eef0f5;font-size:12px;color:#4b5263;display:flex;gap:6px;align-items:baseline}
 .cqt4 .cqt4-co .tb-donut{width:180px;height:180px}.cqt4 .cqt4-co .tb-donut::after{inset:30px}.cqt4 .cqt4-co .tb-donut .ct b{font-size:20px}
 @media(max-width:1100px){.cqt4{grid-template-columns:1fr}.cqt4 .kc4-r1{grid-template-columns:1fr!important}}
 </style>${lay}`;
   /* giữ nguyên khối cũ (ẩn) để các nút Chi tiết, bấm dòng kênh vẫn chạy đúng như trước */
   const keep=document.createElement("div");keep.hidden=true;keep.className="cqt4-old";
-  st.replaceWith(box);box.querySelector(".cqt4-side").replaceWith(att);row.replaceWith(keep);keep.appendChild(row);keep.appendChild(st);
+  st.replaceWith(box);box.querySelector(".cqt4-side").replaceWith(att);
+  /* CEO 11/12: ô phòng ban có biểu tượng như bên quản trị */
+  if(typeof kpIco==="function")box.querySelectorAll(".kc4-q .tq3-hd").forEach(h=>h.insertAdjacentHTML("afterbegin",kpIco(tx(h))));row.replaceWith(keep);keep.appendChild(row);keep.appendChild(st);
   const r3=m.querySelector(".xrow3");if(r3)keep.appendChild(r3);
   box.querySelectorAll("[data-cqt4o]").forEach(t=>t.onclick=()=>{const b=blk[+t.dataset.cqt4o.slice(1)],l=b&&b.querySelector(".card-h .lnk");if(l)l.click()});
   box.querySelectorAll("[data-cqt4k]").forEach(t=>t.onclick=()=>{const r=rows[+t.dataset.cqt4k];if(r)r.click()});
