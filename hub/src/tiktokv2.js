@@ -253,8 +253,8 @@ function tbOpsPage(m){
   const MG=k=>typeof ttsMerge==="function"?ttsMerge(k,from,to):null,kc=MG("koc"),vl=MG("videos"),kvM=MG("kocvideos");/* gộp mọi khoảng trong kỳ (agent nạp từng ngày), inhouse và KOC tách riêng */
   const W=ttbcWeeks(TSB.all.days,ky,TT_ADS_VAT),last2=ttbcLast2(W);
   const T=ttbcTeams({km:K,ads:S.ads,adsV,dt,lgRate,hoaHong,live:S.nLive?S.live:null,koc:kc?kc.data:(()=>{/* chưa có Transaction Analysis: lấy video KOC (Video › Chi tiết › Tài khoản liên kết) agent nạp */const kv=kvM;if(!kv)return null;const x=kv.data||{},T=x.top||[];return {"Nhà sáng tạo đã đăng nội dung":new Set(T.map(v=>v.u).filter(Boolean)).size,"Video":+x.n||T.length,"Video có doanh số":+x.nCoDon||T.filter(v=>v.don>0).length,"GMV nhờ nhà sáng tạo":+x.gmv||0}})(),videos:vl?vl.data:null,last2});
-  m.innerHTML=H("TikTok Shop","")+tbDash({from,to,T,adsV,OM,vl,kvM})
-   +(tsbCanUp()?tsbNapLine():"");
+  const nap=tsbCanUp()?`<a class="btn sm pri" href="${esc(location.pathname+"#go=kq_nap")}" target="_blank" rel="noopener" style="margin-left:auto;text-decoration:none">⬆ Nạp báo cáo</a>`:"";
+  m.innerHTML=H("TikTok Shop","")+`<div class="tbd-loc" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 12px">${nap}</div>`+tbDash({from,to,T,adsV,OM,vl,kvM});
   tsbOpsBind(m);
   tbdBind(m);
 }
