@@ -17,6 +17,13 @@ function tb3Chg(a,b,low){if(a==null||!b)return "";const v=(a-b)/b,up=v>=0;return
 /* ô: [khoá, tên, số, % so kỳ trước, dòng ngắn, tooltip, không bấm (1 = mờ, 2 = rõ), chấm màu] */
 function tb3Tiles(T){const SD={grn:"#17915f",amb:"#f5a524",red:"#d92d20"};
   return `<div class="tb3-kp">${T.map(([k,l,v,ch,sh,tt,dim,st])=>`<div class="card tq3-tile${dim===1?" dim":""}${!dim&&TB3.mang===k?" sel":""}"${dim?"":` data-tb3o="${k}"`} title="${esc(tt||"")}"><div class="tq3-hd">${kpIco(l)}<small>${esc(l)}</small>${st?`<i class="tq3-sd" style="background:${SD[st]}"></i>`:""}</div><div class="tq3-v">${v}</div><small class="tb3-l">${ch?ch+" · ":""}${sh||"&nbsp;"}</small>${dim?"":`<span class="tq3-go">Chi tiết ▾</span>`}</div>`).join("")}</div>`}
+/* CEO 11/12 (tối): bố cục giống trang Tổng quan công ty và Facebook — hàng 5 ô chính (doanh thu → chi phí → lãi đóng góp kênh),
+   dưới là khung cơ cấu bên trái + 4 ô phụ 2×2 bên phải (bấm "Xem chi tiết"). Chỉ số riêng của TikTok, khuôn chung. */
+const TB3_MAIN=["dt","gv","phi","qc","lai"],TB3_SUB=["gmv","hh","bk","ln"],TB3_PN={hh:"dt"};
+function tb3Lay(T,co){const SD={grn:"#17915f",amb:"#f5a524",red:"#d92d20"},by={};T.forEach(t=>by[t[0]]=t);
+  const main=TB3_MAIN.map(k=>by[k]).filter(Boolean).map(([k,l,v,ch,sh,tt,dim,st])=>`<div class="card tq3-k" title="${esc(tt||"")}"><div class="tq3-hd">${kpIco(l)}<small>${esc(l)}</small>${st?`<i class="tq3-sd" style="background:${SD[st]}"></i>`:""}</div><div class="tq3-v">${v}</div>${ch?`<small>${ch} so kỳ trước</small>`:""}<small class="tq3-s2">${sh||"&nbsp;"}</small></div>`).join("");
+  const sub=TB3_SUB.map(k=>by[k]).filter(Boolean).map(([k,l,v,ch,sh,tt,dim])=>{const o=TB3_PN[k]||k,on=dim!==1;return `<div class="card tq3-tile${on&&TB3.mang===o?" sel":""}"${on?` data-tb3o="${o}"`:` style="opacity:.55;cursor:default"`} title="${esc(tt||"")}"><div class="tq3-hd">${kpIco(l)}<small class="tq3-tl">${esc(l)}</small></div><div class="tq3-v">${v}</div><small>${ch?ch+" so kỳ trước":(sh||"&nbsp;")}</small>${ch&&sh?`<small class="hint">${sh}</small>`:""}${on?`<span class="tq3-go">Xem chi tiết ▾</span>`:""}</div>`}).join("");
+  return `<style>.tq3-src .tb2-rev{flex-direction:column;align-items:center;gap:14px}.tq3-src .tb2-rev>table,.tq3-src .tb2-rev>div:not(.tb-donut){width:100%}</style><div class="tq3-kp">${main}</div>`+(co?`<div class="tq3-g tq3-src">${co}<div class="tq3-q">${sub}</div></div>`:`<div class="tq3-q" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">${sub}</div>`)}
 const tb3Kv=(l,v,s2)=>`<div class="tq2-kv"><span>${l}</span><b>${v}</b>${s2?`<small class="hint">${s2}</small>`:""}</div>`;
 function tb3(ky,c){
   const {P,K,S,C,so,AL,DK,cur,den,co,top,side,cmp,adsMax}=c,dt=P.dt,kv=tb3Kv;
@@ -37,8 +44,9 @@ function tb3(ky,c){
     ["gv","Giá vốn",tr(P.gv),chg(P.gv,MP&&MP.gv,1),(P.dtUocGv?tbP(P.gv,dt-P.dtUocGv):tbP(P.gv,dt))+" doanh thu",P.dtUocGv?`trên phần doanh thu có giá vốn · còn ${tr(P.dtUocGv)} chưa có giá vốn`:"theo Quy đổi mã kênh TikTok"],
     ["phi","Phí sàn",tr(phi),chg(phi,phiP,1),tbP(phi,dt)+" doanh thu",(MP&&MP.dt?`${pm} ${tbP(phiP,MP.dt)}`:"")+(hhKoc?` · gồm hoa hồng KOC ${tr(hhKoc)}`:"")],
     ["qc","Quảng cáo",qcHi?`<span class="tq3-dn">${tr(P.ads)}</span>`:tr(P.ads),chg(P.ads,MP&&MP.ads,1),"ROI "+tbX(roi),`đã VAT · ${tbP(qcT,dt)} doanh thu trước thuế · ngưỡng ${tbP(adsMax,1)}`,0,qcHi?"red":""],
+    ["hh","Hủy / hoàn",hhR==null?"—":tbP(hhR,1),"",hhR==null?"chưa có số":tr(hh)+" giá trị hủy, hoàn","theo số tháng từng shop · bấm xem cùng chi tiết doanh thu",hhR==null?1:0],
     ["bk","CP Booking KOC",bk==null?"—":tr(bk),"",bk==null?"chưa có số":tbP(bk,dt)+" doanh thu","cast KOC + hàng mẫu gửi đi, lấy từ Sổ chi phí của kênh"],
-    ["lai","Lãi đóng góp",`<span class="${P.lai<0?"tq3-dn":""}">${tr(P.lai)}</span>`,chg(P.lai,MP&&MP.lai),tbP(P.lai,dt)+" doanh thu","trước booking và chi phí chung · so "+pm,0,P.lai<0?"red":""],
+    ["lai","Lãi đóng góp kênh",`<span class="${P.lai<0?"tq3-dn":""}">${tr(P.lai)}</span>`,chg(P.lai,MP&&MP.lai),tbP(P.lai,dt)+" doanh thu","trước booking và chi phí chung · so "+pm,0,P.lai<0?"red":""],
     ["ln","Lợi nhuận ròng",ln==null?"—":tr(ln),"",ln==null?"chờ Sổ chi phí":tbP(ln,dt)+" doanh thu","sau booking và chi phí chung"]];
   /* chi tiết từng ô */
   const RS2=RS.map(r=>({n:shL(r.shop),x:r.summary})),per=f=>RS2.length>1?RS2.map(r=>f(r.n,r.x)).join(""):"";
@@ -87,8 +95,8 @@ function tb3(ky,c){
    <h3>Tình trạng số liệu</h3>${chkH}</aside>`;
   const nAl=V.length+AA.filter(x=>x.c!=="grn").length;
   return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+TB3_CSS+`<div class="tq3x${TB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-tb3al>Việc cần làm (${nAl})</button></div>
-   <div>${tb3Tiles(T)}</div>${sideH}
-   <div class="tq3-bot"><section class="card tq3-pn" id="tb3-pn"${TB3.mang?"":" hidden"}></section>${cmp}<div class="tq3-g">${co}${plH}</div>${top}</div></div>`
+   <div>${tb3Lay(T,co)}</div>${sideH}
+   <div class="tq3-bot"><section class="card tq3-pn" id="tb3-pn"${TB3.mang?"":" hidden"}></section>${cmp}${plH}${top}</div></div>`
    +srcNote("Báo cáo quyết toán TikTok (file Đơn hàng + Tài chính) từng shop, giá vốn theo Quy đổi mã kênh TikTok, quảng cáo GMV Max đã cộng VAT, nguồn doanh thu theo file Key metrics, CP Booking KOC theo Sổ chi phí."+(MP?` So kỳ trước: tháng ${pk.slice(5)}/${pk.slice(0,4)}.`:""));
 }
 /* tháng đang chạy (chưa có báo cáo quyết toán): GMV theo đơn + quảng cáo so cùng ngày tháng trước, ô còn lại mờ chờ báo cáo */
@@ -100,8 +108,8 @@ function tb3Don(ky,D){
     ["dt","Doanh thu thực","—","",w,"chưa hết tháng nên chưa có doanh thu",1],["gv","Giá vốn","—","",w,"",1],["phi","Phí sàn","—","",w,"",1],
     ["qc","Quảng cáo",tr(D.ads),c(D.ads,O.ads,1),D.gmv?tbP(D.ads,D.gmv)+" GMV":"","đã VAT · "+tt,2],
     ["bk","CP Booking KOC",bk==null?"—":tr(bk),"",bk==null?"chưa có số":"Sổ chi phí","cast KOC + hàng mẫu gửi đi, lấy từ Sổ chi phí của kênh",2],
-    ["lai","Lãi đóng góp","—","",w,"",1],["ln","Lợi nhuận ròng","—","",w,"",1]];
-  return TB3_CSS+tb3Tiles(T)}
+    ["hh","Hủy / hoàn","—","",w,"",1],["lai","Lãi đóng góp kênh","—","",w,"",1],["ln","Lợi nhuận ròng","—","",w,"",1]];
+  return tb3Lay(T,"")}
 function tb3Md(i){
   const x=TB3.V[i];if(!x)return;
   openPop(`<div class="tq3-md"><div class="tq3-mh">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<div><h2>${esc(x.t)}</h2><p>${esc(x.s||"")}</p></div></div>${x.de?`<div class="tq3-mde">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</div>`:""}
