@@ -122,12 +122,14 @@ function kpAdm(m,K,X,r,D2){
     <div class="note dt-ban" style="margin-top:12px"><b>Doanh thu thực ${esc(pLabel())}: ${tr(dt)}</b> ${pill(chot?"đã chốt":one?"chưa chốt · chốt 10/"+nx.slice(5):"chưa chốt",chot?"grn":"amb")}<br><small class="hint">đơn đã xuất kho / đã giao trên CRM theo ngày xuất, chưa trừ thưởng cấp đơn (thưởng tính vào chi phí) · cùng số với Tổng quan công ty, Lãi lỗ, Đối chiếu doanh thu</small></div></aside>`;
   /* cơ cấu doanh thu theo cấp khách */
   const TT=K.tiers.reduce((a,t)=>a+t.v,0)||1;let acc=0;const cg=K.tiers.map((t,i)=>{const a=acc;acc+=t.v/TT*100;return `${KP_C[i%KP_C.length]} ${a}% ${acc}%`}).join(",");
-  const tRows=K.tiers.map((t,i)=>{const c=KP_C[i%KP_C.length],k="t"+i,kh=[...t.kh.entries()].sort((a,b)=>b[1]-a[1]),nT=kh.length;
+  /* CEO 11/12: cấp không có doanh thu kỳ này thì không kê dòng; cấp nào tháng trước có số thì ghi một dòng nhỏ dưới bảng */
+  const tiNo=K.tiers.filter(t=>!Math.round(t.v)&&Math.round(t.pv)),tiNote=tiNo.length?`<p class="hint" style="margin:6px 0 0">Không có doanh thu kỳ này: ${tiNo.map(t=>esc(t.n)+" (tháng "+K.pym.slice(5)+": "+tr(t.pv)+")").join(", ")}.</p>`:"";
+  const tRows=K.tiers.map((t,i)=>{if(!Math.round(t.v))return "";const c=KP_C[i%KP_C.length],k="t"+i,kh=[...t.kh.entries()].sort((a,b)=>b[1]-a[1]),nT=kh.length;
     return `<tr class="tb-tg" data-kptg="${k}"><td><span class="tb-car" data-kpcar="${k}">${KP.open[k]?"▾":"▸"}</span><span class="tb-dot" style="background:${c}"></span><b>${esc(t.n)}</b></td><td class="n">${tr(t.v)}</td><td><div class="tb-mini"><i style="width:${(t.v/(K.tiers[0].v||1)*100).toFixed(1)}%;background:${c}"></i></div><b>${kpP(t.v,TT)}</b></td><td class="n">${nT}</td><td class="n ${t.pv>t.v*1.5?"t-red":""}">${t.pv?tr(t.pv):"—"}</td></tr>`
      +kh.slice(0,12).map(([id,v])=>`<tr class="tb-sub" data-kps="${k}" style="${KP.open[k]?"":"display:none"}"><td>${esc((K.C.get(id)||{}).name||"")}</td><td class="n">${tr(v)}</td><td></td><td></td><td></td></tr>`).join("")}).join("");
   const coDt=`<div><h2 class="kp-h2">Cơ cấu doanh thu</h2><div class="hint">theo cấp khách · đơn đã xuất kho ${esc(pLabel())} · bấm cấp để xem khách</div>
     <div style="display:flex;gap:16px;align-items:center;flex-direction:column;margin-top:8px"><div class="tb-donut" style="background:conic-gradient(${cg||"#ddd 0 100%"})"><div class="ct">Doanh thu<b>${tr(K.dt)}</b></div></div>
-    <table class="tb-src"><colgroup><col style="width:32%"><col style="width:16%"><col style="width:24%"><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>Cấp khách</th><th class="n">Doanh thu</th><th>Tỷ trọng</th><th class="n">Khách</th><th class="n">Tháng ${K.pym.slice(5)}</th></tr></thead><tbody>${tRows}</tbody></table></div>
+    <table class="tb-src"><colgroup><col style="width:32%"><col style="width:16%"><col style="width:24%"><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>Cấp khách</th><th class="n">Doanh thu</th><th>Tỷ trọng</th><th class="n">Khách</th><th class="n">Tháng ${K.pym.slice(5)}</th></tr></thead><tbody>${tRows}</tbody></table></div>${tiNote}
     ${K.noTier.length?`<p class="hint">${K.noTier.length} khách (${tr(K.noTierV)}) chưa xếp cấp nên chưa áp đúng bảng giá và thưởng cấp.</p>`:""}</div>`;
   /* cơ cấu chi phí */
   const bar=[["Giá vốn",gv,"#8a8799"],["?",ngv,"repeating-linear-gradient(45deg,#c9c7d6 0 6px,#e4e2ee 6px 12px)"],["Chi phí kênh",cp,"#b06ab3"],["Lãi đóng góp",lai>0?lai:0,"#17804a"]].filter(b=>b[1]>0),BT=dt||1;
@@ -160,7 +162,7 @@ function kpAdm(m,K,X,r,D2){
     ${K.topOwn&&K.conc>=.8?`<p class="hint"><b>${kpPct(K.conc)} doanh số đang gắn tài khoản ${esc(K.topOwn.n)}</b> nên chưa đánh giá được từng sale. Gán đúng người phụ trách cho từng khách trên CRM thì bảng tự tách doanh số, thu tiền, khách quá chu kỳ, nợ theo từng người.</p>`:""}</section>`;
   /* 11/12 CEO duyệt demo Kênh phân phối kiểu dashboard: bố cục mới ở kp3 (cuối tệp); lỗi thì giữ bản cũ bên dưới */
   try{const ban=(side.match(/<div class="note dt-ban"[\s\S]*?<\/div>/)||[""])[0].replace(' style="margin-top:12px"',"");
-    return kp3(m,{K,X,r,D2,dt,gv,cv,ngv,cp,cpL,lai,chia,hasChia,ln,whyChia,miss,AL,head:H("Kênh phân phối","Đại lý, NPP · đơn đã xuất kho trên CRM · "+pLabel()),no,top,sale,ban,tRows,cg,
+    return kp3(m,{K,X,r,D2,dt,gv,cv,ngv,cp,cpL,lai,chia,hasChia,ln,whyChia,miss,AL,tiNote,head:H("Kênh phân phối","Đại lý, NPP · đơn đã xuất kho trên CRM · "+pLabel()),no,top,sale,ban,tRows,cg,
       src:"Đơn đã xuất kho / đã giao trên CRM, tính theo ngày xuất · giá vốn SKU tháng gần nhất không sau tháng bán (không ước phần chưa có) · chi phí kênh và chi chung từ Sổ chi phí · công nợ đã kế toán xác nhận."})}
   catch(e){console.error("Kênh phân phối bố cục mới lỗi, giữ bản cũ:",e)}
   m.innerHTML=H("Kênh phân phối","Đại lý, NPP · đơn đã xuất kho trên CRM · "+pLabel())+kp+
@@ -236,7 +238,7 @@ function kp3Prev(){
   finally{PERIOD=P0;B2BR.data=B0.data;B2BR.key=B0.key}
   c.out=out;return out}
 function kp3(m,c){
-  const {K,X,r,D2,dt,gv,cv,ngv,cp,cpL,lai,chia,hasChia,ln,whyChia,miss,AL,head,no,top,sale,ban,tRows,cg,src}=c;
+  const {K,X,r,D2,dt,gv,cv,ngv,cp,cpL,lai,chia,hasChia,ln,whyChia,miss,AL,tiNote,head,no,top,sale,ban,tRows,cg,src}=c;
   const P=kp3Prev(),pl=P?kpVn(P.pf)+"–"+kpVn(P.pt):"";
   /* kỳ trước quá nhỏ (dưới 1/4) thì ghi số kỳ trước, không ghi % cho khỏi rối */
   const chg=(a,b,low,bare)=>{if(!P||!b||a==null)return "";if(b<a/4)return `<span class="hint">kỳ trước ${tr(b)}</span>`;const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${kpP(Math.abs(a-b),b)}</b>${bare?"":" so kỳ trước"}`};
@@ -251,7 +253,7 @@ function kp3(m,c){
   const tR=tRows.replace(/(<tr class="tb-tg" data-kptg="t(\d+)">[\s\S]*?<td class="n">)([^<]*)(<\/td>)/g,(all,a,i,v,e)=>{const t=K.tiers[+i];const pv=P&&t?P.tiers.get(t.n):0;return a+v+(t&&t.v&&pv?` <small class="kp3-cg">${chg(t.v,pv,0,1)}</small>`:"")+e});
   const co=`<section class="card kp3-co"><h2>Cơ cấu doanh thu <span class="hint" style="font-weight:400;font-size:12px" title="theo cấp khách · đơn đã xuất kho ${esc(pLabel())} · bấm cấp để xem khách">theo cấp khách ⓘ</span></h2>
    <div class="kp3-dn"><div class="tb-donut" style="background:conic-gradient(${cg||"#ddd 0 100%"})"><div class="ct">Doanh thu<b>${tr(K.dt)}</b></div></div>
-   <table class="tb-src kp3-t"><thead><tr><th>Cấp khách</th><th class="n">Doanh thu</th><th>Tỷ trọng</th><th class="n">Khách</th><th class="n">Cả tháng ${K.pym.slice(5)}</th></tr></thead><tbody>${tR}</tbody></table></div>
+   <table class="tb-src kp3-t"><thead><tr><th>Cấp khách</th><th class="n">Doanh thu</th><th>Tỷ trọng</th><th class="n">Khách</th><th class="n">Cả tháng ${K.pym.slice(5)}</th></tr></thead><tbody>${tR}</tbody></table></div>${tiNote||""}
    ${K.noTier.length?`<p class="hint">${K.noTier.length} khách (${tr(K.noTierV)}) chưa xếp cấp nên chưa áp đúng bảng giá và thưởng cấp.</p>`:""}</section>`;
   /* bốn ô bấm mở chi tiết */
   const lt=K.late[0];
