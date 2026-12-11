@@ -4,7 +4,11 @@
    → hàng cơ cấu doanh thu | 5 chỉ số phụ (Số đơn, Tỷ lệ hoàn, Giá trị đơn TB, ROI, Quảng cáo sau thuế / doanh thu thực) | Việc cần làm
    → hàng Cơ cấu chi phí kênh | Từ doanh thu đến lợi nhuận (trải hết bề ngang). Phần dưới mỗi trang giữ như cũ.
    Số đơn: tháng đã chốt = đơn khách đã nhận; tháng đang chạy tên "Số đơn (tạm chốt)" (CEO 11/12). */
-const KC4_CSS=`<style>.tq3x.kc4x{display:block}.tq3x.kc4x>.tq2-head{display:none}.tq3x.kc4x.closed>.tq2-head{display:flex}
+const KC4_CSS=`<style>.kc4-2l,.kc4-2l thead,.kc4-2l tbody{display:block;width:100%}.kc4-2l tr{display:grid;grid-template-columns:minmax(0,1fr) 72px 62px;column-gap:8px;align-items:baseline;padding:7px 2px;border-bottom:1px solid #f1f2f6}.kc4-2l thead tr{padding:5px 2px;background:#f6f7fb;border-radius:6px;border:0}
+.kc4-2l td,.kc4-2l th{padding:0!important;border:0!important;background:none!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.kc4-2l th:nth-child(4){display:none}
+.kc4-2l td:nth-child(4){grid-column:1/-1;text-align:left!important;font-size:11.5px;color:#8a91a5;padding:2px 0 0 15px!important}.kc4-2l td:nth-child(4)::before{content:var(--l)}.kc4-2l td:nth-child(4).t-red{color:#d92d20}
+.kc4-2l td[colspan]{grid-column:1/-1;white-space:normal!important;font-size:11.5px;color:#8a91a5}.kc4-2l tr.dim td[colspan]{padding-left:15px!important}.kc4-2l td[colspan="3"]{grid-column:1/3}.kc4-2l tr:last-child{border-bottom:0}
+.tq3x.kc4x{display:block}.tq3x.kc4x>.tq2-head{display:none}.tq3x.kc4x.closed>.tq2-head{display:flex}
 .kc4-kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:10px}.kc4-kp .card{margin:0}
 .kc4-k .kc4-v{font-size:22px;font-weight:700;margin:6px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:30px;line-height:30px}.kc4-k .kc4-v.na{font-size:16px;color:#9aa0b4;font-weight:600}
 .tq3x .kc4-k small.kc4-l,.kc4-t small.kc4-l{display:block;white-space:nowrap;color:#6b7280;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -49,6 +53,8 @@ function kc4Flow(dt,cp,lai,chung,ln,lbl){const r=(v,na)=>v==null?`<div class="r 
 function kc4Lay(o){const r1=o.co?`<div class="kc4-r1">${o.co}<div class="kc4-q">${kc4Sub(o.sub,o.on,o.at)}</div>${o.side||""}</div>`:`<div class="kc4-r1 nco"><div class="kc4-q c5">${kc4Sub(o.sub,o.on,o.at)}</div></div>`;
   return KC4_CSS+kc4Kp(o.kp,o.on,o.at)+r1+(o.cost||o.flow?`<div class="kc4-r2">${o.cost||""}${o.flow||""}</div>`:"")}
 /* so kỳ trước dạng "↑ 3,1%" (low = giảm là tốt) */
+/* CEO 11/12: bảng cơ cấu doanh thu gọn — mỗi nguồn một dòng (tên | số | tỷ trọng), cột thứ tư xuống dòng nhỏ có nhãn */
+function kc4Co2(h,lb){return h.replace('<table class="tb2-t">',`<table class="tb2-t kc4-2l" style="--l:'${lb}: '">`).replace(/<td class="n">—<\/td><td class="n">—<\/td>/g,"<td></td><td></td>")}
 function kc4Chg(a,b,low){if(a==null||!b)return "";const v=(a-b)/b,up=v>=0;return `<b class="${up!==!!low?"tq3-up":"tq3-dn"}">${up?"↑":"↓"} ${(Math.abs(v)*100).toFixed(1).replace(".",",")}%</b>`}
 /* bấm "▸ chi tiết" trong cơ cấu chi phí */
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kc4t]");if(!t)return;const k=t.dataset.kc4t,R=document.querySelectorAll(`[data-kc4s="${k}"]`),o=R.length&&R[0].hidden;R.forEach(r=>r.hidden=!o);t.textContent=o?"▾ thu gọn":"▸ chi tiết"});

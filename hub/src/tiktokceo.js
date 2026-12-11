@@ -122,7 +122,7 @@ function tb3(ky,c){
       {l:"CP Booking KOC",v:bk,col:"#b06ab3",h:"cast KOC + hàng mẫu, lấy từ Sổ chi phí của kênh",sub:bkR},
       {l:"Chi phí riêng khác của kênh",v:R,col:"#8a6fb0",h:so.rieng?"Sổ chi phí":so.whyR,sub:rieng}];
     return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+TB3_CSS+`<div class="tq3x kc4x${TB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-tb3al>Việc cần làm (${nAl})</button></div>
-     ${kc4Lay({kp:kpT,co,sub:subT,side:sideH,cost:kc4Cost(costR,dt,CPk,"tb4"),flow:kc4Flow(dt,CPk,laiK,CH,ln),on:TB3.mang,at:"data-tb3o"})}
+     ${kc4Lay({kp:kpT,co:kc4Co2(co,"Chi phí riêng · /100đ"),sub:subT,side:sideH,cost:kc4Cost(costR,dt,CPk,"tb4"),flow:kc4Flow(dt,CPk,laiK,CH,ln),on:TB3.mang,at:"data-tb3o"})}
      <div class="tq3-bot"><section class="card tq3-pn" id="tb3-pn"${TB3.mang?"":" hidden"}></section>${cmp}${top}</div></div>`
      +srcNote("Báo cáo quyết toán TikTok (file Đơn hàng + Tài chính) từng shop, giá vốn theo Quy đổi mã kênh TikTok, quảng cáo GMV Max đã cộng VAT, GMV, số đơn đặt, tiền hoàn theo file Key metrics, CP Booking KOC theo Sổ chi phí."+(MP?` So kỳ trước: tháng ${pk.slice(5)}/${pk.slice(0,4)}.`:""))}
   return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+TB3_CSS+`<div class="tq3x${TB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-tb3al>Việc cần làm (${nAl})</button></div>

@@ -251,7 +251,7 @@ function spb3(ky,c){
       {l:"Quảng cáo Shopee",v:M.ads,col:"#f58a1f",h:"Dịch vụ Hiển thị, đã bỏ tiền nạp ví"+(sh?" · "+sh:"")},
       {l:"Chi phí riêng khác của kênh",v:R,col:"#8a6fb0",h:so.rieng?"Sổ chi phí":so.whyR,sub:so.rieng}];
     return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x kc4x${SPB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-spb3al>Việc cần làm (${nAl})</button></div>
-     ${kc4Lay({kp:kpT,co,sub:subT,side:sideH,cost:kc4Cost(costR,dt,CPk,"sp4",M.vou?["Mã giảm giá người bán chịu",Math.abs(M.vou),"Shopee đã trừ trong doanh thu thực, không cộng thêm vào chi phí"]:null),flow:kc4Flow(dt,CPk,laiK,Ch,ln),on:SPB3.mang,at:"data-spb3o"})}
+     ${kc4Lay({kp:kpT,co:kc4Co2(co,"Chi phí riêng"),sub:subT,side:sideH,cost:kc4Cost(costR,dt,CPk,"sp4",M.vou?["Mã giảm giá người bán chịu",Math.abs(M.vou),"Shopee đã trừ trong doanh thu thực, không cộng thêm vào chi phí"]:null),flow:kc4Flow(dt,CPk,laiK,Ch,ln),on:SPB3.mang,at:"data-spb3o"})}
      <div class="tq3-bot"><section class="card tq3-pn" id="spb3-pn"${SPB3.mang?"":" hidden"}></section>${ss2}${top}</div></div>`
      +srcNote("Báo cáo doanh thu và phí từng đơn của Shopee (tải theo tháng), giá vốn theo Quy đổi mã kênh Shopee, quảng cáo Shopee (Dịch vụ Hiển thị)."+(MP?` So kỳ trước: tháng ${pk.slice(5)}/${pk.slice(0,4)}.`:""))}
   return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<div class="tq3x${SPB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-spb3al>Việc cần làm (${nAl})</button></div>
