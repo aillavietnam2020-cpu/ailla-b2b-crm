@@ -206,7 +206,7 @@ function plcKy(m){
   dhLoad();const now=iso(new Date()).slice(0,7),y=PERIOD.from.slice(0,4),end=PERIOD.to.slice(0,7)<now?PERIOD.to.slice(0,7):now,yr=PERIOD.k==="yr";
   /* tháng từ đầu năm tới cuối kỳ (để cộng dồn), tháng trong kỳ */
   const ALL=[];for(let ym=y+"-01";ym<=end;ym=plYmAdd(ym,1)){const A=plMonth(ym);ALL.push({ym,A,T:plcTot(A,""),chot:plcChot(ym)})}
-  const mxd=Math.max(0,...ALL.map(o=>o.T?o.T.dt:0));ALL.forEach(o=>{o.co=!!(o.T&&o.T.dt&&(o.T.thieu||[]).length<3&&o.T.dt>=mxd*.05);o.lg=plcLuong(o.ym,o.A)});
+  const mxd=Math.max(0,...ALL.map(o=>o.T?o.T.dt:0));ALL.forEach(o=>{o.co=!!(o.T&&o.T.dt&&(o.T.thieu||[]).length<3&&o.T.dt>=mxd*.05&&(o.ym===now||o.T.chung!=null||!(o.T.thieu||[]).length));/* tháng đã qua mà thiếu kênh và chưa có chi phí chung (T7, T8) coi như chưa có số */o.lg=plcLuong(o.ym,o.A)});
   let cd=0;ALL.forEach(o=>{if(o.co&&o.T.ln!=null){cd+=o.T.ln;o.cd=cd}else o.cd=null});
   const MS=ALL.filter(o=>o.ym>=PERIOD.from.slice(0,7));
   if(!MS.length){m.innerHTML=H("Báo cáo lãi lỗ (P&L)",esc(pLabel()))+`<p class="hint pad">Kỳ này chưa tới.</p>`;return}
@@ -330,7 +330,7 @@ div.plc-dn{display:flex;align-items:center;gap:10px}.plc-dl{flex:1;min-width:0}.
 .plc-ky .qc{background:#fafaff}.plc-ky th.qc{background:#f0f1fb}.plc-ky .yc{background:#f6fbf8;font-weight:600}.plc-ky th.yc{background:#e9f5ee}
 .plc-ky td.plc-miss{background:#fff4e5!important;color:#b54708;font-size:11px;font-style:italic}.plc-na{color:#98a2b3;font-style:italic;font-size:11.5px}.plc-ky tr.plc-pct td{color:#7a8190;font-size:11.5px}
 .plc-kpi-st{cursor:default}.plc-todo{margin:0 0 10px;padding:10px 12px;display:grid;gap:6px}.plc-todo>div{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #f1e2c6;background:#fffaf1;border-radius:8px}.plc-todo>div b{min-width:44px}.plc-todo>div span{flex:1}.plc-todo .plc-ch{margin:0;padding:0;border:0;background:none}
-.plc-kysvg{max-height:none}.plc-phieu td{white-space:normal}.plc-phieu td:first-child,.plc-phieu td.n{white-space:nowrap}
+.plc-kysvg{max-height:none}.plc-phieu table{table-layout:fixed}.plc-phieu th,.plc-phieu td{padding:5px 4px}.plc-phieu th:nth-child(1){width:78px}.plc-phieu th:nth-child(2){width:92px}.plc-phieu th:nth-child(4){width:104px}.plc-phieu td{white-space:normal;overflow-wrap:anywhere}.plc-phieu td:first-child,.plc-phieu td.n{white-space:nowrap}
 .plc-foot{margin:6px 2px 0}.plc-popw{max-width:640px;margin:0 auto}.plc-pc h2{font-size:14px;margin:0 0 4px}.plc-pc p{margin:6px 0}
 @media(max-width:1300px){.plc-grid:not(.plc-g2){grid-template-columns:1.45fr 1fr}.plc-g2{grid-template-columns:1fr}.plc-grid:not(.plc-g2) .plc-dn{gap:12px;padding:0}}
 @media(max-width:1100px){.plc-kpis{grid-template-columns:repeat(3,1fr)}}
