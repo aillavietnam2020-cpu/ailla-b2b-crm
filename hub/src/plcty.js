@@ -159,7 +159,9 @@ function pPLCty(m){
     return `<span class="${g?"plc-up":"plc-dn"}">${d>=0?"▲":"▼"} ${plcPc(Math.abs(d),1)}</span> so ${PV.ms.length===1?plcT(PV.ms[0].ym):"kỳ trước"}`};
   const cdO=U.filter(o=>o.cd!=null&&MS.includes(o.ym)).pop()||[...Object.values(C0)].filter(o=>o.cd!=null).pop();
   /* chữ giải thích (plc-km) thành ⓘ theo oinfo.js; dòng so kỳ trước (plc-vs) luôn hiện */
-  const kp=(l,v,s,c)=>`<div class="plc-kpi plc-kpi-st"><span class="plc-kl">${l}</span><span class="plc-kv">${v}</span>${s?`<span class="plc-km">${s}</span>`:""}${c?`<span class="plc-vs">${c}</span>`:""}</div>`;
+  /* 11/12 chị Hoa: thêm biểu tượng nhỏ góc phải mỗi ô */
+  const IC={"Doanh thu thực":["₫","b"],"Lợi nhuận gộp":["%","g"],"Tổng chi phí":["↓","o"],"Lãi/lỗ ròng":["↗","g"],"Lợi nhuận sau thuế":["◷","x"],"Lãi/lỗ cộng dồn năm":["Σ","p"]};
+  const kp=(l,v,s,c)=>`<div class="plc-kpi plc-kpi-st">${IC[l]?`<span class="plc-ic plc-i-${IC[l][1]}">${IC[l][0]}</span>`:""}<span class="plc-kl">${l}</span><span class="plc-kv">${v}</span>${s?`<span class="plc-km">${s}</span>`:""}${c?`<span class="plc-vs">${c}</span>`:""}</div>`;
   const kpis=`<div class="plc-kpis">${kp("Doanh thu thực",plcTr(dt),CO.length>1?gom(CO):"",vs("dt"))}${kp("Lợi nhuận gộp",plcTr(lg),plcPc(lg,dt)+" doanh thu",vs("lg"))}${kp("Tổng chi phí",plcTr(cp),"gồm giá vốn",vs("cp",1))}
     ${kp("Lãi/lỗ ròng",plcTr(ln),ln==null?"chưa có chi phí chung":plcPc(ln,dtLn)+" doanh thu",ln==null?"":vs("ln"))}${kp("Lợi nhuận sau thuế","—","chưa có số thuế, thu chi khác")}${kp("Lãi/lỗ cộng dồn năm",cdO?plcTr(cdO.cd):"—",cdO?"đến "+plcT(cdO.ym):"")}</div>`;
   /* Cần xử lý trước khi chốt số (chỉ các tháng trong kỳ) */
@@ -214,7 +216,7 @@ function pPLCty(m){
 .plc-tag{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap}.plc-tag.du{background:#fff3df;color:#c2810f}.plc-tag.ok{background:#e2f5ec;color:#17915f}.plc-tag.chua{background:#eef0f5;color:#6b7590}
 .plc-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
 .plc-kpi{display:flex;flex-direction:column;align-items:flex-start;background:#fff;border:1px solid #e5e9f0;border-radius:10px;padding:10px 12px}
-.plc-vs{font-size:11.5px;color:#6b7590}.plc-kl{font-size:12px;font-weight:600}.plc-kv{font-size:19px;font-weight:800;margin:4px 0 2px}.plc-km{font-size:11.5px;color:#6b7590}
+.plc-vs{font-size:11.5px;color:#6b7590}.plc-kpi{position:relative}.plc-ic{position:absolute;right:10px;top:10px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800}.plc-i-b{background:#e6f0ff;color:#3b6fd8}.plc-i-g{background:#e3f6ee;color:#17915f}.plc-i-o{background:#fff1e3;color:#e0812a}.plc-i-x{background:#eef0f5;color:#6b7590}.plc-i-p{background:#efeafd;color:#7c5cd6}.plc-kl{font-size:12px;font-weight:600}.plc-kv{font-size:19px;font-weight:800;margin:4px 0 2px}.plc-km{font-size:11.5px;color:#6b7590}
 .plc-up{color:#17915f;font-weight:700}.plc-dn{color:#d63c3c;font-weight:700}
 .plc-kfull,.plc-todo{margin:0 0 10px;padding:10px 12px}
 .plc-ch{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.plc-ch h2{font-size:13.5px;font-weight:700;margin:0}.plc-ch .hint,.plc-ch .plc-leg{margin-left:auto}
