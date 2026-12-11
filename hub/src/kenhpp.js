@@ -298,13 +298,14 @@ function kp3(m,c){
   if(K.wait.kt)V.push({c:"amb",t:`${nf(K.wait.kt)} đơn chưa kế toán xác nhận`,s:"",de:"Kế toán xác nhận đơn để công nợ và doanh thu khớp.",go:go("Mở Đơn hàng","cr_dn"),who:/kế toán/i});
   if(K.owe.length)V.push({c:"blu",t:`${nf(K.owe.length)} đơn trong kỳ còn nợ ${tr(K.owe.reduce((a,o)=>a+o.left,0))}`,s:[...new Set(K.owe.map(o=>(K.C.get(o.customer_id)||{}).name).filter(Boolean))].slice(0,3).join(", "),de:"Sale theo dõi thu tiền các đơn mới xuất.",go:go("Mở Công nợ khách hàng","phai_thu"),who:/sale/i,
     hd:["Khách","Ngày xuất","Còn nợ"],rows:K.owe.slice(0,40).map(o=>[(K.C.get(o.customer_id)||{}).name||"",kpVn(o.ship_day),tr(o.left)])});
+  tq3BoCut("kpp",AA);tq3BoCut("kpp",V);
   KP3.V=AA.concat(V);
   const al=(x,i)=>`<button type="button" class="tq3-al" data-kp3v="${i}">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<span class="tq3-at"><b>${esc(x.t)}</b>${x.s?`<small>${esc(x.s)}</small>`:""}${x.de?`<span class="tq3-dx">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</span>`:""}</span></button>`;
   const nC=AL.c.length;
   const sideH=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-kp3hide>Ẩn</button></div>
    <h3>Cảnh báo · ${nC}</h3>${nC?AA.slice(0,nC).map((x,i)=>al(x,i)).join(""):`<p class="hint">Không có cảnh báo.</p>`}
    ${AL.d.length?`<h3>Đề xuất · ${AL.d.length}</h3>${AA.slice(nC).map((x,i)=>al(x,nC+i)).join("")}`:""}
-   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số trang này</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}
+   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số trang này</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}${tq3BoLine("kpp")}
    <h3>Tình trạng số liệu</h3>${ban}</aside>`;
   const nAl=V.length+AA.filter(x=>x.c!=="grn").length;
   /* CEO 11/12 tối: thanh tuổi nợ không ghi chữ, chú thích từng nhóm bên dưới; bảng khách nợ cuộn ~6 dòng, cao bằng khung lãi lỗ bên phải.
@@ -336,12 +337,13 @@ const KP3_CSS=`<style>.kp3-sale th{white-space:normal!important;overflow:visible
 function kp3Md(i){
   const x=KP3.V[i];if(!x)return;
   openPop(`<div class="tq3-md"><div class="tq3-mh">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<div><h2>${esc(x.t)}</h2><p>${esc(x.s||"")}</p></div></div>${x.de?`<div class="tq3-mde">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</div>`:""}
-   <div class="tq3-mact">${x.go?`<button type="button" class="btn pri" data-kp3go>${esc(x.go.l)} ↗</button>`:""}<button type="button" class="btn" data-kp3give>Giao việc</button></div>
+   <div class="tq3-mact">${x.go?`<button type="button" class="btn pri" data-kp3go>${esc(x.go.l)} ↗</button>`:""}<button type="button" class="btn" data-kp3give>Giao việc</button><button type="button" class="btn" data-kp3bo>Bỏ qua</button></div>
    ${x.rows&&x.rows.length?`<div class="tq3-tw"><table class="tq3-t"><thead><tr>${x.hd.map((h,j)=>`<th${j?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${x.rows.map(r=>`<tr>${r.map((v,j)=>`<td class="${j?"n":"w"}">${esc(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:""}</div>`);
   const p=document.getElementById("popIn");if(!p)return;
   const g=p.querySelector("[data-kp3go]");if(g)g.onclick=()=>{closePop(true);try{x.go.f()}catch(e){console.error(e)}};
+  p.querySelector("[data-kp3bo]").onclick=()=>tq3BoSet("kpp",x.t);
   p.querySelector("[data-kp3give]").onclick=()=>{closePop(true);ccGive({k:"kpp3:"+PERIOD.from+":"+x.t,t:x.t,s:x.s,de:x.de||x.t,who:x.who})}}
-function kp3Bind(m){
+function kp3Bind(m){tq3BoBind(m);
   const box=m.querySelector(".tq3x");if(!box)return;const pn=box.querySelector("#kp3-pn");
   const draw=()=>{box.querySelectorAll("[data-kp3o]").forEach(x=>x.classList.toggle("sel",x.dataset.kp3o===KP3.mang));const p=KP3.pn[KP3.mang];pn.hidden=!p;
     pn.innerHTML=p?`<div class="tq3-ph"><h2>Chi tiết · ${p[0]}</h2><button type="button" class="tq3-x" data-kp3x>Đóng ✕</button></div><div class="tq3-mets">${p[1]()}</div>`:""};

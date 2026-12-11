@@ -2,7 +2,10 @@
    nhãn chốt + số + trạng thái ngắn, phần giải thích cách tính gấp lại sau chữ "Cách tính ▾" (CEO chọn cách 2 theo demo, 06/12/2026).
    Số lấy đúng từ tqKenhRows như doanhthu.js, chỉ đổi cách trình bày. Nạp sau doanhthu.js. */
 [["bc_tiktok","tts"],["bc_shopee","spe"],["bc_fb","fb"]].forEach(([id,k])=>{const _p=PAGES[id];if(typeof _p!=="function")return;
-  PAGES[id]=function(m){const x=_p.apply(this,arguments);try{const b=m.querySelector(".dt-ban");if(b){const r=tqKenhRows().find(z=>z.k===k);if(r)b.outerHTML=bcbLine(r)}bcbShopDown(m)}catch(e){}return x}});
+  PAGES[id]=function(m){const x=_p.apply(this,arguments);try{const b=m.querySelector(".dt-ban");if(b){const r=tqKenhRows().find(z=>z.k===k);if(r)b.outerHTML=bcbLine(r)}bcbShopDown(m);bcbOneRow(m)}catch(e){}return x}});
+/* CEO 11/12: trang Facebook — dòng này lên cùng hàng với các nút tab (Tổng quan, Quảng cáo…), nằm góc phải, không chiếm một hàng riêng */
+function bcbOneRow(m){const nv=m.querySelector("nav.fbd-tabs"),d=m.querySelector(".dt-ban");if(!nv||!d||d.querySelector(".tb2-shopsel"))return;const sp=d.lastElementChild;if(!sp)return;
+  Object.assign(nv.style,{display:"flex",alignItems:"center",flexWrap:"wrap"});sp.style.order="99";sp.style.fontSize="13px";nv.append(sp);d.remove()}
 /* chị Hoa 10/12: ô chọn shop xuống đầu dòng này (bên trái), chữ diễn giải ngắn sang góc phải. Gọi cả ở kenhtkqc.js vì TikTok chèn ô shop sau. */
 function bcbShopDown(m){const b=m.querySelector(".dt-ban"),s=m.querySelector(".tb2-shopsel");if(b&&s&&s.parentElement!==b){b.prepend(s);s.insertAdjacentHTML("beforebegin",'<span class="bcb-lb" style="font-size:15px;font-weight:600;color:#1f2937;white-space:nowrap">Phân tích kênh</span>')}}
 function bcbLine(r){

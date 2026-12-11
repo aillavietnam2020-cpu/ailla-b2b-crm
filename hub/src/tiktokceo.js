@@ -75,6 +75,7 @@ function tb3(ky,c){
   {const d=new Date(Date.UTC(+ky.slice(0,4),+ky.slice(5,7),10)).toISOString().slice(0,10);if(!lock&&iso(new Date())>d)V.push({c:"red",t:`Tháng ${+ky.slice(5)} quá hạn chốt sổ`,s:`Hạn chốt ngày ${d.slice(8)}/${d.slice(5,7)}, đến nay chưa chốt`,de:"Kế toán kiểm đủ file, chốt sổ tháng ở Đối chiếu doanh thu.",go:go("Mở Đối chiếu doanh thu",()=>tq2Go("dt_dc")),who:/kế toán/i})}
   if(P.dtUocGv)V.push({c:"amb",t:`${tr(P.dtUocGv)} doanh thu chưa có giá vốn`,s:`${nf((P.g3||[]).length)} mã chưa khai Quy đổi mã kênh TikTok`,de:"Kế toán khai đủ mã trong Quy đổi mã kênh TikTok.",go:go("Mở Sản phẩm & combo",()=>tq2Go("spcombo")),who:/kế toán/i,hd:["Sản phẩm","Doanh thu chưa có giá vốn"],rows:(P.sp||[]).filter(p=>p.uoc).slice(0,40).map(p=>[String(p.n).slice(0,60),tr(p.uoc)])});
   if(sku.length)V.push({c:sku.some(r=>/Lỗ/.test(r.dg))?"red":"amb",t:`${nf(sku.length)} SKU biên mỏng`,s:`dưới ${tbP(P.ng2,1)} (quảng cáo + 10 điểm)`,de:"Digital xem giá bán, combo; giảm quảng cáo các mã biên mỏng.",go:go("Mở SKU biên mỏng",toSku),who:/digital|ads/i,hd:["SKU","Doanh thu","Lãi gộp","Đánh giá"],rows:sku.slice(0,40).map(r=>[(String(r.pn)+((r.vr||r.ss)?" · "+(r.vr||r.ss):"")).replace(/\s+/g," ").slice(0,70),tr(r.dt),tr(r.lg),r.dg])});
+  tq3BoCut("tts",AA);tq3BoCut("tts",V);
   TB3.V=AA.concat(V);
   const al=(x,i)=>`<button type="button" class="tq3-al" data-tb3v="${i}">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<span class="tq3-at"><b>${esc(x.t)}</b>${x.s?`<small>${esc(x.s)}</small>`:""}${x.de?`<span class="tq3-dx">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</span>`:""}</span></button>`;
   const ca=AA.filter(x=>!(AL.de||[]).some(d=>d.t===x.t)),de=AA.filter(x=>(AL.de||[]).some(d=>d.t===x.t));
@@ -82,7 +83,7 @@ function tb3(ky,c){
   const sideH=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-tb3hide>Ẩn</button></div>
    <h3>Cảnh báo · ${ca.length}</h3>${ca.length?ca.map(x=>al(x,AA.indexOf(x))).join(""):`<p class="hint">Các chỉ số trong ngưỡng.</p>`}
    ${de.length?`<h3>Đề xuất · ${de.length}</h3>${de.map(x=>al(x,AA.indexOf(x))).join("")}`:""}
-   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số trang này</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}
+   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số trang này</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}${tq3BoLine("tts")}
    <h3>Tình trạng số liệu</h3>${chkH}</aside>`;
   const nAl=V.length+AA.filter(x=>x.c!=="grn").length;
   return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+TB3_CSS+`<div class="tq3x${TB3.hideAl?" closed":""}"><div class="tq2-head"><button type="button" class="tq3-open" data-tb3al>Việc cần làm (${nAl})</button></div>
@@ -104,12 +105,13 @@ function tb3Don(ky,D){
 function tb3Md(i){
   const x=TB3.V[i];if(!x)return;
   openPop(`<div class="tq3-md"><div class="tq3-mh">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<div><h2>${esc(x.t)}</h2><p>${esc(x.s||"")}</p></div></div>${x.de?`<div class="tq3-mde">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</div>`:""}
-   <div class="tq3-mact">${x.go?`<button type="button" class="btn pri" data-tb3go>${esc(x.go.l)} ↗</button>`:""}<button type="button" class="btn" data-tb3give>Giao việc</button></div>
+   <div class="tq3-mact">${x.go?`<button type="button" class="btn pri" data-tb3go>${esc(x.go.l)} ↗</button>`:""}<button type="button" class="btn" data-tb3give>Giao việc</button><button type="button" class="btn" data-tb3bo>Bỏ qua</button></div>
    ${x.rows&&x.rows.length?`<div class="tq3-tw"><table class="tq3-t"><thead><tr>${x.hd.map((h,j)=>`<th${j?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${x.rows.map(r=>`<tr>${r.map((v,j)=>`<td class="${j?"n":"w"}">${esc(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:""}</div>`);
   const p=document.getElementById("popIn");if(!p)return;
   const g=p.querySelector("[data-tb3go]");if(g)g.onclick=()=>{closePop(true);try{x.go.f()}catch(e){console.error(e)}};
+  p.querySelector("[data-tb3bo]").onclick=()=>tq3BoSet("tts",x.t);
   p.querySelector("[data-tb3give]").onclick=()=>{closePop(true);ccGive({k:"tts3:"+(TSB.ky||"")+":"+x.t,t:x.t,s:x.s,de:x.de||x.t,who:x.who})}}
-function tb3Bind(m){
+function tb3Bind(m){tq3BoBind(m);
   const box=m.querySelector(".tq3x");if(!box||!box.querySelector("[data-tb3al]"))return;const pn=box.querySelector("#tb3-pn");
   const draw=()=>{box.querySelectorAll("[data-tb3o]").forEach(x=>x.classList.toggle("sel",x.dataset.tb3o===TB3.mang));const p=TB3.pn[TB3.mang];pn.hidden=!p;
     pn.innerHTML=p?`<div class="tq3-ph"><h2>Chi tiết · ${p[0]}</h2><button type="button" class="tq3-x" data-tb3x>Đóng ✕</button></div><div class="tq3-mets">${p[1]()}</div>`:""};

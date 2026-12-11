@@ -183,6 +183,7 @@ function tq2Page(m){
   const sT=f=>CH.reduce((a,x)=>a+(x[f]||0),0),tThuc=CH.reduce((a,x)=>a+(x.thuc||0),0),tLai=CH.filter(x=>x.lai!=null).reduce((a,x)=>a+x.lai,0);
   const tb=`<table class="tq3-t"><thead><tr><th>Kênh</th><th class="n">Doanh số theo đơn</th><th class="n">Kỳ trước</th><th class="n">Đơn</th><th class="n">Quảng cáo</th><th class="n">% doanh số</th><th class="n">Doanh thu thực</th><th class="n">Lãi đóng góp</th></tr></thead><tbody>${CH.filter(x=>x.dt||x.pv||x.don||x.thuc).map(x=>`<tr><td><i class="tq3-dot" style="background:${x.c}"></i>${x.n}</td><td class="n">${x.dt?`<b>${tr(x.dt)}</b>`:'<span class="hint">chưa có số tiền</span>'}</td><td class="n">${x.dt&&x.pv?chg(x.dt,x.pv,0,1):x.pv?tr(x.pv):"—"}</td><td class="n">${nf(x.don)}</td><td class="n">${x.ads?tr(x.ads):"—"}</td><td class="n">${x.ads&&x.dt?pc(x.ads,x.dt):"—"}</td><td class="n">${x.thuc?tr(x.thuc):"—"}</td><td class="n">${x.lai!=null&&x.thuc?`<b>${tr(x.lai)}</b> · ${pc(x.lai,x.thuc)}`:"—"}</td></tr>`).join("")}<tr class="tq3-tot"><td>Tổng</td><td class="n">${tr(sT("dt"))}</td><td class="n">${chg(sT("dt"),sT("pv"),0,1)||"—"}</td><td class="n">${nf(sT("don"))}</td><td class="n">${tr(sT("ads"))}</td><td class="n">${pc(sT("ads"),sT("dt"))}</td><td class="n">${tThuc?tr(tThuc):"—"}</td><td class="n">${tThuc?`${tr(tLai)} · ${pc(tLai,tThuc)}`:"—"}</td></tr></tbody></table>`;
   /* cột phải: Việc cần xử lý + Cảnh báo & đề xuất, bấm dòng mở cửa sổ to */
+  {const k=W.filter(w=>!tq3BoHas("tq",w[1]));W.splice(0,W.length,...k)}
   TQ2.V=V;TQ2.W=W;
   const VC2={red:"red",amb:"amb"},nAl=(V&&V.G?V.G.length:0)+W.length;
   const alV=!V?"":V.loading?`<h3>Việc cần xử lý</h3><p class="hint">Đang tải…</p>`:`<h3>Việc cần xử lý · ${V.G.length}</h3><div class="tq3-sub">${V.leo?V.leo+" cần CEO quyết · ":""}${V.n} việc${V.qh?" · "+V.qh+" quá hạn":""}</div>${V.G.length?V.G.map((g,gi)=>`<button type="button" class="tq3-al" data-tq3v="${gi}">${kpIco(g.k,VC2[g.c]||"")}<span class="tq3-at"><b>${esc(g.k)}</b><small>${esc(g.title)}</small></span>${g.over&&!g.team?`<span class="tq3-tg">trễ ${g.over} ngày</span>`:""}</button>`).join(""):`<p class="hint">Không có việc nào.</p>`}`;
@@ -193,7 +194,7 @@ function tq2Page(m){
     <div class="tq2-head"><span class="tq2-tag ${chot?"ok":""}">Tháng ${vn} · ${chot?"đã chốt":"dự kiến · chốt ngày 10/"+plYmAdd(N.ym,1).slice(5,7)}</span><button type="button" class="tq3-open" data-tq3al>Việc cần làm (${nAl})</button></div>
     <div>${kp}
     <div class="tq3-g tq3-src"><section class="card"><h2>Doanh số theo kênh</h2>${donut}</section>${qH}</div></div>
-    <aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-tq3hide>Ẩn</button></div>${alV}${alW}</aside>
+    <aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-tq3hide>Ẩn</button></div>${alV}${alW}${tq3BoLine("tq")}</aside>
     <div class="tq3-bot">
     <section class="card tq3-pn" id="tq3-pn"${TQ2.mang?"":" hidden"}>${TQ2.mang?pnH(TQ2.mang):""}</section>
     <div class="tq3-g"><section class="card"><h2>Doanh số và quảng cáo theo ngày</h2>${chart}</section><section class="card"><h2>Lãi đóng góp theo kênh</h2>${laiH}</section></div>
@@ -210,10 +211,19 @@ function tq2Page(m){
   {const pc=document.querySelector("#popIn .tq2-cd"),pw=document.getElementById("pop");if(pc&&pw&&!pw.hidden&&!(pc.contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)))tq2CaiDat()}
   m.querySelectorAll("[data-tq2h]").forEach(b=>b.onclick=()=>tq2Go(HL[+b.dataset.tq2h].go));
   m.querySelectorAll(".tq2-note").forEach(n=>n.onclick=()=>n.classList.toggle("open"));
-  tq3Bind(m);
+  tq3Bind(m);tq3BoBind(m);
 }
 /* 11/12 CEO: bấm việc / cảnh báo ở cột phải mở cửa sổ to — danh sách từng việc, nút mở trang xử lý, nút Giao việc (form giao xử lý có sẵn, canchi.js). */
 const TQ3_WHO=s=>/nợ/i.test(s)?/phân phối|kinh doanh|sale/i:/âm kho|tồn kho/i.test(s)?/kho/i:/chứng từ|trả tiền|nhập giá|phiếu mua|trễ hàng|cần mua/i.test(s)?/kế toán|mua/i:/video|thẻ/i.test(s)?/content|media/i:/quảng cáo|hủy/i.test(s)?/digital|ads|sale/i:null;
+/* CEO 11/12: nút "Bỏ qua" trong cửa sổ việc cần làm — bỏ rồi không hiện lại (lưu chung trên web: ai bỏ, lúc nào).
+   Khóa = trang + tiêu đề, nên việc cùng tên mà số đổi (vd "13 SKU biên mỏng" thành "15 SKU…") vẫn hiện lại. Có dòng "Hiện lại" ở cuối cột. */
+const tq3BoK=(pg,t)=>pg+":"+String(t||"").replace(/\s+/g," ").trim();
+function tq3BoHas(pg,t){try{return !!((D().ccBo||{})[tq3BoK(pg,t)])}catch(e){return false}}
+function tq3BoCut(pg,A){const k=A.filter(x=>!tq3BoHas(pg,x.t));A.splice(0,A.length,...k);return A}
+function tq3BoSet(pg,t){DB.mutate(ME.name,"bỏ qua cảnh báo: "+t,dt=>{dt.ccBo=dt.ccBo||{};dt.ccBo[tq3BoK(pg,t)]={at:nowISO(),by:ME.name}});closePop(true);toast("Đã bỏ qua, việc này không hiện lại");renderMain()}
+function tq3BoLine(pg){let n=0;try{n=Object.keys(D().ccBo||{}).filter(k=>k.startsWith(pg+":")).length}catch(e){}
+  return n?`<p class="hint" style="margin:10px 0 0">Đã bỏ qua ${n} việc · <a href="javascript:void 0" data-tq3boclr="${pg}">Hiện lại</a></p>`:""}
+function tq3BoBind(m){m.querySelectorAll("[data-tq3boclr]").forEach(a=>a.onclick=()=>{const pg=a.dataset.tq3boclr;DB.mutate(ME.name,"hiện lại cảnh báo đã bỏ qua",dt=>{const b=dt.ccBo||{};Object.keys(b).forEach(k=>{if(k.startsWith(pg+":"))delete b[k]})});renderMain()})}
 function tq3Md(kind,i){
   const V=TQ2.V,W=TQ2.W,run=f=>()=>{closePop(true);try{f&&f()}catch(e){console.error(e)}};
   let ic="",t="",s="",de="",go=null,job="",give=true,hd=[],rows=[],acts=[];
@@ -224,10 +234,11 @@ function tq3Md(kind,i){
   else{const w=W&&W[i];if(!w)return;const [c,b,ss,d0,fn,L]=w;ic=kpIco("Cảnh báo",{red:"red",amb:"amb"}[c]||"");t=b;s=ss;de=d0;go=fn;job=(d0||"").replace(/^Đề xuất:\s*/,"")||b;
     if(L){hd=L[0];rows=L[1].map(r=>`<tr>${r.map((v,j)=>`<td class="${j?"n":"w"}">${esc(v)}</td>`).join("")}</tr>`)}}
   openPop(`<div class="tq3-md"><div class="tq3-mh">${ic}<div><h2>${esc(t)}</h2><p>${esc(s)}</p></div></div>${de?`<div class="tq3-mde">${esc(de)}</div>`:""}
-   <div class="tq3-mact"><button type="button" class="btn pri" data-tq3go>Mở trang xử lý ↗</button>${give?`<button type="button" class="btn" data-tq3give>Giao việc</button>`:""}</div>
+   <div class="tq3-mact"><button type="button" class="btn pri" data-tq3go>Mở trang xử lý ↗</button>${give?`<button type="button" class="btn" data-tq3give>Giao việc</button>`:""}${kind==="w"?`<button type="button" class="btn" data-tq3bo>Bỏ qua</button>`:""}</div>
    ${rows.length?`<div class="tq3-tw"><table class="tq3-t"><thead><tr>${hd.map((h,j)=>`<th${j&&kind==="w"?' class="n"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:""}</div>`);
   const p=document.getElementById("popIn");if(!p)return;
   p.querySelector("[data-tq3go]").onclick=run(go);
+  const bb=p.querySelector("[data-tq3bo]");if(bb)bb.onclick=()=>tq3BoSet("tq",t);
   const gb=p.querySelector("[data-tq3give]");if(gb)gb.onclick=()=>ccGive({k:"tq3:"+kind+":"+t,t,s,de:job,who:TQ3_WHO(t+" "+s)});
   p.querySelectorAll("[data-tq3i]").forEach(b=>b.onclick=run(acts[+b.dataset.tq3i]))}
 /* bấm trong trang: mở / đóng chi tiết 4 mảng, mở cửa sổ việc, ẩn / hiện cột Việc cần làm */

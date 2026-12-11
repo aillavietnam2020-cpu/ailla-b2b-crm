@@ -286,6 +286,7 @@ function fbv3(m,c){
   {const lo=(loG||[]).filter(p=>{try{return spcCls(p.c)!==SPC_GIFT}catch(e){return true}});if(lo.length)V.push({c:"red",t:`${nf(lo.length)} sản phẩm lỗ ở giá vốn`,s:"doanh thu từ 3tr, bán dưới giá vốn",de:"Xem lại giá bán hoặc dừng bán lẻ mã này.",tab:"sp",who:/digital|ads|kế toán/i,hd:["Sản phẩm","SL","Doanh thu","Lãi gộp"],rows:lo.map(p=>[p.n,nf(p.q),tr(p.dt),tr(p.dt-p.gv)])})}
   {const Cs=fbdCost(days);if(Cs.n&&X.dt&&Math.abs(Cs.dt-X.dt)>X.dt*0.1)V.push({c:"blu",t:'Hai số "đã giao" chưa khớp',s:`Tổng quan ${tr(X.dt)} (${nf(A.giao)} đơn) · Digital ${tr(Cs.dt)} (Sheet Pancake, ${Cs.n} ngày)`,de:"Kế toán đối chiếu hai cách tính, ghi rõ tên từng số.",tab:"bh",who:/kế toán/i,hd:["Chỗ","Số","Cách tính"],rows:[["Tổng quan · Doanh thu thực",tr(X.dt),nf(A.giao)+" đơn giao thành công trong kỳ"],["Digital · Doanh thu đơn giao thành công",tr(Cs.dt),"Sheet Pancake, "+Cs.n+" ngày có số"]]})}
   const AA=(A0.canh||[]).concat(A0.de||[]).map(a=>({c:a.lv==="r"?"red":a.lv==="a"?"amb":a.lv==="g"?"grn":"blu",t:a.t,s:[a.d,a.ai].filter(Boolean).join(" · "),de:"",tab:/digital|quảng cáo/i.test(a.ai||a.t)?"bh":/sale/i.test(a.ai||"")?"sale":"",who:/digital/i.test(a.ai||"")?/digital|ads/i:/sale|cskh/i.test(a.ai||"")?/sale|cskh/i:null,old:1}));
+  tq3BoCut("fb",AA);tq3BoCut("fb",V);
   FBV3.V=AA.concat(V);
   const al=(x,i)=>`<button type="button" class="tq3-al" data-fbv3v="${i}">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<span class="tq3-at"><b>${esc(x.t)}</b>${x.s?`<small>${esc(x.s)}</small>`:""}${x.de?`<span class="tq3-dx">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</span>`:""}</span></button>`;
   const alTabs=`<div class="fbv3-at">${[["tuan",lw?`Tuần ${lw.a}–${lw.b}/${X.lastK.slice(5,7)}`:"Tuần"],["thang","Cả kỳ"]].map(([k,t])=>`<button type="button" data-fbval="${k}" class="${FBV.al===k?"on":""}">${t}</button>`).join("")}</div>`;
@@ -293,7 +294,7 @@ function fbv3(m,c){
   const nAl=V.length+AA.filter(x=>x.c!=="grn").length;
   const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-fbv3hide>Ẩn</button></div>
    <h3>Cảnh báo & đề xuất · ${AA.length}</h3>${alTabs}${AA.length?AA.map((x,i)=>al(x,i)).join(""):`<p class="hint">${FBV.al==="tuan"&&!lw?"Chưa đủ 2 tuần số theo ngày để so.":"Các chỉ số trong ngưỡng."}</p>`}
-   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số của cả 5 tab</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}
+   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số của cả 5 tab</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}${tq3BoLine("fb")}
    <h3>Tình trạng số liệu</h3>${chk.map(([i,t])=>`<div class="fbv3-ck"><i>${i}</i><span>${esc(t)}</span></div>`).join("")}</aside>`;
   const html=head+`<div class="tq3x${FBV3.hideAl?" closed":""}">
    <div class="tq2-head"><button type="button" class="tq3-open" data-fbv3al>Việc cần làm (${nAl})</button></div>
@@ -309,12 +310,13 @@ function fbv3(m,c){
 function fbv3Md(i){
   const x=FBV3.V[i];if(!x)return;const TABN={bh:"Quảng cáo · Digital",sale:"Team Sale",sp:"Sản phẩm",tbc:"Báo cáo các tháng",pl:"Tổng quan"};
   openPop(`<div class="tq3-md"><div class="tq3-mh">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<div><h2>${esc(x.t)}</h2><p>${esc(x.s||"")}</p></div></div>${x.de?`<div class="tq3-mde">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</div>`:""}
-   <div class="tq3-mact">${x.tab?`<button type="button" class="btn pri" data-fbv3go>Mở tab ${esc(TABN[x.tab]||"")} ↗</button>`:""}<button type="button" class="btn" data-fbv3give>Giao việc</button></div>
+   <div class="tq3-mact">${x.tab?`<button type="button" class="btn pri" data-fbv3go>Mở tab ${esc(TABN[x.tab]||"")} ↗</button>`:""}<button type="button" class="btn" data-fbv3give>Giao việc</button><button type="button" class="btn" data-fbv3bo>Bỏ qua</button></div>
    ${x.rows&&x.rows.length?`<div class="tq3-tw"><table class="tq3-t"><thead><tr>${x.hd.map((h,j)=>`<th${j?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${x.rows.map(r=>`<tr>${r.map((v,j)=>`<td class="${j?"n":"w"}">${esc(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:""}</div>`);
   const p=document.getElementById("popIn");if(!p)return;
   const g=p.querySelector("[data-fbv3go]");if(g)g.onclick=()=>{closePop(true);FBD.tab=x.tab;renderMain();scrollTo(0,0)};
+  p.querySelector("[data-fbv3bo]").onclick=()=>tq3BoSet("fb",x.t);
   p.querySelector("[data-fbv3give]").onclick=()=>{closePop(true);ccGive({k:"fb3:"+PERIOD.to.slice(0,7)+":"+x.t,t:x.t,s:x.s,de:x.de||x.t,who:x.who})}}
-function fbv3Bind(m){
+function fbv3Bind(m){tq3BoBind(m);
   const box=m.querySelector(".tq3x");if(!box)return;const pn=box.querySelector("#fbv3-pn");
   const draw=()=>{box.querySelectorAll("[data-fbv3o]").forEach(x=>x.classList.toggle("sel",x.dataset.fbv3o===FBV3.mang));const p=FBV3.pn[FBV3.mang];pn.hidden=!p;
     pn.innerHTML=p?`<div class="tq3-ph"><h2>Chi tiết · ${p[0]}</h2><button type="button" class="tq3-x" data-fbv3x>Đóng ✕</button></div><div class="tq3-mets">${p[1]()}</div>`:""};

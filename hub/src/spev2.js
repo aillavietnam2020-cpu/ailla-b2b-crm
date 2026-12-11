@@ -213,6 +213,7 @@ function spb3(ky,c){
     de:"Digital xem giá bán, combo của các mã biên mỏng; Kế toán bổ sung giá vốn.",go:go("Mở bảng Cần xem",toTop("cx")),who:/digital|ads/i,hd:["Sản phẩm","Doanh thu","Biên","Đánh giá"],rows:fl.slice(0,40).map(p=>[p.n.slice(0,60),tr(p.dt),p.bien==null?"—":tbP(p.bien,1),p.dg])})}
   if(M.dtUocGv)V.push({c:"amb",t:`${tr(M.dtUocGv)} doanh thu chưa có giá vốn`,s:"mã chưa khai Quy đổi mã kênh Shopee",de:"Kế toán khai đủ mã trong Quy đổi mã kênh Shopee.",go:go("Mở Sản phẩm & combo",()=>tq2Go("spcombo")),who:/kế toán/i,hd:["Sản phẩm","Doanh thu chưa có giá vốn"],rows:M.sp.filter(p=>p.uoc).slice(0,40).map(p=>[p.n.slice(0,60),tr(p.uoc)])});
   {const now=plYmNow();if(ky<now&&!(SPE.sums||[]).some(s=>s.ky===now))V.push({c:"blu",t:`Tháng ${+now.slice(5)} chưa có báo cáo Shopee`,s:`Mới có số đến hết tháng ${+ky.slice(5)}`,de:"Tải báo cáo Shopee tháng này khi có (agent tải theo tuần, chốt 7h ngày 10).",go:go("Mở Nạp & kiểm báo cáo",()=>open(nbUrl("spe"),"_blank")),who:/kế toán/i})}
+  tq3BoCut("spe",AA);tq3BoCut("spe",V);
   SPB3.V=AA.concat(V);
   const al=(x,i)=>`<button type="button" class="tq3-al" data-spb3v="${i}">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<span class="tq3-at"><b>${esc(x.t)}</b>${x.s?`<small>${esc(x.s)}</small>`:""}${x.de?`<span class="tq3-dx">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</span>`:""}</span></button>`;
   const ca=AA.filter(x=>!(AL.de||[]).some(d=>d.t===x.t)),de=AA.filter(x=>(AL.de||[]).some(d=>d.t===x.t));
@@ -220,7 +221,7 @@ function spb3(ky,c){
   const sideH=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2><button type="button" class="tq3-x" data-spb3hide>Ẩn</button></div>
    <h3>Cảnh báo · ${ca.length}</h3>${ca.length?ca.map(x=>al(x,AA.indexOf(x))).join(""):`<p class="hint">Các chỉ số trong ngưỡng.</p>`}
    ${de.length?`<h3>Đề xuất · ${de.length}</h3>${de.map(x=>al(x,AA.indexOf(x))).join("")}`:""}
-   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số trang này</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}
+   <h3>Việc cần xử lý · ${V.length}</h3><div class="tq3-sub">đọc từ số trang này</div>${V.length?V.map((x,i)=>al(x,AA.length+i)).join(""):`<p class="hint">Không có việc nào.</p>`}${tq3BoLine("spe")}
    <h3>Tình trạng số liệu</h3>${chkH}</aside>`;
   const nAl=V.length+AA.filter(x=>x.c!=="grn").length;
   /* so sánh shop: cùng số bảng cũ, số và % xuống hai dòng cho vừa nửa trang */
@@ -234,12 +235,13 @@ function spb3(ky,c){
 function spb3Md(i){
   const x=SPB3.V[i];if(!x)return;
   openPop(`<div class="tq3-md"><div class="tq3-mh">${kpIco("Cảnh báo",{red:"red",amb:"amb",grn:"grn"}[x.c]||"")}<div><h2>${esc(x.t)}</h2><p>${esc(x.s||"")}</p></div></div>${x.de?`<div class="tq3-mde">Đề xuất: ${esc(x.de.replace(/^./,ch=>ch.toLowerCase()))}</div>`:""}
-   <div class="tq3-mact">${x.go?`<button type="button" class="btn pri" data-spb3go>${esc(x.go.l)} ↗</button>`:""}<button type="button" class="btn" data-spb3give>Giao việc</button></div>
+   <div class="tq3-mact">${x.go?`<button type="button" class="btn pri" data-spb3go>${esc(x.go.l)} ↗</button>`:""}<button type="button" class="btn" data-spb3give>Giao việc</button><button type="button" class="btn" data-spb3bo>Bỏ qua</button></div>
    ${x.rows&&x.rows.length?`<div class="tq3-tw"><table class="tq3-t"><thead><tr>${x.hd.map((h,j)=>`<th${j?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${x.rows.map(r=>`<tr>${r.map((v,j)=>`<td class="${j?"n":"w"}">${esc(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:""}</div>`);
   const p=document.getElementById("popIn");if(!p)return;
   const g=p.querySelector("[data-spb3go]");if(g)g.onclick=()=>{closePop(true);try{x.go.f()}catch(e){console.error(e)}};
+  p.querySelector("[data-spb3bo]").onclick=()=>tq3BoSet("spe",x.t);
   p.querySelector("[data-spb3give]").onclick=()=>{closePop(true);ccGive({k:"spe3:"+(SPB.ky||"")+":"+x.t,t:x.t,s:x.s,de:x.de||x.t,who:x.who})}}
-function spb3Bind(m){
+function spb3Bind(m){tq3BoBind(m);
   const box=m.querySelector(".tq3x");if(!box)return;const pn=box.querySelector("#spb3-pn");
   const draw=()=>{box.querySelectorAll("[data-spb3o]").forEach(x=>x.classList.toggle("sel",x.dataset.spb3o===SPB3.mang));const p=SPB3.pn[SPB3.mang];pn.hidden=!p;
     pn.innerHTML=p?`<div class="tq3-ph"><h2>Chi tiết · ${p[0]}</h2><button type="button" class="tq3-x" data-spb3x>Đóng ✕</button></div><div class="tq3-mets">${p[1]()}</div>`:""};
