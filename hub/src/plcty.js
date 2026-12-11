@@ -21,13 +21,15 @@ function plcTot(A,kk){if(!A)return null;
   const chuaTinh=(T.ngv||0)+PLK.reduce((a,[k])=>a+(A.cols[k]&&A.cols[k].gv==null?A.cols[k].dt:0),0);
   return {...T,chung:A.chung,sx:A.sx||0,ln:A.ln,thieu:A.thieu,chuaTinh,cp:A.chung==null?null:(T.gv||0)+(T.phi||0)+(T.ads||0)+(T.cpk||0)+(T.luong||0)+A.chung+(A.sx||0)}}
 /* Chi chung theo nhóm: cùng nguồn và cùng điều kiện lọc với spChungTheoThang (Sổ chi phí) + lương chung (dtPB). Lệch (nếu có) ghi "Khác" để tổng luôn khớp dòng Chi phí chung. */
-function plcChungNhom(ym,A){const o={},d=D(),add=(k,v)=>{if(v)o[k]=(o[k]||0)+v};
+/* 11/12: tách danh sách phiếu (plcChungPhieu) để bấm ô ra từng phiếu; plcChungNhom cộng theo nhóm từ chính danh sách đó. */
+function plcChungPhieu(ym,A){const L=[],d=D(),add=(g,x)=>{if(+x.t)L.push({g,d:x.d||"",ct:x.ct||"",dg:x.dg||"",t:+x.t})};
   try{const lo=g=>typeof scG==="function"?scG(g).lo:"",ok=x=>String(x.d||"").slice(0,7)===ym&&x.k==="Chung"&&!(typeof SC_PL_TRU!=="undefined"&&SC_PL_TRU.includes(x.g))&&/^[BC] - /.test(String(lo(x.g)||""))&&x.st!=="Chờ duyệt";
-    ((d.fin||{}).nkc||[]).filter(x=>x.src!=="tamung"&&!(typeof scChiDoiChieu==="function"&&scChiDoiChieu(x))).filter(ok).forEach(x=>add(x.g,+x.t||0));
-    const r=typeof scTsThang==="function"?scTsThang(ym):null;if(r&&r.chay)(r.dong||[]).map(z=>({d:z.d,g:z.g,k:z.k,t:z.t,st:"Ổn"})).filter(ok).forEach(x=>add(x.g,+x.t||0));
-    const cat=k=>(d.costCats||[]).find(c=>c.k===k)||{nhom:"Khác"};(d.costs||[]).filter(c=>(c.ngay?c.ngay.slice(0,7):c.thang)===ym&&!c.kenh&&cat(c.cat).nhom!=="Marketing").forEach(c=>add("tay",+c.tien||0))}catch(e){}
-  if(A.pb&&+A.pb.luongChung)add("luong",+A.pb.luongChung);
-  const diff=(A.chung||0)-Object.values(o).reduce((a,b)=>a+b,0);if(Math.abs(diff)>=1000)add("khac",diff);return o}
+    ((d.fin||{}).nkc||[]).filter(x=>x.src!=="tamung"&&!(typeof scChiDoiChieu==="function"&&scChiDoiChieu(x))).filter(ok).forEach(x=>add(x.g,x));
+    const r=typeof scTsThang==="function"?scTsThang(ym):null;if(r&&r.chay)(r.dong||[]).filter(z=>ok({d:z.d,g:z.g,k:z.k,st:"Ổn"})).forEach(z=>add(z.g,z));
+    const cat=k=>(d.costCats||[]).find(c=>c.k===k)||{nhom:"Khác"};(d.costs||[]).filter(c=>(c.ngay?c.ngay.slice(0,7):c.thang)===ym&&!c.kenh&&cat(c.cat).nhom!=="Marketing").forEach(c=>add("tay",{d:c.ngay||"",dg:c.note||cat(c.cat).n||"",t:c.tien}))}catch(e){}
+  if(A.pb&&+A.pb.luongChung)add("luong",{dg:"Lương chưa gắn kênh (bảng lương đã chốt)",t:A.pb.luongChung});
+  const diff=(A.chung||0)-L.reduce((a,x)=>a+x.t,0);if(Math.abs(diff)>=1000)add("khac",{dg:"Phần còn lại chưa tách được phiếu",t:diff});return L}
+function plcChungNhom(ym,A){const o={};plcChungPhieu(ym,A).forEach(x=>o[x.g]=(o[x.g]||0)+x.t);return o}
 const plcGTen=g=>({tay:"Chi phí nhập tay (chi chung)",luong:"Lương chung",khac:"Khác",TCD:"Thưởng cấp đơn"})[g]||(typeof scG==="function"?scG(g).n:g)||g;
 /* Chi phí Sổ chi phí bổ về kênh / Sản xuất theo nhóm (dtSoCp); phần còn lại của chi phí trực tiếp kênh là thưởng cấp đơn (Kênh phân phối). */
 function plcSoCp(A){try{return typeof dtSoCp==="function"?dtSoCp(A.R.from,A.R.to):null}catch(e){return null}}
@@ -60,10 +62,11 @@ function plcLinePop(f){const A=PLC_A,vn=plcVn(A.ym);
 
 function pPLCty(m){
   if(!dhOk()){m.innerHTML=H("Lãi lỗ P&L","")+`<div class="note">Trang này chỉ dành cho CEO và kế toán.</div>`;return}
+  if(["q","lq","yr"].includes(PERIOD.k))return plcKy(m);
   dhLoad();const ym=plYmNow(),A=plMonth(ym),pym=plYmAdd(ym,-1),pTo=A.R.partial?(()=>{const e=plYmEnd(pym),d=pym+"-"+A.R.to.slice(8,10);return d<e?d:e})():"",PA=A.R.partial?plMonth(pym,{from:pym+"-01",to:pTo,partial:true}):plMonth(pym),/* tháng đang chạy so cùng số ngày tháng trước (06/11: 6 ngày so cả tháng ra ▼98%) */KH=mtGet(ym),KK=PLC.k,full=!KK;PLC_A=A;
   const T=plcTot(A,KK),P=plcTot(PA,KK);
   if(!T){m.innerHTML=H("Báo cáo lãi lỗ (P&L)",plcVn(ym))+`<p class="hint pad">${A.loading?"Đang tải…":"Tháng này chưa có số kênh nào."}</p>`;return}
-  const chot=ym<plYmAdd(iso(new Date()).slice(0,7),-1)||(ym===plYmAdd(iso(new Date()).slice(0,7),-1)&&+iso(new Date()).slice(8,10)>=10);
+  const chot=plcChot(ym);
   const tag=chot?`<span class="plc-tag ok">Đã chốt</span>`:`<span class="plc-tag du">Dự kiến${A.R.partial?" · số đến "+A.R.to.slice(8,10)+"/"+A.R.to.slice(5,7):""} · chốt ngày 10/${plYmAdd(ym,1).slice(5,7)}</span>`;
   const sauP=P&&P.thieu&&P.thieu.length?` <span class="hint">· tháng trước thiếu ${esc(P.thieu.join(", "))}</span>`:"";
   const vs=(a,b,lower)=>PLC.cmp!=="kh"&&T.thieu&&T.thieu.length?`<span class="hint">tháng này còn thiếu ${esc(T.thieu.join(", "))}, chưa so</span>`:PLC.cmp==="kh"?`<span class="hint">kế hoạch chỉ đặt doanh thu</span>`:b==null?`<span class="hint">tháng trước chưa đủ số</span>`:`${plcChg(a,b,lower)} <span class="hint">so ${A.R.partial?"01–"+pTo.slice(8,10)+"/"+pTo.slice(5,7):"tháng trước"}</span>`;
@@ -172,6 +175,121 @@ function pPLCty(m){
   m.querySelectorAll("tr.plc-tg").forEach(r=>r.querySelector("td").onclick=()=>tg(r.dataset.plcg,!PLC.open[r.dataset.plcg]));
   $m(".plc-all").onclick=e=>{const on=e.target.textContent==="Mở hết";m.querySelectorAll("tr.plc-tg").forEach(r=>tg(r.dataset.plcg,on));e.target.textContent=on?"Thu gọn":"Mở hết"};
 }
+/* =====================================================================
+   XEM THEO QUÝ / NĂM (chị Hoa 11/12, demo-lai-lo-ca-nam.html). Ô thời gian Quý này, Quý trước, Năm nay → cột từng tháng, cột cộng quý, cả năm.
+   Số từng tháng = đúng số trang tháng (plMonth, plcTot). Bấm ô số → danh sách phiếu / nguồn cộng ra đúng số ô.
+   ===================================================================== */
+const plcChot=ym=>{const t=iso(new Date()),pv=plYmAdd(t.slice(0,7),-1);return ym<pv||(ym===pv&&+t.slice(8,10)>=10)};
+const plcT=ym=>"T"+(+ym.slice(5,7));
+const plcLo=g=>typeof scG==="function"?scG(g).lo:"";
+/* Lương của tháng: bảng lương đã chốt (dtPB) hoặc dòng Sổ chi phí ghi từ bảng lương (G07/G08, nguồn "bangluong", ví dụ ghi tạm BL-TAM). */
+function plcLuong(ym,A){const L=A.pb,o=x=>Object.values(x||{}).reduce((a,b)=>a+(+b||0),0),bang=L?o(L.luong)+(+L.luongChung||0):0;
+  const so=(((D().fin||{}).nkc)||[]).filter(x=>String(x.d||"").slice(0,7)===ym&&["G07","G08"].includes(x.g)&&x.src==="bangluong");
+  return {co:bang>0||so.length>0,bang,so,t:bang+so.reduce((a,x)=>a+(+x.t||0),0)}}
+/* Một ô = danh sách dòng {d,ct,dg,t} cộng đúng số trong ô (phần lệch ghi một dòng riêng). */
+function plcPhieu(f,os){const L=[],add=(x,o)=>{if(+x.t)L.push({d:x.d||"",ym:o.ym,ct:x.ct||"",dg:x.dg||"",t:+x.t})};
+  const [ff,sub]=f.split(":");
+  os.forEach(o=>{const A=o.A,R=A.R,T=o.T,rest=(want,lb)=>{const d=want-L.filter(x=>x.ym===o.ym).reduce((a,x)=>a+x.t,0);if(Math.abs(d)>=1000)add({dg:lb,t:d},o)};
+    if(["dt","gv","ngv","phi","ads"].includes(ff)){PLC_K.forEach(([k,n])=>{if(sub&&k!==sub)return;const c=A.cols[k],by=A.by[k]||{};if(!c||c[ff]==null)return;
+        const sh=(by.shops||[]).length>1?by.shops:[];let s=0;sh.forEach(x=>{const q=plCol(x);if(q&&q[ff]){add({dg:n+" · "+x.n,t:q[ff]},o);s+=q[ff]}});
+        if(Math.abs(c[ff]-s)>=1000)add({dg:n+(sh.length?" · phần chưa chia shop":"")+" · "+tqSrcNgan(c.src),t:c[ff]-s},o)});return}
+    if(ff==="cpk"||ff==="sx"){const nkc=typeof dtSoCpNkc==="function"?dtSoCpNkc(R.from,R.to)||[]:[];
+      nkc.forEach(x=>{const r=dtNkcKenh([x],R.from,R.to,plcLo),ks=ff==="sx"?["sx"]:PLK.map(([k])=>k);if(ks.some(k=>r.n[k]))add({d:x.d,ct:x.ct||(x.src==="vc"?"Phiếu vận chuyển":""),dg:(typeof scG==="function"?scG(x.g).n:x.g)+(x.dg?" · "+x.dg:"")+(ff==="cpk"?" · "+x.k:""),t:x.t},o)});
+      rest(ff==="sx"?T.sx||0:T.cpk||0,ff==="sx"?"Khác":plcGTen("TCD")+" và khoản khác của kênh");return}
+    if(ff==="chung"){plcChungPhieu(o.ym,A).filter(x=>!sub||x.g===sub).forEach(x=>add({...x,dg:(sub?"":plcGTen(x.g)+" · ")+x.dg},o));return}
+    if(ff==="luong"){const g=o.lg;g.so.forEach(x=>add({d:x.d,ct:x.ct,dg:x.dg,t:x.t},o));if(g.bang)add({dg:"Bảng lương đã chốt",t:g.bang},o)}});
+  return L.sort((a,b)=>(a.ym+a.d).localeCompare(b.ym+b.d))}
+function plcPhieuPop(title,L,v){const t=L.reduce((a,x)=>a+x.t,0);
+  plcPop(`<section class="card plc-pc plc-phieu"><h2>${esc(title)}</h2><table class="plc-t"><thead><tr><th>Ngày</th><th>Số CT</th><th>Diễn giải</th><th class="n">Số tiền (đ)</th></tr></thead><tbody>${L.map(x=>`<tr><td>${x.d?vnd(x.d.slice(0,10)):plcVn(x.ym)}</td><td>${esc(x.ct)}</td><td>${esc(x.dg)}</td><td class="n">${nf(Math.round(x.t))}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Không có phiếu nào.</td></tr>`}
+   <tr class="plc-tot"><td colspan="3">Cộng ${L.length} dòng</td><td class="n">${nf(Math.round(t))}</td></tr></tbody></table><p class="hint">= ${plcM(t)} triệu${v!=null&&Math.abs(t-v)>=1000?` · lệch ô ${plcM(t-v)}`:""}</p></section>`)}
+function plcKy(m){
+  dhLoad();const now=iso(new Date()).slice(0,7),y=PERIOD.from.slice(0,4),end=PERIOD.to.slice(0,7)<now?PERIOD.to.slice(0,7):now,yr=PERIOD.k==="yr";
+  /* tháng từ đầu năm tới cuối kỳ (để cộng dồn), tháng trong kỳ */
+  const ALL=[];for(let ym=y+"-01";ym<=end;ym=plYmAdd(ym,1)){const A=plMonth(ym);ALL.push({ym,A,T:plcTot(A,""),chot:plcChot(ym)})}
+  const mxd=Math.max(0,...ALL.map(o=>o.T?o.T.dt:0));ALL.forEach(o=>{o.co=!!(o.T&&o.T.dt&&(o.T.thieu||[]).length<3&&o.T.dt>=mxd*.05);o.lg=plcLuong(o.ym,o.A)});
+  let cd=0;ALL.forEach(o=>{if(o.co&&o.T.ln!=null){cd+=o.T.ln;o.cd=cd}else o.cd=null});
+  const MS=ALL.filter(o=>o.ym>=PERIOD.from.slice(0,7));
+  if(!MS.length){m.innerHTML=H("Báo cáo lãi lỗ (P&L)",esc(pLabel()))+`<p class="hint pad">Kỳ này chưa tới.</p>`;return}
+  /* cột: các tháng đầu chưa có số gộp một cột; năm thì thêm cột từng quý sau tháng cuối của quý; cuối cùng cột cộng */
+  const C=[];let i=0;const lead=[];while(i<MS.length&&!MS[i].co)lead.push(MS[i++]);
+  if(lead.length)C.push({h:plcT(lead[0].ym)+(lead.length>1?"–"+plcT(lead[lead.length-1].ym):""),ms:[],gap:1});
+  const coIn=a=>a.filter(o=>o.co);
+  MS.slice(i).forEach((o,j,arr)=>{C.push(o.co?{h:plcT(o.ym),ms:[o],one:o}:{h:plcT(o.ym),ms:[],gap:1});
+    const q=Math.ceil(+o.ym.slice(5)/3),nx=arr[j+1];if(yr&&(!nx||Math.ceil(+nx.ym.slice(5)/3)!==q))C.push({h:"Quý "+q,ms:coIn(MS.filter(x=>Math.ceil(+x.ym.slice(5)/3)===q)),q:1})});
+  if(MS.length>1)C.push({h:yr?"Cả năm":"Cộng quý",ms:coIn(MS),y:1});
+  const CO=coIn(MS),cc=c=>c.q?"qc":c.y?"yc":"";
+  const val=(c,f)=>{if(c.gap)return null;const v=c.ms.map(f).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0):null};
+  const head=`<tr><th>Chỉ tiêu</th>${C.map(c=>{const o=c.one;const tag=c.gap?`<span class="plc-tag chua">chưa có số</span>`:o?(o.chot?`<span class="plc-tag ok">Đã chốt</span>`:`<span class="plc-tag du">Dự kiến${o.A.R.partial?" · đến "+o.A.R.to.slice(8,10)+"/"+o.A.R.to.slice(5,7):""}</span>`):"";return `<th class="n ${cc(c)}">${c.h}${tag}</th>`}).join("")}</tr>`;
+  /* một dòng: f(o) → số; o.neg: hiện dấu trừ; o.ck: mã ô bấm ra phiếu; o.na(o): chữ thay số khi cột 1 tháng; o.miss: ô tô cam */
+  const row=(l,f,cls,op={})=>`<tr class="${cls||""}${op.g?" plc-tg"+(PLC.open[op.g]?" open":""):""}" ${op.g?`data-plcg="${op.g}"`:""} ${op.p?`data-plcp="${op.p}" ${PLC.open[op.p]?"":"hidden"}`:""}><td>${op.g?`<span class="plc-ar">▶</span>`:""}${l}</td>${C.map((c,ci)=>{const k=cc(c);
+    if(c.one&&op.miss){const t=op.miss(c.one);if(t)return `<td class="n ${k} plc-miss">${t}</td>`}
+    if(c.one&&op.na){const t=op.na(c.one);if(t)return `<td class="n ${k}"><span class="plc-na">${t}</span></td>`}
+    const v=val(c,f),ck=op.ck&&v?` data-plcc="${op.ck}" data-ci="${ci}"`:"";return `<td class="n ${k}${ck?" plc-ck":""}"${ck}>${v==null?`<span class="hint">—</span>`:op.neg?plcM(-v):plcNum(v)}</td>`}).join("")}</tr>`;
+  const pct=(l,fa)=>`<tr class="plc-pct"><td>${l}</td>${C.map(c=>`<td class="n ${cc(c)}">${c.gap?"":plcPc(val(c,fa),val(c,o=>fa(o)==null?null:o.T.dt))}</td>`).join("")}</tr>`;
+  const t=f=>o=>o.T[f]==null?null:o.T[f];
+  let b=row("Doanh thu thực",t("dt"),"plc-key",{g:"dt",ck:"dt"});
+  PLC_K.forEach(([k,n])=>b+=row(n,o=>o.A.cols[k]?o.A.cols[k].dt:null,"plc-ex",{p:"dt",ck:"dt:"+k,miss:o=>o.A.cols[k]?null:"chờ tải báo cáo"}));
+  b+=row("Giá vốn hàng bán",t("gv"),"plc-sub",{neg:1,ck:"gv"});
+  if(CO.some(o=>o.T.ngv))b+=row(`Hàng chưa có giá vốn <span class="hint">(không tính lãi)</span>`,t("ngv"),"plc-sub",{neg:1,ck:"ngv"});
+  b+=row("Lãi gộp",t("lg"),"plc-key")+pct("% lãi gộp trên doanh thu",t("lg"))
+    +row("Phí sàn, vận chuyển, thuế",t("phi"),"plc-sub",{neg:1,ck:"phi"})+row("Quảng cáo",t("ads"),"plc-sub",{neg:1,ck:"ads"})+row("Chi phí trực tiếp kênh",t("cpk"),"plc-sub",{neg:1,ck:"cpk"})
+    +row("Lương",o=>o.T.luong||null,"plc-sub",{neg:1,miss:o=>o.lg.co?null:"chưa có lương",na:o=>o.T.luong?null:`<span class="plc-ck" data-plcc="luong" data-ci="${C.findIndex(c=>c.one===o)}">đã có ${plcTr(o.lg.t)}, đã chia vào các dòng chi phí</span>`})
+    +row("Lãi đóng góp",t("lai"),"plc-tot");
+  b+=row(`Chi phí chung <span class="hint">(gồm khấu hao)</span>`,t("chung"),"plc-sub",{g:"chung",neg:1,ck:"chung",na:o=>o.T.chung==null?"chưa có số":null});
+  const gs={};CO.forEach(o=>{if(o.T.chung!=null){o.cg=plcChungNhom(o.ym,o.A);Object.entries(o.cg).forEach(([g,v])=>gs[g]=(gs[g]||0)+v)}});
+  Object.keys(gs).sort((a,b2)=>gs[b2]-gs[a]).forEach(g=>b+=row(esc(plcGTen(g)),o=>o.cg?o.cg[g]||0:null,"plc-ex",{p:"chung",neg:1,ck:"chung:"+g}));
+  b+=row("Chi phí Sản xuất",t("sx"),"plc-sub",{neg:1,ck:"sx"})
+    +row("Lợi nhuận hoạt động",t("ln"),"plc-tot",{na:o=>o.T.ln==null?"chưa có chi phí chung":null})+pct("% lợi nhuận trên doanh thu",t("ln"));
+  [["Thu nhập, chi phí khác","plc-sub","chưa có"],["Lợi nhuận trước thuế","plc-key","chưa có số"],["Thuế TNDN","plc-sub","chưa có số"],["Lợi nhuận sau thuế","plc-tot","chưa có số"]].forEach(([l,cl,na])=>b+=row(l,()=>null,cl,{na:()=>na}));
+  b+=`<tr class="plc-tot"><td>Lợi nhuận hoạt động cộng dồn từ đầu năm</td>${C.map(c=>{const o=c.ms.filter(x=>x.cd!=null).pop();return `<td class="n ${cc(c)}">${o?plcNum(o.cd):`<span class="hint">—</span>`}</td>`}).join("")}</tr>`;
+  const tbl=`<div class="tbl plc-ky"><table class="plc-t"><thead>${head}</thead><tbody>${b}</tbody></table></div>`;
+  /* 6 ô cộng cả kỳ */
+  const S=f=>{const v=CO.map(o=>o.T[f]).filter(x=>x!=null);return v.length?v.reduce((a,c)=>a+c,0):null},dtOf=f=>CO.filter(o=>o.T[f]!=null).reduce((a,o)=>a+o.T.dt,0);
+  const thieuF=f=>CO.filter(o=>o.T[f]==null).map(o=>plcT(o.ym)),noLg=CO.filter(o=>!o.lg.co).map(o=>plcT(o.ym));
+  const rg=CO.length?plcT(CO[0].ym)+(CO.length>1?"–"+plcT(CO[CO.length-1].ym):""):"";
+  const k6=[["Doanh thu thực",plcTr(S("dt")),rg],["Tổng chi phí",plcTr(S("cp")),`${plcPc(S("cp"),dtOf("cp"))} doanh thu${thieuF("cp").length?" · chưa tính "+thieuF("cp").join(", "):""}`],
+    ["Lãi đóng góp",plcTr(S("lai")),plcPc(S("lai"),S("dt"))],["Lợi nhuận hoạt động",plcTr(S("ln")),`${plcPc(S("ln"),dtOf("ln"))}${noLg.length?" · chưa có lương "+noLg.join(", "):""}`],
+    ["Lợi nhuận sau thuế","—","chưa có số thuế, thu chi khác"],["Biên lợi nhuận HĐ",plcPc(S("ln"),dtOf("ln")),thieuF("ln").length?"chưa tính "+thieuF("ln").join(", "):""]];
+  const kpis=`<div class="plc-kpis">${k6.map(([l,v,s])=>`<div class="plc-kpi plc-kpi-st"><span class="plc-kl">${l}</span><span class="plc-kv">${v}</span><span class="plc-km">${esc(s)}</span></div>`).join("")}</div>`;
+  /* Cần xử lý trước khi chốt số */
+  const W=[];if(lead.length)W.push([C[0].h,"Chưa có số trên web",""]);
+  MS.slice(i).forEach((o,j)=>{const mt=plcT(o.ym);if(!o.co){W.push([mt,"Chưa có số trên web",""]);return}
+    if((o.T.thieu||[]).length){const k=(PLC_K.find(x=>x[1]===o.T.thieu[0])||[])[0],go=k&&o.A.by[k]&&o.A.by[k].go;W.push([mt,o.T.thieu.join(", ")+" chưa có số",go?`${go}|${o.ym}|Mở trang kênh`:""])}
+    if(!o.lg.co)W.push([mt,"Chưa có lương, lợi nhuận đang cao hơn thực tế",`so_cp|${o.ym}|Mở Sổ chi phí`]);
+    const pv=ALL.filter(x=>x.ym<o.ym&&x.co&&x.T.chung).slice(-2);
+    if(o.T.chung==null)W.push([mt,"Chưa có chi phí chung",`so_cp|${o.ym}|Mở Sổ chi phí`]);
+    else if(pv.length&&o.T.chung<pv[pv.length-1].T.chung*.3)W.push([mt,`Chi phí chung mới ${plcTr(o.T.chung)} (${pv.map(x=>plcT(x.ym)+" "+plcTr(x.T.chung)).join(", ")}), Sổ chi phí chưa nhập đủ`,`so_cp|${o.ym}|Mở Sổ chi phí`])});
+  const todo=`<section class="card plc-todo"><div class="plc-ch"><h2>Cần xử lý trước khi chốt số</h2></div>${W.map(([mt,s,go])=>`<div><b>${mt}</b><span>${esc(s)}</span>${go?`<button type="button" class="btn sm" data-plcfix="${go}">${go.split("|")[2]}</button>`:""}</div>`).join("")||`<span class="hint">Không có việc cần xử lý.</span>`}</section>`;
+  /* Xu hướng theo tháng: cột doanh thu, cột tổng chi phí, đường lợi nhuận hoạt động */
+  const TM=[];for(let ym=PERIOD.from.slice(0,7);ym<=PERIOD.to.slice(0,7);ym=plYmAdd(ym,1))TM.push(MS.find(o=>o.ym===ym)||{ym});
+  const chart=(()=>{const Wd=980,Hh=200,pl=48,pb=24,pt=10,n=TM.length,bw=(Wd-pl-10)/n,cv=o=>o.co?o:null;
+    const mx=Math.max(1,...TM.map(o=>cv(o)?Math.max(o.T.dt,o.T.cp||0):0))*1.1,mn=Math.min(0,...TM.map(o=>cv(o)&&o.T.ln!=null?o.T.ln:0)),y=v=>pt+(Hh-pt-pb)*(mx-v)/(mx-mn);
+    let s=`<svg viewBox="0 0 ${Wd} ${Hh}" width="100%" class="plc-svg plc-kysvg">`;
+    for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4;s+=`<line x1="${pl}" x2="${Wd}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f4"/><text x="${pl-6}" y="${y(v)+4}" font-size="10.5" fill="#98a2b3" text-anchor="end">${Math.round(v/1e6).toLocaleString("vi-VN")}</text>`}
+    const pts=[];TM.forEach((o,k)=>{const x=pl+k*bw;s+=`<text x="${x+bw/2}" y="${Hh-6}" font-size="11" fill="#6b7590" text-anchor="middle">${plcT(o.ym)}</text>`;if(!cv(o))return;
+      s+=`<rect x="${x+bw*.2}" y="${y(o.T.dt)}" width="${bw*.28}" height="${y(0)-y(o.T.dt)}" rx="3" fill="#8f96e8"><title>Doanh thu thực ${plcT(o.ym)}: ${plcTr(o.T.dt)}</title></rect>`;
+      if(o.T.cp!=null)s+=`<rect x="${x+bw*.52}" y="${y(o.T.cp)}" width="${bw*.28}" height="${y(0)-y(o.T.cp)}" rx="3" fill="#d5d8e6"><title>Tổng chi phí ${plcT(o.ym)}: ${plcTr(o.T.cp)}</title></rect>`;
+      if(o.T.ln!=null)pts.push([x+bw/2,y(o.T.ln),o])});
+    const gl=TM.filter(o=>!cv(o)&&o.ym<=now);if(gl.length>1){const k0=TM.indexOf(gl[0]);s+=`<text x="${pl+(k0+gl.length/2)*bw}" y="${y(mn+(mx-mn)*.12)}" font-size="11.5" fill="#98a2b3" text-anchor="middle">${plcT(gl[0].ym)}–${plcT(gl[gl.length-1].ym)} chưa có số trên web</text>`}
+    if(pts.length>1)s+=`<polyline points="${pts.map(p=>p[0]+","+p[1]).join(" ")}" fill="none" stroke="#17915f" stroke-width="2"/>`;
+    pts.forEach(p=>s+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#17915f"><title>Lợi nhuận hoạt động ${plcT(p[2].ym)}: ${plcTr(p[2].T.ln)}</title></circle>`);
+    return s+`</svg>`})();
+  const ok=MS.filter(o=>o.co),ch=ok.filter(o=>o.chot).map(o=>plcT(o.ym)),du=ok.filter(o=>!o.chot).map(o=>plcT(o.ym)),gom=a=>a.length>1?a[0]+"–"+a[a.length-1]:a[0];
+  const tag=`<span class="plc-tag ${du.length?"du":"ok"}">${esc(PERIOD.label||"")}${ch.length?" · "+gom(ch)+" đã chốt":""}${du.length?(ch.length?", ":" · ")+du.join(", ")+" dự kiến":""}</span>`;
+  m.innerHTML=`<div class="plc"><div class="plc-head"><h1>Báo cáo lãi lỗ (P&L)</h1>${tag}</div>${kpis}
+   <section class="card plc-kfull"><div class="plc-ch"><h2>Xu hướng theo tháng</h2><span class="plc-leg"><span><i style="background:#8f96e8;height:8px"></i>Doanh thu thực</span><span><i style="background:#d5d8e6;height:8px"></i>Tổng chi phí</span><span><i style="background:#17915f"></i>Lợi nhuận hoạt động</span></span></div>${chart}</section>
+   ${todo}
+   <section class="card plc-kfull"><div class="plc-ch"><h2>Bảng P&L theo tháng</h2><span class="hint">triệu đồng · bấm một ô để xem các phiếu</span><a class="plc-all">${PLC.open.dt&&PLC.open.chung?"Thu gọn":"Mở hết"}</a></div>${tbl}</section></div>`;
+  m.querySelectorAll("[data-plcc]").forEach(td=>td.onclick=e=>{e.stopPropagation();const c=C[+td.dataset.ci],f=td.dataset.plcc;if(!c)return;
+    const L0={dt:"Doanh thu thực",gv:"Giá vốn hàng bán",ngv:"Hàng chưa có giá vốn",phi:"Phí sàn, vận chuyển, thuế",ads:"Quảng cáo",cpk:"Chi phí trực tiếp kênh",sx:"Chi phí Sản xuất",chung:"Chi phí chung",luong:"Lương"},[ff,sub]=f.split(":");
+    const nm=ff==="dt"&&sub?"Doanh thu · "+(PLC_K.find(x=>x[0]===sub)||[])[1]:ff==="chung"&&sub?plcGTen(sub):L0[ff];
+    const v=ff==="luong"?null:val(c,o=>ff==="dt"&&sub?(o.A.cols[sub]?o.A.cols[sub].dt:null):ff==="chung"&&sub?(o.cg?o.cg[sub]||0:null):o.T[ff]);
+    plcPhieuPop(nm+" · "+c.h,plcPhieu(f,c.ms),v)});
+  const tg=g=>{PLC.open[g]=!PLC.open[g];renderMain()};
+  m.querySelectorAll("tr.plc-tg").forEach(r=>r.querySelector("td").onclick=()=>tg(r.dataset.plcg));
+  m.querySelector(".plc-all").onclick=()=>{const on=!(PLC.open.dt&&PLC.open.chung);PLC.open.dt=PLC.open.chung=on;renderMain()};
+  m.querySelectorAll("[data-plcfix]").forEach(bt=>bt.onclick=()=>{const [go,ym]=bt.dataset.plcfix.split("|"),sv=PERIOD;PERIOD={k:"c",from:ym+"-01",to:plYmEnd(ym),label:"Tháng "+ym.slice(5,7)+"/"+ym.slice(0,4)};try{hubTab(go)}finally{PERIOD=sv}});
+}
 (function(){if(typeof document==="undefined"||document.getElementById("plc-css"))return;const s=document.createElement("style");s.id="plc-css";s.textContent=`
 .plc{font-size:12.5px}.plc .hint{font-size:11.5px}
 /* 10/12: bảng P&L không khung cuộn riêng (lăn chuột kẹt trong bảng) */#main .plc .khb.dai{max-height:none;overflow:visible}
@@ -206,6 +324,13 @@ div.plc-dn{display:flex;align-items:center;gap:10px}.plc-dl{flex:1;min-width:0}.
 .plc-warns{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
 .plc-w{border-radius:8px;padding:9px 10px;border:1px solid;display:flex;flex-direction:column;gap:3px}.plc-w[data-plck],.plc-w[data-plcl]{cursor:pointer}.plc-w b{font-size:12px}.plc-w span{font-size:11.5px;color:#56607a}.plc-w u{text-decoration:none;font-size:11.5px;font-weight:600}
 .plc-w.red{background:#fff3f3;border-color:#f6caca}.plc-w.red b,.plc-w.red u{color:#d63c3c}.plc-w.amb{background:#fff8ea;border-color:#f3dcab}.plc-w.amb b,.plc-w.amb u{color:#c2810f}.plc-w.blu{background:#f1f5fe;border-color:#cfdbf7}.plc-w.blu b,.plc-w.blu u{color:#3b6fd8}
+/* 11/12 xem theo quý / năm */.plc-tag.chua{background:#eef0f5;color:#6b7590}.plc-ky th .plc-tag{display:block;margin:3px 0 0 auto;width:max-content;font-size:10px}
+.plc-ky{overflow:auto}.plc-ky th:first-child,.plc-ky td:first-child{position:sticky;left:0;z-index:1;background:#fff;min-width:250px;border-right:1px solid #e5e9f0}.plc-ky th:first-child{background:#f6f8fc;z-index:2}
+.plc-ky tr.plc-tot td:first-child{background:#eef3fc}.plc-ky tr.plc-key td:first-child{background:#f8faff}.plc-ky tr.plc-ex td:first-child{background:#fbfcfe}
+.plc-ky .qc{background:#fafaff}.plc-ky th.qc{background:#f0f1fb}.plc-ky .yc{background:#f6fbf8;font-weight:600}.plc-ky th.yc{background:#e9f5ee}
+.plc-ky td.plc-miss{background:#fff4e5!important;color:#b54708;font-size:11px;font-style:italic}.plc-na{color:#98a2b3;font-style:italic;font-size:11.5px}.plc-ky tr.plc-pct td{color:#7a8190;font-size:11.5px}
+.plc-kpi-st{cursor:default}.plc-todo{margin:0 0 10px;padding:10px 12px;display:grid;gap:6px}.plc-todo>div{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #f1e2c6;background:#fffaf1;border-radius:8px}.plc-todo>div b{min-width:44px}.plc-todo>div span{flex:1}.plc-todo .plc-ch{margin:0;padding:0;border:0;background:none}
+.plc-kysvg{max-height:none}.plc-phieu td{white-space:normal}.plc-phieu td:first-child,.plc-phieu td.n{white-space:nowrap}
 .plc-foot{margin:6px 2px 0}.plc-popw{max-width:640px;margin:0 auto}.plc-pc h2{font-size:14px;margin:0 0 4px}.plc-pc p{margin:6px 0}
 @media(max-width:1300px){.plc-grid:not(.plc-g2){grid-template-columns:1.45fr 1fr}.plc-g2{grid-template-columns:1fr}.plc-grid:not(.plc-g2) .plc-dn{gap:12px;padding:0}}
 @media(max-width:1100px){.plc-kpis{grid-template-columns:repeat(3,1fr)}}
