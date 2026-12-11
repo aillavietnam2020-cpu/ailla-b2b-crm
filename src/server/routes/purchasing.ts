@@ -324,31 +324,27 @@ purchasingRoutes.get('/orders', async (c) => {
   ).results;
   if (!orders.length) return ok(c, []);
   const ids = orders.map((o) => String(o.id));
-  const ph = ids.map(() => '?').join(',');
-  const lines = (
-    await c.env.DB.prepare(
-      `SELECT l.id, l.po_id, l.item, i.name, i.unit, l.qty, l.note, l.unit_price FROM po_lines l JOIN kho_items i ON i.code = l.item
+  /* D1 nhận tối đa 100 tham số mỗi câu: hỏi theo từng nhóm 90 mã (11/12 phiếu thứ 101 làm trang Mua hàng lỗi 500) */
+  const inIds = async (list: string[], sql: (ph: string) => string) => {
+    const out: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < list.length; i += 90) {
+      const part = list.slice(i, i + 90);
+      out.push(...(await c.env.DB.prepare(sql(part.map(() => '?').join(','))).bind(...part).all<Record<string, unknown>>()).results);
+    }
+    return out;
+  };
+  const lines = await inIds(
+    ids,
+    (ph) => `SELECT l.id, l.po_id, l.item, i.name, i.unit, l.qty, l.note, l.unit_price FROM po_lines l JOIN kho_items i ON i.code = l.item
        WHERE l.po_id IN (${ph}) ORDER BY l.po_id, l.sort`,
-    )
-      .bind(...ids)
-      .all<Record<string, unknown>>()
-  ).results;
-  const receipts = (
-    await c.env.DB.prepare(`SELECT id, po_id, receipt_date, kho_doc_id, note, status FROM po_receipts WHERE po_id IN (${ph}) ORDER BY receipt_date, created_at`)
-      .bind(...ids)
-      .all<Record<string, unknown>>()
-  ).results;
+  );
+  const receipts = await inIds(ids, (ph) => `SELECT id, po_id, receipt_date, kho_doc_id, note, status FROM po_receipts WHERE po_id IN (${ph}) ORDER BY receipt_date, created_at`);
   const rIds = receipts.map((r) => String(r.id));
-  const rl = rIds.length
-    ? (
-        await c.env.DB.prepare(
-          `SELECT l.id, l.receipt_id, l.po_line_id, l.item, i.name, i.unit, l.qty, l.unit_price FROM po_receipt_lines l JOIN kho_items i ON i.code = l.item
-           WHERE l.receipt_id IN (${rIds.map(() => '?').join(',')})`,
-        )
-          .bind(...rIds)
-          .all<Record<string, unknown>>()
-      ).results
-    : [];
+  const rl = await inIds(
+    rIds,
+    (ph) => `SELECT l.id, l.receipt_id, l.po_line_id, l.item, i.name, i.unit, l.qty, l.unit_price FROM po_receipt_lines l JOIN kho_items i ON i.code = l.item
+           WHERE l.receipt_id IN (${ph})`,
+  );
   const rlBy = new Map<string, Array<Record<string, unknown>>>();
   for (const l of rl) {
     const arr = rlBy.get(String(l.receipt_id)) ?? [];
@@ -361,9 +357,7 @@ purchasingRoutes.get('/orders', async (c) => {
     arr.push({ ...r, lines: rlBy.get(String(r.id)) ?? [] });
     rcBy.set(String(r.po_id), arr);
   }
-  const lech = (await c.env.DB.prepare(`SELECT id, po_id, po_line_id, item, ordered, received, diff, status, resolution, note, resolved_at FROM po_lech WHERE po_id IN (${ph})`)
-    .bind(...ids)
-    .all<Record<string, unknown>>()).results;
+  const lech = await inIds(ids, (ph) => `SELECT id, po_id, po_line_id, item, ordered, received, diff, status, resolution, note, resolved_at FROM po_lech WHERE po_id IN (${ph})`);
   const received = new Map<string, number>();
   for (const r of receipts) if (r.status === 'OK') for (const l of rlBy.get(String(r.id)) ?? []) if (l.po_line_id) received.set(String(l.po_line_id), (received.get(String(l.po_line_id)) ?? 0) + Number(l.qty));
   return ok(
