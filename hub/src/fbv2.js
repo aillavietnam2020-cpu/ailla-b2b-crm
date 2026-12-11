@@ -298,7 +298,7 @@ function fbv3(m,c){
    <h3>Tình trạng số liệu</h3>${chk.map(([i,t])=>`<div class="fbv3-ck"><i>${i}</i><span>${esc(t)}</span></div>`).join("")}</aside>`;
   const html=head+`<div class="tq3x${FBV3.hideAl?" closed":""}">
    <div class="tq2-head"><button type="button" class="tq3-open" data-fbv3al>Việc cần làm (${nAl})</button></div>
-   <div>${kp}${deep}<div class="tq3-g tq3-src"><section class="card"><h2>Cơ cấu doanh thu <span class="tb2-i" title="theo nơi tạo đơn trên Pancake · tỷ trọng theo doanh số đơn chốt · quảng cáo chuyển đổi tính cho trang bán hàng, tin nhắn cho inbox · gộp bảng Nguồn đơn của tab Digital">ⓘ</span></h2>${donut}</section>${qH}</div></div>
+   <div>${kp}<!-- CEO 11/12: bỏ hàng "Phân tích chuyên sâu" (trùng các nút tab trên cùng) --><div class="tq3-g tq3-src"><section class="card"><h2>Cơ cấu doanh thu <span class="tb2-i" title="theo nơi tạo đơn trên Pancake · tỷ trọng theo doanh số đơn chốt · quảng cáo chuyển đổi tính cho trang bán hàng, tin nhắn cho inbox · gộp bảng Nguồn đơn của tab Digital">ⓘ</span></h2>${donut}</section>${qH}</div></div>
    ${side}
    <div class="tq3-bot"><section class="card tq3-pn" id="fbv3-pn"${FBV3.mang?"":" hidden"}></section>
    <div class="tq3-g"><section class="card"><h2>Doanh số theo đơn chốt và quảng cáo theo ngày</h2>${chart}</section><section class="card"><h2>Doanh thu, chi phí, lợi nhuận</h2>${plH}</section></div>
