@@ -69,6 +69,14 @@ describe('danh mục và tồn theo nơi', () => {
     expect((await req('/kk', HCNS, { noi: 'vp', ngay: '2026-11-11', lines: [{ item_id: giay, dem: 14 }] })).body.data.chenh).toBe(1);
     expect((await all()).items.find((i: { id: string }) => i.id === giay).ton.vp).toBe(14);
   });
+
+  it('đổi loại công cụ sang đồ tiêu hao; hàng mẫu không đổi được', async () => {
+    const id = (await req('/item', HCNS, { ten: 'Găng tay', loai: 'cc', dvt: 'đôi', ton_nm: 100 })).body.data.id;
+    expect((await req('/item/' + id, HCNS, { loai: 'th' }, 'PATCH')).status).toBe(200);
+    const it2 = (await all()).items.find((i: { id: string }) => i.id === id);
+    expect([it2.loai, it2.ten, it2.ton.nm]).toEqual(['th', 'Găng tay', 100]);
+    expect((await req('/item/' + id, HCNS, { loai: 'mau' }, 'PATCH')).status).toBe(400);
+  });
 });
 
 describe('phiếu lấy đồ: ký mượn / trả', () => {

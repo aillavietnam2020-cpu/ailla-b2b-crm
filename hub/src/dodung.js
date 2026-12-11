@@ -118,7 +118,7 @@ function pDdTon(m){
 function ddFormItem(it){if(typeof khoLoad==="function"&&!(KHO.items&&KHO.items.size)&&!DDS.khoTry){DDS.khoTry=1;khoLoad().catch(()=>{})}
   const n=DDS.noi,e=!!it;it=it||{loai:DDS.loai||"tb",dvt:"cái",gia:0,min_vp:0,min_nm:0,cho_vp:"",cho_nm:""};
   ddOpen(`<h2>${e?"Sửa "+esc(it.ten):"Thêm đồ vào danh mục"}</h2><form class="frm" id="ddf" onsubmit="return false">
-   <div class="row4"><label class="field">Loại<select id="ddf-loai"${e?" disabled":""}>${opt(Object.entries(DD_LOAI),it.loai)}</select></label>
+   <div class="row4"><label class="field">Loại<select id="ddf-loai"${e&&it.loai==="mau"?" disabled":""}>${opt(Object.entries(DD_LOAI).filter(([k])=>!e||k!=="mau"||it.loai==="mau"),it.loai)}</select></label>
    <label class="field" style="grid-column:span 2" id="ddf-tenw">Tên<input id="ddf-ten" value="${esc(it.ten||"")}" placeholder="VD: Đèn LED 60W"></label>
    <label class="field" id="ddf-khow" hidden>Mã kho thành phẩm<input id="ddf-kho" list="ddf-khol" placeholder="Gõ mã hoặc tên"><datalist id="ddf-khol">${typeof KHO!=="undefined"&&KHO.items?[...KHO.items.values()].filter(x=>["TP","HH","COMBO"].includes(x.cls)&&x.active!==0).map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join(""):""}</datalist></label>
    <label class="field">Đơn vị<input id="ddf-dvt" value="${esc(it.dvt)}"></label></div>
@@ -129,7 +129,7 @@ function ddFormItem(it){if(typeof khoLoad==="function"&&!(KHO.items&&KHO.items.s
   const sw=()=>{const mau=$("#ddf-loai").value==="mau"&&!e;$("#ddf-khow").hidden=!mau;$("#ddf-tenw").hidden=mau};$("#ddf-loai").onchange=sw;sw();
   if($("#ddf-an"))$("#ddf-an").onclick=async()=>{try{await ddApi("/item/"+it.id,{method:"PATCH",body:JSON.stringify({active:false})});closeDrawer();ddRe("Đã ngừng theo dõi "+it.ten)}catch(er){ddErr(er)}};
   $("#ddf-ok").onclick=async()=>{const b={ten:$("#ddf-ten").value,dvt:$("#ddf-dvt").value,gia:+$("#ddf-gia").value||0,ts_ma:$("#ddf-ts").value,min_vp:+$("#ddf-min-vp").value||0,min_nm:+$("#ddf-min-nm").value||0,cho_vp:$("#ddf-cho-vp").value,cho_nm:$("#ddf-cho-nm").value};
-    try{if(e)await ddApi("/item/"+it.id,{method:"PATCH",body:JSON.stringify(b)});
+    try{if(e)await ddApi("/item/"+it.id,{method:"PATCH",body:JSON.stringify(it.loai==="mau"?b:{...b,loai:$("#ddf-loai").value})});
       else await ddPost("/item",{...b,loai:$("#ddf-loai").value,kho_code:$("#ddf-kho").value.trim(),ton_vp:+$("#ddf-ton-vp").value||0,ton_nm:+$("#ddf-ton-nm").value||0});
       closeDrawer();ddRe("Đã lưu")}catch(er){$("#ddf-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
 }

@@ -208,10 +208,17 @@ doDungRoutes.patch('/item/:id', async (c) => {
   if (!it) throw notFound('Không có đồ này');
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const pick = <T>(k: string, f: (x: unknown) => T, d: T) => (k in b ? f(b[k]) : d);
+  /* Đổi loại giữa công cụ và đồ tiêu hao (hàng mẫu gắn mã kho thành phẩm nên không đổi qua lại). */
+  let loai = it.loai;
+  if ('loai' in b && b.loai !== it.loai) {
+    if (!isLoai(b.loai) || b.loai === 'mau' || it.loai === 'mau') throw badRequest('BAD_LOAI', 'Hàng mẫu không đổi loại được');
+    loai = b.loai;
+  }
   await db
-    .prepare('UPDATE dd_item SET ten = ?, dvt = ?, ts_ma = ?, gia = ?, min_vp = ?, min_nm = ?, cho_vp = ?, cho_nm = ?, active = ?, ghi_chu = ?, updated_at = ? WHERE id = ?')
+    .prepare('UPDATE dd_item SET ten = ?, loai = ?, dvt = ?, ts_ma = ?, gia = ?, min_vp = ?, min_nm = ?, cho_vp = ?, cho_nm = ?, active = ?, ghi_chu = ?, updated_at = ? WHERE id = ?')
     .bind(
-      pick('ten', (x) => str(x, 200) || it.ten, it.ten), pick('dvt', (x) => str(x, 20) || it.dvt, it.dvt), pick('ts_ma', (x) => str(x, 40) || null, it.ts_ma),
+      pick('ten', (x) => str(x, 200) || it.ten, it.ten), loai,
+      pick('dvt', (x) => str(x, 20) || it.dvt, it.dvt), pick('ts_ma', (x) => str(x, 40) || null, it.ts_ma),
       pick('gia', (x) => Math.max(0, Math.round(num(x) || 0)), it.gia), pick('min_vp', (x) => Math.max(0, num(x) || 0), it.min_vp), pick('min_nm', (x) => Math.max(0, num(x) || 0), it.min_nm),
       pick('cho_vp', (x) => str(x, 120), it.cho_vp), pick('cho_nm', (x) => str(x, 120), it.cho_nm), pick('active', (x) => (x === false || x === 0 ? 0 : 1), it.active),
       pick('ghi_chu', (x) => str(x), it.ghi_chu), nowIso(), id,
