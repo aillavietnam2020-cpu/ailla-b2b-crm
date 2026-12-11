@@ -426,6 +426,8 @@ sanphamRoutes.post('/cost-log', async (c) => {
 });
 
 sanphamRoutes.get('/cost-history', async (c) => {
+  const auth = c.get('auth');
+  if (!canEditCombo(auth) && !auth.permissions.includes('debt.read.all')) throw forbidden('Chỉ CEO hoặc kế toán xem giá vốn');
   const code = String(c.req.query('code') ?? '').trim();
   if (!code) throw badRequest('MISSING', 'Thiếu mã');
   const r = await c.env.DB

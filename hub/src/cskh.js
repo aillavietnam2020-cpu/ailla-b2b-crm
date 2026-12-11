@@ -209,13 +209,14 @@ function csKdHtml(pg){csKdCss();
     return `<div class="cskd-s">${fbdMetPanel("cskd_me",defs,days,pdays,"",null,true)}</div>`+`<div class="cskd-g">${csKdTopNv(per)}
       ${csKdCard("Việc gọi hôm nay",T2?nf(T2.length)+" khách cần gọi":"",T2?(T2.length?T2.slice(0,8).map(csTask).join("")+(T2.length>8?`<p class="cskd-note"><button class="lnk" data-csgo="cs_today">Xem đủ ${nf(T2.length)} khách →</button></p>`:""):`<p class="cskd-note">Hôm nay không còn khách nào cần gọi.</p>`):`<p class="cskd-note">Đang tải…</p>`)}</div>`}
   /* ---------- CEO / Lead CSKH: tab nhóm chỉ số ---------- */
-  const hasC=!!cost,hasL=!!lg,cp=r=>r.gv+r.ship+(hasL?r.luong:0),lai=r=>r.dt-cp(r);
+  /* CEO 11/12: trang bên vận hành không hiện giá vốn, lãi lỗ (chỉ bên quản trị) */
+  const gvOk=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin",hasC=gvOk&&!!cost,hasL=!!lg,cp=r=>r.gv+r.ship+(hasL?r.luong:0),lai=r=>r.dt-cp(r);
   const tabs=[["kq","Kết quả kinh doanh"],["don","Đơn hàng"],["kh","Khách & chăm sóc"],["sp","Sản phẩm"],["ns","Nhân sự"]];
   const tab=tabs.some(x=>x[0]===CSKD.tab)?CSKD.tab:"kq";
   const nav=`<nav class="fbd-tabs">${tabs.map(([k,t])=>`<button type="button" data-cskdtab="${k}" class="${tab===k?"on":""}">${t}</button>`).join("")}</nav>`;
   let defs,det="";
   if(tab==="kq"){
-    defs=[{l:"Doanh thu thực",t:"m",n:f(r=>r.dt)}].concat(hasC?[{l:"Giá vốn",t:"m",rev:true,n:f(r=>r.gv)},{l:"Chi phí vận chuyển",t:"m",rev:true,n:f(r=>r.ship)}]:[]).concat(hasL?[{l:"Lương CSKH",t:"m",rev:true,n:f(r=>r.luong)}]:[])
+    defs=[{l:"Doanh thu thực",t:"m",n:f(r=>r.dt)}].concat(hasC?[{l:"Giá vốn",t:"m",rev:true,n:f(r=>r.gv)},{l:"Chi phí vận chuyển",t:"m",rev:true,n:f(r=>r.ship)}]:cost?[{l:"Chi phí vận chuyển",t:"m",rev:true,n:f(r=>r.ship)}]:[]).concat(hasL?[{l:"Lương CSKH",t:"m",rev:true,n:f(r=>r.luong)}]:[])
       .concat(hasC?[{l:"Tổng chi phí",t:"m",rev:true,n:f(cp)},{l:"Lãi đóng góp",t:"m",n:f(lai)},{l:"Biên lãi đóng góp",t:"p",n:f(lai),d:f(r=>r.dt)}]:[]);
     const tot=cp(T),items=[["Giá vốn hàng bán",T.gv,"#6941c6"],["Chi phí vận chuyển",T.ship,"#175cd3"]].concat(hasL?[["Lương CSKH",T.luong,"#0e9384"]]:[]).concat([["Quảng cáo",0,"#e7357b"]]);
     const dl=(a,b,rev)=>b?fbdDelta(a,b,rev):"";
@@ -225,7 +226,7 @@ function csKdHtml(pg){csKdCss();
     const plCard=csKdCard("Doanh thu, giá vốn, lãi lỗ","so với "+fbdVN2(pf)+" – "+fbdVN2(pt),csKdTbl(["","Kỳ này","Kỳ trước","Chênh"],[csKdTr(["Doanh thu thực",nf(T.dt),nf(TP.dt),dl(T.dt,TP.dt)])].concat(hasC?[csKdTr(["− Giá vốn",nf(T.gv),nf(TP.gv),dl(T.gv,TP.gv,1)]),csKdTr(["− Vận chuyển",nf(T.ship),nf(TP.ship),dl(T.ship,TP.ship,1)])]:[])
       .concat(hasL?[csKdTr(["− Lương CSKH",nf(T.luong),nf(TP.luong),dl(T.luong,TP.luong,1)])]:[]).concat([csKdTr(["− Quảng cáo","0","0",""])]).concat(hasC?[csKdTr(["= Lãi đóng góp"+(hasL?"":" (chưa trừ lương)"),nf(lai(T)),nf(lai(TP)),dl(lai(T),lai(TP))],1)]:[]))+
       `<p class="cskd-note">Doanh thu thực là đơn giao thành công, không GMV, không ước. Đơn CSKH là đơn Facebook nguồn "CSKH" trên Poscake hoặc tạo từ web CSKH, không tính vào báo cáo Facebook Ads.</p>`);
-    det=`<div class="pc-2">${costCard}${plCard}</div><div class="pc-2">${csKdTopSp(csKdProds(K),10)}${csKdTopCb(csKdCombos(K),10)}</div>`}
+    det=`${gvOk?`<div class="pc-2">${costCard}${plCard}</div>`:""}<div class="pc-2">${csKdTopSp(csKdProds(K),10)}${csKdTopCb(csKdCombos(K),10)}</div>`}
   else if(tab==="don"){
     defs=[{l:"Đơn gửi đi",t:"n",n:f(r=>r.gui)},{l:"Đơn giao thành công",t:"n",n:f(r=>r.giao)},{l:"Đơn đang giao",t:"n",n:f(r=>r.dang)},{l:"Đơn hoàn",t:"n",rev:true,n:f(r=>r.hoan)},{l:"Tỷ lệ giao thành công",t:"p",n:f(r=>r.sGiao),d:f(r=>r.gui)},{l:"Tỷ lệ hoàn",t:"p",rev:true,n:f(r=>r.hoan),d:f(r=>r.gui)},{l:"Giá trị TB / đơn",t:"d",n:f(r=>r.dt),d:f(r=>r.giao)}];
     det=csKdCard("Đơn gửi đi trong kỳ theo tình trạng","tính trên đơn gửi hàng trong kỳ",csKdTbl(["Tình trạng","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>csKdTr([n,nf(v),csKdPct(v,T.gui)])).concat([csKdTr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)]))+`<p class="cskd-note">Tỷ lệ hoàn tính riêng với hủy. Đơn đang giao chưa tính vào doanh thu thực.</p>`)}
