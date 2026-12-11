@@ -220,7 +220,8 @@ function fbv3(m,c){
     .concat(TB?[mt("tbc","Báo cáo các tháng",TB.k?"T"+(+TB.k.slice(5))+" đã nạp":"chưa nạp",TB.x?tr(TB.x.dt)+" tiền về"+(TB.has(TB.cur)?"":" · T"+(+TB.cur.slice(5))+" chưa nạp"):"")]:[]);
   const deep=`<section class="card"><h2>Phân tích chuyên sâu</h2><div class="fbv3-tq" style="grid-template-columns:repeat(${tabs4.length},minmax(0,1fr))">${tabs4.join("")}</div></section>`;
   /* 3. Cơ cấu doanh thu theo nguồn đơn (gộp bảng Nguồn đơn của tab Digital: thêm đơn tạo, tỷ lệ hủy) */
-  const S=AL.src,sTot=S.reduce((a,x)=>a+x.rev,0),SPv={};(PV?PV.src:[]).forEach(x=>SPv[x.n]=x);
+  /* CEO 11/12: bỏ dòng Chăm sóc khách hàng ở đây (đã có trang CSKH riêng) */
+  const S=AL.src.filter(x=>!/chăm sóc khách hàng|cskh/i.test(x.n)),sTot=S.reduce((a,x)=>a+x.rev,0),SPv={};(PV?PV.src:[]).forEach(x=>SPv[x.n]=x);
   const qcOf=x=>/webcake|trang b[áa]n/i.test(x.n)?{v:cw,n:"chuyển đổi"}:/inbox|tin nh[ắa]n|messenger/i.test(x.n)?{v:ci,n:"tin nhắn"}:null;
   let off=25;const SS=S.filter(x=>x.rev>0).slice(0,5);
   const donut=SS.length?`<div class="tq3-donut"><svg viewBox="0 0 42 42">${SS.map(x=>{const p=x.rev/sTot*100,h=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="${x.c}" stroke-width="5.5" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"><title>${esc(x.n)} ${tr(x.rev)}</title></circle>`;off-=p;return h}).join("")}<text x="21" y="21" text-anchor="middle" font-size="5" font-weight="700">${tr(sTot)}</text><text x="21" y="26" text-anchor="middle" font-size="3" fill="#8a91a5">doanh số</text></svg>
