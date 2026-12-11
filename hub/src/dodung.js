@@ -72,7 +72,10 @@ function ddFrame(m,title,sub,body){
   if(!document.getElementById("dd-css")){const s=document.createElement("style");s.id="dd-css";s.textContent=DD_CSS;document.head.appendChild(s)}
   return true;
 }
-const DD_CSS=`.ddview{overflow-x:auto;white-space:nowrap}
+const DD_CSS=`.ddview{overflow-x:auto;white-space:nowrap;min-width:0}
+.ddbar{display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;border-bottom:1px solid var(--line,#e6e8f0)}.ddbar .ddview{flex:1;flex-wrap:nowrap;margin:0;border-bottom:0;overflow-y:hidden;scrollbar-width:none}.ddbar .ddact{padding-bottom:6px}.ddact{display:flex;gap:6px;flex:none}
+.ddseg{display:inline-flex;border:1px solid var(--line,#e6e8f0);border-radius:10px;overflow:hidden;background:var(--surface,#fff)}.ddseg button{border:0;background:transparent;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}.ddseg button+button{border-left:1px solid var(--line,#e6e8f0)}.ddseg button.on{background:#ece9fd;color:#4b3fd1;font-weight:600}.ddsep{width:1px;align-self:stretch;background:var(--line,#e6e8f0);margin:0 4px}
+@media(max-width:760px){.ddbar{flex-wrap:wrap}.ddact{width:100%;justify-content:flex-end}}
 .ddpk{position:relative}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f1eefe}
 .tbclk{cursor:pointer}.tbdot{width:9px;height:9px;border-radius:50%;flex:none!important;padding:0!important}
 .tbld{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}.tblist{background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:18px;overflow:auto;max-height:70vh}
@@ -162,15 +165,14 @@ function pDdLay(m){
   const ok=ddFrame(m,"Lấy – trả đồ","Ai lấy, buổi quay nào, trả lại khi nào · ký nhận và trả trên web",()=>{
     const d=DDS.d,n=DDS.noi,me=ddMe(),A=d.lay.filter(p=>p.noi===n&&(me.hr||p.user_id===me.id));
     const T={cho:A.filter(p=>p.st==="cho"),dang:A.filter(p=>["dang","tra_cho"].includes(p.st)),tra:A.filter(p=>["tra","huy"].includes(p.st))},L=T[DDS.tab.lay]||T.dang;
-    return `<div class="filters" style="gap:6px">${ddTabs("lay",[["cho","Chờ giao",T.cho.length],["dang","Đang mượn",T.dang.length],["tra","Đã trả",T.tra.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-new">＋ Phiếu lấy đồ</button></div>
+    return `<div class="filters" style="gap:6px">${DDS.phBar||""}${ddTabs("lay",[["cho","Chờ giao",T.cho.length],["dang","Đang mượn",T.dang.length],["tra","Đã trả",T.tra.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-new">＋ Phiếu lấy đồ</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Phiếu</th><th>Người lấy</th><th>Buổi quay / việc</th><th>Đồ lấy</th><th>Hạn trả</th><th>Trạng thái</th><th></th></tr></thead><tbody>
     ${L.map(p=>{const chu=p.user_id===me.id,acts=[];
       if(p.st==="cho"){if(me.hr)acts.push(["Giao đồ","giao:"+p.id,"pri"]);if(me.hr||chu)acts.push(["Hủy","huy:"+p.id])}
       if(p.st==="dang"){if(chu&&!p.ky_nhan_at)acts.push(["Đã nhận đủ","ky:"+p.id,"pri"]);if(chu||me.hr)acts.push([me.hr?"Nhận lại đồ":"Trả đồ","tra:"+p.id,me.hr?"pri":""])}
       if(p.st==="tra_cho"&&me.hr)acts.push(["Nhận lại đồ","tra:"+p.id,"pri"]);
       acts.push(["In","in:"+p.id]);
-      return `<tr><td class="mono">${p.id}</td><td>${esc(p.user_name)}</td><td>${esc(p.shoot_txt||p.muc_dich||"")}</td><td style="font-size:13px">${p.lines.map(l=>`${ddN(l.sl)} ${esc(ddIt(l.item_id).ten)}${l.tra!=null&&p.st==="tra"?` <span class="hint">(trả ${ddN(l.tra)}${l.dung?", dùng hết "+ddN(l.dung):""}${l.tinh&&l.tinh!=="Tốt"?", "+esc(l.tinh.toLowerCase()):""})</span>`:""}`).join("<br>")}</td><td>${ddHan(p.han)}</td><td>${p.qua_han?pill("Quá hạn","red"):pill(...DD_LAY_ST[p.st])}${p.giao_name?`<div class="hint" style="margin:0">Giao: ${esc(p.giao_name)} ${ddHan(p.giao_at&&new Date(new Date(p.giao_at).getTime()+7*3600e3).toISOString())}</div>`:""}${p.st!=="cho"&&p.st!=="huy"?`<div class="hint" style="margin:0">${p.ky_nhan_at?"Người lấy đã ký nhận":"Người lấy chưa ký nhận"}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts)}</td></tr>`}).join("")||`<tr><td colspan="7" class="hint">Không có phiếu</td></tr>`}</tbody></table></div></section>
-    <p class="hint">Thiết bị và công cụ: mượn rồi trả; trả thiếu ghi rõ hỏng hoặc mất. Hàng mẫu, đồ tiêu hao: phần không trả là đã dùng hết. Quá hạn trả, web nhắc người lấy và HCNS lúc 8 giờ sáng.</p>`});
+      return `<tr><td class="mono">${p.id}</td><td>${esc(p.user_name)}</td><td>${esc(p.shoot_txt||p.muc_dich||"")}</td><td style="font-size:13px">${p.lines.map(l=>`${ddN(l.sl)} ${esc(ddIt(l.item_id).ten)}${l.tra!=null&&p.st==="tra"?` <span class="hint">(trả ${ddN(l.tra)}${l.dung?", dùng hết "+ddN(l.dung):""}${l.tinh&&l.tinh!=="Tốt"?", "+esc(l.tinh.toLowerCase()):""})</span>`:""}`).join("<br>")}</td><td>${ddHan(p.han)}</td><td>${p.qua_han?pill("Quá hạn","red"):pill(...DD_LAY_ST[p.st])}${p.giao_name?`<div class="hint" style="margin:0">Giao: ${esc(p.giao_name)} ${ddHan(p.giao_at&&new Date(new Date(p.giao_at).getTime()+7*3600e3).toISOString())}</div>`:""}${p.st!=="cho"&&p.st!=="huy"?`<div class="hint" style="margin:0">${p.ky_nhan_at?"Người lấy đã ký nhận":"Người lấy chưa ký nhận"}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts)}</td></tr>`}).join("")||`<tr><td colspan="7" class="hint">Không có phiếu</td></tr>`}</tbody></table></div></section>`});
   if(!ok)return;
   $("#dd-new").onclick=()=>ddPhieu();
   ddWireActs(m,async(a)=>{const[k,id]=a.split(":");const p=DDS.d.lay.find(x=>x.id===id);
@@ -232,10 +234,9 @@ function pDdMau(m){
       if(s==="kho"&&me.kho)a.push(["Xuất kho","xk:"+x.id,"pri"]);
       if(s==="nhan"&&me.hr)a.push(["Đã nhận về","nh:"+x.id,"pri"]);
       if(["lead","kho"].includes(s)&&(x.user_id===me.id||me.hr))a.push(["Hủy","huy:"+x.id]);return a};
-    return `<div class="filters" style="gap:6px">${ddTabs("mau",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-ym">＋ Yêu cầu hàng mẫu</button></div>
+    return `<div class="filters" style="gap:6px">${DDS.phBar||""}${ddTabs("mau",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-ym">＋ Yêu cầu hàng mẫu</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Người xin</th><th>Hàng mẫu</th><th class="n">Số lượng</th><th>Dùng cho</th><th>Cần trước</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-    ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.kho_ten||x.kho_code)}</b><div class="hint" style="margin:0">${esc(x.kho_code)}${x.xk?" · phiếu xuất "+esc(x.xk.doc_no):""}</div></td><td class="n">${ddN(x.sl)} ${esc(x.kho_dvt)}${x.xk&&x.xk.sl!==x.sl?`<div class="hint" style="margin:0">kho xuất ${ddN(x.xk.sl)}</div>`:""}</td><td>${esc(x.shoot_txt||x.ghi_chu||"")}</td><td>${ddDmy(x.can_ngay)}</td><td>${pill(...DD_MAU_ST[ddMauSt(x)])}${x.lead_name&&x.st!=="lead"?`<div class="hint" style="margin:0">${x.st==="tl"?"Trả lại":"Duyệt"}: ${esc(x.lead_name)}</div>`:""}${x.ly_do?`<div class="hint" style="margin:0">${esc(x.ly_do)}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>
-    <p class="hint">Kho bấm Xuất kho = web lập Phiếu xuất kho thành phẩm thật (lý do "Hàng mẫu Marketing"), trừ tồn kho thành phẩm, xem ở Kho thành phẩm › Phiếu xuất kho. Hàng nhập để tại kệ hàng mẫu; phần chưa dùng hết giữ lại cho lần sau.</p>`});
+    ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.kho_ten||x.kho_code)}</b><div class="hint" style="margin:0">${esc(x.kho_code)}${x.xk?" · phiếu xuất "+esc(x.xk.doc_no):""}</div></td><td class="n">${ddN(x.sl)} ${esc(x.kho_dvt)}${x.xk&&x.xk.sl!==x.sl?`<div class="hint" style="margin:0">kho xuất ${ddN(x.xk.sl)}</div>`:""}</td><td>${esc(x.shoot_txt||x.ghi_chu||"")}</td><td>${ddDmy(x.can_ngay)}</td><td>${pill(...DD_MAU_ST[ddMauSt(x)])}${x.lead_name&&x.st!=="lead"?`<div class="hint" style="margin:0">${x.st==="tl"?"Trả lại":"Duyệt"}: ${esc(x.lead_name)}</div>`:""}${x.ly_do?`<div class="hint" style="margin:0">${esc(x.ly_do)}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>`});
   if(!ok)return;
   $("#dd-ym").onclick=()=>ddFormMau();
   ddWireActs(m,async a=>{const[k,id]=a.split(":"),x=DDS.d.mau.find(y=>y.id===id);
@@ -285,10 +286,9 @@ function pDdMua(m){
       if(x.st==="mua"&&(me.hr||me.ql))a.push(["Đã mua về","nh:"+x.id,"pri"]);
       if(x.st==="tl"&&x.user_id===me.id)a.push(["Sửa, gửi lại","gl:"+x.id,"pri"]);
       if(["lead","ql","mua","tl"].includes(x.st)&&(x.user_id===me.id||me.hr))a.push(["Hủy","huy:"+x.id]);return a};
-    return `<div class="filters" style="gap:6px">${ddTabs("mua",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-dm">＋ Đề nghị mua</button></div>
+    return `<div class="filters" style="gap:6px">${DDS.phBar||""}${ddTabs("mua",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-dm">＋ Đề nghị mua</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Người đề nghị</th><th>Đồ cần mua</th><th class="n">Số lượng</th><th class="n">Thành tiền</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-    ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.ten)}</b>${x.link?`<div class="hint" style="margin:0">${/^https?:\/\//.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener">Link / báo giá</a>`:esc(x.link)}</div>`:""}</td><td class="n">${ddN(x.st==="xong"?x.thuc_sl:x.sl)} ${esc(x.dvt)}</td><td class="n">${ddN(x.st==="xong"?x.thuc_tien:x.sl*x.gia)}</td><td>${esc(x.ly_do)}</td><td>${pill(...DD_MUA_ST[x.st])}${x.lead_name?`<div class="hint" style="margin:0">Lead: ${esc(x.lead_name)}</div>`:""}${x.ql_name?`<div class="hint" style="margin:0">Mua hàng: ${esc(x.ql_name)}</div>`:""}${x.ly_do_tl?`<div class="hint" style="margin:0">${esc(x.ly_do_tl)}</div>`:""}${x.pc_id?`<div class="hint" style="margin:0">Có phiếu chi ở Sổ chi phí</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>
-    <p class="hint">Mua về: tồn tăng, web lập phiếu chi chờ kế toán xác nhận ở Sổ chi phí (khoản từ ngưỡng chi CEO duyệt như mọi phiếu chi). Thiết bị, công cụ từ 2 triệu một cái: kế toán ghi tăng ở Tài sản & CCDC.</p>`});
+    ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.ten)}</b>${x.link?`<div class="hint" style="margin:0">${/^https?:\/\//.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener">Link / báo giá</a>`:esc(x.link)}</div>`:""}</td><td class="n">${ddN(x.st==="xong"?x.thuc_sl:x.sl)} ${esc(x.dvt)}</td><td class="n">${ddN(x.st==="xong"?x.thuc_tien:x.sl*x.gia)}</td><td>${esc(x.ly_do)}</td><td>${pill(...DD_MUA_ST[x.st])}${x.lead_name?`<div class="hint" style="margin:0">Lead: ${esc(x.lead_name)}</div>`:""}${x.ql_name?`<div class="hint" style="margin:0">Mua hàng: ${esc(x.ql_name)}</div>`:""}${x.ly_do_tl?`<div class="hint" style="margin:0">${esc(x.ly_do_tl)}</div>`:""}${x.pc_id?`<div class="hint" style="margin:0">Có phiếu chi ở Sổ chi phí</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>`});
   if(!ok)return;
   $("#dd-dm").onclick=()=>ddFormMua();
   ddWireActs(m,async a=>{const[k,id]=a.split(":"),x=DDS.d.mua.find(y=>y.id===id);
@@ -570,8 +570,7 @@ function pDdHub(m){
   if(DDS.view==="tb")DDS.view=tbLop(tbBy(TBS.sel))==="ts"?"ts":"cc";if(DDS.view==="ton")DDS.view="cc";
   const me=TBS.d.me,c=ddCho()||{},v=DD_VIEW.some(x=>x[0]===DDS.view)?DDS.view:"tq",ql=tbQl("vp")||tbQl("nm"),ch=tbChuY().length+tbViecCu().length;
   m.innerHTML=H("Thiết bị – đồ dùng",t)+`
-   <div class="filters" style="gap:6px;margin-bottom:10px"><span style="margin-left:auto"></span><button class="btn" data-tbh="quet">Quét QR</button>${ql?`<button class="btn" data-tbh="them">＋ Thêm thiết bị</button>`:""}</div>
-   <div class="filters ddview" style="gap:6px;margin-bottom:12px;flex-wrap:nowrap">${DD_VIEW.map(([k,x])=>`<button class="btn sm${v===k?" pri":""}" data-ddv="${k}">${x}${k==="tq"&&ch?` <b>${ch}</b>`:k==="ph"&&(c.lay+c.mau+c.mua)?` <b>${c.lay+c.mau+c.mua}</b>`:""}</button>`).join("")}</div>${TBS.d.loi?`<div class="note amb">Phần thiết bị chưa mở được (${esc(TBS.d.loi)}). Phần đồ đếm số lượng, lấy đồ, mẫu, mua vẫn dùng bình thường.</div>`:""}<div id="dd-sub"></div>`;
+   <div class="ddbar"><div class="tabs ddview">${DD_VIEW.map(([k,x])=>`<button class="${v===k?"on":""}" data-ddv="${k}">${x}${k==="tq"&&ch?`<span class="cnt">${ch}</span>`:k==="ph"&&(c.lay+c.mau+c.mua)?`<span class="cnt">${c.lay+c.mau+c.mua}</span>`:""}</button>`).join("")}</div><div class="ddact"><button class="btn sm" data-tbh="quet">Quét QR</button>${ql?`<button class="btn sm pri" data-tbh="them">＋ Thêm thiết bị</button>`:""}</div></div>${TBS.d.loi?`<div class="note amb">Phần thiết bị chưa mở được (${esc(TBS.d.loi)}). Phần đồ đếm số lượng, lấy đồ, mẫu, mua vẫn dùng bình thường.</div>`:""}<div id="dd-sub"></div>`;
   m.querySelectorAll("[data-ddv]").forEach(b=>b.onclick=()=>{DDS.view=b.dataset.ddv;TBS.open=false;try{localStorage.setItem("dd_view",DDS.view)}catch(e){}renderMain()});
   const H2={quet:()=>tbQuet(""),them:()=>tbFormTb(null)};
   m.querySelectorAll("[data-tbh]").forEach(b=>b.onclick=()=>H2[b.dataset.tbh]());
@@ -580,15 +579,16 @@ function pDdHub(m){
   if(v==="ts"||v==="cc"||v==="th")return ddVLop(sub,v);
   if(!DDS.noi){sub.innerHTML=`<section class="card"><p class="hint">Phần này xem theo từng nơi. Chọn Văn phòng hoặc Nhà máy ở menu.</p></section>`;return}
   const p=DD_PH.some(x=>x[0]===DDS.ph)?DDS.ph:"lay",cnt={lay:c.lay,mau:c.mau,mua:c.mua};
-  sub.innerHTML=`<div class="filters" style="gap:6px;margin-bottom:10px">${DD_PH.map(([k,x])=>`<button class="btn sm${p===k?" pri":""}" data-ddph="${k}">${x}${cnt[k]?` <b>${cnt[k]}</b>`:""}</button>`).join("")}</div><div id="dd-sub2"></div>`;
+  DDS.phBar=`<span class="ddseg">${DD_PH.map(([k,x])=>`<button type="button" class="${p===k?"on":""}" data-ddph="${k}">${x}${cnt[k]?` <b>${cnt[k]}</b>`:""}</button>`).join("")}</span><span class="ddsep"></span>`;
+  sub.innerHTML=`<div id="dd-sub2"></div>`;
+  const s2=sub.querySelector("#dd-sub2");s2.id="dd-sub";sub.id="dd-sub0";({lay:pDdLay,mau:pDdMau,mua:pDdMua})[p](s2);DDS.phBar="";
   sub.querySelectorAll("[data-ddph]").forEach(b=>b.onclick=()=>{DDS.ph=b.dataset.ddph;renderMain()});
-  const s2=sub.querySelector("#dd-sub2");s2.id="dd-sub";sub.id="dd-sub0";({lay:pDdLay,mau:pDdMau,mua:pDdMua})[p](s2);
 }
 /* Một nhóm: máy có mã riêng (dán tem) ở trên, đồ đếm số lượng ở dưới. */
 function ddVLop(sub,v){TBS.lop=v;const coMa=new Set(TBS.d.tb.map(t=>t.item_id).filter(Boolean)),n=DDS.noi;
   const dem=DDS.d.items.some(i=>i.active&&!coMa.has(i.id)&&(v==="th"?["th","mau"].includes(ddLop(i)):ddLop(i)===v));
   const may=v!=="th"&&TBS.d.tb.some(t=>tbLop(t)===v);
-  sub.innerHTML=(may||v==="cc"?`<h3 style="margin:4px 0 8px">Máy có mã riêng, dán tem</h3><div id="tb-part"></div>`:"")+(v==="ts"&&!dem?"":`<h3 style="margin:18px 0 8px">${v==="th"?"Đồ tiêu hao":"Đếm số lượng"}</h3>${n?`<div id="dd-ton"></div>`:`<section class="card"><p class="hint">Chọn Văn phòng hoặc Nhà máy ở menu để xem số lượng.</p></section>`}`);
+  sub.innerHTML=(may||v==="cc"?`<h3 style="margin:4px 0 8px">Máy có mã riêng, dán tem</h3><div id="tb-part"></div>`:"")+(v==="ts"&&!dem?"":`${v==="th"?"":`<h3 style="margin:18px 0 8px">Đếm số lượng</h3>`}${n?`<div id="dd-ton"></div>`:`<section class="card"><p class="hint">Chọn Văn phòng hoặc Nhà máy ở menu để xem số lượng.</p></section>`}`);
   if(!may&&v==="ts"&&!dem)sub.innerHTML=`<section class="card"><p class="hint">Chưa có tài sản cố định nào.</p></section>`;
   const tp=sub.querySelector("#tb-part");if(tp)tbVList(tp);
   const tn=sub.querySelector("#dd-ton");if(tn){sub.id="dd-sub0";tn.id="dd-sub";pDdTon(tn)}}
