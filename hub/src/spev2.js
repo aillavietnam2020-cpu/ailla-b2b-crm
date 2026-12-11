@@ -318,6 +318,38 @@ function spbOpsPage(m){
   const two=shops.length>1;
   const top=`<section class="card"><div class="card-h"><h2>Top sản phẩm bán chạy</h2><span class="hint">team thấy số bán, không thấy lãi · "Ưu tiên quảng cáo" do web tính từ biên lãi bên quản trị</span></div>
    ${sp.length?tbl(["#","Sản phẩm","Số bán","Doanh thu","% kênh","Ưu tiên quảng cáo"],sp.slice(0,8).map((p,i)=>`<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(p.n.slice(0,60))}${two?`<br><small class="hint">${Object.entries(p.by).map(([s,v])=>esc(L(s))+" "+tr(v)).join(" · ")}</small>`:""}</td><td class="n">${nf(p.q)}</td><td class="n">${tr(p.dt)}</td><td class="n">${tbP(p.dt,dt)}</td><td>${tbPill(p.pri)}</td></tr>`)):`<p class="empty">Chờ kế toán tải báo cáo Shopee.</p>`}</section>`;
+  /* CEO 11/12: Shopee web vận hành theo khuôn dashboard các kênh (kenhcs.js): giữ đúng chỉ số đang có, chỉ bày lại */
+  if(typeof kc4Lay==="function"&&typeof FBV3_CSS==="string"){
+    const st4=(rw,ls)=>`<div class="kc4-li spb4-li">${rw.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>${ls||""}`;
+    const al4=(lv,t,d)=>`<div class="spb4-al"><i class="tb-dot" style="background:${lv==="r"?"#d92d20":lv==="g"?"#17915f":"#4b54d1"}"></i><span><b>${esc(t)}</b>${d?" · "+esc(d):""}</span></div>`;
+    const kpT=[{l:"Doanh thu thực",v:OM.length?tr(dt):"—",s:OM.length?"sau hủy/hoàn, giảm giá shop":"chờ báo cáo tháng"},
+      {l:"Số đơn hàng",v:OM.length?nf(don):"—",s:don?"TB "+tr(dt/don)+"/đơn":""},
+      {l:"Số món bán ra",v:OM.length?nf(mon):"—",s:don?(mon/don).toFixed(1).replace(".",",")+" món/đơn":""},
+      {l:"Chi phí quảng cáo",v:tr(ads),s:dt?tbP(ads,dt)+" doanh thu · ngưỡng "+tbP(spbAdsMax(),1):""},
+      {l:"ROI quảng cáo",v:tbX(Mo.roi),s:"doanh thu thực / chi quảng cáo"},
+      {l:"Hủy / hoàn",v:OM.length?`<span class="${hh/(dt+hh)>0.12?"tq3-dn":""}">${tbP(hh,dt+hh)}</span>`:"—",s:OM.length?tr(hh)+" giá trị":""}];
+    const TC=["#f5a04a","#ee5a2f"],cR=[["Tiếp thị liên kết (KOC)",koc],["Shop tự bán",dt-koc]].filter(x=>x[1]>0);let ac=0;
+    const cg=cR.length?cR.map((x,i)=>{const a=ac/dt*100;ac+=x[1];return `${TC[i]} ${a.toFixed(2)}% ${(ac/dt*100).toFixed(2)}%`}).join(","):"#eef0f5 0 100%";
+    const co=`<section class="card spb4-co"><h2>Cơ cấu doanh thu <span class="hint" style="font-weight:400;font-size:12px">theo tiếp thị liên kết</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${OM.length?tr(dt):"—"}</b></div></div>
+      <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th></tr></thead><tbody>${cR.map((x,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i]}"></span>${x[0]}</td><td class="n"><b>${tr(x[1])}</b></td><td class="n">${tbP(x[1],dt)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">Chờ kế toán tải báo cáo Shopee.</td></tr>`}</tbody></table></div></section>`;
+    const sQc=Mo.roi==null?"Theo dõi":Mo.roi>=4?"Tốt":Mo.roi>=2.5?"Theo dõi":"Kém",sHh=hhMax>0.15?"Kém":hhMax>0.12?"Theo dõi":"Tốt",sW=last2&&lw.dt<pw.dt*0.85?"Theo dõi":"Tốt";
+    const subT=[{l:"Quảng cáo Shopee",v:tr(ads),s:tbPill(sQc)+" chi quảng cáo",sp:st4(has.map(s=>["ROI "+esc(L(s.shop)),tbX(s.roi)]).concat([["Chi / đơn",don?nf(Math.round(ads/don))+"đ":"—"]],lw?[[`Tuần ${lw.a}–${lw.b}`,tr(lw.ads)+(lw.ads?" · ROI "+tbX(lw.dt/lw.ads):"")]]:[]),
+        Mo.roi>=4&&dt&&ads/dt<spbAdsMax()-0.1?al4("b","Còn dư địa tăng quảng cáo",day?"Dồn cho "+day+".":""):Mo.roi!=null&&Mo.roi<2.5?al4("r","ROI thấp","Rà lại sản phẩm đang chạy, cắt sản phẩm mức Giảm / Dừng."):"")},
+      {l:"Tiếp thị liên kết (KOC)",v:koc?tr(koc):"—",s:tbPill(koc?"Tốt":"Theo dõi")+" doanh thu qua KOC"+(koc?" · "+tbP(koc,dt):""),sp:st4([["Hoa hồng KOC",hhAff?tr(hhAff)+" · "+tbP(hhAff,koc):"—"],["ROI (doanh thu / hoa hồng)",hhAff?tbX(koc/hhAff):"—"]].concat(has.filter(s=>!s.koc).map(s=>[esc(L(s.shop)),`<span class="hint">chưa có đơn KOC</span>`])),
+        kd.length&&hhAff?al4("b",has.length>kd.length?"Mở tiếp thị liên kết cho shop chưa có KOC":"Mở thêm KOC",`KOC tốn ${tbP(hhAff,koc)} doanh thu, quảng cáo tốn ${tbP(ads,dt)}.`):"")},
+      {l:"Đơn hàng & CSKH",v:OM.length?tbP(hh,dt+hh):"—",red:hhMax>0.15,s:tbPill(sHh)+" hủy / hoàn",sp:st4(has.map(s=>["Hủy / hoàn "+esc(L(s.shop)),`<span${s.hhRate>0.15?' class="t-red"':""}>${tbP(s.hhRate,1)} · ${tr(s.hh)}</span>`]).concat([["Mã giảm giá người bán chịu",vou?tr(vou):"—"],["Món / đơn",don?(mon/don).toFixed(1).replace(".",","):"—"]]),
+        hhMax>0.15?al4("r","Hủy/hoàn cao","Gọi xác nhận đơn COD giá trị cao, xem lý do hoàn theo sản phẩm."):"")},
+      {l:"Doanh thu theo tuần",v:lw?tr(lw.dt):"—",s:tbPill(sW)+(lw?` tuần ${lw.a}–${lw.b}`:""),sp:W.some(w=>w.dt>0)?st4(W.filter(w=>w.dt>0).map(w=>[`${String(w.a).padStart(2,"0")}–${String(w.b).padStart(2,"0")}/${ky.slice(5)}${w.du?"":" (chưa đủ)"}`,tr(w.dt)+" · "+nf(w.don)+" đơn"]),AW.canh.slice(0,2).map(a=>al4(a.lv,a.t,a.d)).join("")):`<p class="hint">Chưa có số theo ngày tháng ${tsbKyL(ky)}.</p>`}];
+    const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${todo.length?todo.map(x=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",x.lv==="r"?"red":"amb")}<span class="tq3-at"><b>${x.team?esc(x.team)+": ":""}${esc(x.t)}</b></span></div>`).join(""):`<p class="hint">Không có việc gấp.</p>`}</aside>`;
+    const css=`<style>.spb4 .kc4-r1{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) 260px}.spb4 .kc4-q{grid-template-columns:repeat(2,minmax(0,1fr))}.spb4 .kc4-q .tq3-tile{padding:12px 16px}.spb4 .kc4-q .kc4-l{min-height:0;height:auto}
+.spb4 .spb4-li{margin-top:6px}.spb4 .spb4-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.spb4 .spb4-li span{color:#6b7280;white-space:normal}.spb4 .spb4-li b{font-weight:500}
+.spb4 .spb4-al{margin-top:8px;padding-top:6px;border-top:1px solid #eef0f5;font-size:12px;color:#4b5263;display:flex;gap:6px;align-items:baseline}.spb4 .spb4-al .tb-dot{flex:none}
+.spb4 .spb4-co .tb-donut{width:180px;height:180px}.spb4 .spb4-co .tb-donut::after{inset:30px}.spb4 .spb4-co .tb-donut .ct b{font-size:20px}
+@media(max-width:1100px){.spb4 .kc4-r1{grid-template-columns:minmax(0,1fr)}}</style>`;
+    m.innerHTML=H("Shopee · Hiệu quả Marketing",(miss.length?"chưa có báo cáo "+miss.map(L).join(", ")+" · ":"")+(OM.length?"số đến "+speVn(OM.reduce((a,x)=>x.den&&(!a||x.den<a)?x.den:a,"")||to):""))
+     +`<div class="tb-acts">${spbChips()}</div>`+FBV3_CSS+css+`<div class="tq3x kc4x spb4">`+kc4Lay({kp:kpT,co,sub:subT,side,at:"data-spb4o"})+`<div id="spb3-pn" hidden></div></div>`+top
+     +srcNote("Doanh thu thực, đơn, hủy/hoàn, quảng cáo, KOC, top sản phẩm: báo cáo Shopee từng shop do kế toán / agent tải (đơn hàng, Tài chính › Doanh thu, lịch sử giao dịch Dịch vụ Hiển thị).");
+    spbBind(m);return}
   m.innerHTML=H("Shopee · Hiệu quả Marketing",(miss.length?"chưa có báo cáo "+miss.map(L).join(", ")+" · ":"")+(OM.length?"số đến "+speVn(OM.reduce((a,x)=>x.den&&(!a||x.den<a)?x.den:a,"")||to):""))
    +`<div class="tb-acts">${spbChips()}</div>`+kp+td+cards+top
    +srcNote("Doanh thu thực, đơn, hủy/hoàn, quảng cáo, KOC, top sản phẩm: báo cáo Shopee từng shop do kế toán / agent tải (đơn hàng, Tài chính › Doanh thu, lịch sử giao dịch Dịch vụ Hiển thị).");
