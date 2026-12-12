@@ -2436,3 +2436,43 @@ table.data.wide.debt-table tbody tr:hover td { background: #f5f8ff; }
 .kpic { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-right: 8px; vertical-align: middle; flex: none; }
 .kpic svg { display: block; width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size: 13px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
+
+/* Kênh phân phối một màn hình (CEO duyệt demo 12/12) */
+.kpo-r1 { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) 300px; gap: 12px; align-items: stretch; }
+.kpo-donut { width: 150px; height: 150px; border-radius: 50%; margin: 4px auto 12px; position: relative; display: grid; place-items: center; }
+.kpo-donut::after { content: ""; position: absolute; inset: 26px; background: #fff; border-radius: 50%; }
+.kpo-donut > div { position: relative; z-index: 1; text-align: center; font-size: 12px; color: #667085; display: flex; flex-direction: column; }
+.kpo-donut b { font-size: 17px; color: #1f2433; }
+.kpo-seg td i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; }
+.kpo-q { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+.kpo-t { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; margin: 0; }
+.kpo-t.sel { outline: 2px solid #4b54d1; }
+.kpo-v { font-size: 21px; margin-top: 4px; }
+.kpo-li { margin-top: 6px; }
+.kpo-li div { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 2px 0; }
+.kpo-li span { color: #667085; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpo-li b { white-space: nowrap; }
+.kpo-go { margin-top: auto; padding-top: 8px; border: 0; background: none; color: #2457c5; font: inherit; font-size: 12.5px; cursor: pointer; }
+.kpo-side { position: relative; min-height: 320px; margin: 0; }
+.kpo-sc { position: absolute; top: 52px; left: 16px; right: 8px; bottom: 12px; overflow-y: auto; padding-right: 8px; }
+.kpo-sub { color: #667085; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; margin: 8px 0 2px; }
+.kpo-al { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid #f0f2f5; }
+.kpo-al > div { flex: 1; min-width: 0; }
+.kpo-al b { display: block; font-size: 13.5px; }
+.kpo-al small { display: block; color: #667085; font-size: 12px; }
+.kpo-n { font-weight: 700; font-size: 15px; }
+.kpo-xb { margin-top: 5px; border: 1px solid #dfe3ea; border-radius: 7px; padding: 2px 9px; font: inherit; font-size: 12px; background: #fff; cursor: pointer; }
+.kpo-z { font-size: 12px; margin: 8px 0 0; }
+.kpo-close { text-align: right; margin-top: -4px; }
+.kpo-r2 { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 12px; }
+.kpo-rk tr.sel td { background: #f4f5ff; }
+.kpo-md { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff; }
+.kpo-md.m1 { background: linear-gradient(#f7c948, #d99a00); }
+.kpo-md.m2 { background: linear-gradient(#c8ced8, #98a1b0); }
+.kpo-md.m3 { background: linear-gradient(#e7a172, #b9652f); }
+.kpo-kpi { padding: 12px 16px; border-top: 1px solid #edf0f3; }
+.kpo-kpi h3 { font-size: 14px; margin: 0 0 8px; }
+.kpo-dt { padding: 12px 16px; }
+.kpo-dt > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.kpo-dt[open] > summary { margin-bottom: 10px; }
+@media (max-width: 1100px) { .kpo-r1, .kpo-r2 { grid-template-columns: 1fr; } .kpo-sc { position: static; max-height: 420px; } }
