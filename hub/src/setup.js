@@ -142,7 +142,7 @@ const MODULES=[
    ["Hồ sơ",[MI("hr_tq","Tổng quan nhân sự",u=>can(u,"nhansu.quanly")),MI("hoso","Hồ sơ nhân sự",u=>can(u,"nhansu.quanly")),MI("hr_hd","Hợp đồng & thử việc",u=>can(u,"nhansu.quanly"))]],
    ["Chấm công & hiệu suất",[MI("hr_cc","Chấm công",u=>can(u,"nhansu.quanly")),MI("hr_nghi","Đơn từ: nghỉ, OT, tạm ứng",u=>can(u,"nhansu.quanly")||can(u,"nhansu.duyet"),()=>(D().hr?D().hr.don.filter(x=>x.tt==="cho").length+D().hr.tu.filter(x=>x.tt==="cho").length:"")||""),MI("hr_kpi","Đánh giá hiệu suất",u=>can(u,"nhansu.quanly")||can(u,"nhansu.duyet")),MI("hr_xb","Xét bậc",u=>can(u,"nhansu.quanly"))]],
    ["Lương",[MI("hr_bl","Bảng lương",u=>can(u,"luong.quanly")),MI("hr_pl","Phiếu lương",u=>can(u,"luong.quanly")),MI("hr_cdl","Cài đặt lương",u=>can(u,"luong.quanly"))]],
-   ["Tuyển dụng",[MI("hr_td","Tuyển dụng",u=>can(u,"nhansu.quanly"))]]]},
+   ["Tuyển dụng",[MI("hr_td","Tuyển dụng",u=>can(u,"nhansu.quanly")||can(u,"tuyendung.lam"))]]]},
  {k:"setup",zone:"Quản trị",ic:"gear",n:"Cài đặt",sub:"",groups:()=>[
    ["Tổ chức",[MI("nhansu","Tài khoản & phân quyền",u=>can(u,"nhansu.quanly")),MI("phongban","Phòng ban",u=>can(u,"thietlap.quanly"))]],
    ["Danh mục",[MI("sanpham","Sản phẩm",u=>can(u,"sanpham.quanly")),MI("kenhban","Kênh bán & phí",u=>can(u,"thietlap.quanly")),MI("chiphidm","Danh mục chi phí",u=>can(u,"thietlap.quanly"))]],

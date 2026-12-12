@@ -19,7 +19,7 @@ const PQ_CAT=[
  ["order.xem","Order Digital","x","ADS",0,"mkt"],["order.tao","Gửi order video cho Content","l","ADS",0,"mkt"],["order.sua","Sửa order, nhập số Ads của order","l","ADS",0,"mkt"],["baocao.ads","Nhập báo cáo Ads Facebook","l","ADS",0,"mkt"],
  ["g.kt","Số tài chính: thu chi, công nợ (gói Kế toán)","x","KT",0,"fin"],["gia.xem_von","Giá vốn sản phẩm","x","KT",0,"fin"],["chiphi.xem","Chi phí theo tháng","x","KT",0,"fin"],["pl.xem","Báo cáo lãi lỗ (P&L)","x","KT",0,"fin"],
  ["chiphi.nhap","Nhập chi phí","l","KT",0,"fin"],["thietlap.quanly","Sửa danh mục gốc: phòng ban, chi phí, SKU","l","KT",1,"fin"],["sanpham.quanly","Quản lý danh mục sản phẩm","l","KT",1,"fin"],
- ["nhansu.duyet","Duyệt nghỉ phép, tăng ca, tạm ứng, KPI","l","HCNS",0,"hr"],["luong.quanly","Làm bảng lương, phiếu lương","l","HCNS",1,"hr"],["luong.duyetbac","Duyệt phiếu điều chỉnh bậc","l","HCNS",1,"hr"],
+ ["nhansu.duyet","Duyệt nghỉ phép, tăng ca, tạm ứng, KPI","l","HCNS",0,"hr"],["luong.quanly","Làm bảng lương, phiếu lương","l","HCNS",1,"hr"],["luong.duyetbac","Duyệt phiếu điều chỉnh bậc","l","HCNS",1,"hr"],["tuyendung.lam","Làm tuyển dụng (chỉ phần Tuyển dụng, không xem lương, hồ sơ)","l","HCNS",0,"hr"],
  ["sx.kythuat","Nhập số liệu pha chế (phiếu pha)","l","SX",0,"sx"],["sx.xuong","Báo bắt đầu / hoàn thành việc ở xưởng","l","SX",0,"sx"],
  ["sx.dieuphoi","Điều phối sản xuất, đề nghị mua hàng","l","SX",1,"sx"],["sx.congthuc","Duyệt công thức pha chế","l","SX",1,"sx"],
  ["g.kho","Phiếu kho, kiểm kê, đơn chờ kho (gói Kho)","l","KTK",0,"sx"],["sx.kiemke","Kiểm kê, tạo lô, in tem, nhập kho","l","KTK",0,"sx"],

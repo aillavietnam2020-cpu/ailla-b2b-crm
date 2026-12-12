@@ -44,7 +44,7 @@ const tdSt=c=>c.buoc==="nhan"&&c.tv&&c.tv.bd&&c.tv.bd<=tdToday()?"tv":c.buoc;
 const tdHired=c=>["nhan","tv","qua"].includes(tdSt(c));
 const tdPassed=c=>!["cv","loai"].includes(c.buoc)||(c.buoc==="loai"&&!!c.pv);
 const tdDone=c=>["pv","offer","nhan","tv","qua"].includes(c.buoc)||!!(c.pv_cham&&c.pv_cham.tong!=null);
-const tdOk=()=>!!ME&&(ME.role==="admin"||ME.phongBan==="HCNS"||can(ME,"nhansu.quanly")||(typeof hrOk==="function"&&hrOk()));
+const tdOk=()=>!!ME&&(ME.role==="admin"||ME.phongBan==="HCNS"||can(ME,"nhansu.quanly")||can(ME,"tuyendung.lam")||(typeof hrOk==="function"&&hrOk()));
 async function tdLoad(force){
   if(TD.busy||(!force&&TD.v&&Date.now()-TD.at<60000))return;
   TD.busy=true;

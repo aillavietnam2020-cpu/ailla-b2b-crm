@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { auditStatement } from '../lib/audit';
-import { canHr } from '../lib/hrAccess';
+import { canTuyenDung } from '../lib/hrAccess';
 import { badRequest, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { requirePermission } from '../middleware/rbac';
@@ -69,7 +69,7 @@ export function pickCols(body: Record<string, unknown>, cols: Record<string, 's'
 }
 
 async function mustHr(c: { env: AppEnv['Bindings']; get: (k: 'auth') => AppEnv['Variables']['auth'] }) {
-  if (!(await canHr(c.env.DB, c.get('auth')))) throw forbidden('Chỉ HCNS, kế toán và CEO làm tuyển dụng');
+  if (!(await canTuyenDung(c.env.DB, c.get('auth')))) throw forbidden('Chỉ HCNS, kế toán, CEO và người được cấp quyền Tuyển dụng');
 }
 
 /* ---------- Toàn bộ dữ liệu cho trang Tuyển dụng ---------- */
