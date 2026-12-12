@@ -298,13 +298,13 @@ async function gtUp(meta,lbl){
 function gtFileBox(S){
   gtFilesLoad(S.ky);const F=(GT.files||[]).filter(f=>f.ky===S.ky).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   const g=F.find(f=>f.loai==="goc"),t=F.find(f=>f.loai==="tinh");
-  const card=(f,ic,ten,no)=>f?`<a class="gtfc" href="${esc(f.url)}" target="_blank" rel="noopener"><span class="fi">${ic}</span><span><b>${ten}</b><small>${esc(f.name)} · ${esc(f.vai||f.by||"")} · ${gtAt(f.at)}</small></span></a>`:`<div class="gtfc no"><span class="fi">${ic}</span><span><b>${ten}</b><small>${no}</small></span></div>`;
+  const card=(f,ic,ten,no)=>f?`<a class="gtfc" href="${esc(f.url)}" target="_blank" rel="noopener"><span class="fi">${ic}</span><span><b>${ten}</b><small>${esc(f.name)} · ${esc(f.vai||"")} · ${gtAt(f.at)}</small></span></a>`:`<div class="gtfc no"><span class="fi">${ic}</span><span><b>${ten}</b><small>${no}</small></span></div>`;
   const fold=(t||g||{}).folderUrl;
   return `<div class="gtbox"><h2>File giá thành tháng ${esc(gtKy(S.ky))}</h2>
     <div class="gtfiles">${card(g,"📁","File MISA (file gốc)","Chưa nạp. Bấm Nạp file giá thành MISA ở bảng dưới")}${card(t,"📊","File tính toán của web","Chưa chốt. Bấm Chốt để web lập file và lưu lên Drive")}
-      <div class="gtchot"><span class="gtst${t?" ok":""}">${t?"Đã chốt "+gtAt(t.at)+" · "+esc(t.vai||t.by||""):"Chưa chốt tháng này"}</span><button type="button" class="gtbtn${t?" o":""}" id="gt-chot"${GT.files?"":" disabled"}>${t?"Chốt lại giá thành tháng":"Chốt giá thành tháng"}</button></div></div>
+      <div class="gtchot"><span class="gtst${t?" ok":""}">${t?"Đã chốt "+gtAt(t.at)+" · "+esc(t.vai||""):"Chưa chốt tháng này"}</span><button type="button" class="gtbtn${t?" o":""}" id="gt-chot"${GT.files?"":" disabled"}>${t?"Chốt lại giá thành tháng":"Chốt giá thành tháng"}</button></div></div>
     <div class="hint" style="margin-top:8px">Lưu ở Drive: Báo cáo kênh (web ABOS) › ${esc(S.ky)} › ${GT_NHOM} › 1. File gốc | 2. File tính toán${fold?` · <a href="${esc(fold)}" target="_blank" rel="noopener">mở thư mục</a>`:""} · chỉ CEO và Kế toán xem được</div>
-    ${F.length?`<div class="gthist">${F.slice(0,6).map(f=>`<div>${gtAt(f.at)} · ${esc(f.vai||"")} ${esc(f.by||"")} · ${f.loai==="tinh"?"chốt, lưu File tính toán (bản cũ vẫn giữ trên Drive)":"nạp File MISA"}</div>`).join("")}</div>`:""}</div>`}
+    ${F.length?`<div class="gthist">${F.slice(0,6).map(f=>`<div>${gtAt(f.at)} · ${esc(f.vai||"Kế toán")} · ${f.loai==="tinh"?"chốt, lưu File tính toán (bản cũ vẫn giữ trên Drive)":"nạp File MISA"}</div>`).join("")}</div>`:""}</div>`}
 async function gtChot(S){
   if(typeof XLSX==="undefined"){toast("Chưa tải được bộ ghi Excel, thử lại sau");return}
   const b=document.getElementById("gt-chot");if(b){b.disabled=true;b.textContent="Đang lập file…"}
@@ -331,7 +331,7 @@ function gtBook(S){
     ["2. BTP tính theo công thức mẻ (trang Cong thuc BTP)."],
     ["3. Nhân công, khấu hao CCDC, chi phí khác, NVL gián tiếp chia cho từng mã theo tỷ lệ giá trị NVL trực tiếp, cách của Kế toán (MISA)."],
     ["4. Giá 1 SP = tổng ÷ số lượng nhập kho. Lệch MISA trên 2% ghi ở trang Doi chieu MISA."],
-    ...(S.warns||[]).map(w=>["Lưu ý: "+w]),[""],["Nguồn: "+(S.nguon||"")],["Lập trên web ABOS lúc "+bcStamp()+" bởi "+(ME&&ME.name||"")]],[130]),"Cach tinh");
+    ...(S.warns||[]).map(w=>["Lưu ý: "+w]),[""],["Nguồn: "+(S.nguon||"")],["Lập trên web ABOS lúc "+bcStamp()]],[130]),"Cach tinh");
   return XLSX.write(wb,{type:"base64",bookType:"xlsx"})}
 
 PAGES.gt_boc=pGiaThanh;
