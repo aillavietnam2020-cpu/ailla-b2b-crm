@@ -311,7 +311,8 @@ function tdNgHs(c,p){const ct=Array.isArray(c.diem_ct)?c.diem_ct:(c.diem_ct&&c.d
    ${c.cv_link?`<a class="btn" href="${esc(c.cv_link)}" target="_blank" rel="noopener">Mở CV ↗</a>`:""}</section>
    <section class="card"><div class="card-h"><h2>Điểm sàng lọc CV ${tdSc(c.diem)}</h2><button class="btn sm" data-tdact="aione">${c.diem==null?"Chấm CV bằng AI":"Chấm lại bằng AI"}</button></div>
    ${ct.length?ct.map(x=>`<div class="td-cr"><span>${esc(x[0])}</span><span class="td-pb"><i style="width:${x[1]}%;background:${x[1]>=80?"#17915f":x[1]>=65?"#f5a04a":"#c0262d"}"></i></span><span class="n">${x[1]}</span></div>`).join(""):`<p class="hint">Chưa chấm. Dán nội dung CV bên trái rồi bấm Chấm CV bằng AI, hoặc ghi điểm tay:</p>`}
-   ${c.diem_ct&&c.diem_ct.nx?`<p class="hint">${esc(c.diem_ct.nx)}</p>`:""}<label class="field">Điểm (0–100)<input data-tduf="diem" type="number" min="0" max="100" value="${c.diem??""}" style="width:110px"></label>
+   ${c.diem_ct&&c.diem_ct.nx?`<p class="hint"><b>AI nhận xét:</b> ${esc(c.diem_ct.nx)}</p>`:""}<label class="field">Điểm (0–100)<input data-tduf="diem" type="number" min="0" max="100" value="${c.diem??""}" style="width:110px"></label>
+   ${tdHrBox(c)}
    <h3>Lịch sử</h3><div class="td-tl">${(c.lich_su||[]).slice().reverse().map(x=>`<div>${esc(x.t)} <span class="hint">· ${esc(x.by||"")} ${tdDm(x.at)}</span></div>`).join("")||`<div class="hint">Nộp CV ${tdDmy(c.nop)}</div>`}</div></section></div>`}
 function tdNgPv(c,p){const qs=Array.isArray(c.cau_hoi)?c.cau_hoi:[],pc=c.pv_cham||null;
   return `<div class="td-g2"><section class="card"><div class="card-h"><h2>Lịch phỏng vấn</h2><button class="btn sm" data-tdact="hen">${c.pv?"Đổi lịch":"Hẹn phỏng vấn"}</button></div>
@@ -372,10 +373,10 @@ function tdHen(c){const pv=c.pv||{},doi=!!pv.ngay,NG=(D().users||[]).filter(u=>u
     tdBusy($("#td-hgo"),async()=>{const ngId=pk.id,u=(D().users||[]).find(x=>x.id===ngId);
     const x={ngay:$("#td-hd").value,gio:$("#td-hg").value,ht:$("#td-hh").value,ng:u?u.name:"",ngId,bao:false,hen:mt?mt.id:""};
     const kt=x.gio.replace(/^(\d\d)/,h=>String(Math.min(23,+h+1)).padStart(2,"0")),doiGio=doi&&(pv.ngay!==x.ngay||pv.gio!==x.gio),doiNg=doi&&pv.ngId&&pv.ngId!==ngId;
-    if($("#td-hc").checked&&mt){DB.mutate(ME.name,"sửa cuộc hẹn "+mt.ten,dt=>{const z=(dt.meetings||[]).find(q=>q.id===mt.id);if(!z)return;Object.assign(z,{ngay:x.ngay,bd:x.gio,kt,noi:x.ht,nguoi:[ngId],rsvp:{}});
+    if($("#td-hc").checked&&mt){DB.mutate(ME.name,"sửa cuộc hẹn "+mt.ten,dt=>{const z=(dt.meetings||[]).find(q=>q.id===mt.id);if(!z)return;Object.assign(z,{ngay:x.ngay,bd:x.gio,kt,noi:x.ht,nguoi:[ngId],rsvp:{},td:tdSnap(c)});
         if(typeof notifyU==="function"){notifyU(dt,[ngId],doiNg?`${ME.name} chuyển cho bạn phỏng vấn ${c.ten} lúc ${x.gio} ${tdDm(x.ngay)}`:`${ME.name} dời lịch phỏng vấn ${c.ten} sang ${x.gio} ${tdDm(x.ngay)}`,"hen:"+z.id);if(doiNg)notifyU(dt,[pv.ngId],`${ME.name} đã chuyển buổi phỏng vấn ${c.ten} cho ${x.ng}, bạn không cần phỏng vấn nữa`,"hen:"+z.id)}})}
     else if($("#td-hc").checked){if(pv.hen)DB.mutate(ME.name,"hủy cuộc hẹn cũ",dt=>{const z=(dt.meetings||[]).find(q=>q.id===pv.hen);if(z)z.huy=true});
-      const h={id:uid("mt"),ten:`Phỏng vấn ${c.ten} · ${tdPos(c.vitri_id).ten}`,ngay:x.ngay,bd:x.gio,kt,noi:x.ht,gc:"Hồ sơ ở Nhân sự › Tuyển dụng",tao:ME.id,nguoi:[ngId],rsvp:{},at:nowISO()};
+      const h={id:uid("mt"),ten:`Phỏng vấn ${c.ten} · ${tdPos(c.vitri_id).ten}`,ngay:x.ngay,bd:x.gio,kt,noi:x.ht,gc:"Hồ sơ ở Nhân sự › Tuyển dụng",tao:ME.id,nguoi:[ngId],rsvp:{},at:nowISO(),td:tdSnap(c)};
       DB.mutate(ME.name,"tạo cuộc hẹn "+h.ten,dt=>{dt.meetings=dt.meetings||[];dt.meetings.push(h);if(typeof notifyU==="function")notifyU(dt,h.nguoi,`${ME.name} mời bạn phỏng vấn ${c.ten} lúc ${x.gio} ${tdDm(x.ngay)}`,"hen:"+h.id)});x.hen=h.id}
     const ghi=!doi?`Hẹn phỏng vấn ${tdDm(x.ngay)} ${x.gio}`:[doiGio?`Dời lịch phỏng vấn ${tdDm(pv.ngay)} ${pv.gio} → ${tdDm(x.ngay)} ${x.gio}`:"",doiNg?`Đổi người phỏng vấn ${pv.ng} → ${x.ng}`:""].filter(Boolean).join("; ")||"Sửa lịch phỏng vấn";
     const patch={pv:x,buoc:["cv","loc"].includes(c.buoc)?"hen":c.buoc,lich_su:tdLog(c,ghi)};
@@ -419,7 +420,7 @@ const TD_CSS=`<style>.td-g2{display:grid;grid-template-columns:repeat(2,minmax(0
 .td-cr{display:grid;grid-template-columns:170px minmax(0,1fr) 36px;gap:8px;align-items:center;margin:7px 0;font-size:13px}.td-cr .n{text-align:right}
 .td-tl>div{padding:5px 0 5px 14px;border-left:2px solid #e3e5f2;font-size:13px}.td-qs{padding-left:20px;margin:8px 0}.td-qs li{margin:6px 0}.td-qs input{width:calc(100% - 110px);border:1px solid transparent;border-radius:8px;padding:4px 6px;font:inherit}.td-qs input:hover,.td-qs input:focus{border-color:#d9dcf0}
 .td-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.td-day{border:1px solid #eceef4;background:#fff;border-radius:10px;padding:6px 2px;text-align:center;cursor:pointer;font:inherit}.td-day small,.td-day span{display:block;font-size:11px;color:#8a91a5}.td-day.has{background:#f3f2ff}.td-day.on{background:#4b54d1;color:#fff}.td-day.on small,.td-day.on span{color:#e0e0ff}
-.td-jd{white-space:normal;line-height:1.55}.ddpk{position:relative}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid #e6e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f3f2fe}.td-pts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.td-pt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto;width:auto;margin:0;border:1px solid #d9dcf0;border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:500}.td-pt input{width:auto!important;margin:0;flex:0 0 auto}.td-pt:has(input:checked){background:#ecebfd;border-color:#4b54d1;color:#4b54d1}.td-ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px}.td-phc{display:block;margin:0;color:inherit;text-decoration:none}.td-phc:hover{border-color:#4b54d1}.td-phc small{display:block;margin:2px 0 8px}.td-kh td{vertical-align:top}.td-kh td small{display:block}#main .td-kh td,#main .khb>table.td-kh>tbody>tr>td{overflow:visible;text-overflow:clip;vertical-align:top}#main .td-kh td.tdw,#main .khb>table.td-kh>tbody>tr>td.tdw{white-space:normal;min-width:150px;max-width:260px}.td-ac{white-space:nowrap;text-align:right}.td-k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.td-jd{white-space:normal;line-height:1.55}.td-hr{border-top:1px solid #eceef6;margin:10px 0;padding-top:10px}.td-mtc{background:#f6f7fc;border-radius:12px;padding:12px 14px;margin-top:12px}.td-mtc a{color:#4b54d1;font-weight:600}.ddpk{position:relative}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid #e6e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f3f2fe}.td-pts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.td-pt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:0 0 auto;width:auto;margin:0;border:1px solid #d9dcf0;border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:500}.td-pt input{width:auto!important;margin:0;flex:0 0 auto}.td-pt:has(input:checked){background:#ecebfd;border-color:#4b54d1;color:#4b54d1}.td-ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px}.td-phc{display:block;margin:0;color:inherit;text-decoration:none}.td-phc:hover{border-color:#4b54d1}.td-phc small{display:block;margin:2px 0 8px}.td-kh td{vertical-align:top}.td-kh td small{display:block}#main .td-kh td,#main .khb>table.td-kh>tbody>tr>td{overflow:visible;text-overflow:clip;vertical-align:top}#main .td-kh td.tdw,#main .khb>table.td-kh>tbody>tr>td.tdw{white-space:normal;min-width:150px;max-width:260px}.td-ac{white-space:nowrap;text-align:right}.td-k4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1000px){.td-g2{grid-template-columns:minmax(0,1fr)}.td-k4{grid-template-columns:repeat(2,minmax(0,1fr))}.td-stp{grid-template-columns:repeat(4,minmax(0,1fr))}.td-fn{grid-template-columns:96px minmax(0,1fr) 90px}}</style>`;
 function tdScore(sel,out){const S=[...document.querySelectorAll(sel)];const t=Math.round(S.reduce((a,e)=>a+e.value/5*e.dataset[out],0));return t}
 function tdBind(m){
@@ -471,13 +472,15 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="cvup"){const inp=$("#td-nf-cv");inp.onchange=e=>{const f=e.target.files[0];if(!f)return;tdBusy(b,async()=>{const r=await tdCvUp(f,c.vitri_id,c.nop,c.ten);await tdSave("uv",c.id,{cv_link:r.link,lich_su:tdLog(c,"Tải CV lên Drive: "+r.folder)},"Đã tải CV lên Drive: "+r.folder);renderMain()})};inp.click();return}
   if(a==="hen")return tdHen(c);
   if(a==="huyhen")return tdHuyHen(c);
+  if(a==="hrsave")return tdBusy(b,async()=>{const hr={kq:$("#td-hrk").value,nx:$("#td-hrn").value.trim(),by:ME.name,at:nowISO()};if(!hr.kq&&!hr.nx){toast("Chọn kết luận hoặc ghi nhận xét");return}
+    if(await tdSave("uv",c.id,{diem_ct:{...(c.diem_ct||{}),hr},lich_su:tdLog(c,"HR đánh giá CV: "+(hr.kq||"")+(hr.nx?" · "+hr.nx.slice(0,80):""))},"Đã lưu đánh giá của HR")){tdMeetSnap(c);renderMain()}});
   if(a==="xoa"){const dr=/drive\.google\.com/.test(c.cv_link||"");if(!confirm(`Xóa ứng viên ${c.ten}?${dr?"\n\nFile CV trên Drive sẽ vào thùng rác Drive (lấy lại được trong 30 ngày).":""}`))return;
     return tdBusy(b,async()=>{const r=await svApi("/api/hub/tuyendung/uv/"+c.id,{method:"DELETE"});TD.u=TD.u.filter(x=>x.id!==c.id);const [bk,id]=TD.back.split(":");TD.tab=bk;TD.vt=id||null;toast("Đã xóa "+c.ten+(r&&r.cvTrashed?", CV đã vào thùng rác Drive":""));renderMain()})}
   if(a==="hire")return tdHire(c);
   if(a==="loai"){const why=prompt("Lý do loại (ghi vào hồ sơ):","");if(why===null)return;return tdSave("uv",c.id,{buoc:"loai",lich_su:tdLog(c,"Loại"+(why?": "+why:""))},c.ten+" → Loại").then(()=>renderMain())}
   if(a==="aione")return tdBusy(b,async()=>{if(!c.cv_text){toast("Dán nội dung hoặc tóm tắt CV vào ô bên trái trước");return}const r=await tdAi("cv",c.vitri_id,c.id),j=r.data||{};const d=Math.max(0,Math.min(100,+j.diem||0));
-    await tdSave("uv",c.id,{diem:d,diem_ct:{ct:(j.ct||[]).slice(0,6),nx:j.nhan_xet||""},lich_su:tdLog(c,"AI chấm CV "+d+" điểm")},"AI đã chấm CV: "+d+" điểm");renderMain()});
-  if(a==="aiscore")return tdBusy(b,async()=>{const L=TD.u.filter(x=>x.vitri_id===p.id&&x.diem==null&&x.cv_text);let n=0;for(const x of L){try{const r=await tdAi("cv",p.id,x.id),j=r.data||{};const d=Math.max(0,Math.min(100,+j.diem||0));await tdSave("uv",x.id,{diem:d,diem_ct:{ct:(j.ct||[]).slice(0,6),nx:j.nhan_xet||""}});n++}catch(e){}}
+    await tdSave("uv",c.id,{diem:d,diem_ct:{...(c.diem_ct||{}),ct:(j.ct||[]).slice(0,6),nx:j.nhan_xet||""},lich_su:tdLog(c,"AI chấm CV "+d+" điểm")},"AI đã chấm CV: "+d+" điểm");renderMain()});
+  if(a==="aiscore")return tdBusy(b,async()=>{const L=TD.u.filter(x=>x.vitri_id===p.id&&x.diem==null&&x.cv_text);let n=0;for(const x of L){try{const r=await tdAi("cv",p.id,x.id),j=r.data||{};const d=Math.max(0,Math.min(100,+j.diem||0));await tdSave("uv",x.id,{diem:d,diem_ct:{...(x.diem_ct||{}),ct:(j.ct||[]).slice(0,6),nx:j.nhan_xet||""}});n++}catch(e){}}
     toast(L.length?`AI đã chấm ${n}/${L.length} CV theo JD`:"Không có CV nào có nội dung để chấm");renderMain()});
   if(a==="aiqs")return tdBusy(b,async()=>{const r=await tdAi("pv",c.vitri_id,c.id),Q=(Array.isArray(r.data)?r.data:[]).filter(x=>Array.isArray(x)&&x[1]).map(x=>[String(x[0]),String(x[1])]);
     if(!Q.length){toast("AI trả lời sai dạng, thử lại");return}await tdSave("uv",c.id,{cau_hoi:Q,lich_su:tdLog(c,"AI soạn câu hỏi phỏng vấn")},"Đã soạn câu hỏi theo JD và CV");renderMain()});
@@ -529,3 +532,30 @@ function pTdMe(m){
 
 Object.assign(PAGES,{hr_td:pTuyenDung,td_me:pTdMe});
 try{if(window.NO_PP)window.NO_PP.delete("hr_td");window.NO_PP&&window.NO_PP.add("td_me")}catch(e){}
+
+/* ---------- Đánh giá CV của HR + thẻ ứng viên trong cuộc hẹn phỏng vấn (CEO 12/12) ----------
+   Đánh giá HR lưu trong diem_ct.hr {kq,nx,by,at}. Cuộc hẹn ở Công việc giữ bản chụp td (link CV, điểm,
+   nhận xét AI, đánh giá HR) để người phỏng vấn không có quyền Tuyển dụng vẫn xem được. */
+const TD_HRK=["Phù hợp","Cân nhắc","Không phù hợp"];
+function tdHrBox(c){const h=(c.diem_ct||{}).hr||{};
+  return `<div class="td-hr"><b>Đánh giá của HR</b>${h.at?` <span class="hint">· ${esc(h.by||"")} ${tdDm(h.at)}</span>`:""}
+   <div class="row4" style="margin-top:6px"><label class="field">Kết luận<select id="td-hrk"><option value="">— Chọn —</option>${TD_HRK.map(x=>`<option ${h.kq===x?"selected":""}>${x}</option>`).join("")}</select></label></div>
+   <label class="field">Nhận xét<textarea id="td-hrn" rows="3" placeholder="VD: 2 năm sale đại lý, nhà Hà Đông, mong lương 10 triệu">${esc(h.nx||"")}</textarea></label>
+   <button class="btn sm pri" data-tdact="hrsave">Lưu đánh giá</button></div>`}
+function tdSnap(c){const d=c.diem_ct||{},h=d.hr||{};return {id:c.id,ten:c.ten,vt:tdPos(c.vitri_id).ten,cv:c.cv_link||"",diem:c.diem??null,ai:d.nx||"",hrk:h.kq||"",hrn:h.nx||"",hrby:h.by||""}}
+function tdMeetSnap(c){const pv=c.pv||{};if(!pv.hen)return;DB.mutate(ME.name,"cập nhật hồ sơ trong cuộc hẹn "+c.ten,dt=>{const z=(dt.meetings||[]).find(q=>q.id===pv.hen);if(z)z.td=tdSnap(c)})}
+function tdMeetHtml(t){const tone=t.hrk==="Phù hợp"?"grn":t.hrk==="Không phù hợp"?"red":"amb";
+  return `<div class="td-mtc" style="background:#f6f7fc;border-radius:12px;padding:12px 14px;margin-top:12px"><div style="font-weight:600;margin-bottom:6px">Hồ sơ ứng viên</div>
+   ${t.cv?`<div><a href="${esc(t.cv)}" target="_blank" rel="noopener" style="color:#4b54d1;font-weight:600">Mở CV ↗</a></div>`:`<div class="hint">Chưa có CV đính kèm</div>`}
+   <div style="margin-top:6px">Điểm CV: <b>${t.diem==null?"chưa chấm":t.diem+"/100"}</b></div>
+   ${t.ai?`<div class="hint" style="margin-top:4px">AI: ${esc(t.ai)}</div>`:""}
+   <div style="margin-top:6px">Đánh giá HR: ${t.hrk?pill(t.hrk,tone):`<span class="hint">chưa có</span>`}${t.hrby?` <span class="hint">· ${esc(t.hrby)}</span>`:""}</div>
+   ${t.hrn?`<div style="margin-top:4px;white-space:pre-wrap">${esc(t.hrn)}</div>`:""}
+   ${tdOk()?`<div style="margin-top:8px"><a href="#" data-tdmt="${esc(t.id)}" style="color:#4b54d1;font-weight:600">Mở hồ sơ ở Tuyển dụng</a></div>`:""}</div>`}
+if(typeof cwMeetOpen==="function"){const _mo=cwMeetOpen;cwMeetOpen=function(id){const r=_mo.apply(this,arguments);
+  try{const x=(D().meetings||[]).find(z=>z.id===id);if(!x)return r;
+    const live=(TD.u||[]).find(c=>(x.td&&c.id===x.td.id)||(c.pv&&c.pv.hen===id)),t=live?tdSnap(live):x.td;
+    const put=t=>{const di=$("#drawerIn");if(!di||!t)return;const o=di.querySelector(".td-mtc");if(o)o.remove();const box=di.querySelector('div[style*="margin-top:16px"]');box?box.insertAdjacentHTML("beforebegin",tdMeetHtml(t)):di.insertAdjacentHTML("beforeend",tdMeetHtml(t));
+      const a=di.querySelector("[data-tdmt]");if(a)a.onclick=e=>{e.preventDefault();closeDrawer();MOD="";PAGE="hr_td";TD.back="lich";TD.ng=a.dataset.tdmt;TD.ngTab="hs";TD.tab="ng";renderMain()}};
+    if(t)put(t);else if(/^Phỏng vấn /.test(x.ten||"")&&tdOk())tdLoad(true).then(()=>{const c=(TD.u||[]).find(c=>c.pv&&c.pv.hen===id);if(c)put(tdSnap(c))}).catch(()=>{})}catch(e){console.error("hồ sơ trong cuộc hẹn",e)}
+  return r}}
