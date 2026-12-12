@@ -946,19 +946,17 @@ function cvRemindList(){
     leads=g=>leadOf(g.nguoi);
   /* ref: bấm thông báo mở đúng việc (chị Hoa 03/11: nhận thông báo mà bấm vào không ra việc) */
   const push=(type,key,to,text,ref)=>{to=[...new Set((to||[]).filter(Boolean))];if(to.length)out.push({k:type+"|"+key,to,text,ref})};
-  cvAutoMk(true).forEach(g=>{const who=userName(g.nguoi)||"chưa giao",mine=g.nguoi&&cvActive(g.nguoi)?[g.nguoi]:[],t=`${g.ten} (${g.done}/${g.n})`;if(!g.han)return;
-    if(g.han>=td&&g.han-td<=2&&g.st!=="doing")push("n",g.key,mine,`Bạn chưa bấm "Đang làm": ${t} · hạn ${dd(g.han)}`,(g.ids||[])[0]);
-    if(g.han===td)push("d",g.key,mine.concat(leads(g)),`Đến hạn hôm nay: ${t} · ${who}`,(g.ids||[])[0]);
-    if(g.han<td)push("l",g.key,mine.concat(leads(g)),`⚠ Trễ ${td-g.han} ngày: ${t} · ${who}`,(g.ids||[])[0])});
-  cvAutoDg(true).forEach(g=>{const who=userName(g.nguoi)||"chưa có người phụ trách",mine=g.nguoi&&cvActive(g.nguoi)?[g.nguoi]:[];
-    if(!g.day)push("s",g.key,mine,`${g.ten}`,(g.ids||[])[0]);
-    else if(g.day===td)push("d",g.key,mine.concat(leads(g)),`Hôm nay cần đăng: ${g.ten} · ${who}`,(g.ids||[])[0]);
-    else if(g.day<td)push("l",g.key,mine.concat(leads(g)),`⚠ Đăng trễ ${td-g.day} ngày: ${g.ten} · ${who}`,(g.ids||[])[0])});
-  /* Việc CEO tự giao cho mình mà chưa bấm "Đang làm" thì không nhắc (chị Hoa 07/12) */
-  (d.tasks||[]).forEach(t=>{if(t.st==="done"||!t.han)return;if(t.tao&&t.tao===t.nguoi&&ceo.includes(t.nguoi)&&["cg","todo","nhan"].includes(t.st||"todo"))return;const mine=[t.nguoi].concat(t.phoi||[]).filter(x=>x&&cvActive(x)),who=userName(t.nguoi)||"chưa giao";
-    if(t.han>=td&&t.han-td<=2&&["todo","nhan"].includes(t.st))push("n","tk|"+t.id,mine,`Bạn chưa bấm "Đang làm": ${t.ten} · hạn ${dd(t.han)}`,"task:"+t.id);
-    if(t.han===td)push("d","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`Đến hạn hôm nay: ${t.ten} · ${who}`,"task:"+t.id);
-    if(t.han<td)push("l","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`⚠ Trễ ${td-t.han} ngày: ${t.ten} · ${who}`,"task:"+t.id)});
+  /* Việc video (Điều phối): không nhắc từng video nữa, mỗi người một tin tóm tắt mỗi ngày (CEO 12/12: "thông báo nhiều quá, bị loãng").
+     Người làm nhận phần của mình; Lead nhận thêm số của team (tính theo hạn của từng video). */
+  const A={},ad=(to,who,f,n)=>{if(!to||!n)return;const o=A[to]=A[to]||{me:{},team:{},by:{}};if(who===to)o.me[f]=(o.me[f]||0)+n;else{o.team[f]=(o.team[f]||0)+n;if(f==="tre"||f==="dtre"){const w=(userName(who)||"chưa giao").split(" ").slice(-1)[0];o.by[w]=(o.by[w]||0)+n}}};
+  const add=(who,f,n)=>{if(who&&cvActive(who))ad(who,who,f,n);if(f!=="chua")leadOf(who).forEach(l=>ad(l,who,f,n))};
+  cvAutoMk(true).forEach(g=>{Object.values(g.per||{}).forEach(p=>{if(["duyet","dang"].includes(p.cat)||!p.han)return;
+    if(p.han<td)add(g.nguoi,"tre",1);else if(p.han===td)add(g.nguoi,"han",1);else if(p.han-td<=2&&g.st!=="doing")add(g.nguoi,"chua",1)})});
+  cvAutoDg(true).forEach(g=>{const n=g.n-(g.done||0);if(!g.day)add(g.nguoi,"lich",n);else if(g.day===td)add(g.nguoi,"dang",n);else if(g.day<td)add(g.nguoi,"dtre",n)});
+  const LB=[["tre","video trễ hạn"],["han","video đến hạn hôm nay"],["chua","video sắp tới hạn chưa bấm Đang làm"],["dang","video cần đăng hôm nay"],["dtre","video đăng trễ"],["lich","video chưa chọn ngày đăng"]],ln=o=>LB.filter(([k])=>o[k]).map(([k,t])=>o[k]+" "+t).join(", ");
+  Object.entries(A).forEach(([to,o])=>{const me=ln(o.me),tm=ln(o.team),by=Object.entries(o.by).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([n,c])=>n+" "+c).join(", ");if(!me&&!tm)return;
+    push("dg","vid|"+to,[to],`🔔 Nhắc việc video hôm nay ${dd(td)}: ${me?"của bạn "+me:""}${me&&tm?" · ":""}${tm?"team "+tm+(by?" (trễ: "+by+")":""):""}. Xem ở Việc của tôi.`,"page:cv_v")});
+  /* Việc giao tay (Task): máy chủ nhắc lúc 8 giờ, gộp mỗi người một tin (services/taskReminders.ts, CEO 12/12), trình duyệt không nhắc lẻ nữa */
   return out
 }
 function cvRemind(){

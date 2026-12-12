@@ -19,7 +19,12 @@ const nowISO=()=>new Date().toISOString();
 const agoTxt=t=>{const s=(Date.now()-new Date(t).getTime())/1000;return s<60?"vừa xong":s<3600?Math.floor(s/60)+" phút trước":s<86400?Math.floor(s/3600)+" giờ trước":new Date(t).toLocaleDateString("vi-VN").slice(0,5)};
 
 /* ---------- Thông báo ---------- */
-function notifyU(dt,ids,text,ref){const me=ME&&ME.id;dt.notifs=dt.notifs||[];[...new Set([].concat(ids).filter(Boolean))].forEach(to=>{if(to===me)return;dt.notifs.push({id:uid("nt"),to,text,at:nowISO(),ref:ref||"",by:me||"",read:false})});if(dt.notifs.length>NT_KEEP)dt.notifs=dt.notifs.slice(-NT_KEEP)}
+/* video / kịch bản chờ duyệt và video chờ đăng: gộp, mỗi người tối đa một tin mỗi giờ (CEO 12/12: thông báo Điều phối nhiều quá).
+   Trong 1 giờ đã có tin cùng loại chưa đọc thì sửa tin đó thành "N video …" thay vì thêm tin mới. */
+const NT_GOP=[["duyet",/vừa làm xong, cần duyệt: |gửi (kịch bản|hook) chờ duyệt: |^Video chờ duyệt V2: |gửi duyệt \d+ video|^\d+ video \/ kịch bản mới chờ duyệt/,"video / kịch bản mới chờ duyệt"],["dang",/chờ bạn đăng: /,"video đã duyệt xong, chờ bạn đăng"]];
+function ntGop(dt,to,text,ref,by){const g=NT_GOP.find(x=>x[1].test(text));if(!g)return false;const t0=Date.now()-36e5,o=dt.notifs.slice().reverse().find(n=>n.to===to&&!n.read&&n.gop===g[0]&&Date.parse(n.at)>t0);if(!o)return false;
+  o.gopN=(o.gopN||1)+(+(/gửi duyệt (\d+) video/.exec(text)||[])[1]||1);o.text=`${o.gopN} ${g[2]} trong giờ qua · mới nhất: ${text}`;o.ref=ref||o.ref;o.by=by||o.by;return true}
+function notifyU(dt,ids,text,ref){const me=ME&&ME.id;dt.notifs=dt.notifs||[];const g=NT_GOP.find(x=>x[1].test(text));[...new Set([].concat(ids).filter(Boolean))].forEach(to=>{if(to===me)return;if(ntGop(dt,to,text,ref,me||""))return;dt.notifs.push(Object.assign({id:uid("nt"),to,text,at:nowISO(),ref:ref||"",by:me||"",read:false},g?{gop:g[0],gopN:+(/gửi duyệt (\d+) video/.exec(text)||[])[1]||1}:{}))});if(dt.notifs.length>NT_KEEP)dt.notifs=dt.notifs.slice(-NT_KEEP)}
 const myNotifs=()=>(D()&&D().notifs||[]).filter(n=>ME&&n.to===ME.id).slice().reverse();
 const myUnread=()=>myNotifs().filter(n=>!n.read).length;
 const approvers=()=>{const r=D().users.filter(u=>u.active&&(u.perms||[]).includes("viec.duyet")&&u.role==="lead").map(u=>u.id);return r.length?r:D().users.filter(u=>u.active&&u.role==="admin").map(u=>u.id)};

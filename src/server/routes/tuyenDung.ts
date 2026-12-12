@@ -1,0 +1,342 @@
+import { Hono } from 'hono';
+import { nowIso } from '@shared/datetime';
+import type { AppEnv } from '../env';
+import { auditStatement } from '../lib/audit';
+import { canHr } from '../lib/hrAccess';
+import { badRequest, forbidden, notFound, ok } from '../lib/http';
+import { newId } from '../lib/ids';
+import { requirePermission } from '../middleware/rbac';
+import { callAi } from '../lib/orderReader';
+import { children, createFolder, saKey, uploadFile } from '../services/gdrive';
+type SaKey = NonNullable<ReturnType<typeof saKey>>;
+
+/**
+ * Tuyển dụng (Hành chính – Nhân sự › Tuyển dụng, hub/src/tuyendung.js). CEO duyệt demo 12/12/2026.
+ * - HCNS, kế toán, CEO (canHr): xem và sửa kế hoạch, vị trí, ứng viên, onboarding, phiếu đánh giá.
+ * - Nhân viên mới (tài khoản đã gắn với hồ sơ ứng viên): chỉ xem onboarding của mình và bấm Xác nhận.
+ */
+export const tuyenDungRoutes = new Hono<AppEnv>();
+tuyenDungRoutes.use('*', requirePermission('hub.access'));
+
+const BUOC = ['cv', 'loc', 'hen', 'pv', 'offer', 'nhan', 'tv', 'qua', 'loai'];
+const MAX_TEXT = 20_000;
+const MAX_JSON = 60_000;
+
+/* Cột được sửa: [tên cột, kiểu]. 's' chữ, 'n' số, 'j' JSON (lưu dạng chữ). */
+const VT_COLS: Record<string, 's' | 'n' | 'j'> = {
+  th: 's', ten: 's', pb: 's', can_sl: 'n', han: 's', thu_nhap: 's', bh: 's', ngan_sach: 'n', phu_trach: 's', tt: 'n',
+  jd_tt: 's', jd: 's', jd_link: 's', bai: 'j', ob_rieng: 'j', kpi: 'j', ghi: 's',
+};
+const UV_COLS: Record<string, 's' | 'n' | 'j'> = {
+  vitri_id: 's', ten: 's', sdt: 's', email: 's', nguon: 's', nop: 's', buoc: 's', cv_link: 's', cv_text: 's', diem: 'n', diem_ct: 'j', ghi: 's',
+  pv: 'j', cau_hoi: 'j', pv_cham: 'j', tv: 'j', ob: 'j', dg: 'j', lich_su: 'j', user_id: 's',
+};
+const JSON_VT = ['bai', 'ob_rieng', 'kpi'];
+const JSON_UV = ['diem_ct', 'pv', 'cau_hoi', 'pv_cham', 'tv', 'ob', 'dg', 'lich_su'];
+
+function parse(v: unknown) {
+  if (typeof v !== 'string' || !v) return null;
+  try { return JSON.parse(v); } catch { return null; }
+}
+function shape<T extends Record<string, unknown>>(r: T, jsonCols: string[]) {
+  const o: Record<string, unknown> = { ...r };
+  for (const k of jsonCols) o[k] = parse(r[k]);
+  return o;
+}
+
+/** Lọc thân yêu cầu theo danh sách cột; trả cặp [cột, giá trị] đã chuẩn hóa. */
+export function pickCols(body: Record<string, unknown>, cols: Record<string, 's' | 'n' | 'j'>): [string, unknown][] {
+  const out: [string, unknown][] = [];
+  for (const [k, t] of Object.entries(cols)) {
+    if (!(k in body)) continue;
+    const v = body[k];
+    if (t === 'n') {
+      if (v === null || v === '') { out.push([k, null]); continue; }
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw badRequest('VALIDATION_FAILED', `Ô ${k} phải là số`);
+      out.push([k, n]);
+    } else if (t === 'j') {
+      const s = v == null ? '' : JSON.stringify(v);
+      if (s.length > MAX_JSON) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+      out.push([k, s]);
+    } else {
+      const s = v == null ? '' : String(v);
+      if (s.length > MAX_TEXT) throw badRequest('TOO_LARGE', 'Nội dung quá dài');
+      out.push([k, s.trim()]);
+    }
+  }
+  return out;
+}
+
+async function mustHr(c: { env: AppEnv['Bindings']; get: (k: 'auth') => AppEnv['Variables']['auth'] }) {
+  if (!(await canHr(c.env.DB, c.get('auth')))) throw forbidden('Chỉ HCNS, kế toán và CEO làm tuyển dụng');
+}
+
+/* ---------- Toàn bộ dữ liệu cho trang Tuyển dụng ---------- */
+tuyenDungRoutes.get('/all', async (c) => {
+  await mustHr(c);
+  const db = c.env.DB;
+  const [v, u, f] = await Promise.all([
+    db.prepare('SELECT * FROM td_vitri ORDER BY th, created_at').all<Record<string, unknown>>(),
+    db.prepare('SELECT * FROM td_ungvien ORDER BY nop DESC, created_at DESC LIMIT 5000').all<Record<string, unknown>>(),
+    db.prepare('SELECT key, data, updated_at FROM td_cfg').all<{ key: string; data: string; updated_at: string }>(),
+  ]);
+  const cfg: Record<string, unknown> = {};
+  for (const r of f.results ?? []) cfg[r.key] = parse(r.data);
+  return ok(c, {
+    vitri: (v.results ?? []).map((r) => shape(r, JSON_VT)),
+    ungvien: (u.results ?? []).map((r) => shape(r, JSON_UV)),
+    cfg,
+  });
+});
+
+/* ---------- Vị trí (kế hoạch) ---------- */
+tuyenDungRoutes.post('/vitri', async (c) => {
+  await mustHr(c);
+  const auth = c.get('auth');
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const cols = pickCols(body, VT_COLS).filter(([k]) => k !== 'th' && k !== 'ten');
+  const ten = String(body.ten ?? '').trim();
+  const th = String(body.th ?? '').trim();
+  if (!ten) throw badRequest('VALIDATION_FAILED', 'Nhập tên vị trí');
+  if (!/^\d{4}-\d{2}$/.test(th)) throw badRequest('VALIDATION_FAILED', 'Chọn tháng tuyển');
+  const id = newId();
+  const now = nowIso();
+  const names = ['id', 'th', 'ten', ...cols.map(([k]) => k), 'created_at', 'created_by', 'updated_at', 'updated_by'];
+  const vals = [id, th, ten, ...cols.map(([, v]) => v), now, auth.user.id, now, auth.user.id];
+  await c.env.DB.batch([
+    c.env.DB.prepare(`INSERT INTO td_vitri (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).bind(...vals),
+    auditStatement(c.env.DB, { actorId: auth.user.id, action: 'TD_VITRI_ADD', entityType: 'TD_VITRI', entityId: id, after: { ten, th }, requestId: c.get('requestId') }),
+  ]);
+  return ok(c, { id });
+});
+
+tuyenDungRoutes.put('/vitri/:id', async (c) => {
+  await mustHr(c);
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const cols = pickCols(body, VT_COLS);
+  if (!cols.length) throw badRequest('VALIDATION_FAILED', 'Không có gì để lưu');
+  if (cols.some(([k, v]) => k === 'ten' && !v)) throw badRequest('VALIDATION_FAILED', 'Nhập tên vị trí');
+  const r = await c.env.DB.prepare(`UPDATE td_vitri SET ${cols.map(([k]) => k + ' = ?').join(', ')}, updated_at = ?, updated_by = ? WHERE id = ?`)
+    .bind(...cols.map(([, v]) => v), nowIso(), auth.user.id, id)
+    .run();
+  if (!r.meta.changes) throw notFound('Không tìm thấy vị trí');
+  return ok(c, { ok: true });
+});
+
+tuyenDungRoutes.delete('/vitri/:id', async (c) => {
+  await mustHr(c);
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM td_ungvien WHERE vitri_id = ?').bind(id).first<{ n: number }>();
+  if ((n?.n ?? 0) > 0) throw badRequest('HAS_CANDIDATES', 'Vị trí đã có ứng viên, chỉ đổi trạng thái được, không xóa');
+  const old = await c.env.DB.prepare('SELECT ten, th FROM td_vitri WHERE id = ?').bind(id).first();
+  if (!old) throw notFound('Không tìm thấy vị trí');
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM td_vitri WHERE id = ?').bind(id),
+    auditStatement(c.env.DB, { actorId: auth.user.id, action: 'TD_VITRI_DELETE', entityType: 'TD_VITRI', entityId: id, before: old, requestId: c.get('requestId') }),
+  ]);
+  return ok(c, { ok: true });
+});
+
+/* ---------- Ứng viên ---------- */
+tuyenDungRoutes.post('/uv', async (c) => {
+  await mustHr(c);
+  const auth = c.get('auth');
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const cols = pickCols(body, UV_COLS).filter(([k]) => !['ten', 'vitri_id', 'nop', 'user_id'].includes(k));
+  const ten = String(body.ten ?? '').trim();
+  const vitri = String(body.vitri_id ?? '');
+  const nop = String(body.nop ?? '').trim() || nowIso().slice(0, 10);
+  if (ten.length < 2) throw badRequest('VALIDATION_FAILED', 'Nhập họ tên ứng viên');
+  if (!(await c.env.DB.prepare('SELECT 1 FROM td_vitri WHERE id = ?').bind(vitri).first())) throw badRequest('VALIDATION_FAILED', 'Chọn vị trí');
+  const buoc = cols.find(([k]) => k === 'buoc');
+  if (buoc && !BUOC.includes(String(buoc[1]))) throw badRequest('VALIDATION_FAILED', 'Bước không hợp lệ');
+  const id = newId();
+  const now = nowIso();
+  const names = ['id', 'vitri_id', 'ten', 'nop', ...cols.map(([k]) => k), 'created_at', 'created_by', 'updated_at', 'updated_by'];
+  const vals = [id, vitri, ten, nop, ...cols.map(([, v]) => v), now, auth.user.id, now, auth.user.id];
+  await c.env.DB.prepare(`INSERT INTO td_ungvien (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).bind(...vals).run();
+  return ok(c, { id });
+});
+
+tuyenDungRoutes.put('/uv/:id', async (c) => {
+  await mustHr(c);
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const cols = pickCols(body, UV_COLS);
+  if (!cols.length) throw badRequest('VALIDATION_FAILED', 'Không có gì để lưu');
+  const buoc = cols.find(([k]) => k === 'buoc');
+  if (buoc && !BUOC.includes(String(buoc[1]))) throw badRequest('VALIDATION_FAILED', 'Bước không hợp lệ');
+  if (cols.some(([k, v]) => k === 'ten' && String(v).length < 2)) throw badRequest('VALIDATION_FAILED', 'Nhập họ tên ứng viên');
+  const r = await c.env.DB.prepare(`UPDATE td_ungvien SET ${cols.map(([k]) => k + ' = ?').join(', ')}, updated_at = ?, updated_by = ? WHERE id = ?`)
+    .bind(...cols.map(([, v]) => v), nowIso(), auth.user.id, id)
+    .run();
+  if (!r.meta.changes) throw notFound('Không tìm thấy ứng viên');
+  return ok(c, { ok: true });
+});
+
+tuyenDungRoutes.delete('/uv/:id', async (c) => {
+  await mustHr(c);
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const old = await c.env.DB.prepare('SELECT ten, vitri_id, buoc FROM td_ungvien WHERE id = ?').bind(id).first<{ buoc: string }>();
+  if (!old) throw notFound('Không tìm thấy ứng viên');
+  if (['nhan', 'tv', 'qua'].includes(old.buoc)) throw badRequest('HIRED', 'Người đã nhận việc thì không xóa được');
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM td_ungvien WHERE id = ?').bind(id),
+    auditStatement(c.env.DB, { actorId: auth.user.id, action: 'TD_UV_DELETE', entityType: 'TD_UNGVIEN', entityId: id, before: old, requestId: c.get('requestId') }),
+  ]);
+  return ok(c, { ok: true });
+});
+
+/* ---------- Mẫu onboarding, phiếu đánh giá (cấu hình chung) ---------- */
+const CFG_KEYS = ['ob_mau', 'phieu', 'pv_tieuchi'];
+tuyenDungRoutes.put('/cfg/:key', async (c) => {
+  await mustHr(c);
+  const key = c.req.param('key');
+  if (!CFG_KEYS.includes(key)) throw notFound();
+  const body = (await c.req.json().catch(() => ({}))) as { data?: unknown };
+  const s = JSON.stringify(body.data ?? null);
+  if (s.length > MAX_JSON) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  await c.env.DB.prepare(
+    `INSERT INTO td_cfg (key, data, updated_at, updated_by) VALUES (?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+  )
+    .bind(key, s, nowIso(), c.get('auth').user.id)
+    .run();
+  return ok(c, { ok: true });
+});
+
+/* ---------- Nhân viên mới: onboarding của tôi ---------- */
+type ObState = { h?: Record<string, string>; n?: Record<string, string>; log?: string[] };
+
+tuyenDungRoutes.get('/me', async (c) => {
+  const auth = c.get('auth');
+  const rows = await c.env.DB.prepare(
+    `SELECT u.id, u.ten, u.buoc, u.tv, u.ob, v.ten AS vitri, v.id AS vitri_id, v.ob_rieng FROM td_ungvien u JOIN td_vitri v ON v.id = u.vitri_id
+     WHERE u.user_id = ? AND u.buoc IN ('nhan', 'tv', 'qua') ORDER BY u.updated_at DESC`,
+  )
+    .bind(auth.user.id)
+    .all<Record<string, unknown>>();
+  const mau = await c.env.DB.prepare("SELECT data FROM td_cfg WHERE key = 'ob_mau'").first<{ data: string }>();
+  return ok(c, { rows: (rows.results ?? []).map((r) => ({ ...r, tv: parse(r.tv), ob: parse(r.ob), ob_rieng: parse(r.ob_rieng) })), ob_mau: parse(mau?.data) });
+});
+
+/** Nhân viên mới bấm Xác nhận một việc HCNS đã làm (đã nhận tài liệu, đã được giới thiệu...). */
+tuyenDungRoutes.post('/me/:id/xac-nhan', async (c) => {
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const body = (await c.req.json().catch(() => ({}))) as { key?: unknown };
+  const key = String(body.key ?? '');
+  if (!key || key.length > 300) throw badRequest('VALIDATION_FAILED', 'Thiếu việc cần xác nhận');
+  const row = await c.env.DB.prepare('SELECT user_id, ob FROM td_ungvien WHERE id = ?').bind(id).first<{ user_id: string | null; ob: string }>();
+  if (!row) throw notFound('Không tìm thấy hồ sơ');
+  if (row.user_id !== auth.user.id) throw forbidden('Chỉ người được onboarding mới xác nhận được');
+  const ob = (parse(row.ob) ?? {}) as ObState;
+  if (!ob.h?.[key]) throw badRequest('NOT_SENT', 'HCNS chưa làm hoặc chưa gửi mục này');
+  ob.n = { ...(ob.n ?? {}), [key]: nowIso() };
+  await c.env.DB.prepare('UPDATE td_ungvien SET ob = ?, updated_at = ?, updated_by = ? WHERE id = ?')
+    .bind(JSON.stringify(ob), nowIso(), auth.user.id, id)
+    .run();
+  return ok(c, { ok: true });
+});
+
+/* ---------- AI: viết JD, bài đăng, chấm CV, soạn câu hỏi phỏng vấn ---------- */
+const AILLA = 'AILLA Việt Nam (thành lập 2020) sản xuất và phân phối sản phẩm giặt giũ, tẩy rửa, chăm sóc nhà cửa và kiểm soát côn trùng sinh học AiBio. Công ty có 2 nhà máy riêng tại Thanh Oai, Hà Nội, bán qua TikTok Shop, Shopee, Facebook và hệ thống đại lý, nhà phân phối trên toàn quốc.';
+const RULE = 'Viết tiếng Việt đời thường, rõ ràng, không dùng tiếng Anh, không bịa số liệu, không hứa điều công ty chưa có.';
+
+/** Lấy khối JSON đầu tiên trong câu trả lời của máy. */
+export function jsonIn(text: string): unknown {
+  const m = text.match(/[\[{][\s\S]*[\]}]/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}
+
+tuyenDungRoutes.post('/ai', async (c) => {
+  await mustHr(c);
+  const body = (await c.req.json().catch(() => ({}))) as { kind?: string; vitri_id?: string; uv_id?: string };
+  const v = await c.env.DB.prepare('SELECT * FROM td_vitri WHERE id = ?').bind(String(body.vitri_id ?? '')).first<Record<string, string>>();
+  if (!v) throw notFound('Không tìm thấy vị trí');
+  const uv = body.uv_id ? await c.env.DB.prepare('SELECT * FROM td_ungvien WHERE id = ?').bind(body.uv_id).first<Record<string, string>>() : null;
+  const pos = `Vị trí: ${v.ten}. Phòng: ${v.pb}. Số người: ${v.can_sl}. Thu nhập: ${v.thu_nhap}. Đóng bảo hiểm: ${v.bh || 'chưa rõ'}. Đi làm trước: ${v.han || 'chưa rõ'}.`;
+  const jd = v.jd ? `JD đã duyệt:\n${v.jd.slice(0, 6000)}` : 'Chưa có JD.';
+  let prompt = '';
+  if (body.kind === 'jd') {
+    prompt = `${AILLA}\n${pos}\nViết JD theo mẫu AILLA gồm các mục: Giới thiệu công ty; Mô tả công việc (5–7 gạch đầu dòng); Yêu cầu bắt buộc; Ưu tiên; Quyền lợi (ghi đúng thu nhập đã cho); Cách ứng tuyển. ${RULE} Trả về văn bản thường (không dùng markdown, không dấu * hay #), viết hoa đúng chính tả tiếng Việt, mỗi mục một dòng tiêu đề, gạch đầu dòng bằng dấu -.`;
+  } else if (body.kind === 'bai') {
+    prompt = `${AILLA}\n${pos}\n${jd}\nViết một bài đăng tuyển ngắn (dưới 150 chữ) cho nhóm việc làm Facebook/Zalo: dòng đầu viết hoa tên vị trí, có nơi làm Hà Đông/Thanh Oai Hà Nội, thu nhập, 3 việc chính, yêu cầu chính, cách gửi CV. ${RULE}`;
+  } else if (body.kind === 'cv') {
+    if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
+    if (!uv.cv_text) throw badRequest('NO_CV_TEXT', 'Dán nội dung hoặc tóm tắt CV vào hồ sơ ứng viên trước khi chấm');
+    prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nChấm CV so với vị trí theo 4 tiêu chí, mỗi tiêu chí 0–100: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại". Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điểm], ...], "nhan_xet": "1–2 câu tiếng Việt"}.`;
+  } else if (body.kind === 'pv') {
+    if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
+    prompt = `${AILLA}\n${pos}\n${jd}\nCV ứng viên ${uv.ten}:\n${(uv.cv_text || 'chưa có nội dung CV').slice(0, 6000)}\nSoạn 7 câu hỏi phỏng vấn riêng cho ứng viên này: 1 câu mở đầu, 2 câu hỏi từ chính CV (chỗ cần làm rõ), 2 câu chuyên môn theo JD, 1 câu tình huống, 1 câu về văn hóa và gắn bó. ${RULE} Chỉ trả JSON dạng [["Mở đầu","câu hỏi"],["Từ CV","..."],["Chuyên môn","..."],["Tình huống","..."],["Văn hóa","..."]].`;
+  } else throw badRequest('VALIDATION_FAILED', 'Loại việc AI không hợp lệ');
+  let text = '';
+  try {
+    text = await callAi(c.env, [{ type: 'text', text: prompt }]);
+  } catch (e) {
+    throw badRequest('AI_FAILED', String((e as Error).message) === 'AI_NOT_CONFIGURED' ? 'Chưa cài AI cho web' : 'AI đang bận, thử lại sau ít phút');
+  }
+  if (!text.trim()) throw badRequest('AI_EMPTY', 'AI không trả lời, thử lại');
+  if (body.kind === 'cv' || body.kind === 'pv') {
+    const j = jsonIn(text);
+    if (!j) throw badRequest('AI_EMPTY', 'AI trả lời sai dạng, thử lại');
+    return ok(c, { data: j });
+  }
+  return ok(c, { text: text.trim() });
+});
+
+/* ---------- Tải CV lên Drive: thư mục CV › "Tháng M/YYYY" › tên vị trí (chưa có thì tạo) ---------- */
+export const CV_ROOT = '1EeN7t3bplJTbCLEDIp2hkYjecttvojBK';
+const MAX_CV = 25 * 1024 * 1024;
+const FOLDERS = new Map<string, string>();
+/** So tên thư mục bỏ hoa/thường, khoảng trắng thừa. */
+export const folderKey = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+export const monthFolder = (ym: string) => `Tháng ${Number(ym.slice(5, 7))}/${ym.slice(0, 4)}`;
+async function subFolder(key: SaKey, parent: string, name: string): Promise<string> {
+  const k = `${parent}|${folderKey(name)}`;
+  const hit = FOLDERS.get(k);
+  if (hit) return hit;
+  const found = (await children(key, parent)).find(
+    (f) => f.mimeType === 'application/vnd.google-apps.folder' && folderKey(f.name) === folderKey(name),
+  );
+  let id = found?.id;
+  if (!id) {
+    const r = await createFolder(key, name, parent);
+    if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tạo được thư mục trên Drive, thử lại sau.');
+    id = r.file.id;
+  }
+  FOLDERS.set(k, id);
+  return id;
+}
+tuyenDungRoutes.post('/cv-upload', async (c) => {
+  await mustHr(c);
+  const vitriId = c.req.query('vitri_id') ?? '';
+  const ym = c.req.query('thang') ?? '';
+  const name = (c.req.query('name') ?? '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 180);
+  const size = Number(c.req.header('content-length') ?? 0);
+  const body = c.req.raw.body;
+  if (!/^\d{4}-\d\d$/.test(ym) || !name) throw badRequest('INVALID', 'Thiếu tháng hoặc tên file');
+  if (!size || !body) throw badRequest('INVALID', 'File rỗng');
+  if (size > MAX_CV) throw badRequest('TOO_BIG', 'File CV lớn hơn 25 MB');
+  const pos = await c.env.DB.prepare('SELECT ten FROM td_vitri WHERE id = ?').bind(vitriId).first<{ ten: string }>();
+  if (!pos) throw badRequest('INVALID', 'Chọn vị trí trước khi tải CV');
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const month = await subFolder(key, CV_ROOT, monthFolder(ym));
+  const folder = await subFolder(key, month, pos.ten.replace(/[\\/]+/g, ' ').trim());
+  const r = await uploadFile(key, name, folder, c.req.header('content-type') || 'application/octet-stream', size, body);
+  if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tải được file lên Drive, thử lại sau.');
+  return ok(c, {
+    id: r.file.id,
+    name: r.file.name,
+    link: r.file.webViewLink ?? `https://drive.google.com/open?id=${r.file.id}`,
+    folder: `${monthFolder(ym)} › ${pos.ten}`,
+  });
+});
