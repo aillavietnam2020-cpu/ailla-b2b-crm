@@ -60,9 +60,11 @@ function bqRow(el,U){
   const b=document.createElement("span");b.className="bq-b";b.setAttribute("role","button");b.tabIndex=0;b.textContent="Xem ▾";
   const go=e=>{e.stopPropagation();e.preventDefault();bqMenu(b,el,info)};
   b.addEventListener("click",go);b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")go(e)});
-  el.appendChild(b)}
+  /* cột Việc cần làm hẹp: nút nằm dưới chữ để chữ không bị ép; khung Cần chị quan tâm: nút bên phải */
+  const inner=el.classList.contains("cqtit")?null:el.querySelector(".tq3-at")||el.querySelector(":scope > div");
+  if(inner){b.classList.add("bq-in");inner.appendChild(b)}else el.appendChild(b)}
 function bqScan(){
-  if(typeof ME==="undefined"||!ME||typeof D!=="function"||!D())return;
+  if(typeof ME==="undefined"||!ME||typeof D!=="function"||!D()){if((bqScan.n=(bqScan.n||0)+1)<40)setTimeout(bqScan,500);return}
   const R=document.querySelectorAll(BQ_ROW);if(!R.length)return;
   const U={},M=bqMine();Object.keys(M).forEach(k=>U[k]=1);const box=new Set();
   R.forEach(el=>{if(!el.dataset.bq){try{bqRow(el,U)}catch(e){console.error(e)}}box.add(el.closest(".cqtsc,.tq3-side,aside"))});
@@ -70,11 +72,14 @@ function bqScan(){
 (function(){if(typeof document==="undefined")return;
   const s=document.createElement("style");s.id="bq-css";s.textContent=`
 .bq-b{flex:none;align-self:center;margin-left:auto;border:1px solid #dfe2ea;background:#fff;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:600;color:#1f2433;cursor:pointer;white-space:nowrap;line-height:18px}.bq-b:hover{border-color:#4b54d1;color:#4b54d1}
+.bq-b.bq-in{display:inline-block;margin:5px 0 0;padding:2px 9px;font-size:11.5px}
 .bq-m{position:fixed;z-index:9999;background:#fff;border:1px solid #e3e6ee;border-radius:10px;box-shadow:0 8px 24px rgba(20,24,40,.14);padding:4px;min-width:170px}
 .bq-m button{display:flex;align-items:baseline;gap:6px;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:13px;padding:8px 10px;border-radius:7px;cursor:pointer;color:#1f2433;white-space:nowrap}.bq-m button:hover{background:#f2f3fb}.bq-m small{color:#8a90a0;font-size:11px}
 .bq-foot{margin:6px 0 0;padding:6px 4px 2px;font-size:12px;color:#7a8190;border-top:1px dashed #e6e8ee}.cqtsc>.bq-foot{padding:6px 18px}
 .bq-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f1f2f6;font-size:13px}.bq-li span{flex:1}`;
   document.head.appendChild(s);
+  /* trang đầu đã vẽ trước khi file này chạy (không còn thay đổi nào để bắt) nên quét luôn một lần */
+  setTimeout(bqScan,0);
   let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(bqScan,80)}).observe(document.body||document.documentElement,{childList:true,subtree:true});
   document.addEventListener("click",e=>{if(!e.target.closest("#bq-m,.bq-b"))bqCloseMenu()});
   addEventListener("scroll",bqCloseMenu,true)})();
