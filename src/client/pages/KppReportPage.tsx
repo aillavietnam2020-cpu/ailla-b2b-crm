@@ -1059,7 +1059,7 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
   );
 }
 
-/** Kênh phân phối một màn hình (CEO duyệt demo 12/12, web vận hành): bỏ 3 tab, gom theo khung trang CSKH.
+/** Kênh phân phối, Kênh OEM một màn hình (CEO duyệt demo 12/12, web vận hành; OEM chia vòng tròn theo khách OEM): bỏ 3 tab, gom theo khung trang CSKH.
  *  7 ô số → doanh số theo cấp khách + 4 ô bấm Xem chi tiết + cột Việc cần làm (kéo xuống xem tiếp)
  *  → doanh số 8 tuần + xếp hạng sale (bấm dòng xem KPI) → Sản phẩm, Báo cáo sale đầy đủ, Khuyến mại (bấm mở). Không bỏ khối nào. */
 const SEG_C = ['#4b54d1', '#7a5af8', '#a9aef0', '#e07b39', '#2f9e6b', '#c2410c', '#8a8799'];
@@ -1098,19 +1098,19 @@ function OnePage({ d, channel, mode, board, open, setDrill, from, to }: { d: Rep
     <>
       <KdTiles d={d} open={open} />
       <div className="kpo-r1">
-        <Card title={d.seg.kind === 'channel' ? 'Doanh số theo kênh' : 'Doanh số theo cấp khách'}>
+        <Card title={d.seg.kind === 'channel' ? 'Doanh số theo kênh' : d.seg.kind === 'customer' ? 'Doanh số theo khách OEM' : 'Doanh số theo cấp khách'}>
           <div className="kpo-donut" style={{ background: `conic-gradient(${grad})` }}>
             <div><b>{short(d.revenue)}</b><span>{d.tiles.buyers} khách mua</span></div>
           </div>
           <table className="pk kpo-seg">
-            <thead><tr><th>Cấp</th><th>Doanh số</th><th>Tỷ trọng</th><th>Khách</th></tr></thead>
+            <thead><tr><th>{d.seg.kind === 'customer' ? 'Khách OEM' : d.seg.kind === 'channel' ? 'Kênh' : 'Cấp'}</th><th>Doanh số</th><th>Tỷ trọng</th><th>{d.seg.kind === 'customer' ? 'Số đơn' : 'Khách'}</th></tr></thead>
             <tbody>
               {d.seg.rows.map((r, i) => (
                 <tr key={r.name}>
                   <td><i style={{ background: SEG_C[i % SEG_C.length] }} />{r.name}</td>
                   <td>{short(r.revenue)}</td>
                   <td>{ss ? Math.round((r.revenue / ss) * 100) : 0}%</td>
-                  <td>{r.buyers}</td>
+                  <td>{d.seg.kind === 'customer' ? r.orders : r.buyers}</td>
                 </tr>
               ))}
               {!d.seg.rows.length && <tr><td colSpan={4} className="muted">Chưa có đơn xuất kho trong kỳ.</td></tr>}
@@ -1404,7 +1404,7 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
 
   return (
     <div className="stack">
-      {manager && locked && channel === 'pp' ? (
+      {manager && locked ? (
         <StateBlock loading={rep.loading && !d} error={rep.error}>
           {d && <OnePage d={d} channel={channel} mode={mode} board={board.data ?? undefined} open={open} setDrill={setDrill} from={from} to={to} />}
         </StateBlock>
