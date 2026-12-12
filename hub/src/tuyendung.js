@@ -473,7 +473,7 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="cvup"){const inp=$("#td-nf-cv");inp.onchange=e=>{const f=e.target.files[0];if(!f)return;tdBusy(b,async()=>{const r=await tdCvUp(f,c.vitri_id,c.nop,c.ten);await tdSave("uv",c.id,{cv_link:r.link,lich_su:tdLog(c,"Tải CV lên Drive: "+r.folder)},"Đã tải CV lên Drive: "+r.folder);renderMain()})};inp.click();return}
   if(a==="hen")return tdHen(c);
   if(a==="huyhen")return tdHuyHen(c);
-  if(/^td(bao|baoko|cn|mau|offer|ok|nghi|no)$/.test(a))return tdTdAct(a,c,b);
+  if(/^td(bao|cn|mau|offer|ok|nghi|no)$/.test(a))return tdTdAct(a,c,b);
   if(a==="hrsave")return tdBusy(b,async()=>{const hr={kq:$("#td-hrk").value,nx:$("#td-hrn").value.trim(),by:ME.name,at:nowISO()};if(!hr.kq&&!hr.nx){toast("Chọn kết luận hoặc ghi nhận xét");return}
     if(await tdSave("uv",c.id,{diem_ct:{...(c.diem_ct||{}),hr},lich_su:tdLog(c,"HR đánh giá CV: "+(hr.kq||"")+(hr.nx?" · "+hr.nx.slice(0,80):""))},"Đã lưu đánh giá của HR")){tdMeetSnap(c);renderMain()}});
   if(a==="xoa"){const dr=/drive\.google\.com/.test(c.cv_link||"");if(!confirm(`Xóa ứng viên ${c.ten}?${dr?"\n\nFile CV trên Drive sẽ vào thùng rác Drive (lấy lại được trong 30 ngày).":""}`))return;
@@ -489,7 +489,7 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="addq"){const v=$("#td-qn").value.trim();if(!v)return;return tdSave("uv",c.id,{cau_hoi:(c.cau_hoi||[]).concat([["Người phỏng vấn",v]])},"Đã thêm câu hỏi").then(()=>renderMain())}
   if(a==="pvsave"){const ct=[...document.querySelectorAll("[data-tdpvs]")].map(e=>+e.value),tong=tdScore("[data-tdpvs]","tdpvs"),kq=$("#td-pvkq").value;
     const pc={ct,test:$("#td-pvt").value===""?null:+$("#td-pvt").value,tong,kq,nx:$("#td-pvnx").value.trim(),by:ME.name,at:nowISO(),...((c.pv_cham||{}).td?{td:c.pv_cham.td}:{})};
-    return tdSave("uv",c.id,{pv_cham:pc,buoc:c.buoc==="hen"||c.buoc==="loc"||c.buoc==="cv"?"pv":c.buoc,lich_su:tdLog(c,`Phỏng vấn: ${kq} · ${tong} điểm`)},"Đã lưu phiếu chấm phỏng vấn").then(()=>renderMain())}
+    return tdSave("uv",c.id,{pv_cham:pc,buoc:kq==="Không đạt"?"loai":c.buoc==="hen"||c.buoc==="loc"||c.buoc==="cv"?"pv":c.buoc,lich_su:tdLog(c,`Phỏng vấn: ${kq} · ${tong} điểm`+(kq==="Không đạt"?" → Loại":""))},kq==="Không đạt"?c.ten+" không đạt → Loại":"Đã lưu phiếu chấm phỏng vấn").then(()=>renderMain())}
   if(a==="pvredo")return tdSave("uv",c.id,{pv_cham:(c.pv_cham||{}).td?{td:c.pv_cham.td}:null}).then(()=>renderMain());
   if(a==="nhac"){const hid=tdHubId(c.user_id);if(!hid){toast("Hồ sơ chưa gắn tài khoản web");return}DB.mutate(ME.name,"nhắc onboarding "+c.ten,dt=>notifyU(dt,[hid],`Bạn còn ${tdObMiss(c)} mục onboarding chưa xác nhận · vào Của tôi › Onboarding của tôi`,"td_ob"));toast("Đã nhắc nhân viên");return}
   if(a==="gk"){const dg={...(c.dg||{}),gk:{kq:$("#td-gkk").value,nx:$("#td-gkn").value.trim(),by:ME.name,at:nowISO()}},ob=tdOb(c);ob.h={...ob.h,gk:nowISO()};ob.n={...ob.n,gk:nowISO()};
@@ -568,7 +568,7 @@ if(typeof cwMeetOpen==="function"){const _mo=cwMeetOpen;cwMeetOpen=function(id){
 const TD_OFFER_MAU="https://docs.google.com/document/d/1J245GqKe52if8yIIYRf1qJxQ4n6rB6hI/edit";
 const tdTdOf=c=>(c.pv_cham&&c.pv_cham.td)||{};
 function tdTdTxt(c){const t=tdTdOf(c),kq=c.pv_cham&&c.pv_cham.kq;
-  if(c.buoc==="loai")return t.tl&&t.tl.v==="no"?["Từ chối offer","red"]:t.bao?["Đã báo không đạt","red"]:null;
+  if(c.buoc==="loai")return t.tl&&t.tl.v==="no"?["Từ chối offer","red"]:kq==="Không đạt"?["Không đạt phỏng vấn","red"]:null;
   if(["nhan","tv","qua"].includes(c.buoc))return t.offer?["Đồng ý offer · đi làm "+tdDm(t.offer.ngay),"grn"]:null;
   if(t.tl&&t.tl.v==="ok")return ["Đồng ý offer · đi làm "+tdDm(t.offer.ngay),"grn"];
   if(t.tl&&t.tl.v==="nghi")return ["Đã gửi offer · đang suy nghĩ","amb"];
@@ -584,8 +584,7 @@ function tdTdBox(c){const pc=c.pv_cham||{},t=tdTdOf(c),kq=pc.kq,mau=(TD.cfg&&TD.
   if(!kq)L.push(row("w",1,"Báo kết quả cho ứng viên",`<span class="hint">Lưu phiếu chấm trước</span>`),row("w",2,"Gửi offer",`<span class="hint">lương, ngày đi làm, thư offer</span>`),row("w",3,"Ứng viên trả lời",""),row("w",4,"Nhận việc",""));
   else if(c.buoc==="loai")L.push(row("ok",1,"Đã kết thúc",`<span class="hint">Ứng viên ở bước Loại. Lịch sử trao đổi vẫn giữ trong hồ sơ.</span>`));
   else{
-    if(!t.bao){L.push(row("c",1,"Báo kết quả cho ứng viên",kq==="Không đạt"?`<p class="hint">Báo ứng viên rồi bấm, ứng viên vào bước Loại.</p><button class="btn sm pri" data-tdact="tdbaoko">Đã báo không đạt → Loại</button>`
-        :kq==="Đạt"?`<p class="hint">Gọi hoặc nhắn ứng viên báo đạt phỏng vấn rồi tích.</p><button class="btn sm pri" data-tdact="tdbao">Đã báo đạt</button>`
+    if(!t.bao){L.push(row("c",1,"Báo kết quả cho ứng viên",kq==="Đạt"?`<p class="hint">Gọi hoặc nhắn ứng viên báo đạt phỏng vấn rồi tích.</p><button class="btn sm pri" data-tdact="tdbao">Đã báo đạt</button>`
         :`<p class="hint">Kết luận ${esc(kq)}: chưa báo ứng viên. Ghi lý do chờ; khi chốt thì bấm Chấm lại ở phiếu chấm.</p><div class="td-row"><input id="td-tdcn" value="${esc(t.cn||"")}" placeholder="VD: chờ Lead Sale gặp lần 2" style="flex:1"><button class="btn sm" data-tdact="tdcn">Lưu ghi chú</button></div>`));
       L.push(row("w",2,"Gửi offer",""),row("w",3,"Ứng viên trả lời",""),row("w",4,"Nhận việc",""))}
     else{L.push(row("ok",1,"Đã báo kết quả: đạt",who(t.bao)));
@@ -606,7 +605,6 @@ async function tdTdSave(c,patch,log,msg){const td={...tdTdOf(c),...patch},pc={..
   if(await tdSave("uv",c.id,x,msg))renderMain()}
 function tdTdAct(a,c,b){const by={by:ME.name,at:nowISO()};
   if(a==="tdbao")return tdTdSave(c,{bao:by},"Đã báo ứng viên đạt phỏng vấn","Đã ghi: báo đạt");
-  if(a==="tdbaoko")return tdBusy(b,async()=>{const td={...tdTdOf(c),bao:by};if(await tdSave("uv",c.id,{pv_cham:{...(c.pv_cham||{}),td},buoc:"loai",lich_su:tdLog(c,"Đã báo không đạt phỏng vấn → Loại")},c.ten+" → Loại"))renderMain()});
   if(a==="tdcn")return tdTdSave(c,{cn:$("#td-tdcn").value.trim()},"Ghi chú chờ: "+$("#td-tdcn").value.trim(),"Đã lưu ghi chú");
   if(a==="tdmau"){const v=prompt("Link mẫu thư offer (Google Doc):",(TD.cfg&&TD.cfg.offer_mau)||TD_OFFER_MAU);if(!v||!/^https?:\/\//.test(v.trim()))return;
     return svApi("/api/hub/tuyendung/cfg/offer_mau",{method:"PUT",body:JSON.stringify({data:v.trim()})}).then(()=>{TD.cfg=TD.cfg||{};TD.cfg.offer_mau=v.trim();toast("Đã đổi mẫu thư offer");renderMain()}).catch(e=>toast(e.message))}
