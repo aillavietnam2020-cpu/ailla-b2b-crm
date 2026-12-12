@@ -80,6 +80,8 @@ function bqScan(){
   document.head.appendChild(s);
   /* trang đầu đã vẽ trước khi file này chạy (không còn thay đổi nào để bắt) nên quét luôn một lần */
   setTimeout(bqScan,0);
-  let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(bqScan,80)}).observe(document.body||document.documentElement,{childList:true,subtree:true});
+  let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(bqScan,80)}).observe(document.documentElement,{childList:true,subtree:true});
+  /* web vận hành lúc tải đầu có lúc không báo thay đổi: quét nhẹ mỗi 1,5 giây cho chắc (chỉ đọc, dòng đã gắn thì bỏ qua) */
+  setInterval(()=>{if(!document.hidden)bqScan()},1500);
   document.addEventListener("click",e=>{if(!e.target.closest("#bq-m,.bq-b"))bqCloseMenu()});
   addEventListener("scroll",bqCloseMenu,true)})();
