@@ -13,6 +13,7 @@ import { Card, Field, Modal, StageBadge, StateBlock, useToast } from '../compone
 import { useAuth } from '../components/AuthProvider';
 import { hubPeriodParam, useHubPeriod } from '../lib/hubPeriod';
 import { ChannelTag, ChannelTicks, useChannel } from '../components/ChannelTicks';
+import { StaffPicker } from '../components/StaffPicker';
 
 /** Ngày đủ 2 chữ số dd/mm/yyyy để các cột ngày thẳng hàng (chị Hoa 07/12). */
 const ddmmyyyy = (iso: string) => {
@@ -520,15 +521,21 @@ function CreateCustomerModal({
     province: '',
     address: '',
     tier_id: '',
+    staff_code: '',
     source: 'Facebook Ads',
     owner_id: '',
     next_follow_up_at: vnDate(),
     interested_products: '',
   });
 
+  const isStaffTier = tiers.find((t) => t.id === form.tier_id)?.code === 'NHAN_VIEN';
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    if (isStaffTier && !form.staff_code) {
+      setFields({ staff_code: 'Chọn nhân viên để cuối tháng trừ lương đúng người' });
+      return;
+    }
     setSaving(true);
     setFields({});
     setFormError(null);
@@ -538,6 +545,7 @@ function CreateCustomerModal({
         {
           ...form,
           tier_id: form.tier_id || null,
+          staff_code: isStaffTier ? form.staff_code || null : null,
           owner_id: canChooseOwner ? form.owner_id || null : null,
           phone_text: form.phone_text || null,
         },
@@ -626,6 +634,14 @@ function CreateCustomerModal({
                 ))}
               </select>
             </Field>
+            {isStaffTier && (
+              <Field label="Nhân viên mua hàng *" error={fields.staff_code} hint="Cuối tháng trừ vào lương người này">
+                <StaffPicker
+                  value={form.staff_code}
+                  onPick={(ma, ten) => setForm({ ...form, staff_code: ma, name: form.name.trim() ? form.name : ten })}
+                />
+              </Field>
+            )}
             <Field label="Nguồn khách" error={fields.source}>
               <select
                 value={form.source}

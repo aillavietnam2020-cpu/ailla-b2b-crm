@@ -5,6 +5,7 @@ import { clientIp } from '../lib/audit';
 import { badRequest, forbidden, ok } from '../lib/http';
 import { recordPayment } from '../services/payments';
 import { canHr } from '../lib/hrAccess';
+import { unpack } from '../lib/pack';
 
 /**
  * Nhân viên mua hàng công ty, cuối tháng trừ lương. Mỗi nhân viên là một khách cấp "Nhân viên" có mã nhân sự (staff_code).
@@ -61,6 +62,20 @@ async function load(db: D1Database, month: string) {
   }
   return out;
 }
+
+/** Danh sách nhân viên đang làm (mã NS + tên, từ bảng nhân sự) để chọn khi thêm khách cấp "Nhân viên". */
+staffPurchaseRoutes.get('/staff', async (c) => {
+  const auth = c.get('auth');
+  if (!(await canView(c.env.DB, auth))) throw forbidden('Chỉ quản lý, kế toán, người làm lương hoặc CEO xem được danh sách này.');
+  const row = await c.env.DB.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
+  if (!row) return ok(c, []);
+  const d = JSON.parse(await unpack(row.data)) as { staff?: { ma?: string; ten?: string; tt?: string }[] };
+  const list = (d.staff ?? [])
+    .filter((x) => x?.ma && x.ten && x.tt !== 'Đã nghỉ' && !/\(demo\)/.test(x.ten))
+    .map((x) => ({ ma: String(x.ma), ten: String(x.ten) }))
+    .sort((a, b) => a.ma.localeCompare(b.ma));
+  return ok(c, list);
+});
 
 staffPurchaseRoutes.get('/', async (c) => {
   const auth = c.get('auth');
