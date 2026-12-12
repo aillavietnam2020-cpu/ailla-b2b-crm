@@ -181,7 +181,8 @@ export type DrivePerm = { id: string; email: string; role: string };
 const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 export const normEmail = (e: unknown) => {
   const s = String(e ?? '').trim().toLowerCase();
-  return EMAIL_RE.test(s) ? s : '';
+  // Email giữ chỗ trong hồ sơ (vd. chua-email.nv015@ailla.local) không phải tài khoản Google thật: bỏ qua.
+  return EMAIL_RE.test(s) && !/\.(local|invalid|example|test)$/.test(s) && !s.startsWith('chua-email') ? s : '';
 };
 /** Chỉ người đã nghỉ việc mới mất quyền; nghỉ phép, thai sản, tạm nghỉ vẫn giữ (cùng cách với khóa tài khoản đăng nhập). */
 export const isActiveStaff = (s: StaffRow) => !/^đã nghỉ|nghỉ việc/i.test((s.tt ?? '').trim());
