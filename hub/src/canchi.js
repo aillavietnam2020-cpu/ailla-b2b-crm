@@ -43,6 +43,7 @@ function ccItems(m){
     else if(/TikTok lỗ/.test(t)){/* số lỗ từng sản phẩm là bảng tháng cũ (KDX.tts.ky): khác tháng đang xem thì không hiện, tránh báo sai */
       const ky=((typeof KDX!=="undefined"&&KDX.tts&&KDX.tts.ky)||"").match(/(\d{2})\/(\d{4})/);if(!ky||ky[2]+"-"+ky[1]!==PERIOD.to.slice(0,7))return;const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
     else if(/nguyên vật liệu/.test(t))W.push({k:"nvl",c:"amb",t:t.replace("dưới mức","dưới"),s,de:"duyệt đơn mua đợt này",x:0,go})
+    else if(go==="gt_boc")W.push({k:"gt-"+t.replace(/[\d.,%]+/g,"#"),c:c==="red"?"red":"amb",t,s,de:/dữ liệu/.test(t)?"kế toán sửa dữ liệu giá thành":"xem giá thành từng mã, cân nhắc giá bán",x:1,who:/kế toán/i,go})/* cảnh báo giá thành (giathanh.js, CEO 12/12) */
     else if(go==="b2b_cn"||c==="red"&&go!=="fb_sale"&&go!=="ai")W.push({k:"al-"+go,c:c==="red"?"red":"amb",t,s,de:"",x:0,go})});
   Object.keys(dn).filter(n=>n!=="Facebook").forEach(n=>W.push({k:"giam-"+n,c:"amb",t:`${n} đang giảm ${dn[n]} so với kỳ trước`,s:"Doanh số kỳ này thấp hơn kỳ trước quá 10%",de:"xem lại sản phẩm, quảng cáo của kênh",x:0,go:/TikTok/.test(n)?"bc_tiktok":/Shopee/.test(n)?"bc_shopee":"bc_tong"}));
   /* 3. Trợ lý AI: video đang bán mạnh gộp một dòng; gợi ý khác mỗi gợi ý một dòng */

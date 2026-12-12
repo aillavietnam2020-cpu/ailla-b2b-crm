@@ -1154,6 +1154,7 @@ purchasingRoutes.get('/material-prices', async (c) => {
     let inQ = 0;
     let inV = 0;
     let last = 0;
+    let lastD = '';
     let marked = false;
     for (const e of ev) {
       if (!marked && e.d >= start) {
@@ -1169,6 +1170,7 @@ purchasingRoutes.get('/material-prices', async (c) => {
           inV += e.qty * e.price;
         }
         last = e.price;
+        lastD = e.d;
       } else {
         const avg = q > 0 ? v / q : 0;
         const take = Math.min(e.qty, Math.max(q, 0));
@@ -1192,6 +1194,7 @@ purchasingRoutes.get('/material-prices', async (c) => {
       in_price: round6(inMonth),
       avg_price: round6(avgEnd),
       last_price: round6(last),
+      last_date: lastD, // ngày phiếu nhập gần nhất (cảnh báo giá thành 12/12/2026)
     };
   });
   return ok(c, { month, rows: rows.filter((r) => r.in_qty > 0 || r.open_qty > 0).sort((a, b) => a.name.localeCompare(b.name, 'vi')) });
