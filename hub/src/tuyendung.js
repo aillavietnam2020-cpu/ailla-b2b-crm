@@ -104,13 +104,15 @@ const TD_CPL=["Đăng tin tuyển dụng","Thuê tuyển dụng bên ngoài","Th
 const tdCpAll=()=>D().tdCp||[];
 const tdCpIn=()=>tdCpAll().filter(x=>inP(x.d));
 const tdVnd=n=>Math.round(+n||0).toLocaleString("vi-VN");
-function tdCpSt(x){const c=(D().pcCho||[]).find(r=>r.id===x.id);if(c)return [c.st||"Chờ duyệt","amb",1];const t=(D().pcTra||[]).find(r=>r.id===x.id);if(t)return ["Bị trả lại"+(t.lyDo?": "+t.lyDo:""),"red",2];return ["Đã vào sổ chi phí","grn",0]}
+const tdCpXnOk=u=>!!u&&(u.role==="admin"||(["lead","truongphong"].includes(u.role)&&can(u,"nhansu.quanly")));
+const tdCpXnIds=()=>{const L=D().users.filter(u=>u.active!==false&&u.role!=="admin"&&tdCpXnOk(u)).map(u=>u.id);return L.length?L:D().users.filter(u=>u.active!==false&&u.role==="admin").map(u=>u.id)};
+function tdCpSt(x){if(x.st==="cho")return ["Chờ quản lý xác nhận","amb",3];if(x.st==="tra")return ["Quản lý trả lại"+(x.tra&&x.tra.ly?": "+x.tra.ly:""),"red",2];const c=(D().pcCho||[]).find(r=>r.id===x.id);if(c)return [c.st||"Chờ duyệt","amb",1];const t=(D().pcTra||[]).find(r=>r.id===x.id);if(t)return ["Bị trả lại"+(t.lyDo?": "+t.lyDo:""),"red",2];return ["Đã vào sổ chi phí","grn",0]}
 function tdCp(){const L=tdCpIn().slice().sort((a,b)=>b.d.localeCompare(a.d)),tong=L.reduce((s,x)=>s+(+x.t||0),0);
   const by=TD_CPL.map(l=>[l,L.filter(x=>x.loai===l).reduce((s,x)=>s+(+x.t||0),0)]);
   return `<section class="card"><div class="card-h"><h2>Chi phí tuyển dụng · ${tdVnd(tong)} đ</h2><button class="btn pri" data-tdact="cpadd">+ Thêm chi phí</button></div>
    <p class="hint">${by.map(b=>`${b[0]}: <b>${tdVnd(b[1])}</b> đ`).join(" · ")}</p>
-   <div class="td-scroll"><table class="td-t"><thead><tr><th>Ngày</th><th>Loại</th><th>Vị trí</th><th>Nội dung</th><th>Người nhận</th><th class="n">Số tiền</th><th>Phiếu chi</th><th></th></tr></thead><tbody>${L.map(x=>{const st=tdCpSt(x);return `<tr><td>${tdDm(x.d)}</td><td>${esc(x.loai)}</td><td>${x.vitri_id?esc(tdPos(x.vitri_id).ten):"Chung"}</td><td class="tdw">${esc(x.nd||"")}</td><td>${esc(x.nn||"")}</td><td class="n"><b>${tdVnd(x.t)}</b></td><td>${pill(st[0],st[1])}</td><td>${st[2]?`<button class="btn sm" data-tdact="cpdel" data-id="${esc(x.id)}">Xóa</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="8" class="hint">Chưa có khoản chi nào trong kỳ đang chọn.</td></tr>`}</tbody></table></div>
-   <p class="hint">Lưu xong web tự lập phiếu chi ở Sổ chi phí (nhóm G18), kế toán hoặc CEO duyệt như các phiếu khác. Lọc theo ô thời gian ở thanh trên.</p></section>`}
+   <div class="td-scroll"><table class="td-t"><thead><tr><th>Ngày</th><th>Loại</th><th>Vị trí</th><th>Nội dung</th><th>Người nhận</th><th class="n">Số tiền</th><th>Phiếu chi</th><th></th></tr></thead><tbody>${L.map(x=>{const st=tdCpSt(x);return `<tr><td>${tdDm(x.d)}</td><td>${esc(x.loai)}</td><td>${x.vitri_id?esc(tdPos(x.vitri_id).ten):"Chung"}</td><td class="tdw">${esc(x.nd||"")}</td><td>${esc(x.nn||"")}</td><td class="n"><b>${tdVnd(x.t)}</b></td><td>${pill(st[0],st[1])}</td><td style="white-space:nowrap">${st[2]===3&&tdCpXnOk(ME)?`<button class="btn sm pri" data-tdact="cpxn" data-id="${esc(x.id)}">Xác nhận</button> <button class="btn sm" data-tdact="cptra" data-id="${esc(x.id)}">Trả lại</button> `:""}${st[2]?`<button class="btn sm" data-tdact="cpdel" data-id="${esc(x.id)}">Xóa</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="8" class="hint">Chưa có khoản chi nào trong kỳ đang chọn.</td></tr>`}</tbody></table></div>
+   <p class="hint">HCNS nhập → quản lý xác nhận → web lập phiếu chi ở Sổ chi phí (nhóm G18) → kế toán duyệt, từ 5 triệu CEO duyệt. Lọc theo ô thời gian ở thanh trên.</p></section>`}
 function tdCpAdd(){const P=(TD.v||[]).filter(p=>p.tt===1||tdCpAll().some(x=>x.vitri_id===p.id));
   openPop(`<h2>Thêm chi phí tuyển dụng</h2><form class="frm" id="td-cf"><div class="row4"><label class="field">Loại chi phí<select id="td-cl">${opt(TD_CPL,TD_CPL[0])}</select></label><label class="field">Vị trí<select id="td-cv"><option value="">Chung nhiều vị trí</option>${P.map(p=>`<option value="${p.id}">${esc(p.ten)}</option>`).join("")}</select></label></div>
    <div class="row4"><label class="field">Ngày chi<input id="td-cd" type="date" value="${tdToday()}" required></label><label class="field">Số tiền (đ)<input id="td-ct" type="number" min="1" step="any" required></label></div>
@@ -120,10 +122,19 @@ function tdCpAdd(){const P=(TD.v||[]).filter(p=>p.tt===1||tdCpAll().some(x=>x.vi
   $("#td-cf").onsubmit=e=>{e.preventDefault();const t=Math.round(+$("#td-ct").value||0);if(t<=0){toast("Nhập số tiền");return}
     const d=$("#td-cd").value,loai=$("#td-cl").value,vid=$("#td-cv").value,ten=vid?tdPos(vid).ten:"nhiều vị trí",ht=$("#td-ch").value,id=uid("pc");
     const x={id,d,loai,vitri_id:vid,nd:$("#td-cn").value.trim(),nn:$("#td-cr").value.trim(),t,ht,by:ME.name,at:Date.now()};
-    let ct="";try{ct=typeof scSoPhieu==="function"?scSoPhieu(d):""}catch(er){}
-    const row={id,tkc:"",tkn:"",d,ct:ct||"PC-"+d.slice(0,7)+"-TD",lct:"Phiếu chi",dg:`Tuyển dụng – ${loai}: ${x.nd} (${ten})`,tk:ht==="Tiền mặt"?"1111":"1121",t,g:"G18",k:"Chung",gc:ht==="Nhân viên ứng trước"?"hoàn ứng cho người chi":"",dn:"",bp:"Hành chính – Nhân sự",nn:x.nn,ht:ht==="Tiền mặt"?"Tiền mặt":"Chuyển khoản",src:"tuyendung",by:ME.name,at:Date.now(),st:"Chờ duyệt"};
-    DB.mutate(ME.name,"ghi chi phí tuyển dụng "+row.ct,dt=>{(dt.tdCp=dt.tdCp||[]).push(x);(dt.pcCho=dt.pcCho||[]).push(row)});
-    closePop(true);toast("Đã lưu, phiếu chi "+row.ct+" chờ duyệt ở Sổ chi phí");renderMain()}}
+    x.st="cho";const ids=tdCpXnIds();
+    DB.mutate(ME.name,"ghi chi phí tuyển dụng "+id,dt=>{(dt.tdCp=dt.tdCp||[]).push(x);if(typeof notifyU==="function")notifyU(dt,ids,`Chi phí tuyển dụng ${tdVnd(t)} đ (${loai}) chờ xác nhận`,"tdcp:"+id)});
+    if(ids.includes(ME.id)&&tdCpXnOk(ME)){closePop(true);tdCpXn(id);return}
+    closePop(true);toast("Đã lưu, chờ quản lý xác nhận rồi mới sang kế toán");renderMain()}}
+function tdCpRow(x){const ten=x.vitri_id?tdPos(x.vitri_id).ten:"nhiều vị trí",ht=x.ht||"Chuyển khoản";let ct="";try{ct=typeof scSoPhieu==="function"?scSoPhieu(x.d):""}catch(er){}
+  return {id:x.id,tkc:"",tkn:"",d:x.d,ct:ct||"PC-"+x.d.slice(0,7)+"-TD",lct:"Phiếu chi",dg:`Tuyển dụng – ${x.loai}: ${x.nd} (${ten})`,tk:ht==="Tiền mặt"?"1111":"1121",t:x.t,g:"G18",k:"Chung",gc:ht==="Nhân viên ứng trước"?"hoàn ứng cho người chi":"",dn:"",bp:"Hành chính – Nhân sự",nn:x.nn,ht:ht==="Tiền mặt"?"Tiền mặt":"Chuyển khoản",src:"tuyendung",by:x.by,xn:ME.name,at:Date.now(),st:"Chờ duyệt"}}
+function tdCpXn(id){const x=tdCpAll().find(r=>r.id===id);if(!x||x.st!=="cho"||!tdCpXnOk(ME))return;const row=tdCpRow(x);
+  DB.mutate(ME.name,"xác nhận chi phí tuyển dụng "+row.ct,dt=>{const r=(dt.tdCp||[]).find(z=>z.id===id);if(!r||r.st!=="cho")return;r.st="";r.xn={by:ME.name,at:Date.now()};(dt.pcCho=dt.pcCho||[]).push(row)});
+  toast("Đã xác nhận, phiếu chi "+row.ct+" chờ kế toán duyệt ở Sổ chi phí");renderMain()}
+function tdCpTra(id){const x=tdCpAll().find(r=>r.id===id);if(!x||x.st!=="cho"||!tdCpXnOk(ME))return;const ly=(prompt("Lý do trả lại khoản chi này")||"").trim();if(!ly)return;
+  const by=(D().users.find(u=>u.name===x.by)||{}).id;
+  DB.mutate(ME.name,"trả lại chi phí tuyển dụng "+id,dt=>{const r=(dt.tdCp||[]).find(z=>z.id===id);if(!r)return;r.st="tra";r.tra={ly,by:ME.name,at:Date.now()};if(by&&typeof notifyU==="function")notifyU(dt,[by],`Chi phí tuyển dụng ${tdVnd(x.t)} đ bị trả lại: ${ly}`,"tdcp:"+id)});
+  toast("Đã trả lại");renderMain()}
 function tdCpDel(id){const x=tdCpAll().find(r=>r.id===id);if(!x)return;const c=(D().pcCho||[]).find(r=>r.id===id);
   if(c&&c.ceoCho){toast("Phiếu đang chờ CEO duyệt, nhờ kế toán trả lại trước");return}
   if(!confirm(`Xóa khoản ${tdVnd(x.t)} đ (${x.loai})?${c?" Phiếu chi chờ duyệt ở Sổ chi phí cũng bị xóa.":""}`))return;
@@ -168,6 +179,7 @@ function tdAlerts(){
     if(cv.length)A.push(["amb",`${cv.length} CV ${p.ten} chưa sàng lọc`,`nộp từ ${tdDm(cv.map(c=>c.nop).sort()[0])}`,"vt:"+p.id,"Sàng lọc CV, chuyển người đạt sang hẹn phỏng vấn"]);
     const n=tdCnt(L,tdHired),l=tdLeft(p.han);if(l!=null&&l<=21&&n<p.can_sl&&L.length<p.can_sl*4)A.push(["red",`${p.ten} mới ${L.length} CV, còn ${l} ngày`,`cần ${p.can_sl}, đã nhận ${n}`,"vt:"+p.id,"Đăng thêm kênh hoặc nhờ giới thiệu"]);
     if(p.jd_tt!=="Đã duyệt")A.push([p.jd_tt==="Chờ CEO duyệt"?"amb":"red",`JD ${p.ten} ${p.jd_tt==="Chờ CEO duyệt"?"chờ CEO duyệt":"chưa có"}`,"vị trí đang tuyển","vt:"+p.id,p.jd_tt==="Chờ CEO duyệt"?"CEO duyệt JD":"Viết JD theo mẫu AILLA"])});
+  if(tdCpXnOk(ME)){const cx=tdCpAll().filter(x=>x.st==="cho");if(cx.length)A.push(["amb",`${cx.length} khoản chi phí tuyển dụng chờ xác nhận`,tdVnd(cx.reduce((s,x)=>s+(+x.t||0),0))+" đ","cp","Xác nhận để chuyển sang kế toán"])}
   const chua=TD.u.filter(c=>c.buoc==="hen"&&c.pv&&!c.pv.bao&&c.pv.ngay>=t);if(chua.length)A.push(["amb",`${chua.length} lịch phỏng vấn chưa báo ứng viên`,chua.map(c=>tdDm(c.pv.ngay)).sort().slice(0,3).join(", "),"lich","Gọi báo ứng viên, xác nhận giờ"]);
   TD.u.filter(c=>c.buoc==="offer"&&!(tdTdOf(c).tl&&tdTdOf(c).tl.v==="ok")).forEach(c=>{const tl=tdTdOf(c).tl,han=tl&&tl.v==="nghi"&&tl.han;A.push([han&&han<t?"red":"amb",`Offer ${c.ten} chưa trả lời`,han?"hẹn trả lời "+tdDm(han):tdPos(c.vitri_id).ten,"ng:"+c.id,"Gọi hỏi ứng viên, chốt ngày đi làm"])});
   TD.u.filter(c=>c.buoc==="pv"&&c.pv_cham&&c.pv_cham.kq==="Đạt"&&!tdTdOf(c).bao).forEach(c=>A.push(["amb",`${c.ten} đạt phỏng vấn, chưa báo kết quả`,tdPos(c.vitri_id).ten,"ng:"+c.id,"Báo ứng viên rồi gửi offer"]));
@@ -471,7 +483,7 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="addpos")return tdEditPos();
   if(a==="addc")return tdAddC();
   if(a==="cpadd")return tdCpAdd();
-  if(a==="cpdel")return tdCpDel(b.dataset.id);
+  if(a==="cpdel")return tdCpDel(b.dataset.id);if(a==="cpxn")return tdCpXn(b.dataset.id);if(a==="cptra")return tdCpTra(b.dataset.id);
   if(a==="cvup"){const inp=$("#td-nf-cv");inp.onchange=e=>{const f=e.target.files[0];if(!f)return;tdBusy(b,async()=>{const r=await tdCvUp(f,c.vitri_id,c.nop,c.ten);await tdSave("uv",c.id,{cv_link:r.link,lich_su:tdLog(c,"Tải CV lên Drive: "+r.folder)},"Đã tải CV lên Drive: "+r.folder);renderMain()})};inp.click();return}
   if(a==="hen")return tdHen(c);
   if(a==="huyhen")return tdHuyHen(c);
