@@ -33,6 +33,8 @@ async function readJson<T>(db: D1Database, sql: string, ...bind: string[]): Prom
   return row ? (JSON.parse(row.data) as T) : null;
 }
 
+const ROLE_VI: Record<string, string> = { fileOrganizer: 'quản lý nội dung', writer: 'sửa', reader: 'xem' };
+
 const NO_GRANT = new Set(['aillavietnamnoibo@gmail.com', 'aillavietnam2026@gmail.com']);
 
 export async function loadStaff(db: D1Database): Promise<{ staff: StaffRow[]; names: Map<string, string> }> {
@@ -131,13 +133,16 @@ export async function syncDrivePermissions(db: D1Database, saJson: string | unde
       left,
     );
     if (dry) {
-      row.added = plan.add.map((x) => `${x.email} (${x.role === 'writer' ? 'sửa' : 'xem'})`);
-      row.changed = plan.update.map((x) => `${x.email} → ${x.role === 'writer' ? 'sửa' : 'xem'}`);
+      row.added = plan.add.map((x) => `${x.email} (${ROLE_VI[x.role]})`);
+      row.changed = plan.update.map((x) => `${x.email} → ${ROLE_VI[x.role]}`);
       row.removed = plan.remove.map((x) => x.email);
       continue;
     }
-    for (const x of plan.add) if (await addPermission(key, t.folderId, x.email, x.role)) { row.added.push(x.email); managed.add(x.email); }
-    for (const x of plan.update) if (await setPermissionRole(key, t.folderId, x.id, x.role)) { row.changed.push(x.email); managed.add(x.email); }
+    // Thư mục ngoài ổ dùng chung không có vai "Quản lý nội dung": Drive từ chối thì cấp "sửa".
+    for (const x of plan.add)
+      if ((await addPermission(key, t.folderId, x.email, x.role)) || (x.role === 'fileOrganizer' && (await addPermission(key, t.folderId, x.email, 'writer')))) { row.added.push(x.email); managed.add(x.email); }
+    for (const x of plan.update)
+      if ((await setPermissionRole(key, t.folderId, x.id, x.role)) || (x.role === 'fileOrganizer' && (await setPermissionRole(key, t.folderId, x.id, 'writer')))) { row.changed.push(x.email); managed.add(x.email); }
     for (const x of plan.remove) if (await removePermission(key, t.folderId, x.id)) { row.removed.push(x.email); managed.delete(x.email); }
     if (plan.add.length + plan.update.length + plan.remove.length > row.added.length + row.changed.length + row.removed.length) {
       row.error = 'Có quyền chưa cấp / gỡ được (web cần là Người chỉnh sửa của thư mục).';
