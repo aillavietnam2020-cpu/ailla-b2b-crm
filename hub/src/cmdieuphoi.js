@@ -62,7 +62,7 @@ function dpxSetLink(id,l){l=String(l||"").trim();const c=D().cards.find(x=>x.id=
 function dpxGui(id){const c=D().cards.find(x=>x.id===id);if(!c)return;if(!(c.linkVideo||c.linkFinal)){toast("Dán link video Drive trước rồi mới gửi duyệt");return}
  DB.mutate(ME.name,"gửi duyệt "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x)bvGuiDuyet(d,x)});toast("Đã gửi Lead duyệt "+id);renderMain()}
 function dpxDuyet(ids){if(!dpxLead()){toast("Chỉ Lead Content duyệt video");return}let n=0;
- DB.mutate(ME.name,"Lead duyệt video "+ids.join(","),d=>ids.forEach(id=>{const x=d.cards.find(y=>y.id===id);if(!x||!["dvd","dceo"].includes(x.step))return;const mk=x.nguoiEdit||x.nguoiKB||x.giao||x.nguoi;
+ DB.mutate(ME.name,"Lead duyệt video "+ids.join(","),d=>ids.forEach(id=>{const x=d.cards.find(y=>y.id===id);if(!x||!["dvd","dceo"].includes(x.step))return;if(!chOf(x.kenh).needId&&x.step==="dvd"&&ME.role!=="admin"){x.step="dceo";x.duyet="Đã duyệt";x.history=(x.history||[]).concat({t:new Date().toLocaleString("vi-VN"),who:ME.name,to:"dceo"});if(typeof notifyU==="function")notifyU(d,admins(),`Bài Fanpage Lead đã duyệt, chờ CEO duyệt: ${esc(x.hookText||x.yTuong||"")} (${x.id})`,x.id);n++;return}const mk=x.nguoiEdit||x.nguoiKB||x.giao||x.nguoi;
   x.step="dang";x.duyet="Đã duyệt";x.ceo="PASS";if(!x.nguoiLam&&mk&&mixOf(x)!=="ton")x.nguoiLam=mk;const o=((d.kenhPT||{})[x.kenh]||{}).chinh;if(o)x.nguoi=o;
   x.history=(x.history||[]).concat({t:new Date().toLocaleString("vi-VN"),who:ME.name,to:"dang"});if(typeof notifyU==="function")notifyU(d,[mk],ME.name+" đã duyệt video "+(x.tenDrive||x.id),x.id);n++}));
  DPX.sel.clear();toast(n?`Đã duyệt ${n} video, chuyển Chờ đăng`:"Video không còn ở bước chờ duyệt");renderMain();dpxModal()}

@@ -40,7 +40,7 @@ function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),o
     const dang=c.step==="xong"?at(["xong"]):"";
     out.push({lo:"vid",ten:(c.maVideo||c.id)+" · "+String(c.hookText||c.yTuong||"Video").slice(0,70)+" · "+sk(c.sku).n,ai:chOf(c.kenh).short,ngay:duyet||at(["dvd"])||"",han:"",xong:duyet,dang,st,don:+c.don||0,gmv:+c.gmv||0,open:()=>openCard(c.id)})});
   if(typeof cmFpPosts==="function"){const nm=userName(uid);cmFpPosts().forEach(p=>{if(p.nguoi!==nm||!String(p.ngay||"").startsWith(M))return;
-    const st=p.st==="p"?(p.ngay&&p.link?"bai":"bai"):p.st==="d"?"duyet":p.st==="c"?"cho":p.st==="s"?"sua":(p.ngay<td?"tre":"lam");
+    const st=p.st==="p"?(p.ngay&&p.link?"bai":"bai"):p.st==="d"?"duyet":p.st==="c"||p.st==="e"?"cho":p.st==="s"?"sua":(p.ngay<td?"tre":"lam");
     out.push({lo:"fb",ten:String(p.angle||"Bài đăng").slice(0,90),ai:p.page,ngay:p.ngay,han:p.ngay,xong:p.st==="p"?p.ngay:"",st,don:null,gmv:null,open:()=>{if(typeof cmFpOpen==="function")cmFpOpen(p.id)}})})}
   return out.sort((a,b)=>String(b.ngay).localeCompare(String(a.ngay)))}
 /* Chọn người kiểu Pancake (chị Hoa 07/12): mặc định Tất cả; lọc theo Phòng ban hoặc Nhân viên, chọn một, không lọc loại trừ / chọn nhiều.

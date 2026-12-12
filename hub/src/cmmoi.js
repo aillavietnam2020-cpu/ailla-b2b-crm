@@ -463,7 +463,7 @@ CM_B.cm_cal=m=>m.querySelectorAll("[data-ck]").forEach(b=>b.onclick=()=>{CMS.cal
 /* =====================================================================
    3. FANPAGE (dữ liệu mới: d.cmFp)
    ===================================================================== */
-const CM_FST=[["y","Ý tưởng","gry"],["l","Đang làm","blu"],["c","Chờ Lead duyệt","amb"],["s","Cần sửa","red"],["d","Chờ đăng","vio"],["p","Đã đăng","grn"]];
+const CM_FST=[["y","Ý tưởng","gry"],["l","Đang làm","blu"],["c","Chờ Lead duyệt","amb"],["e","Chờ CEO duyệt","amb"],["s","Cần sửa","red"],["d","Chờ đăng","vio"],["p","Đã đăng","grn"]];
 const cmFst=k=>(CM_FST.find(x=>x[0]===k)||[,k])[1];
 const cmFp=()=>D().cmFp||{};
 const cmFpBase=()=>CHANNELS.filter(c=>!c.needId).map(c=>({k:c.k,ten:c.acc||c.short,link:"",loai:"Fanpage chính",qt:"",nd:userName(((D().kenhPT||{})[c.k]||{}).chinh),fl:"",tt:"Đang hoạt động",gc:""}));
@@ -471,7 +471,7 @@ const cmFpBase=()=>CHANNELS.filter(c=>!c.needId).map(c=>({k:c.k,ten:c.acc||c.sho
 const cmFpMiss=L=>cmFpBase().filter(b=>!L.some(p=>p.k===b.k||p.ten===b.ten)).map(b=>Object.assign(b,{loai:""}));
 const cmFpPages=()=>{const st=cmFp().pages;return st?st.concat(cmFpMiss(st)):cmFpBase()};
 const cmIsFpCard=c=>!chOf(c.kenh).needId&&(c.fpId==="cmfp"||c.mix==="bai"||c.nguon==="Fanpage");
-const cmFpSt=c=>c.step==="xong"?"p":c.step==="dang"?"d":["dkb","dvd","dceo"].includes(c.step)?"c":c.step==="cg"||!c.nguoi?"y":(c.gopy||[]).length?"s":"l";
+const cmFpSt=c=>c.step==="xong"?"p":c.step==="dang"?"d":c.step==="dceo"?"e":["dkb","dvd"].includes(c.step)?"c":c.step==="cg"||!c.nguoi?"y":(c.gopy||[]).length?"s":"l";
 const cmFpPosts=()=>{const d=D(),pg=cmFpPages(),P=(c,arch)=>{const th=c.thang||d.month;return {id:c.id,arch,page:c.fpPage||(pg.find(x=>x.k===c.kenh)||{}).ten||chOf(c.kenh).short,kenh:c.kenh,ngay:cmDayIso(th,c.day),lam:cmDayIso(th,c.ngayLam||c.han),gio:c.gio||"",pillar:c.tuyen||"",angle:c.hookText||c.yTuong||"",nd:c.noiDung||"",doc:c.linkDoc||"",ap:c.anPham||(c.linkFinal||c.linkVideo?[["Ấn phẩm",c.linkFinal||c.linkVideo]]:[]),dd:c.dangVideo||"",nguoi:userName(c.nguoiLam||c.nguoiEdit||c.giao||c.nguoi)||"",st:cmFpSt(c),link:c.linkDang||"",view:c.view,reach:c.reach,cx:c.cx,bl:c.bl,cs:c.cs,click:c.click,msg:c.msg}};
  return ((d.luuTru||{}).cards||[]).filter(cmIsFpCard).map(c=>P(c,true)).concat((d.cards||[]).filter(cmIsFpCard).map(c=>P(c,false)))};
 const cmFpW=d=>{d.cmFp=d.cmFp||{};const f=d.cmFp;if(!f.pages)f.pages=JSON.parse(JSON.stringify(cmFpPages()));else f.pages.push(...cmFpMiss(f.pages));f.posts=f.posts||[];f.goals=f.goals||{};f.mix=f.mix||{};f.pil=f.pil||[];return f};
@@ -564,7 +564,8 @@ function cmFpGiao(ids,name){const u=cmUidOf(name);if(!u){toast("Chọn người 
 function cmFpGui(id){const c=cmFpCard(id);if(!c)return;const lk=(c.anPham||[]).map(a=>a[1]).find(Boolean)||c.linkFinal||c.linkVideo||"";
  if(!lk){toast("Thêm link ảnh hoặc video (Drive) ở mục Ấn phẩm trước khi gửi duyệt");return}
  const e=moveCard(ME,id,"dvd",{linkVideo:lk});if(e){toast(e);return}toast("Đã gửi Lead duyệt");cmRe()}
-function cmFpDuyet(id){const e=moveCard(ME,id,"dang");if(e){toast(e);return}toast("Đã duyệt. Bài sang Chờ đăng");cmRe()}
+/* CEO chốt 12/12: bài Fanpage Lead duyệt xong lên CEO duyệt, CEO duyệt mới sang Chờ đăng */
+function cmFpDuyet(id){const c=D().cards.find(x=>x.id===id),to=c&&c.step==="dceo"?"dang":"dceo";const e=moveCard(ME,id,to);if(e){toast(e);return}toast(to==="dang"?"Đã duyệt. Bài sang Chờ đăng":"Đã duyệt. Bài lên CEO duyệt");cmRe()}
 function cmFpSua(id){const n=(prompt("Cần sửa gì? (người làm thấy đúng câu này)")||"").trim();if(!n)return;sendBack(ME,id,n);toast("Đã trả về cho người làm sửa");cmRe()}
 function cmFpDang(id,l){if(!l){toast("Dán link bài đã đăng");return}const e=moveCard(ME,id,"xong",{linkDang:l});if(e){toast(e);return}toast("Đã đăng. Nhập số tiếp cận, tương tác sau 2–3 ngày");cmRe()}
 function cmFpGiaoM(ids){const L=ids&&ids.length?ids:cmFpL().filter(p=>p.st==="y"&&!p.arch).map(p=>p.id),pick=new Set(ids&&ids.length?ids:[]);
@@ -604,8 +605,8 @@ function cmFpOpen(id){const isNew=id==null,c=isNew?null:cmFpCard(id),P=isNew?nul
   if(st==="y"&&lead)acts.push(`<button type="button" class="btn pri" data-fa="giao">Giao việc</button>`);
   if(st==="y"&&!lead&&cmFpEd())acts.push(`<button type="button" class="btn pri" data-fa="nhan">Nhận bài</button>`);
   if((st==="l"||st==="s")&&(mine||lead))acts.push(`<button type="button" class="btn pri" data-fa="gui">${st==="s"?"Nộp duyệt lại":"Nộp duyệt"}</button>`);
-  if(st==="c"&&canMove(ME,c,"dang"))acts.push(`<button type="button" class="btn pri" data-fa="duyet">✓ Duyệt</button><button type="button" class="btn" data-fa="sua">Cần sửa</button>`);
-  if(st==="c"&&!canMove(ME,c,"dang"))acts.push(`<span class="hint">Đang chờ Lead duyệt</span>`);
+  if((st==="c"||st==="e")&&canMove(ME,c,"dang"))acts.push(`<button type="button" class="btn pri" data-fa="duyet">✓ Duyệt</button><button type="button" class="btn" data-fa="sua">Cần sửa</button>`);
+  if((st==="c"||st==="e")&&!canMove(ME,c,"dang"))acts.push(`<span class="hint">Đang chờ ${st==="e"?"CEO":"Lead"} duyệt</span>`);
   if(st==="d"&&canMove(ME,c,"xong"))acts.push(`<input id="fpl" placeholder="Đăng xong dán link bài Facebook" style="flex:1"><button type="button" class="btn pri" data-fa="dang">Đã đăng</button>`);
   if(st==="p"&&lead)acts.push(`<button type="button" class="btn" data-fa="so">Nhập tiếp cận, tương tác</button>`)}
  const gy=isNew?[]:(c.gopy||[]),ST=CM_FST.filter(x=>x[0]!=="s"),ci=ST.findIndex(x=>x[0]===(p.st==="s"?"l":p.st));
@@ -631,7 +632,7 @@ function cmFpOpen(id){const isNew=id==null,c=isNew?null:cmFpCard(id),P=isNew?nul
  dr.querySelectorAll("[data-fa]").forEach(b=>b.onclick=()=>{const a=b.dataset.fa;
   if(a==="giao")return cmFpGiaoM([id]);if(a==="nhan")cmFpGiao([id],ME.name);if(a==="gui")cmFpGui(id);if(a==="duyet")cmFpDuyet(id);if(a==="sua")cmFpSua(id);if(a==="dang")cmFpDang(id,($("#fpl")||{}).value.trim());if(a==="so")return cmFpSo(id);cmFpOpen(id)});
  const dl=$("#fpdel");if(dl)dl.onclick=()=>{if(!confirm("Xóa bài này khỏi lịch?"))return;cmMut("xóa bài Fanpage "+id,d=>{d.cards=d.cards.filter(x=>x.id!==id)});closeDrawer()}}
-const cmFpStOfStep=s=>s==="xong"?"p":s==="dang"?"d":["dkb","dvd","dceo"].includes(s)?"c":s==="cg"?"y":"l";
+const cmFpStOfStep=s=>s==="xong"?"p":s==="dang"?"d":s==="dceo"?"e":["dkb","dvd"].includes(s)?"c":s==="cg"?"y":"l";
 function cmFpSo(id){const F=[["view","Lượt xem"],["reach","Người tiếp cận"],["cx","Cảm xúc"],["bl","Bình luận"],["cs","Chia sẻ"],["click","Click liên kết"],["msg","Tin nhắn"]];
  cmOpenM(()=>"Nhập số bài: "+esc((cmFpCard(id)||{}).hookText||id),()=>{const c=cmFpCard(id)||{};return `<div class="hint" style="margin-bottom:8px">Lấy trong Meta Business Suite › Nội dung › bài này.</div><div class="cm-fs">${F.map(([k,t])=>`<label class="cm-f">${t}<input data-fs="${k}" value="${c[k]==null?"":c[k]}" inputmode="numeric"></label>`).join("")}</div>`},
   md=>md.querySelectorAll("[data-fs]").forEach(i=>i.onchange=()=>{const k=i.dataset.fs,v=i.value.replace(/\D/g,"");cmCMut("nhập số bài Fanpage "+id,id,c=>{c[k]=v===""?"":+v})}))}
@@ -642,8 +643,8 @@ CM_B.cm_fplich=m=>{cmBFp(m);m.querySelectorAll("[data-fpv]").forEach(b=>b.onclic
 
 /* Luồng bài: cùng thẻ với Lịch nội dung và Công việc */
 PAGES.cm_fpluong=cmPage(()=>{const mon=cmMon(),L=cmFpL().filter(p=>!p.arch&&(p.st!=="p"||(p.ngay||"").slice(0,7)===mon)),lead=cmFpLead(),ed=cmFpEd();
- return cmFpHead("Luồng bài","Lead giao bài → người làm nộp duyệt (ở đây hoặc ở Công việc) → Lead duyệt → đăng xong dán link → Lead nhập số.")+`<div class="cm-kb">${CM_FST.map(([k,t])=>{const C=L.filter(p=>p.st===k);return `<div class="col"><b>${t} (${C.length})</b>${C.map(p=>{const c=cmFpCard(p.id),mine=cmFpMine(c);return `<div class="it2"><small class="hint">${cmDM(p.ngay)} ${esc(p.gio||"")} · ${esc(p.page)}</small><div class="clk" data-fpo="${esc(p.id)}"><b>${esc(p.pillar||"")}</b>${p.pillar?" · ":""}${esc(p.angle)}</div><small class="hint">${esc(p.dd||"")} · ${esc(p.nguoi||"chưa giao")}</small>
- <div class="cm-row">${!ed?"":k==="y"?(lead?`<button type="button" class="btn sm" data-lg="${esc(p.id)}">Giao việc</button>`:`<button type="button" class="btn sm" data-ln="${esc(p.id)}">Nhận bài</button>`):(k==="l"||k==="s")&&(mine||lead)?`<button type="button" class="btn sm" data-lu="${esc(p.id)}">${k==="s"?"Nộp duyệt lại":"Nộp duyệt"}</button>`:k==="c"?(c&&canMove(ME,c,"dang")?`<button type="button" class="btn sm pri" data-ld="${esc(p.id)}">Duyệt</button><button type="button" class="btn sm" data-ls="${esc(p.id)}">Cần sửa</button>`:'<small class="hint">chờ Lead</small>'):k==="d"&&c&&canMove(ME,c,"xong")?`<input placeholder="Đăng xong dán link bài" data-fl="${esc(p.id)}">`:k==="p"&&lead?(+p.reach?`<small>Tiếp cận ${nf(p.reach)} · bình luận ${nf(p.bl)}</small> <button type="button" class="btn sm" data-so="${esc(p.id)}">Sửa số</button>`:`<button type="button" class="btn sm" data-so="${esc(p.id)}">Nhập số</button>`):""}</div></div>`}).join("")}</div>`}).join("")}</div>`});
+ return cmFpHead("Luồng bài","Lead giao bài → người làm nộp duyệt (ở đây hoặc ở Công việc) → Lead duyệt → CEO duyệt → đăng xong dán link → Lead nhập số.")+`<div class="cm-kb">${CM_FST.map(([k,t])=>{const C=L.filter(p=>p.st===k);return `<div class="col"><b>${t} (${C.length})</b>${C.map(p=>{const c=cmFpCard(p.id),mine=cmFpMine(c);return `<div class="it2"><small class="hint">${cmDM(p.ngay)} ${esc(p.gio||"")} · ${esc(p.page)}</small><div class="clk" data-fpo="${esc(p.id)}"><b>${esc(p.pillar||"")}</b>${p.pillar?" · ":""}${esc(p.angle)}</div><small class="hint">${esc(p.dd||"")} · ${esc(p.nguoi||"chưa giao")}</small>
+ <div class="cm-row">${!ed?"":k==="y"?(lead?`<button type="button" class="btn sm" data-lg="${esc(p.id)}">Giao việc</button>`:`<button type="button" class="btn sm" data-ln="${esc(p.id)}">Nhận bài</button>`):(k==="l"||k==="s")&&(mine||lead)?`<button type="button" class="btn sm" data-lu="${esc(p.id)}">${k==="s"?"Nộp duyệt lại":"Nộp duyệt"}</button>`:(k==="c"||k==="e")?(c&&canMove(ME,c,"dang")?`<button type="button" class="btn sm pri" data-ld="${esc(p.id)}">Duyệt</button><button type="button" class="btn sm" data-ls="${esc(p.id)}">Cần sửa</button>`:`<small class="hint">chờ ${k==="e"?"CEO":"Lead"}</small>`):k==="d"&&c&&canMove(ME,c,"xong")?`<input placeholder="Đăng xong dán link bài" data-fl="${esc(p.id)}">`:k==="p"&&lead?(+p.reach?`<small>Tiếp cận ${nf(p.reach)} · bình luận ${nf(p.bl)}</small> <button type="button" class="btn sm" data-so="${esc(p.id)}">Sửa số</button>`:`<button type="button" class="btn sm" data-so="${esc(p.id)}">Nhập số</button>`):""}</div></div>`}).join("")}</div>`}).join("")}</div>`});
 CM_B.cm_fpluong=m=>{cmBFp(m);m.querySelectorAll("[data-fpo]").forEach(e=>e.onclick=()=>cmFpOpen(e.dataset.fpo));
  m.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>cmFpGiaoM([b.dataset.lg]));m.querySelectorAll("[data-ln]").forEach(b=>b.onclick=()=>cmFpGiao([b.dataset.ln],ME.name));
  m.querySelectorAll("[data-lu]").forEach(b=>b.onclick=()=>cmFpGui(b.dataset.lu));m.querySelectorAll("[data-ld]").forEach(b=>b.onclick=()=>cmFpDuyet(b.dataset.ld));m.querySelectorAll("[data-ls]").forEach(b=>b.onclick=()=>cmFpSua(b.dataset.ls));
@@ -747,7 +748,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#f6f9ff}
 .cm-pkten{width:100%;font-size:20px;font-weight:700;border:1px solid transparent;background:transparent;padding:4px 6px;margin:4px 0}.cm-pkten:hover,.cm-pkten:focus{border-color:var(--line);background:#fff}
 .cm-lki{width:100%;font-size:12.5px;padding:3px 6px}.cm-lki.nol{border-color:#dc2626}.cm-lki.nol::placeholder{color:#dc2626;font-weight:600}
 .cm-nol{color:#d92d20;font-weight:700}.cm-steps{display:flex;gap:4px;margin:10px 0 4px}.cm-steps div{flex:1;text-align:center;font-size:11.5px;padding:5px 2px;border-radius:6px;background:#f2f4f7;color:#667085}.cm-steps div.dn{background:#dcfce7;color:#15803d}.cm-steps div.cur{background:var(--acc,#5b4bdb);color:#fff;font-weight:700}.cm-cal .ev{display:block;border-radius:5px;padding:2px 5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:#eef2f7}
-.ev.cm-s-y{background:#f1f5f9}.ev.cm-s-l{background:#dbeafe}.ev.cm-s-c{background:#fef3c7}.ev.cm-s-s{background:#fee2e2}.ev.cm-s-d{background:#ede9fe}.ev.cm-s-p{background:#dcfce7}
+.ev.cm-s-y{background:#f1f5f9}.ev.cm-s-l{background:#dbeafe}.ev.cm-s-c{background:#fef3c7}.ev.cm-s-e{background:#fde68a}.ev.cm-s-s{background:#fee2e2}.ev.cm-s-d{background:#ede9fe}.ev.cm-s-p{background:#dcfce7}
 span.ev[class*="cm-s-"]{border-radius:5px;padding:2px 8px;font-size:12px;margin-right:4px}
 .cm-tree{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px;align-self:start}
 .cm-tree .pl{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer;font-weight:600}.cm-tree .an{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 30px;border-radius:7px;cursor:pointer;font-size:13px}
