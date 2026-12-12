@@ -7,7 +7,7 @@ import { badRequest, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { requirePermission } from '../middleware/rbac';
 import { callAi } from '../lib/orderReader';
-import { children, createFolder, fileInfo, moveItem, saKey, uploadFile } from '../services/gdrive';
+import { ancestors, children, createFolder, fileInfo, moveItem, saKey, trashFile, uploadFile } from '../services/gdrive';
 type SaKey = NonNullable<ReturnType<typeof saKey>>;
 
 /**
@@ -183,14 +183,25 @@ tuyenDungRoutes.delete('/uv/:id', async (c) => {
   await mustHr(c);
   const auth = c.get('auth');
   const id = c.req.param('id');
-  const old = await c.env.DB.prepare('SELECT ten, vitri_id, buoc FROM td_ungvien WHERE id = ?').bind(id).first<{ buoc: string }>();
+  const old = await c.env.DB.prepare('SELECT ten, vitri_id, buoc, cv_link FROM td_ungvien WHERE id = ?').bind(id).first<{ buoc: string; cv_link: string | null }>();
   if (!old) throw notFound('Không tìm thấy ứng viên');
   if (['nhan', 'tv', 'qua'].includes(old.buoc)) throw badRequest('HIRED', 'Người đã nhận việc thì không xóa được');
+  // CV nằm trong thư mục CV tuyển dụng thì bỏ vào thùng rác Drive cùng lúc (file ở chỗ khác thì để nguyên).
+  let cvTrashed = false;
+  const fid = driveFileId(old.cv_link);
+  const key = fid ? saKey(c.env.GDRIVE_SA_JSON) : null;
+  if (fid && key) {
+    const up = await ancestors(key, fid);
+    if (up.some((a) => a.id === CV_ROOT)) {
+      cvTrashed = await trashFile(key, fid);
+      if (!cvTrashed) throw badRequest('DRIVE_FAILED', 'Chưa bỏ được file CV vào thùng rác Drive, thử lại sau');
+    }
+  }
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM td_ungvien WHERE id = ?').bind(id),
     auditStatement(c.env.DB, { actorId: auth.user.id, action: 'TD_UV_DELETE', entityType: 'TD_UNGVIEN', entityId: id, before: old, requestId: c.get('requestId') }),
   ]);
-  return ok(c, { ok: true });
+  return ok(c, { ok: true, cvTrashed });
 });
 
 /* ---------- Mẫu onboarding, phiếu đánh giá (cấu hình chung) ---------- */
@@ -293,6 +304,11 @@ tuyenDungRoutes.post('/ai', async (c) => {
 });
 
 /* ---------- Tải CV lên Drive: thư mục CV › "Tháng M" › tên vị trí (dùng thư mục có sẵn, chưa có thì tạo) ---------- */
+/** Mã file Drive trong link CV (…/d/<id>/… hoặc ?id=<id>). */
+export function driveFileId(link: string | null | undefined): string | null {
+  const m = /\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/.exec(link ?? '');
+  return m ? (m[1] ?? m[2] ?? null) : null;
+}
 export const CV_ROOT = '1EeN7t3bplJTbCLEDIp2hkYjecttvojBK';
 const MAX_CV = 25 * 1024 * 1024;
 const FOLDERS = new Map<string, string>();
@@ -351,8 +367,7 @@ tuyenDungRoutes.post('/cv-move/:id', async (c) => {
     'SELECT u.cv_link, u.nop, v.ten FROM td_ungvien u JOIN td_vitri v ON v.id = u.vitri_id WHERE u.id = ?',
   ).bind(c.req.param('id')).first<{ cv_link: string | null; nop: string | null; ten: string }>();
   if (!row) throw notFound('Không thấy ứng viên');
-  const fid = /\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/.exec(row.cv_link ?? '');
-  const id = fid?.[1] ?? fid?.[2];
+  const id = driveFileId(row.cv_link);
   if (!id) return ok(c, { moved: false, reason: 'NO_DRIVE_FILE' });
   const key = saKey(c.env.GDRIVE_SA_JSON);
   if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');

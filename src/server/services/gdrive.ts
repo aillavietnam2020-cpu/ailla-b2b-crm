@@ -240,6 +240,11 @@ export async function uploadFile(key: SaKey, name: string, parent: string, mime:
   return { ok: r.ok, status: r.status, file: r.ok ? ((await r.json()) as DriveFile) : null };
 }
 
+/** Bỏ file vào thùng rác Drive (lấy lại được trong 30 ngày), không xóa hẳn. */
+export async function trashFile(key: SaKey, id: string) {
+  return (await shareCall(key, 'PATCH', `${API}/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,trashed`, { trashed: true })).ok;
+}
+
 /** Tạo thư mục mới trong thư mục `parent`. */
 export async function createFolder(key: SaKey, name: string, parent: string) {
   const r = await shareCall(key, 'POST', `${API}/files?supportsAllDrives=true&fields=id,name`, { name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] });
