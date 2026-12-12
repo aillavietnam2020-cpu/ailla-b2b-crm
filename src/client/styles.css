@@ -2453,8 +2453,8 @@ html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size
 .kpo-li span { color: #667085; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kpo-li b { white-space: nowrap; }
 .kpo-go { margin-top: auto; padding-top: 8px; border: 0; background: none; color: #2457c5; font: inherit; font-size: 12.5px; cursor: pointer; }
-.kpo-side { position: relative; min-height: 320px; margin: 0; }
-.kpo-sc { position: absolute; top: 52px; left: 16px; right: 8px; bottom: 12px; overflow-y: auto; padding-right: 8px; }
+.kpo-side { display: flex; flex-direction: column; margin: 0; }
+.kpo-sc { flex: 1; contain: size; min-height: 280px; overflow-y: auto; padding: 0 10px 12px 16px; }
 .kpo-sub { color: #667085; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; margin: 8px 0 2px; }
 .kpo-al { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid #f0f2f5; }
 .kpo-al > div { flex: 1; min-width: 0; }
@@ -2475,4 +2475,4 @@ html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size
 .kpo-dt { padding: 12px 16px; }
 .kpo-dt > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .kpo-dt[open] > summary { margin-bottom: 10px; }
-@media (max-width: 1100px) { .kpo-r1, .kpo-r2 { grid-template-columns: 1fr; } .kpo-sc { position: static; max-height: 420px; } }
+@media (max-width: 1100px) { .kpo-r1, .kpo-r2 { grid-template-columns: 1fr; } .kpo-sc { contain: none; max-height: 420px; } }

@@ -505,16 +505,8 @@ function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: '
     </tr>
   );
   // Trang một màn hình (CEO duyệt demo 12/12): mỗi việc một dòng ở cột "Việc cần làm", nút "Xem ▾" mở danh sách trong cửa sổ.
-  const panel = cur && title && (
-        <div className="dq-panel">
-          <div className="dq-panel-h">
-            <b>
-              {title[1]} ({title[2] ?? 0})
-            </b>
-            <button className="btn" onClick={() => setCur('')}>
-              Đóng ✕
-            </button>
-          </div>
+  const pbody = (
+        <>
           {cur === 'apv' && (apv.data?.length ? <ApprovalTable approvals={apv.data} onDecided={() => apv.reload()} /> : <p className="muted">Không có yêu cầu nào đang chờ.</p>)}
           {cur === 'chia' && (
             <div className="table-wrap">
@@ -627,6 +619,19 @@ function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: '
               </table>
             </div>
           )}
+        </>
+  );
+  const panel = cur && title && (
+        <div className="dq-panel">
+          <div className="dq-panel-h">
+            <b>
+              {title[1]} ({title[2] ?? 0})
+            </b>
+            <button className="btn" onClick={() => setCur('')}>
+              Đóng ✕
+            </button>
+          </div>
+          {pbody}
         </div>
   );
   if (side) {
@@ -652,7 +657,7 @@ function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: '
         {zero.length > 0 && <p className="muted kpo-z">{zero.map((x) => `${x[1]}: 0`).join(' · ')}</p>}
         {cur && title && (
           <Modal title={`${title[1]} (${title[2] ?? 0})`} onClose={() => setCur('')} wide>
-            <div className="modal-body">{panel}</div>
+            <div className="modal-body">{pbody}</div>
           </Modal>
         )}
       </>
@@ -1128,13 +1133,13 @@ function OnePage({ d, channel, mode, board, open, setDrill, from, to }: { d: Rep
           {tile('sp', 'Top 3 sản phẩm', pv ? `${Math.round((top3.reduce((a, p) => a + (p.revenue || 0), 0) / pv) * 100)}%` : '—', `doanh số đến từ ${top3.length} mã`,
             top3.map((p) => [p.name, short(p.revenue)] as [string, React.ReactNode]))}
         </div>
-        <div className="card kpo-side">
-          <div className="card-h"><h2>Việc cần làm</h2><span className="muted">kéo xuống xem tiếp</span></div>
+        <section className="card kpo-side">
+          <div className="card-head"><h3>Việc cần làm</h3><span className="muted">kéo xuống xem tiếp</span></div>
           <div className="kpo-sc">
             <ActionStrip channel={channel} mode={mode} sales={d.sales} side />
             <AlertsCard bare />
           </div>
-        </div>
+        </section>
       </div>
       {det === 'no' && <MoneyCard d={d} channel={channel} onOpen={() => open('Khách có nợ quá 30 ngày', 'debt30')} />}
       {det === 'mt' && <GoalCard d={d} />}
