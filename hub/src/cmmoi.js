@@ -407,6 +407,8 @@ function cmSetLich(id,val){const n=val?+val.slice(8,10):0;cmMut(`đặt lịch $
 
 /* chi tiết video kiểu Notion (ngăn bên phải) */
 function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.src==="card"&&!v.arch?D().cards.find(x=>x.id===id):null,X=cmX(id),ed=c?canEditCard(ME,c):cmSeeC(ME);
+ /* video Cần sửa: mở thẳng thẻ đầy đủ để thấy ngay góp ý của Lead (CEO 12/12: bỏ bước xem nhanh) */
+ if(c&&v.st==="sua"){openCard(id);return}
  const pr=(lb,h)=>`<span>${lb}</span><div>${h}</div>`;
  const act=c?`<button type="button" class="btn sm pri" id="pkcard">${v.st==="cho"?"Mở thẻ để duyệt":v.st==="cd"||v.st==="lich"?"Mở thẻ để đăng":"Mở thẻ đầy đủ"}</button>`:"";
  const kEd=v.src==="kho"&&typeof canPB==="function"&&canPB();
