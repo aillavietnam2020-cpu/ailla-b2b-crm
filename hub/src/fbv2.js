@@ -495,11 +495,13 @@ function fbvOps(m){
     [["fb4-dg",dgD],["fb4-sl",slD]].forEach(([id,x])=>{const a=x&&m.querySelector("#"+id);if(a)a.append(...x.childNodes)});
     m.querySelectorAll("[data-fb4sec]").forEach(d=>d.addEventListener("toggle",()=>{FB4O[d.dataset.fb4sec]=d.open}));
     m.querySelectorAll("[data-fb4sort]").forEach(b=>b.onclick=e=>{e.stopPropagation();FB4S=b.dataset.fb4sort;renderMain()});
+    /* số quảng cáo tải chậm hơn trang: chưa có bảng nhân sự / sản phẩm thì vẽ lại vài lần (không vẽ khi đang gõ) */
+    if(dgD&&!(sT4&&pT4)){if(FB4R<6){FB4R++;setTimeout(()=>{const a=document.activeElement;if(PAGE==="bc_fb"&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain()},2000)}}else FB4R=0;
     return}
   m.innerHTML=H("Facebook · Hiệu quả Marketing & Sale",`${esc(pLabel())} · số tự cập nhật mỗi sáng từ Pancake, Facebook Ads`)+kp+td+cards+topP
    +`<details class="card"><summary><b>Số chi tiết: chỉ số theo ngày, nguồn đơn, nhân viên, nhóm sản phẩm</b></summary>${old.innerHTML.replace(/^<div class="ph">[\s\S]*?<\/div><\/div>/,"")}</details>`
    +srcNote("Pancake (đơn, doanh thu theo ngày tạo đơn), Facebook Ads (chi phí), Sheet Pancake (sản phẩm).");
   fbvBind(m);
 }
-var FB4S="dt",FB4O={};/* chọn Top doanh thu / biên, khối chuyên sâu đóng-mở trên trang Facebook vận hành */
+var FB4S="dt",FB4O={},FB4R=0;/* chọn Top doanh thu / biên, khối chuyên sâu đóng-mở trên trang Facebook vận hành */
 PAGES.bc_fb=m=>{if(fbdFull())return FBD.tab==="pl"?fbvAdm(m):pFbPL(m);fbvOps(m)};
