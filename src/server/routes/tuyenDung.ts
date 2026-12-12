@@ -205,7 +205,7 @@ tuyenDungRoutes.delete('/uv/:id', async (c) => {
 });
 
 /* ---------- Mẫu onboarding, phiếu đánh giá (cấu hình chung) ---------- */
-const CFG_KEYS = ['ob_mau', 'phieu', 'pv_tieuchi'];
+const CFG_KEYS = ['ob_mau', 'phieu', 'pv_tieuchi', 'offer_mau'];
 tuyenDungRoutes.put('/cfg/:key', async (c) => {
   await mustHr(c);
   const key = c.req.param('key');
