@@ -148,8 +148,8 @@ describe('đồng bộ quyền Drive theo danh sách nhân viên', () => {
   ];
   const g = desiredGrants(cfg, staff);
   it('phòng mình được sửa, thư mục chung chỉ xem, người nghỉ hay không có email thì không', () => {
-    expect([...g.get('fCM')!]).toEqual([['a@gmail.com', 'writer'], ['lead@gmail.com', 'writer']]);
-    expect([...g.get('fADS')!]).toEqual([['lead@gmail.com', 'reader'], ['ads@gmail.com', 'writer']]);
+    expect([...g.get('fCM')!]).toEqual([['a@gmail.com', 'fileOrganizer'], ['lead@gmail.com', 'fileOrganizer']]);
+    expect([...g.get('fADS')!]).toEqual([['lead@gmail.com', 'reader'], ['ads@gmail.com', 'fileOrganizer']]);
     expect([...g.get('fKHO')!].map(([, r]) => r)).toEqual(['reader', 'reader', 'reader']);
   });
   it('kế hoạch: thêm người thiếu, gỡ người nghỉ, không đụng chủ và người chị tự chia sẻ', () => {
@@ -163,7 +163,15 @@ describe('đồng bộ quyền Drive theo danh sách nhân viên', () => {
     ];
     const p = planSync(cur, g.get('fADS')!, new Set(['cu@gmail.com']), new Set(['nghi@gmail.com']));
     expect(p.add).toEqual([{ email: 'lead@gmail.com', role: 'reader' }]);
-    expect(p.update).toEqual([{ id: 'r', email: 'ads@gmail.com', role: 'writer' }]);
+    expect(p.update).toEqual([{ id: 'r', email: 'ads@gmail.com', role: 'fileOrganizer' }]);
+    // sửa do web cấp → quản lý nội dung; sửa người khác chia sẻ tay → giữ; quản lý nội dung → không hạ
+    const q = planSync(
+      [{ id: 'w', email: 'ads@gmail.com', role: 'writer' }],
+      g.get('fADS')!, new Set(['ads@gmail.com']), new Set(),
+    );
+    expect(q.update).toEqual([{ id: 'w', email: 'ads@gmail.com', role: 'fileOrganizer' }]);
+    expect(planSync([{ id: 'w', email: 'ads@gmail.com', role: 'writer' }], g.get('fADS')!, new Set(), new Set()).update).toEqual([]);
+    expect(planSync([{ id: 'f', email: 'lead@gmail.com', role: 'fileOrganizer' }], g.get('fADS')!, new Set(), new Set()).update).toEqual([]);
     expect(p.remove.map((x) => x.email).sort()).toEqual(['cu@gmail.com', 'nghi@gmail.com']);
   });
 });

@@ -203,10 +203,10 @@ export async function listPermissions(key: SaKey, fileId: string): Promise<Drive
 }
 
 /** Cấp quyền cho một email (không gửi thư báo). */
-export async function addPermission(key: SaKey, fileId: string, email: string, role: 'writer' | 'reader') {
+export async function addPermission(key: SaKey, fileId: string, email: string, role: 'fileOrganizer' | 'writer' | 'reader') {
   return (await shareCall(key, 'POST', `${API}/files/${encodeURIComponent(fileId)}/permissions?supportsAllDrives=true&sendNotificationEmail=false`, { type: 'user', role, emailAddress: email })).ok;
 }
-export async function setPermissionRole(key: SaKey, fileId: string, permId: string, role: 'writer' | 'reader') {
+export async function setPermissionRole(key: SaKey, fileId: string, permId: string, role: 'fileOrganizer' | 'writer' | 'reader') {
   return (await shareCall(key, 'PATCH', `${API}/files/${encodeURIComponent(fileId)}/permissions/${encodeURIComponent(permId)}?supportsAllDrives=true`, { role })).ok;
 }
 export async function removePermission(key: SaKey, fileId: string, permId: string) {
