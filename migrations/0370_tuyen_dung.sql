@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS td_ungvien (
   nop TEXT NOT NULL,                -- ngày nộp CV YYYY-MM-DD
   buoc TEXT NOT NULL DEFAULT 'cv',  -- cv loc hen pv offer nhan tv qua loai
   cv_link TEXT NOT NULL DEFAULT '',
+  cv_text TEXT NOT NULL DEFAULT '', -- nội dung / tóm tắt CV dán vào để AI chấm
   diem INTEGER,
   diem_ct TEXT NOT NULL DEFAULT '', -- điểm sàng lọc từng tiêu chí (JSON)
   ghi TEXT NOT NULL DEFAULT '',

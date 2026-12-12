@@ -6,6 +6,7 @@ import { canHr } from '../lib/hrAccess';
 import { badRequest, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { requirePermission } from '../middleware/rbac';
+import { callAi } from '../lib/orderReader';
 
 /**
  * Tuyển dụng (Hành chính – Nhân sự › Tuyển dụng, hub/src/tuyendung.js). CEO duyệt demo 12/12/2026.
@@ -25,7 +26,7 @@ const VT_COLS: Record<string, 's' | 'n' | 'j'> = {
   jd_tt: 's', jd: 's', jd_link: 's', bai: 'j', ob_rieng: 'j', kpi: 'j', ghi: 's',
 };
 const UV_COLS: Record<string, 's' | 'n' | 'j'> = {
-  vitri_id: 's', ten: 's', sdt: 's', email: 's', nguon: 's', nop: 's', buoc: 's', cv_link: 's', diem: 'n', diem_ct: 'j', ghi: 's',
+  vitri_id: 's', ten: 's', sdt: 's', email: 's', nguon: 's', nop: 's', buoc: 's', cv_link: 's', cv_text: 's', diem: 'n', diem_ct: 'j', ghi: 's',
   pv: 'j', cau_hoi: 'j', pv_cham: 'j', tv: 'j', ob: 'j', dg: 'j', lich_su: 'j', user_id: 's',
 };
 const JSON_VT = ['bai', 'ob_rieng', 'kpi'];
@@ -240,4 +241,51 @@ tuyenDungRoutes.post('/me/:id/xac-nhan', async (c) => {
     .bind(JSON.stringify(ob), nowIso(), auth.user.id, id)
     .run();
   return ok(c, { ok: true });
+});
+
+/* ---------- AI: viết JD, bài đăng, chấm CV, soạn câu hỏi phỏng vấn ---------- */
+const AILLA = 'AILLA Việt Nam (thành lập 2020) sản xuất và phân phối sản phẩm giặt giũ, tẩy rửa, chăm sóc nhà cửa và kiểm soát côn trùng sinh học AiBio. Công ty có 2 nhà máy riêng tại Thanh Oai, Hà Nội, bán qua TikTok Shop, Shopee, Facebook và hệ thống đại lý, nhà phân phối trên toàn quốc.';
+const RULE = 'Viết tiếng Việt đời thường, rõ ràng, không dùng tiếng Anh, không bịa số liệu, không hứa điều công ty chưa có.';
+
+/** Lấy khối JSON đầu tiên trong câu trả lời của máy. */
+export function jsonIn(text: string): unknown {
+  const m = text.match(/[\[{][\s\S]*[\]}]/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}
+
+tuyenDungRoutes.post('/ai', async (c) => {
+  await mustHr(c);
+  const body = (await c.req.json().catch(() => ({}))) as { kind?: string; vitri_id?: string; uv_id?: string };
+  const v = await c.env.DB.prepare('SELECT * FROM td_vitri WHERE id = ?').bind(String(body.vitri_id ?? '')).first<Record<string, string>>();
+  if (!v) throw notFound('Không tìm thấy vị trí');
+  const uv = body.uv_id ? await c.env.DB.prepare('SELECT * FROM td_ungvien WHERE id = ?').bind(body.uv_id).first<Record<string, string>>() : null;
+  const pos = `Vị trí: ${v.ten}. Phòng: ${v.pb}. Số người: ${v.can_sl}. Thu nhập: ${v.thu_nhap}. Đóng bảo hiểm: ${v.bh || 'chưa rõ'}. Đi làm trước: ${v.han || 'chưa rõ'}.`;
+  const jd = v.jd ? `JD đã duyệt:\n${v.jd.slice(0, 6000)}` : 'Chưa có JD.';
+  let prompt = '';
+  if (body.kind === 'jd') {
+    prompt = `${AILLA}\n${pos}\nViết JD theo mẫu AILLA gồm các mục: Giới thiệu công ty; Mô tả công việc (5–7 gạch đầu dòng); Yêu cầu bắt buộc; Ưu tiên; Quyền lợi (ghi đúng thu nhập đã cho); Cách ứng tuyển. ${RULE} Trả về chữ thường, mỗi mục một tiêu đề, gạch đầu dòng bằng dấu -.`;
+  } else if (body.kind === 'bai') {
+    prompt = `${AILLA}\n${pos}\n${jd}\nViết một bài đăng tuyển ngắn (dưới 150 chữ) cho nhóm việc làm Facebook/Zalo: dòng đầu viết hoa tên vị trí, có nơi làm Hà Đông/Thanh Oai Hà Nội, thu nhập, 3 việc chính, yêu cầu chính, cách gửi CV. ${RULE}`;
+  } else if (body.kind === 'cv') {
+    if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
+    if (!uv.cv_text) throw badRequest('NO_CV_TEXT', 'Dán nội dung hoặc tóm tắt CV vào hồ sơ ứng viên trước khi chấm');
+    prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nChấm CV so với vị trí theo 4 tiêu chí, mỗi tiêu chí 0–100: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại". Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điểm], ...], "nhan_xet": "1–2 câu tiếng Việt"}.`;
+  } else if (body.kind === 'pv') {
+    if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
+    prompt = `${AILLA}\n${pos}\n${jd}\nCV ứng viên ${uv.ten}:\n${(uv.cv_text || 'chưa có nội dung CV').slice(0, 6000)}\nSoạn 7 câu hỏi phỏng vấn riêng cho ứng viên này: 1 câu mở đầu, 2 câu hỏi từ chính CV (chỗ cần làm rõ), 2 câu chuyên môn theo JD, 1 câu tình huống, 1 câu về văn hóa và gắn bó. ${RULE} Chỉ trả JSON dạng [["Mở đầu","câu hỏi"],["Từ CV","..."],["Chuyên môn","..."],["Tình huống","..."],["Văn hóa","..."]].`;
+  } else throw badRequest('VALIDATION_FAILED', 'Loại việc AI không hợp lệ');
+  let text = '';
+  try {
+    text = await callAi(c.env, [{ type: 'text', text: prompt }]);
+  } catch (e) {
+    throw badRequest('AI_FAILED', String((e as Error).message) === 'AI_NOT_CONFIGURED' ? 'Chưa cài AI cho web' : 'AI đang bận, thử lại sau ít phút');
+  }
+  if (!text.trim()) throw badRequest('AI_EMPTY', 'AI không trả lời, thử lại');
+  if (body.kind === 'cv' || body.kind === 'pv') {
+    const j = jsonIn(text);
+    if (!j) throw badRequest('AI_EMPTY', 'AI trả lời sai dạng, thử lại');
+    return ok(c, { data: j });
+  }
+  return ok(c, { text: text.trim() });
 });
