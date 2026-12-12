@@ -139,20 +139,42 @@ function tdSide(){const A=tdAlerts();
   return `<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div><h3>Cảnh báo · ${A.length}</h3>${A.length?A.map(x=>`<button type="button" class="tq3-al" data-bq-go="hr_td" data-td-go="${x[3]}">${kpIco("Cảnh báo",x[0])}<span class="tq3-at"><b>${esc(x[1])}</b>${x[2]?`<small>${esc(x[2])}</small>`:""}<span class="tq3-dx">Đề xuất: ${esc(x[4])}</span></span></button>`).join(""):`<p class="hint">Không có việc cần làm.</p>`}</aside>`}
 
 /* ---------- Kế hoạch tuyển dụng: sửa thẳng trên bảng ---------- */
+/* Giai đoạn đọc từ ghi chú ("Giai đoạn 2 · ..."); vị trí không xếp giai đoạn thì gom theo tháng mở tuyển. */
+const tdGd=p=>{const m=/^Giai đoạn\s*(\d+)/.exec(p.ghi||"");return m?+m[1]:0};
+const tdGhiRest=p=>String(p.ghi||"").replace(/^Giai đoạn\s*\d+\s*(·\s*)?/,"");
+const tdThName=th=>th?`Tháng ${+th.slice(5,7)}/${th.slice(0,4)}`:"—";
 function tdKh(){
-  const ov=p=>{const a=p.th+"-01",b=iso(new Date(+p.th.slice(0,4),+p.th.slice(5,7),0));return a<=PERIOD.to&&b>=PERIOD.from};
-  const P=(TD.v||[]).filter(ov).sort((a,b)=>a.th.localeCompare(b.th)||String(a.created_at).localeCompare(String(b.created_at))),G={};
-  P.forEach(p=>{const k=`Tháng ${+p.th.slice(5,7)}/${p.th.slice(0,4)}`;(G[k]=G[k]||[]).push(p)});
-  const nh=id=>tdCnt(TD.u,c=>c.vitri_id===id&&tdHired(c)),qu=id=>tdCnt(TD.u,c=>c.vitri_id===id&&c.buoc==="qua");
-  const tot=P.reduce((s,p)=>s+(+p.can_sl||0),0),ns=P.reduce((s,p)=>s+(+p.ngan_sach||0),0);
-  const pbs=[...new Set(TD_PB.concat(P.map(p=>p.pb).filter(Boolean)))],ngs=[...new Set(TD_NG.concat(P.map(p=>p.phu_trach).filter(Boolean)))];
-  const kp=[{l:"Cần tuyển trong kỳ",v:tot+" người"},{l:"Đã nhận việc",v:P.reduce((s,p)=>s+nh(p.id),0)+" người"},{l:"Vị trí đang tuyển",v:`${tdCnt(P,p=>p.tt===1)} / ${P.length}`},{l:"Ngân sách đăng tin",v:String(ns).replace(".",",")+" triệu"}];
+  const end=p=>{const e=iso(new Date(+p.th.slice(0,4),+p.th.slice(5,7),0));return p.han&&p.han>e?p.han:e};
+  const G={};(TD.v||[]).forEach(p=>{const g=tdGd(p),k=g?"g"+g:"t"+p.th;(G[k]=G[k]||{k,g,th:p.th,L:[]}).L.push(p)});
+  const S=Object.values(G).map(x=>({...x,a:x.L.map(p=>p.th+"-01").sort()[0],b:x.L.map(end).sort().pop()})).filter(x=>x.a<=PERIOD.to&&x.b>=PERIOD.from)
+    .sort((x,y)=>x.a.localeCompare(y.a)||x.k.localeCompare(y.k));
+  S.forEach(x=>x.L.sort((a,b)=>a.th.localeCompare(b.th)||String(a.created_at).localeCompare(String(b.created_at))));
+  const P=S.flatMap(x=>x.L),nh=id=>tdCnt(TD.u,c=>c.vitri_id===id&&tdHired(c)),qu=id=>tdCnt(TD.u,c=>c.vitri_id===id&&c.buoc==="qua"),sum=(L,f)=>L.reduce((s,p)=>s+f(p),0);
+  const tot=sum(P,p=>+p.can_sl||0),ns=sum(P,p=>+p.ngan_sach||0);
+  const kp=[{l:"Cần tuyển",v:tot+" người"},{l:"Đã nhận việc",v:sum(P,p=>nh(p.id))+" người"},{l:"Vị trí đang tuyển",v:`${tdCnt(P,p=>p.tt===1)} / ${P.length}`},{l:"Ngân sách đăng tin",v:String(ns).replace(".",",")+" triệu"}];
+  const ttc=["gry","vio","amb","grn"],name=x=>x.g?`Giai đoạn ${x.g}`:tdThName(x.th),when=x=>`${tdThName(x.a.slice(0,7))} → đi làm trước ${tdDmy(x.L.map(p=>p.han).filter(Boolean).sort().pop())}`;
+  const strip=S.length>1?`<div class="td-ph">${S.map(x=>{const c=sum(x.L,p=>+p.can_sl||0),n=sum(x.L,p=>nh(p.id));return `<div class="card td-phc td-ck" data-tdjump="${x.k}"><b>${name(x)}</b><small class="hint">${when(x)}</small><div class="td-row"><span>${x.L.length} vị trí · cần ${c}</span><span class="sp" style="flex:1"></span><b>${n}/${c}</b></div><div class="td-pb"><i style="width:${c?Math.min(100,n/c*100):0}%"></i></div></div>`}).join("")}</div>`:"";
   return `<div class="kc4-kp td-k4">${kp.map(t=>`<div class="card tq3-k kc4-k"><div class="tq3-hd">${kpIco(t.l)}<small>${esc(t.l)}</small></div><div class="kc4-v">${t.v}</div></div>`).join("")}</div>
-  <section class="card"><div class="card-h"><h2>Kế hoạch tuyển dụng · ${esc(pLabel())}</h2><span class="sp" style="flex:1"></span><button class="btn" data-tdact="addpos">+ Thêm vị trí</button><a class="btn" href="https://docs.google.com/document/d/1zYZpzN-qVOoO6UFhKzXT-6L7vAMqTMC19utcNwJ-YUE/edit" target="_blank" rel="noopener">File kế hoạch gốc ↗</a></div>
-  <div class="td-scroll" style="max-height:none"><table class="td-t td-ed"><thead><tr><th>Vị trí</th><th>Phòng ban</th><th>Tuyển trong tháng</th><th class="n">Cần tuyển</th><th>Đi làm trước</th><th>Thu nhập/tháng</th><th class="n">Ngân sách đăng tin (tr)</th><th>Người phụ trách tuyển dụng</th><th>Trạng thái</th><th class="n">Đã nhận</th><th class="n">Qua thử việc</th><th></th></tr></thead><tbody>
-  ${Object.entries(G).map(([g,L])=>`<tr class="td-gp"><td colspan="3">${g}</td><td class="n">${L.reduce((s,p)=>s+(+p.can_sl||0),0)}</td><td colspan="5"></td><td class="n">${L.reduce((s,p)=>s+nh(p.id),0)}</td><td class="n">${L.reduce((s,p)=>s+qu(p.id),0)}</td><td></td></tr>`+L.map(p=>`<tr data-tdrow="${p.id}"><td><input data-f="ten" value="${esc(p.ten)}" style="min-width:230px">${p.ghi?`<small class="hint">${esc(p.ghi)}</small>`:""}</td><td><select data-f="pb">${pbs.map(x=>`<option ${p.pb===x?"selected":""}>${esc(x)}</option>`).join("")}</select></td><td><input data-f="th" type="month" value="${p.th}" style="width:150px"></td><td class="n"><input class="td-num" data-f="can_sl" type="number" min="0" value="${p.can_sl}"></td><td><input data-f="han" type="date" value="${p.han||""}"></td><td><input data-f="thu_nhap" value="${esc(p.thu_nhap)}" style="min-width:170px"></td><td class="n"><input class="td-num" data-f="ngan_sach" type="number" step="0.5" min="0" value="${p.ngan_sach||0}"></td><td><select data-f="phu_trach"><option value="">— Chọn —</option>${ngs.map(x=>`<option ${p.phu_trach===x?"selected":""}>${esc(x)}</option>`).join("")}</select></td><td><select data-f="tt">${TD_TT.map((x,i)=>`<option value="${i}" ${p.tt===i?"selected":""}>${x}</option>`).join("")}</select></td><td class="n"><b>${nh(p.id)}</b></td><td class="n">${qu(p.id)}</td><td><button class="btn sm" data-tdpos="${p.id}">Mở</button></td></tr>`).join("")).join("")||`<tr><td colspan="12" class="hint">Kỳ đang chọn không có vị trí nào. Đổi ô thời gian ở thanh trên (ví dụ Năm nay) để xem cả kế hoạch.</td></tr>`}
-  </tbody></table></div><p class="hint">Sửa thẳng trên bảng, tự lưu khi rời ô.</p></section>`;
+  <div class="filters"><b>Kế hoạch tuyển dụng · ${esc(pLabel())}</b><span class="sp" style="flex:1"></span><button class="btn pri" data-tdact="addpos">+ Thêm vị trí</button><a class="btn" href="https://docs.google.com/document/d/1zYZpzN-qVOoO6UFhKzXT-6L7vAMqTMC19utcNwJ-YUE/edit" target="_blank" rel="noopener">File kế hoạch gốc ↗</a></div>
+  ${strip}${S.map(x=>{const c=sum(x.L,p=>+p.can_sl||0);return `<section class="card" id="td-gp-${x.k}"><div class="card-h"><h2>${name(x)} <small class="hint" style="font-weight:400">${when(x)} · ${x.L.length} vị trí · cần ${c} · đã nhận ${sum(x.L,p=>nh(p.id))}</small></h2></div>
+   <div style="overflow-x:auto"><table class="td-t td-kh"><thead><tr><th>Vị trí</th><th>Phòng ban</th>${x.g?"<th>Mở tuyển</th>":""}<th class="n">Cần</th><th class="n">Nhận</th><th>Đi làm trước</th><th>Thu nhập/tháng</th><th>Phụ trách tuyển dụng</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+   ${x.L.map(p=>`<tr><td class="tdw"><b>${esc(p.ten)}</b>${tdGhiRest(p)?`<small class="hint">${esc(tdGhiRest(p))}</small>`:""}</td><td>${esc(p.pb||"—")}</td>${x.g?`<td>${tdThName(p.th)}</td>`:""}<td class="n">${p.can_sl}</td><td class="n"><b>${nh(p.id)}</b></td><td>${tdDmy(p.han)}</td><td class="tdw">${esc(p.thu_nhap||"—")}</td><td>${p.phu_trach?esc(p.phu_trach):`<span class="td-dn">Chưa gán</span>`}</td><td>${pill(TD_TT[p.tt]||"",ttc[p.tt]||"gry")}</td><td class="td-ac"><button class="btn sm" data-tdedit="${p.id}">Sửa</button> <button class="btn sm" data-tdpos="${p.id}">Mở</button></td></tr>`).join("")}</tbody></table></div></section>`}).join("")||`<section class="card"><p class="hint">Kỳ đang chọn không có vị trí nào. Đổi ô thời gian ở thanh trên (ví dụ Năm nay) để xem cả kế hoạch.</p></section>`}`;
 }
+function tdEditPos(p){const ngs=[...new Set(TD_NG.concat((TD.v||[]).map(x=>x.phu_trach).filter(Boolean)))],pbs=[...new Set(TD_PB.concat((TD.v||[]).map(x=>x.pb).filter(Boolean)))],g=p?tdGd(p):0;
+  const gds=[...new Set([1,2,3].concat((TD.v||[]).map(tdGd).filter(Boolean)))].sort();
+  p=p||{ten:"",pb:"",th:(PERIOD.from>tdToday()?PERIOD.from:tdToday()).slice(0,7),can_sl:1,han:"",thu_nhap:"",ngan_sach:0,phu_trach:"HCNS",tt:0,ghi:""};
+  openPop(`<h2>${p.id?"Sửa vị trí":"Thêm vị trí"}</h2><form class="frm" id="td-pf"><label class="field">Tên vị trí<input id="td-p-ten" required value="${esc(p.ten)}"></label>
+   <div class="row4"><label class="field">Phòng ban<select id="td-p-pb">${opt(pbs,p.pb||"")}</select></label><label class="field">Giai đoạn<select id="td-p-gd"><option value="0">Không theo giai đoạn</option>${gds.concat([gds.length?gds[gds.length-1]+1:1]).map(n=>`<option value="${n}" ${n===g?"selected":""}>Giai đoạn ${n}</option>`).join("")}</select></label><label class="field">Mở tuyển tháng<input id="td-p-th" type="month" required value="${p.th}"></label></div>
+   <div class="row4"><label class="field">Cần tuyển (người)<input id="td-p-sl" type="number" min="0" value="${p.can_sl}"></label><label class="field">Đi làm trước<input id="td-p-han" type="date" value="${p.han||""}"></label><label class="field">Thu nhập/tháng<input id="td-p-tn" value="${esc(p.thu_nhap||"")}"></label></div>
+   <div class="row4"><label class="field">Ngân sách đăng tin (triệu)<input id="td-p-ns" type="number" step="0.5" min="0" value="${p.ngan_sach||0}"></label><label class="field">Phụ trách tuyển dụng<select id="td-p-pt"><option value="">— Chọn —</option>${ngs.map(x=>`<option ${p.phu_trach===x?"selected":""}>${esc(x)}</option>`).join("")}</select></label><label class="field">Trạng thái<select id="td-p-tt">${TD_TT.map((x,i)=>`<option value="${i}" ${p.tt===i?"selected":""}>${x}</option>`).join("")}</select></label></div>
+   <label class="field">Ghi chú<input id="td-p-gc" value="${esc(tdGhiRest(p))}" placeholder="Ví dụ: cần 2 – 4 người"></label>
+   <div class="acts"><button class="btn pri" id="td-p-go">Lưu</button></div></form>`);
+  $("#td-pf").onsubmit=e=>{e.preventDefault();tdBusy($("#td-p-go"),async()=>{const gd=+$("#td-p-gd").value,gc=$("#td-p-gc").value.trim();
+    const x={ten:$("#td-p-ten").value.trim(),pb:$("#td-p-pb").value,th:$("#td-p-th").value,can_sl:+$("#td-p-sl").value||0,han:$("#td-p-han").value,thu_nhap:$("#td-p-tn").value.trim(),ngan_sach:+$("#td-p-ns").value||0,phu_trach:$("#td-p-pt").value,tt:+$("#td-p-tt").value,ghi:gd?`Giai đoạn ${gd}${gc?" · "+gc:""}`:gc};
+    if(!x.ten||!/^\d{4}-\d\d$/.test(x.th)){toast("Nhập tên vị trí và tháng mở tuyển");return}
+    if(p.id){if(await tdSave("vitri",p.id,x,"Đã lưu")){closePop(true);renderMain()}return}
+    const r=await svApi("/api/hub/tuyendung/vitri",{method:"POST",body:JSON.stringify(x)});
+    TD.v.push({...x,id:r.id,bh:"",jd_tt:"Chưa có",jd:"",jd_link:"",bai:[],ob_rieng:[],kpi:[],created_at:nowISO()});closePop(true);toast("Đã thêm vị trí");renderMain()})}}
 
 /* ---------- Vị trí đang tuyển ---------- */
 function tdVt(){const P=(TD.v||[]).filter(p=>p.tt===1);
@@ -333,7 +355,7 @@ const TD_CSS=`<style>.td-g2{display:grid;grid-template-columns:repeat(2,minmax(0
 .td-cr{display:grid;grid-template-columns:170px minmax(0,1fr) 36px;gap:8px;align-items:center;margin:7px 0;font-size:13px}.td-cr .n{text-align:right}
 .td-tl>div{padding:5px 0 5px 14px;border-left:2px solid #e3e5f2;font-size:13px}.td-qs{padding-left:20px;margin:8px 0}.td-qs li{margin:6px 0}.td-qs input{width:calc(100% - 110px);border:1px solid transparent;border-radius:8px;padding:4px 6px;font:inherit}.td-qs input:hover,.td-qs input:focus{border-color:#d9dcf0}
 .td-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.td-day{border:1px solid #eceef4;background:#fff;border-radius:10px;padding:6px 2px;text-align:center;cursor:pointer;font:inherit}.td-day small,.td-day span{display:block;font-size:11px;color:#8a91a5}.td-day.has{background:#f3f2ff}.td-day.on{background:#4b54d1;color:#fff}.td-day.on small,.td-day.on span{color:#e0e0ff}
-.td-jd{white-space:normal;line-height:1.55}.td-k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.td-jd{white-space:normal;line-height:1.55}.td-ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px}.td-phc{display:block;margin:0;color:inherit;text-decoration:none}.td-phc:hover{border-color:#4b54d1}.td-phc small{display:block;margin:2px 0 8px}.td-kh td{vertical-align:top}.td-kh td small{display:block}#main .td-kh td,#main .khb>table.td-kh>tbody>tr>td{overflow:visible;text-overflow:clip;vertical-align:top}#main .td-kh td.tdw,#main .khb>table.td-kh>tbody>tr>td.tdw{white-space:normal;min-width:150px;max-width:260px}.td-ac{white-space:nowrap;text-align:right}.td-k4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1000px){.td-g2{grid-template-columns:minmax(0,1fr)}.td-k4{grid-template-columns:repeat(2,minmax(0,1fr))}.td-stp{grid-template-columns:repeat(4,minmax(0,1fr))}.td-fn{grid-template-columns:96px minmax(0,1fr) 90px}}</style>`;
 function tdScore(sel,out){const S=[...document.querySelectorAll(sel)];const t=Math.round(S.reduce((a,e)=>a+e.value/5*e.dataset[out],0));return t}
 function tdBind(m){
@@ -347,6 +369,8 @@ function tdBind(m){
     if(x=q("[data-tdust]")){TD.fSt=TD.fSt===x.dataset.tdust?"":x.dataset.tdust;renderMain();return}
     if(q("[data-tdback]")){const [b,id]=TD.back.split(":");TD.tab=b;TD.vt=id||null;renderMain();return}
     if((x=q("[data-tdpos]"))&&!(q("[data-tdrow]")&&t.tagName!=="BUTTON")){tdGo("vt",x.dataset.tdpos);return}
+    if(x=q("[data-tdjump]")){const el=document.getElementById("td-gp-"+x.dataset.tdjump);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return}
+    if(x=q("[data-tdedit]")){tdEditPos(tdPos(x.dataset.tdedit));return}
     if(x=q("[data-tdob]")){tdOpen(x.dataset.tdob,"ob");return}
     if(x=q("[data-tdbao]")){const c=tdUv(x.dataset.tdbao);tdSave("uv",c.id,{pv:{...c.pv,bao:true},lich_su:tdLog(c,"Đã báo ứng viên lịch phỏng vấn")},"Đã ghi đã báo ứng viên").then(()=>renderMain());return}
     if(x=q("[data-tdc]")){tdOpen(x.dataset.tdc);return}
@@ -376,8 +400,7 @@ function tdBind(m){
       tdSave("uv",c.id,{buoc:to,lich_su:tdLog(c,"Chuyển bước: "+TD_STN[to])},c.ten+" → "+TD_STN[to]).then(()=>renderMain())}});
 }
 async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?tdPos(c.vitri_id):null;
-  if(a==="addpos")return tdBusy(b,async()=>{const th=(PERIOD.from>tdToday()?PERIOD.from:tdToday()).slice(0,7);const r=await svApi("/api/hub/tuyendung/vitri",{method:"POST",body:JSON.stringify({ten:"Vị trí mới",th,can_sl:1,phu_trach:"HCNS"})});
-    TD.v.push({id:r.id,th,ten:"Vị trí mới",pb:"",can_sl:1,han:"",thu_nhap:"",bh:"",ngan_sach:0,phu_trach:"HCNS",tt:0,jd_tt:"Chưa có",jd:"",jd_link:"",bai:[],ob_rieng:[],kpi:[],ghi:"",created_at:nowISO()});toast("Đã thêm dòng, sửa tên và số ngay trên bảng");renderMain()});
+  if(a==="addpos")return tdEditPos();
   if(a==="addc")return tdAddC();
   if(a==="hen")return tdHen(c);
   if(a==="hire")return tdHire(c);
