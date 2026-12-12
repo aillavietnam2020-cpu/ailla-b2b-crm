@@ -117,11 +117,12 @@ function gtHide(id,t){DB.mutate(ME.name,"bỏ qua cảnh báo: "+t,dt=>{const B=
 /* ---------- Trang ---------- */
 function gtCss(){if(document.getElementById("gt-css"))return;const s=document.createElement("style");s.id="gt-css";s.textContent=`
 .gtp{font-size:14px;color:#1f2140}
-.gtp .gtcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.gtp .gtcard{background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 2px 10px rgba(75,84,209,.06)}
+.gtp .gtcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}
+.gtp .gtcard .s{font-size:12.5px;color:#6b6f95;margin-top:2px}.gtp .gtcard .v.up{color:#c0392b}.gtp .gtcard .v.dn{color:#1d7a4c}.gtp .gtcard .v.mu{color:#9a9cbc}
+.gtp .gtcard{background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 2px 10px rgba(75,84,209,.06)}
 .gtp .gtcard .k{display:flex;align-items:center;gap:8px;color:#5b5f88;font-size:13px}
 .gtp .gtdot{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:13px;font-weight:700;flex:none}
-.gtp .gtcard .v{font-size:20px;font-weight:700;margin-top:6px}
+.gtp .gtcard .v{font-size:20px;font-weight:700;margin-top:2px}
 .gtp .gtbox{background:#fff;border-radius:18px;padding:16px;margin-bottom:16px;box-shadow:0 2px 10px rgba(75,84,209,.06)}
 .gtp .gtbox h2{font-size:16px;margin:0 0 12px}
 .gtp .gttools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
@@ -176,6 +177,25 @@ function gtCss(){if(document.getElementById("gt-css"))return;const s=document.cr
 
 const GT_COLS=()=>[["Sản phẩm",200],["Mã sản phẩm",100,"ma"],...GT_VT.map(c=>[c[1],76]),["NVL trực tiếp",92,"nv"],...GT_CP.map(c=>[c[1],76]),["Giá thành",82],["Kế toán (MISA)",86],["Chênh",70]];
 /* Giá MISA từng mã: file Kế toán nạp cho đúng tháng thì lấy file, chưa nạp thì lấy số trong bảng tháng */
+/* 5 chỉ số giá thành cần quan tâm (CEO chọn bản mẫu 12/12, thay 11 ô theo từng khoản) */
+function gtKpi(S,R,Tt){
+  const sl=R.reduce((a,o)=>a+o.sl,0),M=R.filter(o=>o.misa),web=M.reduce((a,o)=>a+o.tong,0),mis=M.reduce((a,o)=>a+o.misa*o.sl,0),d=web-mis;
+  const nl=M.filter(o=>Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02).length;
+  const k=[["Tổng giá thành tháng",gtTr(Tt.tong),gtF(sl)+" sản phẩm nhập kho"],
+    ["So sổ kế toán (MISA)",M.length?(d>0?"+":"−")+gtTr(Math.abs(d)):"Chưa có",M.length?`web ${d>0?"cao":"thấp"} hơn ${Math.abs(d/mis*100).toFixed(1).replace(".",",")}% · <span class="up">${nl} mã lệch trên 2%</span>`:"Nạp file giá thành MISA để so",M.length?(d>0?"up":"dn"):"mu"]];
+  const L=GT.live,B=L&&L.ban;
+  if(!B)k.push(["Lãi gộp theo giá NPP","…","đang lấy giá bán","mu"]);
+  else{const X=R.map(o=>{const b=B[o.ma.toLowerCase()];return b&&b.npp?{o,l:(b.npp-o.tong/o.sl)/b.npp}:null}).filter(Boolean);
+    if(!X.length)k.push(["Lãi gộp theo giá NPP","Chưa có","chưa có mã nào có giá NPP","mu"]);
+    else{const w=X.reduce((a,x)=>a+x.l*x.o.tong,0)/X.reduce((a,x)=>a+x.o.tong,0),mn=X.reduce((a,x)=>x.l<a.l?x:a);
+      k.push(["Lãi gộp theo giá NPP",(w*100).toFixed(1).replace(".",",")+"%",`thấp nhất ${(mn.l*100).toFixed(1).replace(".",",")}%: ${esc(gtSc(mn.o.ten))}`,mn.l<0.1?"up":""])}}
+  if(!L)k.push(["Giá vật tư nhập về","…","đang lấy giá nhập","mu"]);
+  else{const A=gtAlerts(),n=new Set(A.flatMap(a=>a.sp.map(s=>s.ma))).size,lo=new Set(A.flatMap(a=>a.lo?a.sp.map(s=>s.ma):[])).size;
+    k.push(["Giá vật tư nhập về",A.length?A.length+" vật tư lệch giá":"Không lệch",A.length?`${n} mã đổi giá thành · ${lo?`<span class="up">${lo} mã bán lỗ</span>`:"0 mã bán lỗ"}`:"giá nhập mới lệch dưới 3%",A.length?"up":"dn"])}
+  const ks=Object.keys((gtStore()||{}).thang||{}).sort(),pk=ks[ks.indexOf(S.ky)-1],P=pk&&gtStore().thang[pk];
+  if(!P)k.push(["So tháng trước","Chưa có","có khi web có số tháng trước","mu"]);
+  else{const a=Tt.tong/sl,ps=P.P.reduce((x,o)=>x+o.sl,0),b=P.T.tong/ps,c=(a-b)/b*100;k.push(["So tháng trước (1 SP bình quân)",(c>0?"+":"")+c.toFixed(1).replace(".",",")+"%",`${gtF(b)} → ${gtF(a)} đ`,c>0?"up":"dn"])}
+  return k}
 function gtMisa(S){const f=(D().dutru||{}).gvFile,m={};if(f&&f.ky===S.ky)(f.rows||[]).forEach(r=>m[String(r.code).toLowerCase()]=r.dv);return {m,file:f&&f.ky===S.ky?f:null}}
 
 function pGiaThanh(m){
@@ -192,8 +212,7 @@ function pGiaThanh(m){
   const Tt=Object.assign({},S.T);Tt.nvl=gtNvl(Tt);
   if(GT.sel&&!R.some(o=>o.ma===GT.sel))GT.sel="";
   const COLS=GT_COLS();if(!GT.CW||GT.CW.length!==COLS.length)GT.CW=COLS.map(c=>c[1]);
-  const cards=[["tong","Tổng giá thành tháng","#1f2140","₫"],["nvl","NVL trực tiếp","#2b2470","N"],...[...GT_VT,...GT_CP].map(c=>[c[0],c[1],c[2],c[1][0]])]
-    .map(([k,l,c,i])=>`<div class="gtcard"><div class="k"><span class="gtdot" style="background:${c}">${esc(i)}</span>${esc(l)}</div><div class="v">${GT_CHUA.includes(k)&&!Tt[k]?'<span class="cg">Chưa ghi</span>':gtTr(Tt[k])}</div></div>`).join("");
+  const cards=gtKpi(S,R,Tt).map(([l,v,sub,cl])=>`<div class="gtcard"><div class="k">${esc(l)}</div><div class="v${cl?" "+cl:""}">${v}</div><div class="s">${sub}</div></div>`).join("");
   const n1=R.filter(o=>o.g===1).length,n2=R.length-n1;
   m.innerHTML=H(T)+`<div class="gtp">
     <div class="gtcards">${cards}</div>
