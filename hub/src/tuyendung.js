@@ -308,15 +308,23 @@ function tdNgTl(c,p){const nv="Hồ sơ nhân viên",td=`Tuyển dụng › ${p.
    <p class="hint">File hợp đồng, CCCD sau khi nhận việc lưu ở Hồ sơ nhân sự.</p></section>`}
 
 /* ---------- hộp nhập ---------- */
-function tdAddC(){const pid=TD.tab==="vt"?TD.vt:"";
-  openPop(`<h2>Thêm ứng viên</h2><form class="frm" id="td-acf"><div class="row4"><label class="field">Họ tên<input id="td-an" required autocomplete="off"></label><label class="field">Số điện thoại<input id="td-ap" inputmode="tel"></label></div>
-   <div class="row4"><label class="field">Vị trí<select id="td-av">${(TD.v||[]).filter(p=>p.tt===1||p.id===pid).map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.ten)}</option>`).join("")}</select></label><label class="field">Nguồn<select id="td-as">${opt(TD_SRC,"TopCV")}</select></label><label class="field">Ngày nộp<input id="td-ad" type="date" value="${tdToday()}"></label></div>
-   <label class="field">CV<span class="td-row"><input id="td-al" placeholder="Bấm + Tải CV lên, hoặc dán link Drive" style="flex:1"><button type="button" class="btn" id="td-aup">+ Tải CV lên</button><input type="file" id="td-af" hidden accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></span><small class="hint" id="td-aupm">File tự vào Drive: thư mục CV › tháng nộp › vị trí</small></label><label class="field">Nội dung hoặc tóm tắt CV (để AI chấm)<textarea id="td-at" rows="4"></textarea></label>
+function tdAddC(){const pid=TD.tab==="vt"?TD.vt:"";let cvF=null;
+  openPop(`<h2>Thêm ứng viên</h2><form class="frm" id="td-acf">
+   <label class="field">Ứng tuyển vị trí<select id="td-av" required><option value="">— Chọn vị trí trước —</option>${(TD.v||[]).filter(p=>p.tt===1||p.id===pid).map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.ten)}</option>`).join("")}</select></label>
+   <div class="row4"><label class="field">Họ tên<input id="td-an" required autocomplete="off"></label><label class="field">Số điện thoại<input id="td-ap" inputmode="tel"></label></div>
+   <div class="row4"><label class="field">Nguồn<select id="td-as">${opt(TD_SRC,"TopCV")}</select></label><label class="field">Ngày nộp<input id="td-ad" type="date" value="${tdToday()}"></label></div>
+   <label class="field">CV<span class="td-row"><input id="td-al" placeholder="Bấm + Tải CV lên, hoặc dán link Drive" style="flex:1"><button type="button" class="btn" id="td-aup">+ Tải CV lên</button><input type="file" id="td-af" hidden accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></span><small class="hint" id="td-aupm"></small></label>
+   <label class="field">Nội dung hoặc tóm tắt CV (để AI chấm)<textarea id="td-at" rows="4"></textarea></label>
    <div class="acts"><button class="btn pri" id="td-ago">Thêm</button></div></form>`);
+  const where=()=>{const v=$("#td-av").value,p=v&&tdPos(v),m=+String($("#td-ad").value||tdToday()).slice(5,7);$("#td-aup").disabled=!v;
+    $("#td-aupm").textContent=!v?"Chọn vị trí trước rồi mới tải CV":(cvF?`Đã chọn file ${cvF.name}. `:"")+`Bấm Thêm là file lưu vào Drive: CV ứng viên › Tháng ${m} › ${p.ten}`};
+  where();$("#td-av").onchange=where;$("#td-ad").onchange=where;
   $("#td-aup").onclick=()=>$("#td-af").click();
-  $("#td-af").onchange=e=>{const f=e.target.files[0];if(!f)return;tdBusy($("#td-aup"),async()=>{const r=await tdCvUp(f,$("#td-av").value,$("#td-ad").value,$("#td-an").value.trim());$("#td-al").value=r.link;$("#td-aupm").textContent="Đã tải lên Drive: "+r.folder+" › "+r.name})};
-  $("#td-acf").onsubmit=e=>{e.preventDefault();tdBusy($("#td-ago"),async()=>{const x={ten:$("#td-an").value.trim(),sdt:$("#td-ap").value.trim(),vitri_id:$("#td-av").value,nguon:$("#td-as").value,nop:$("#td-ad").value,cv_link:$("#td-al").value.trim(),cv_text:$("#td-at").value.trim(),buoc:"cv",lich_su:[{at:nowISO(),by:ME.name,t:"Thêm ứng viên, nguồn "+$("#td-as").value}]};
-    const r=await svApi("/api/hub/tuyendung/uv",{method:"POST",body:JSON.stringify(x)});TD.u.unshift({...x,id:r.id,diem:null,created_at:nowISO()});closePop(true);toast("Đã thêm ứng viên vào cột Đã nộp CV");renderMain()})}}
+  $("#td-af").onchange=e=>{cvF=e.target.files[0]||null;if(cvF&&cvF.size>25*1024*1024){toast("File CV lớn hơn 25 MB");cvF=null}if(cvF)$("#td-al").value="";where()};
+  $("#td-acf").onsubmit=e=>{e.preventDefault();if(!$("#td-av").value){toast("Chọn vị trí ứng tuyển");return}tdBusy($("#td-ago"),async()=>{
+    const x={ten:$("#td-an").value.trim(),sdt:$("#td-ap").value.trim(),vitri_id:$("#td-av").value,nguon:$("#td-as").value,nop:$("#td-ad").value,cv_link:$("#td-al").value.trim(),cv_text:$("#td-at").value.trim(),buoc:"cv",lich_su:[{at:nowISO(),by:ME.name,t:"Thêm ứng viên, nguồn "+$("#td-as").value}]};
+    let msg="";if(cvF){const up=await tdCvUp(cvF,x.vitri_id,x.nop,x.ten);x.cv_link=up.link;msg=" · CV đã vào Drive: "+up.folder}
+    const r=await svApi("/api/hub/tuyendung/uv",{method:"POST",body:JSON.stringify(x)});TD.u.unshift({...x,id:r.id,diem:null,created_at:nowISO()});closePop(true);toast("Đã thêm ứng viên"+msg);renderMain()})}}
 function tdHen(c){const pv=c.pv||{};
   openPop(`<h2>Hẹn phỏng vấn: ${esc(c.ten)}</h2><form class="frm" id="td-hf"><div class="row4"><label class="field">Ngày<input id="td-hd" type="date" value="${pv.ngay||tdAdd(tdToday(),2)}" required></label><label class="field">Giờ<input id="td-hg" type="time" value="${pv.gio||"09:30"}" required></label></div>
    <div class="row4"><label class="field">Người phỏng vấn<select id="td-hn">${opt((D().users||[]).filter(u=>u.active!==false&&u.crm).map(u=>[u.id,u.name]),pv.ngId||ME.id)}</select></label><label class="field">Hình thức<select id="td-hh">${opt(["Tại văn phòng","Tại nhà máy","Gọi video","Gọi điện"],pv.ht||"Tại văn phòng")}</select></label></div>
@@ -391,7 +399,7 @@ function tdBind(m){
     if(r&&t.dataset.f){const f=t.dataset.f;let v=t.value;if(["can_sl","ngan_sach","tt"].includes(f))v=+v||0;if(f==="ten"&&!v.trim()){toast("Nhập tên vị trí");return}if(f==="th"&&!/^\d{4}-\d\d$/.test(v))return;
       tdSave("vitri",r.dataset.tdrow,{[f]:v},"Đã lưu").then(ok=>{if(ok&&["can_sl","tt","th"].includes(f))renderMain()});return}
     if(t.dataset.tduf){const c=tdUv(TD.ng),f=t.dataset.tduf;let v=t.value;if(f==="diem")v=v===""?null:Math.max(0,Math.min(100,+v));
-      const patch={[f]:v};if(f==="buoc")patch.lich_su=tdLog(c,"Chuyển bước: "+TD_STN[v]);tdSave("uv",c.id,patch,"Đã lưu").then(ok=>{if(ok&&["buoc","vitri_id","diem","ten"].includes(f))renderMain()});return}
+      const patch={[f]:v};if(f==="buoc")patch.lich_su=tdLog(c,"Chuyển bước: "+TD_STN[v]);tdSave("uv",c.id,patch,"Đã lưu").then(ok=>{if(ok&&["buoc","vitri_id","diem","ten"].includes(f))renderMain();if(ok&&f==="vitri_id"&&/drive\.google\.com/.test(c.cv_link||""))svApi("/api/hub/tuyendung/cv-move/"+c.id,{method:"POST"}).then(r=>{if(r&&r.moved)toast("Đã chuyển CV trên Drive sang "+r.folder)}).catch(e=>toast(e.message||"Chưa chuyển được CV trên Drive"))});return}
     if(t.dataset.tdtv){const c=tdUv(TD.ng);tdSave("uv",c.id,{tv:{...(c.tv||{}),[t.dataset.tdtv]:t.value}},"Đã lưu").then(()=>renderMain());return}
     if(t.dataset.tdq!=null){const c=tdUv(TD.ng),Q=(c.cau_hoi||[]).map(x=>x.slice());Q[+t.dataset.tdq][1]=t.value;tdSave("uv",c.id,{cau_hoi:Q},"Đã lưu câu hỏi");return}
     if(t.dataset.tdpvs){$("#td-pvtong").textContent=tdScore("[data-tdpvs]","tdpvs");return}

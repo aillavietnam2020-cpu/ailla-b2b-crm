@@ -7,7 +7,7 @@ import { badRequest, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { requirePermission } from '../middleware/rbac';
 import { callAi } from '../lib/orderReader';
-import { children, createFolder, saKey, uploadFile } from '../services/gdrive';
+import { children, createFolder, fileInfo, moveItem, saKey, uploadFile } from '../services/gdrive';
 type SaKey = NonNullable<ReturnType<typeof saKey>>;
 
 /**
@@ -292,13 +292,17 @@ tuyenDungRoutes.post('/ai', async (c) => {
   return ok(c, { text: text.trim() });
 });
 
-/* ---------- Tải CV lên Drive: thư mục CV › "Tháng M/YYYY" › tên vị trí (chưa có thì tạo) ---------- */
+/* ---------- Tải CV lên Drive: thư mục CV › "Tháng M" › tên vị trí (dùng thư mục có sẵn, chưa có thì tạo) ---------- */
 export const CV_ROOT = '1EeN7t3bplJTbCLEDIp2hkYjecttvojBK';
 const MAX_CV = 25 * 1024 * 1024;
 const FOLDERS = new Map<string, string>();
 /** So tên thư mục bỏ hoa/thường, khoảng trắng thừa. */
 export const folderKey = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-export const monthFolder = (ym: string) => `Tháng ${Number(ym.slice(5, 7))}/${ym.slice(0, 4)}`;
+export const monthFolder = (ym: string) => `Tháng ${Number(ym.slice(5, 7))}`;
+const posFolder = (ten: string) => ten.replace(/[\\/]+/g, ' ').trim();
+async function cvTarget(key: SaKey, ten: string, ym: string) {
+  return subFolder(key, await subFolder(key, CV_ROOT, monthFolder(ym)), posFolder(ten));
+}
 async function subFolder(key: SaKey, parent: string, name: string): Promise<string> {
   const k = `${parent}|${folderKey(name)}`;
   const hit = FOLDERS.get(k);
@@ -329,8 +333,7 @@ tuyenDungRoutes.post('/cv-upload', async (c) => {
   if (!pos) throw badRequest('INVALID', 'Chọn vị trí trước khi tải CV');
   const key = saKey(c.env.GDRIVE_SA_JSON);
   if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
-  const month = await subFolder(key, CV_ROOT, monthFolder(ym));
-  const folder = await subFolder(key, month, pos.ten.replace(/[\\/]+/g, ' ').trim());
+  const folder = await cvTarget(key, pos.ten, ym);
   const r = await uploadFile(key, name, folder, c.req.header('content-type') || 'application/octet-stream', size, body);
   if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tải được file lên Drive, thử lại sau.');
   return ok(c, {
@@ -339,4 +342,27 @@ tuyenDungRoutes.post('/cv-upload', async (c) => {
     link: r.file.webViewLink ?? `https://drive.google.com/open?id=${r.file.id}`,
     folder: `${monthFolder(ym)} › ${pos.ten}`,
   });
+});
+
+/** Chuyển CV của ứng viên về đúng thư mục theo vị trí + tháng nộp hiện tại (sau khi đổi vị trí, hoặc tải nhầm chỗ). */
+tuyenDungRoutes.post('/cv-move/:id', async (c) => {
+  await mustHr(c);
+  const row = await c.env.DB.prepare(
+    'SELECT u.cv_link, u.nop, v.ten FROM td_ungvien u JOIN td_vitri v ON v.id = u.vitri_id WHERE u.id = ?',
+  ).bind(c.req.param('id')).first<{ cv_link: string | null; nop: string | null; ten: string }>();
+  if (!row) throw notFound('Không thấy ứng viên');
+  const fid = /\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/.exec(row.cv_link ?? '');
+  const id = fid?.[1] ?? fid?.[2];
+  if (!id) return ok(c, { moved: false, reason: 'NO_DRIVE_FILE' });
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const ym = String(row.nop || nowIso()).slice(0, 7);
+  const target = await cvTarget(key, row.ten, ym);
+  const f = await fileInfo(key, id);
+  const from = ((f as { parents?: string[] } | null)?.parents ?? []);
+  const folder = `${monthFolder(ym)} › ${posFolder(row.ten)}`;
+  if (from.includes(target)) return ok(c, { moved: false, folder });
+  const r = await moveItem(key, id, from, target);
+  if (!r.ok) throw badRequest('DRIVE_FAILED', 'Chưa chuyển được file CV trên Drive');
+  return ok(c, { moved: true, folder });
 });
