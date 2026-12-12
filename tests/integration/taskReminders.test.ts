@@ -50,6 +50,8 @@ describe('nhắc việc Task mỗi sáng', () => {
     expect(to('u_chi').some((t: string) => t.startsWith('Sáng nay: 1 việc trễ hạn (Mây 1)'))).toBe(true);
     expect(to('u_oanh').some((t: string) => t.includes('đang chờ bạn duyệt'))).toBe(true);
     expect(to('u_may').some((t: string) => t.includes('Đã xong'))).toBe(false);
+    // gộp: mỗi người một tin nhắc việc mỗi sáng
+    expect(to('u_may').filter((t: string) => t.startsWith('🔔 Nhắc việc sáng nay')).length).toBe(1);
 
     const again = await taskReminders(db as unknown as D1Database, MORNING);
     expect(again).toMatchObject({ changed: 0 });
