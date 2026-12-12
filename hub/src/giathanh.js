@@ -145,9 +145,12 @@ function gtCss(){if(document.getElementById("gt-css"))return;const s=document.cr
 .gtp tr.r{cursor:pointer}.gtp tr.r:hover{background:#f7f5ff}.gtp tr.r.sel{background:#efeaff}
 .gtp td.tot{font-weight:700}.gtp .cg{color:#b07a00;font-size:12px;font-style:italic}
 .gtp .up{color:#c0392b;font-weight:600}.gtp .dn{color:#1d7a4c;font-weight:600}.gtp .warnc{color:#b07a00;font-weight:600}.gtp .mu{color:#8a8db0}
-.gtp .gtdet{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
-.gtp .gtbar{display:flex;height:22px;border-radius:999px;overflow:hidden;margin:6px 0 12px}.gtp .gtbar span{display:block;height:100%}
-.gtp .gtleg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:#5b5f88}.gtp .gtleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.gtpd{background:#fff;border-radius:14px;padding:16px}.gtpd h2{font-size:17px;margin:0 0 12px;padding-right:30px}
+.gtpd .gtdet{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
+.gtpd .gtmini td,.gtpd .gtmini th{padding:8px 10px;border-bottom:1px solid #eeedf8;text-align:right;white-space:nowrap}
+.gtpd .gtmini th{font-size:12px;color:#5b5f88;font-weight:600;background:#faf9ff}
+.gtpd .gtmini td:first-child,.gtpd .gtmini th:first-child{text-align:left}
+.gtpd .cg{color:#b07a00;font-size:12px;font-style:italic}
 .gtp .gtmini,.gtpop .gtmini{width:100%;border-collapse:collapse}.gtp .gtmini td,.gtp .gtmini th{padding:7px 8px}
 .gtp .gtdt,.gtpop .gtdt{table-layout:fixed}.gtp .gtdt td,.gtp .gtdt th,.gtpop .gtdt td,.gtpop .gtdt th{white-space:normal;text-align:left;vertical-align:top;font-size:13px;padding:7px 8px;border-bottom:1px solid #eeedf8}.gtdt td div+div{margin-top:2px}
 .gtpop .up{color:#c0392b;font-weight:600}.gtpop .dn{color:#1d7a4c;font-weight:600}.gtpop .warnc{color:#b07a00;font-weight:600}.gtpop .mu{color:#8a8db0}
@@ -158,7 +161,7 @@ function gtCss(){if(document.getElementById("gt-css"))return;const s=document.cr
 .gtp .dots{border:0;background:#f1effb;color:#4b4f7a;border-radius:10px;width:32px;height:28px;font-size:18px;line-height:1;cursor:pointer;flex:none}.gtp .dots:hover{background:#e3dffb}
 .gtp .more{margin-top:8px;border:0;background:none;color:#7253e0;font:inherit;font-weight:600;cursor:pointer}
 .gtp .gtnote{background:#fff6d6;border:1px solid #f0dc9a;color:#7a5a00;border-radius:12px;padding:10px 14px;margin-bottom:14px}
-@media (max-width:820px){.gtp .gtdet{grid-template-columns:1fr}}`;document.head.appendChild(s)}
+@media (max-width:820px){.gtpd .gtdet{grid-template-columns:1fr}}`;document.head.appendChild(s)}
 
 const GT_COLS=()=>[["Sản phẩm",200],["Mã sản phẩm",100,"ma"],...GT_VT.map(c=>[c[1],76]),["NVL trực tiếp",92,"nv"],...GT_CP.map(c=>[c[1],76]),["Giá thành",82],["Kế toán (MISA)",86],["Chênh",70]];
 /* Giá MISA từng mã: file Kế toán nạp cho đúng tháng thì lấy file, chưa nạp thì lấy số trong bảng tháng */
@@ -176,7 +179,7 @@ function pGiaThanh(m){
   const R=S.P.map(o=>Object.assign({},o,{ten:gtSc(o.ten),nvl:gtNvl(o)})),MI_=gtMisa(S);
   R.forEach(o=>{const v=MI_.m[o.ma.toLowerCase()];if(v!=null)o.misa=v});
   const Tt=Object.assign({},S.T);Tt.nvl=gtNvl(Tt);
-  if(!GT.sel||!R.some(o=>o.ma===GT.sel))GT.sel=(R.find(o=>o.ma==="AILLALSBV5LSACHANH")||R[0]).ma;
+  if(GT.sel&&!R.some(o=>o.ma===GT.sel))GT.sel="";
   const COLS=GT_COLS();if(!GT.CW||GT.CW.length!==COLS.length)GT.CW=COLS.map(c=>c[1]);
   const cards=[["tong","Tổng giá thành tháng","#1f2140","₫"],["nvl","NVL trực tiếp","#2b2470","N"],...[...GT_VT,...GT_CP].map(c=>[c[0],c[1],c[2],c[1][0]])]
     .map(([k,l,c,i])=>`<div class="gtcard"><div class="k"><span class="gtdot" style="background:${c}">${esc(i)}</span>${esc(l)}</div><div class="v">${GT_CHUA.includes(k)&&!Tt[k]?'<span class="cg">Chưa ghi</span>':gtTr(Tt[k])}</div></div>`).join("");
@@ -189,9 +192,8 @@ function pGiaThanh(m){
         <select id="gt-f"><option value="">Tất cả ${R.length} mã</option><option value="2"${GT.f==="2"?" selected":""}>Đóng gói ở giai đoạn 2 (${n2} mã)</option><option value="1"${GT.f==="1"?" selected":""}>Làm ở giai đoạn 1 (${n1} mã)</option></select>
         <span class="gtnap">${MI_.file?`<span class="hint">Đã nạp: file MISA tháng ${esc(gtKy(MI_.file.ky))} · ${esc(MI_.file.by||"")} </span>`:""}<button type="button" class="gtbtn" id="gt-nap">Nạp file giá thành MISA</button><input type="file" id="gt-file" accept=".xlsx,.xls" hidden></span></div>
       <div class="gtw" id="gt-w"><table id="gt-tb"></table></div><div class="gthbar" id="gt-hb"><div></div></div></div>
-    <div class="gtbox" id="gt-det"></div>
     ${gtAlertBoxes(S)}</div>`;
-  gtTable(m,R,COLS);gtDetail(m,R);gtWire(m,S);
+  gtTable(m,R,COLS);gtWire(m,S);
 }
 function gtTable(m,R,COLS){
   const tb=m.querySelector("#gt-tb");if(!tb)return;const CW=GT.CW,q=GT.q.toLowerCase();
@@ -200,22 +202,20 @@ function gtTable(m,R,COLS){
   tb.innerHTML=`<colgroup>${CW.map(w=>`<col style="width:${w}px">`).join("")}</colgroup><tr>${COLS.map((c,i)=>`<th class="${c[2]||""}" style="position:sticky">${c[0]}<span class="rz" data-i="${i}"></span></th>`).join("")}</tr>`+
     L.map(o=>{const ch=o.misa?o.tong/o.sl-o.misa:null;return `<tr class="r${o.ma===GT.sel?" sel":""}" data-m="${esc(o.ma)}"><td title="${esc(o.ten)}"><b>${esc(o.ten)}</b></td><td class="ma" title="${esc(o.ma)}">${esc(o.ma)}</td>${GT_VT.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="nv">${gtF(o.nvl/o.sl)}</td>${GT_CP.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="tot">${gtF(o.tong/o.sl)}</td><td>${o.misa?gtF(o.misa):"—"}</td><td class="${ch>0?"up":"dn"}">${ch==null?"":(ch>0?"+":"")+gtF(ch)}</td></tr>`}).join("");
   tb.style.width=CW.reduce((a,b)=>a+b,0)+"px";
-  tb.querySelectorAll("tr.r").forEach(x=>x.onclick=()=>{GT.sel=x.dataset.m;tb.querySelectorAll("tr.r.sel").forEach(y=>y.classList.remove("sel"));x.classList.add("sel");gtDetail(m,R)});
+  tb.querySelectorAll("tr.r").forEach(x=>x.onclick=()=>{GT.sel=x.dataset.m;tb.querySelectorAll("tr.r.sel").forEach(y=>y.classList.remove("sel"));x.classList.add("sel");gtDetail(R)});
   tb.querySelectorAll(".rz").forEach(z=>z.onmousedown=e=>{e.preventDefault();e.stopPropagation();const i=+z.dataset.i,x0=e.clientX,w0=CW[i],col=tb.querySelectorAll("col")[i];z.classList.add("on");
     const mv=ev=>{CW[i]=Math.max(50,w0+ev.clientX-x0);col.style.width=CW[i]+"px";tb.style.width=CW.reduce((a,b)=>a+b,0)+"px";gtSync(m)};
     const up=()=>{z.classList.remove("on");removeEventListener("mousemove",mv);removeEventListener("mouseup",up)};
     addEventListener("mousemove",mv);addEventListener("mouseup",up)});
   gtSync(m)}
 function gtSync(m){const w=m.querySelector("#gt-w"),b=m.querySelector("#gt-hb");if(!w||!b)return;b.firstChild.style.width=(w.scrollWidth+b.clientWidth-w.clientWidth)+"px";b.scrollLeft=w.scrollLeft}
-function gtDetail(m,R){
-  const box=m.querySelector("#gt-det"),o=R.find(x=>x.ma===GT.sel);if(!box||!o)return;const p=1/o.sl,C=[...GT_VT,...GT_CP],pos=C.filter(c=>o[c[0]]>0);
-  box.innerHTML=`<h2>${esc(o.ten)} – giá 1 sản phẩm ${gtF(o.tong*p)} đ</h2><div class="gtdet"><div>
-    <div class="gtbar">${pos.map(c=>`<span style="width:${o[c[0]]/o.tong*100}%;background:${c[2]}"></span>`).join("")}</div>
-    <div class="gtleg">${pos.map(c=>`<span><i style="background:${c[2]}"></i>${esc(c[1])} ${(o[c[0]]/o.tong*100).toFixed(1).replace(".",",")}%</span>`).join("")}</div>
-    <div style="overflow:auto;margin-top:12px"><table class="gtmini"><tr><th>Vật tư theo phiếu</th><th>Mục</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>1 sản phẩm</th></tr>${(o.lines||[]).map(l=>`<tr><td>${esc(l[0])}</td><td style="text-align:left">${l[1]==="vo"?"Vỏ "+gtVoName(l[0]):esc(GT_LN[l[1]]||l[1])}</td><td>${(+l[2]).toLocaleString("vi-VN")}</td><td>${gtF(l[3])}</td><td>${gtF(l[4])}</td><td>${gtF(l[4]*p)}</td></tr>`).join("")}
+function gtDetail(R){
+  const o=R.find(x=>x.ma===GT.sel);if(!o)return;const p=1/o.sl;
+  openPop(`<div class="gtpop gtpd"><h2>${esc(o.ten)} <small class="mu">${esc(o.ma)}</small> – giá 1 sản phẩm ${gtF(o.tong*p)} đ</h2><div class="gtdet"><div>
+    <div style="overflow:auto"><table class="gtmini"><tr><th>Vật tư theo phiếu</th><th>Mục</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>1 sản phẩm</th></tr>${(o.lines||[]).map(l=>`<tr><td>${esc(l[0])}</td><td style="text-align:left">${l[1]==="vo"?"Vỏ "+gtVoName(l[0]):esc(GT_LN[l[1]]||l[1])}</td><td>${(+l[2]).toLocaleString("vi-VN")}</td><td>${gtF(l[3])}</td><td>${gtF(l[4])}</td><td>${gtF(l[4]*p)}</td></tr>`).join("")}
     ${o.td?`<tr><td colspan="6" style="text-align:left;color:#5b5f88">Trong BTP có ${gtF(o.td)} đ bán thành phẩm lấy từ tồn đầu tháng</td></tr>`:""}</table></div></div>
     <div><table class="gtmini"><tr><th>Khoản</th><th>1 sản phẩm</th></tr>${[...GT_VT.map(c=>[c[1],o[c[0]],c[0]]),["<b>NVL trực tiếp</b>",o.nvl],...GT_CP.map(c=>[c[1],o[c[0]],c[0]]),["<b>Giá thành</b>",o.tong],["Kế toán (MISA)",o.misa?o.misa*o.sl:null]]
-      .map(([l,v,k])=>`<tr><td style="text-align:left">${l.startsWith("<b>")?l:esc(l)}</td>${GT_CHUA.includes(k)&&!v?'<td><span class="cg">chưa ghi trong phiếu</span></td>':`<td>${v==null?"—":l.startsWith("<b>")?"<b>"+gtF(v*p)+"</b>":gtF(v*p)}</td>`}</tr>`).join("")}</table></div></div>`}
+      .map(([l,v,k])=>`<tr><td style="text-align:left">${l.startsWith("<b>")?l:esc(l)}</td>${GT_CHUA.includes(k)&&!v?'<td><span class="cg">chưa ghi trong phiếu</span></td>':`<td>${v==null?"—":l.startsWith("<b>")?"<b>"+gtF(v*p)+"</b>":gtF(v*p)}</td>`}</tr>`).join("")}</table></div></div></div>`)}
 
 function gtAlertRows(){
   const S=gtLatest(),A=gtAlerts();
