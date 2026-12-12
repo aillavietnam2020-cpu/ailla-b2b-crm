@@ -294,7 +294,7 @@ function tdFiles(){const P=(TD.v||[]).filter(p=>p.tt===1||p.jd_link);
 /* ---------- Trang riêng từng người ---------- */
 function tdNg(){const c=tdUv(TD.ng);if(!c)return `<p class="hint">Không tìm thấy hồ sơ.</p>`;const p=tdPos(c.vitri_id),st=tdSt(c),si=TD_STI[st];
   const sub=[["hs","Hồ sơ"],["pv","Phỏng vấn"]].concat(c.tv?[["ob","Onboarding"],["dg","Đánh giá thử việc"]]:[]).concat([["tl","Tài liệu hồ sơ"]]);if(!sub.some(x=>x[0]===TD.ngTab))TD.ngTab="hs";
-  const act=(["cv","loc"].includes(c.buoc)?`<button class="btn" data-tdact="hen">Hẹn phỏng vấn</button>`:"")+(["pv","offer"].includes(c.buoc)?`<button class="btn pri" data-tdact="hire">Nhận việc → chuyển sang Nhân sự</button>`:"")+(["cv","loc","hen","pv","offer"].includes(c.buoc)?`<button class="btn" data-tdact="loai">Loại</button>`:"")+(["nhan","tv","qua"].includes(c.buoc)?"":`<button class="btn" data-tdact="xoa" style="color:#c0262d">Xóa</button>`);
+  const act=(["cv","loc"].includes(c.buoc)?`<button class="btn" data-tdact="hen">Hẹn phỏng vấn</button>`:"")+(c.buoc==="hen"&&c.pv&&c.pv.ngay?`<button class="btn" data-tdact="hen">Dời lịch / đổi người PV</button><button class="btn" data-tdact="huyhen">Hủy lịch</button>`:"")+(["pv","offer"].includes(c.buoc)?`<button class="btn pri" data-tdact="hire">Nhận việc → chuyển sang Nhân sự</button>`:"")+(["cv","loc","hen","pv","offer"].includes(c.buoc)?`<button class="btn" data-tdact="loai">Loại</button>`:"")+(["nhan","tv","qua"].includes(c.buoc)?"":`<button class="btn" data-tdact="xoa" style="color:#c0262d">Xóa</button>`);
   return `<button class="btn sm" data-tdback>‹ Quay lại</button>
   <section class="card" style="margin-top:10px"><div class="card-h"><h2 style="font-size:19px">${esc(c.ten)} ${tdStChip(c)}</h2><div class="td-row">${act}</div></div>
   <div class="hint">${esc(p.ten)} · ${esc(p.pb)} · nguồn ${esc(c.nguon||"—")} · nộp CV ${tdDmy(c.nop)} · phụ trách tuyển dụng ${esc(p.phu_trach||"chưa gán")}</div>
@@ -361,19 +361,31 @@ function tdAddC(){const pid=TD.tab==="vt"?TD.vt:"";let cvF=null;
     const x={ten:$("#td-an").value.trim(),sdt:$("#td-ap").value.trim(),vitri_id:$("#td-av").value,nguon:$("#td-as").value,nop:$("#td-ad").value,cv_link:$("#td-al").value.trim(),cv_text:$("#td-at").value.trim(),buoc:"cv",lich_su:[{at:nowISO(),by:ME.name,t:"Thêm ứng viên, nguồn "+$("#td-as").value}]};
     let msg="";if(cvF){const up=await tdCvUp(cvF,x.vitri_id,x.nop,x.ten);x.cv_link=up.link;msg=" · CV đã vào Drive: "+up.folder}
     const r=await svApi("/api/hub/tuyendung/uv",{method:"POST",body:JSON.stringify(x)});TD.u.unshift({...x,id:r.id,diem:null,created_at:nowISO()});closePop(true);toast("Đã thêm ứng viên"+msg);renderMain()})}}
-function tdHen(c){const pv=c.pv||{},NG=(D().users||[]).filter(u=>u.active!==false&&u.crm).map(u=>[u.id,u.name]),n0=(NG.find(x=>x[0]===(pv.ngId||ME.id))||[])[1]||"";
-  openPop(`<h2>Hẹn phỏng vấn: ${esc(c.ten)}</h2><form class="frm" id="td-hf"><div class="row4"><label class="field">Ngày<input id="td-hd" type="date" value="${pv.ngay||tdAdd(tdToday(),2)}" required></label><label class="field">Giờ<input id="td-hg" type="time" value="${pv.gio||"09:30"}" required></label></div>
+function tdHen(c){const pv=c.pv||{},doi=!!pv.ngay,NG=(D().users||[]).filter(u=>u.active!==false&&u.crm).map(u=>[u.id,u.name]),n0=(NG.find(x=>x[0]===(pv.ngId||ME.id))||[])[1]||"";
+  const mt=pv.hen?(D().meetings||[]).find(z=>z.id===pv.hen&&!z.huy):null;
+  openPop(`<h2>${doi?"Dời lịch / đổi người phỏng vấn":"Hẹn phỏng vấn"}: ${esc(c.ten)}</h2>${doi?`<p class="hint">Lịch hiện tại: ${tdDm(pv.ngay)} ${esc(pv.gio||"")} · ${esc(pv.ng||"")}</p>`:""}<form class="frm" id="td-hf"><div class="row4"><label class="field">Ngày<input id="td-hd" type="date" value="${pv.ngay||tdAdd(tdToday(),2)}" required></label><label class="field">Giờ<input id="td-hg" type="time" value="${pv.gio||"09:30"}" required></label></div>
    <div class="row4">${ddPickHtml("td-hn","Người phỏng vấn","Gõ tên để tìm",n0,n0?(pv.ngId||ME.id):"")}<label class="field">Hình thức<select id="td-hh">${opt(["Tại văn phòng","Tại nhà máy","Gọi video","Gọi điện"],pv.ht||"Tại văn phòng")}</select></label></div>
-   <label class="row4" style="align-items:center;gap:8px"><input type="checkbox" id="td-hc" ${pv.hen?"":"checked"}> Tạo cuộc hẹn trong Công việc cho người phỏng vấn</label>
+   <label class="row4" style="align-items:center;gap:8px"><input type="checkbox" id="td-hc" ${mt||!pv.hen?"checked":""}> ${mt?"Sửa cuộc hẹn trong Công việc và báo người phỏng vấn":"Tạo cuộc hẹn trong Công việc cho người phỏng vấn"}</label>
    <div class="acts"><button class="btn pri" id="td-hgo">Lưu lịch</button></div></form>`);
   ddPickWire("td-hn",NG);
   $("#td-hf").onsubmit=e=>{e.preventDefault();const pk=ddPickVal("td-hn",NG);if(!pk||!pk.id){toast("Gõ tên rồi chọn người phỏng vấn trong danh sách");$("#td-hn").focus();return}
     tdBusy($("#td-hgo"),async()=>{const ngId=pk.id,u=(D().users||[]).find(x=>x.id===ngId);
-    const x={ngay:$("#td-hd").value,gio:$("#td-hg").value,ht:$("#td-hh").value,ng:u?u.name:"",ngId,bao:false,hen:pv.hen||""};
-    if($("#td-hc").checked){const h={id:uid("mt"),ten:`Phỏng vấn ${c.ten} · ${tdPos(c.vitri_id).ten}`,ngay:x.ngay,bd:x.gio,kt:x.gio.replace(/^(\d\d)/,h=>String(Math.min(23,+h+1)).padStart(2,"0")),noi:x.ht,gc:"Hồ sơ ở Nhân sự › Tuyển dụng",tao:ME.id,nguoi:[ngId],rsvp:{},at:nowISO()};
+    const x={ngay:$("#td-hd").value,gio:$("#td-hg").value,ht:$("#td-hh").value,ng:u?u.name:"",ngId,bao:false,hen:mt?mt.id:""};
+    const kt=x.gio.replace(/^(\d\d)/,h=>String(Math.min(23,+h+1)).padStart(2,"0")),doiGio=doi&&(pv.ngay!==x.ngay||pv.gio!==x.gio),doiNg=doi&&pv.ngId&&pv.ngId!==ngId;
+    if($("#td-hc").checked&&mt){DB.mutate(ME.name,"sửa cuộc hẹn "+mt.ten,dt=>{const z=(dt.meetings||[]).find(q=>q.id===mt.id);if(!z)return;Object.assign(z,{ngay:x.ngay,bd:x.gio,kt,noi:x.ht,nguoi:[ngId],rsvp:{}});
+        if(typeof notifyU==="function"){notifyU(dt,[ngId],doiNg?`${ME.name} chuyển cho bạn phỏng vấn ${c.ten} lúc ${x.gio} ${tdDm(x.ngay)}`:`${ME.name} dời lịch phỏng vấn ${c.ten} sang ${x.gio} ${tdDm(x.ngay)}`,"hen:"+z.id);if(doiNg)notifyU(dt,[pv.ngId],`${ME.name} đã chuyển buổi phỏng vấn ${c.ten} cho ${x.ng}, bạn không cần phỏng vấn nữa`,"hen:"+z.id)}})}
+    else if($("#td-hc").checked){if(pv.hen)DB.mutate(ME.name,"hủy cuộc hẹn cũ",dt=>{const z=(dt.meetings||[]).find(q=>q.id===pv.hen);if(z)z.huy=true});
+      const h={id:uid("mt"),ten:`Phỏng vấn ${c.ten} · ${tdPos(c.vitri_id).ten}`,ngay:x.ngay,bd:x.gio,kt,noi:x.ht,gc:"Hồ sơ ở Nhân sự › Tuyển dụng",tao:ME.id,nguoi:[ngId],rsvp:{},at:nowISO()};
       DB.mutate(ME.name,"tạo cuộc hẹn "+h.ten,dt=>{dt.meetings=dt.meetings||[];dt.meetings.push(h);if(typeof notifyU==="function")notifyU(dt,h.nguoi,`${ME.name} mời bạn phỏng vấn ${c.ten} lúc ${x.gio} ${tdDm(x.ngay)}`,"hen:"+h.id)});x.hen=h.id}
-    const patch={pv:x,buoc:["cv","loc"].includes(c.buoc)?"hen":c.buoc,lich_su:tdLog(c,`Hẹn phỏng vấn ${tdDm(x.ngay)} ${x.gio}`)};
-    if(await tdSave("uv",c.id,patch,x.hen?"Đã hẹn lịch, có cuộc hẹn ở Công việc của người phỏng vấn":"Đã hẹn lịch")){closePop(true);renderMain()}})}}
+    const ghi=!doi?`Hẹn phỏng vấn ${tdDm(x.ngay)} ${x.gio}`:[doiGio?`Dời lịch phỏng vấn ${tdDm(pv.ngay)} ${pv.gio} → ${tdDm(x.ngay)} ${x.gio}`:"",doiNg?`Đổi người phỏng vấn ${pv.ng} → ${x.ng}`:""].filter(Boolean).join("; ")||"Sửa lịch phỏng vấn";
+    const patch={pv:x,buoc:["cv","loc"].includes(c.buoc)?"hen":c.buoc,lich_su:tdLog(c,ghi)};
+    if(await tdSave("uv",c.id,patch,doi?ghi:x.hen?"Đã hẹn lịch, có cuộc hẹn ở Công việc của người phỏng vấn":"Đã hẹn lịch")){closePop(true);renderMain()}})}}
+/* Hủy lịch phỏng vấn: hủy cuộc hẹn ở Công việc, báo người phỏng vấn, ứng viên về bước Đạt sàng lọc */
+function tdHuyHen(c){const pv=c.pv||{};if(!pv.ngay)return;
+  openPop(`<h2>Hủy lịch phỏng vấn: ${esc(c.ten)}</h2><p class="hint">Lịch ${tdDm(pv.ngay)} ${esc(pv.gio||"")} · ${esc(pv.ng||"")}. Hủy xong ứng viên về bước Đạt sàng lọc, hẹn lại được bất cứ lúc nào.</p><form class="frm" id="td-yf"><label class="field">Lý do<input id="td-yl" placeholder="VD: ứng viên bận, xin dời" required></label><div class="acts"><button class="btn pri" id="td-ygo">Hủy lịch</button></div></form>`);
+  $("#td-yf").onsubmit=e=>{e.preventDefault();const ly=$("#td-yl").value.trim();tdBusy($("#td-ygo"),async()=>{
+    if(pv.hen)DB.mutate(ME.name,"hủy cuộc hẹn phỏng vấn "+c.ten,dt=>{const z=(dt.meetings||[]).find(q=>q.id===pv.hen);if(!z)return;z.huy=true;if(typeof notifyU==="function")notifyU(dt,z.nguoi||[],`${ME.name} đã hủy buổi phỏng vấn ${c.ten} (${tdDm(pv.ngay)} ${pv.gio||""}): ${ly}`,"hen:"+z.id)});
+    if(await tdSave("uv",c.id,{pv:null,buoc:c.buoc==="hen"?"loc":c.buoc,lich_su:tdLog(c,`Hủy lịch phỏng vấn ${tdDm(pv.ngay)} ${pv.gio||""}: ${ly}`)},"Đã hủy lịch, đã báo người phỏng vấn")){closePop(true);renderMain()}})}}
 function tdHire(c){const p=tdPos(c.vitri_id),pbs=(D().departments||[]).filter(x=>ME.role==="admin"||x.k!=="HCNS");
   openPop(`<h2>Nhận việc: ${esc(c.ten)}</h2><p class="hint">Web tạo tài khoản và hồ sơ nhân viên (Thử việc) như Thêm người mới ở Nhân sự các phòng; Lead phòng nhận thông báo để set quyền.</p>
    <form class="frm" id="td-nf"><div class="row4"><label class="field">Email (dùng đăng nhập)<input id="td-ne" type="email" required value="${esc(c.email||"")}"></label><label class="field">Phòng<select id="td-np">${opt(pbs.map(x=>[x.k,x.n]),"")}</select></label></div>
@@ -458,6 +470,7 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="cpdel")return tdCpDel(b.dataset.id);
   if(a==="cvup"){const inp=$("#td-nf-cv");inp.onchange=e=>{const f=e.target.files[0];if(!f)return;tdBusy(b,async()=>{const r=await tdCvUp(f,c.vitri_id,c.nop,c.ten);await tdSave("uv",c.id,{cv_link:r.link,lich_su:tdLog(c,"Tải CV lên Drive: "+r.folder)},"Đã tải CV lên Drive: "+r.folder);renderMain()})};inp.click();return}
   if(a==="hen")return tdHen(c);
+  if(a==="huyhen")return tdHuyHen(c);
   if(a==="xoa"){const dr=/drive\.google\.com/.test(c.cv_link||"");if(!confirm(`Xóa ứng viên ${c.ten}?${dr?"\n\nFile CV trên Drive sẽ vào thùng rác Drive (lấy lại được trong 30 ngày).":""}`))return;
     return tdBusy(b,async()=>{const r=await svApi("/api/hub/tuyendung/uv/"+c.id,{method:"DELETE"});TD.u=TD.u.filter(x=>x.id!==c.id);const [bk,id]=TD.back.split(":");TD.tab=bk;TD.vt=id||null;toast("Đã xóa "+c.ten+(r&&r.cvTrashed?", CV đã vào thùng rác Drive":""));renderMain()})}
   if(a==="hire")return tdHire(c);
