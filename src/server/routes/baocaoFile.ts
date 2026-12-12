@@ -28,7 +28,9 @@ const loadList = loadFiles;
 baocaoFileRoutes.get('/', async (c) => {
   if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem file báo cáo');
   const ky = c.req.query('ky');
-  const list = await loadList(c.env.DB);
+  /* File giá thành (kenh 'gt') chỉ trả khi trang Giá thành hỏi, không lẫn vào lịch sử Nạp báo cáo kênh */
+  const gt = c.req.query('kenh') === 'gt';
+  const list = (await loadList(c.env.DB)).filter((f) => (f.kenh === 'gt') === gt);
   return ok(c, { ready: !!(c.env.BC_DRIVE_URL && c.env.BC_DRIVE_KEY), files: ky && KY.test(ky) ? list.filter((f) => f.ky === ky) : list });
 });
 

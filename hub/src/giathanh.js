@@ -10,7 +10,7 @@
      (cảnh báo điều hành), Tổng quan công ty, Tổng quan vận hành; báo chuông + điện thoại cho Kế toán, CEO.
    Trang theo ô thời gian ở thanh trên: tháng của ngày cuối kỳ.
    ===================================================================== */
-const GT={live:null,busy:false,at:0,err:"",sel:"",q:"",f:"",lech:false,openA:"",all:false,CW:null,sent:false};
+const GT={files:null,filesKy:"",fBusy:false,live:null,busy:false,at:0,err:"",sel:"",q:"",f:"",lech:false,openA:"",all:false,CW:null,sent:false};
 const GT_NG=3;/* % lệch giá nhập thì báo */
 const gtCan=()=>typeof SV!=="undefined"&&!!SV.me&&(SV.me.role==="CEO"||(SV.perms||[]).includes("debt.read.all"));
 const gtSee=()=>typeof spcSeeCost==="function"&&spcSeeCost();
@@ -145,6 +145,17 @@ function gtCss(){if(document.getElementById("gt-css"))return;const s=document.cr
 .gtp tr.r{cursor:pointer}.gtp tr.r:hover{background:#f7f5ff}.gtp tr.r.sel{background:#efeaff}
 .gtp td.tot{font-weight:700}.gtp .cg{color:#b07a00;font-size:12px;font-style:italic}
 .gtp .up{color:#c0392b;font-weight:600}.gtp .dn{color:#1d7a4c;font-weight:600}.gtp .warnc{color:#b07a00;font-weight:600}.gtp .mu{color:#8a8db0}
+.gtp .gtfiles{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch}
+.gtp .gtfc{flex:1 1 260px;border:1px solid #e6e4f6;border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none}
+.gtp a.gtfc:hover{border-color:#7253e0;background:#faf9ff}.gtp .gtfc.no{opacity:.6}
+.gtp .gtfc .fi{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:19px;flex:none;background:#eceafd}
+.gtp .gtfc b{display:block}.gtp .gtfc small{color:#6b6f95}
+.gtp .gtchot{display:flex;flex-direction:column;gap:6px;justify-content:center;align-items:flex-end;flex:none}
+.gtp .gtst{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#fff1d6;color:#8a5a00}.gtp .gtst.ok{background:#e3f5e9;color:#1b7a3d}
+.gtp .gtbtn.o{background:#fff;color:#4b54d1;border:1px solid #c9c6f3}
+.gtp .gthist{margin-top:10px;font-size:13px;color:#4b4f7a}.gtp .gthist div{padding:3px 0;border-top:1px dashed #eceaf6}
+.gtpd .gtbtn{border:1px solid #c9c6f3;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;background:#fff;color:#4b54d1;margin-left:6px}
+.gtpd .why{background:#fff4f6;border-left:3px solid #c0392b;padding:8px 12px;border-radius:8px;margin-top:10px}.gtpd .why.i{background:#f2f1fd;border-left-color:#7253e0}
 .gtpd{background:#fff;border-radius:14px;padding:16px}.gtpd h2{font-size:17px;margin:0 0 12px;padding-right:30px}
 .gtpd .gtdet{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
 .gtpd .gtmini td,.gtpd .gtmini th{padding:8px 10px;border-bottom:1px solid #eeedf8;text-align:right;white-space:nowrap}
@@ -186,6 +197,7 @@ function pGiaThanh(m){
   const n1=R.filter(o=>o.g===1).length,n2=R.length-n1;
   m.innerHTML=H(T)+`<div class="gtp">
     <div class="gtcards">${cards}</div>
+    ${gtFileBox(S)}
     <div class="gtbox"><h2>Giá thành 1 sản phẩm · tháng ${esc(gtKy(S.ky))}</h2>
       <div class="gttools"><input type="search" id="gt-q" placeholder="Tìm mã hoặc tên sản phẩm" value="${esc(GT.q)}">
         <label class="gtlech"><input type="checkbox" id="gt-lech"${GT.lech?" checked":""}> Chỉ mã lệch MISA trên 2%</label>
@@ -193,7 +205,7 @@ function pGiaThanh(m){
         <span class="gtnap">${MI_.file?`<span class="hint">Đã nạp: file MISA tháng ${esc(gtKy(MI_.file.ky))} · ${esc(MI_.file.by||"")} </span>`:""}<button type="button" class="gtbtn" id="gt-nap">Nạp file giá thành MISA</button><input type="file" id="gt-file" accept=".xlsx,.xls" hidden></span></div>
       <div class="gtw" id="gt-w"><table id="gt-tb"></table></div><div class="gthbar" id="gt-hb"><div></div></div></div>
     ${gtAlertBoxes(S)}</div>`;
-  gtTable(m,R,COLS);gtWire(m,S);
+  GT.S=S;gtTable(m,R,COLS);gtWire(m,S);
 }
 function gtTable(m,R,COLS){
   const tb=m.querySelector("#gt-tb");if(!tb)return;const CW=GT.CW,q=GT.q.toLowerCase();
@@ -215,7 +227,13 @@ function gtDetail(R){
     <div style="overflow:auto"><table class="gtmini"><tr><th>Vật tư theo phiếu</th><th>Mục</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>1 sản phẩm</th></tr>${(o.lines||[]).map(l=>`<tr><td>${esc(l[0])}</td><td style="text-align:left">${l[1]==="vo"?"Vỏ "+gtVoName(l[0]):esc(GT_LN[l[1]]||l[1])}</td><td>${(+l[2]).toLocaleString("vi-VN")}</td><td>${gtF(l[3])}</td><td>${gtF(l[4])}</td><td>${gtF(l[4]*p)}</td></tr>`).join("")}
     ${o.td?`<tr><td colspan="6" style="text-align:left;color:#5b5f88">Trong BTP có ${gtF(o.td)} đ bán thành phẩm lấy từ tồn đầu tháng</td></tr>`:""}</table></div></div>
     <div><table class="gtmini"><tr><th>Khoản</th><th>1 sản phẩm</th></tr>${[...GT_VT.map(c=>[c[1],o[c[0]],c[0]]),["<b>NVL trực tiếp</b>",o.nvl],...GT_CP.map(c=>[c[1],o[c[0]],c[0]]),["<b>Giá thành</b>",o.tong],["Kế toán (MISA)",o.misa?o.misa*o.sl:null]]
-      .map(([l,v,k])=>`<tr><td style="text-align:left">${l.startsWith("<b>")?l:esc(l)}</td>${GT_CHUA.includes(k)&&!v?'<td><span class="cg">chưa ghi trong phiếu</span></td>':`<td>${v==null?"—":l.startsWith("<b>")?"<b>"+gtF(v*p)+"</b>":gtF(v*p)}</td>`}</tr>`).join("")}</table></div></div></div>`)}
+      .map(([l,v,k])=>`<tr><td style="text-align:left">${l.startsWith("<b>")?l:esc(l)}</td>${GT_CHUA.includes(k)&&!v?'<td><span class="cg">chưa ghi trong phiếu</span></td>':`<td>${v==null?"—":l.startsWith("<b>")?"<b>"+gtF(v*p)+"</b>":gtF(v*p)}</td>`}</tr>`).join("")}</table></div></div>${gtDetMisa(o)}</div>`);
+  const gb=document.getElementById("gt-giao");if(gb)gb.onclick=()=>{closePop();if(typeof ccGive==="function")ccGive({k:"gt-misa-"+o.ma,t:`Kiểm giá thành ${o.ten} (${o.ma}) lệch MISA`,s:`Web ${gtF(o.tong/o.sl)} đ, MISA ${gtF(o.misa)} đ / 1 SP`,de:"kiểm giá thành lệch MISA",who:/kế toán/i})}}
+function gtDetMisa(o){
+  if(!o.misa)return "";const c=o.tong/o.sl-o.misa,p=c/o.misa*100;if(Math.abs(p)<=2)return `<div class="why i">Khớp MISA (chênh ${gtF(c)} đ / 1 SP).</div>`;
+  const W=gtWhy(o,GT.S||{});
+  return `<div class="why${W.length?"":" i"}"><b class="${c>0?"up":"dn"}">Web ${c>0?"cao":"thấp"} hơn MISA ${gtF(Math.abs(c))} đ / 1 SP (${c>0?"+":""}${p.toFixed(1).replace(".",",")}%)</b>, cả tháng ${gtF(Math.abs(c*o.sl))} đ.
+    ${W.length?W.map(w=>`<div>Lý do đã biết: ${esc(w)}</div>`).join(""):`<div>Chưa rõ lý do. File MISA chỉ có tổng 1 sản phẩm, chưa tách theo mục, nên chưa chỉ ra lệch ở BTP, vỏ hay chi phí chung. <button type="button" class="gtbtn o" id="gt-giao" style="padding:4px 10px">Giao Kế toán kiểm</button></div>`}</div>`}
 
 function gtAlertRows(){
   const S=gtLatest(),A=gtAlerts();
@@ -228,6 +246,7 @@ function gtAlertBoxes(){
   const body=!GT.live?`<p class="hint">${GT.err?esc(GT.err):"Đang lấy giá nhập mới nhất…"}</p>`:PA.length?PA.slice(0,n).map(gtARow).join("")+(PA.length>6?`<button type="button" class="more" id="gt-more">${GT.all?"Thu gọn":"Xem thêm "+(PA.length-6)+" cảnh báo"}</button>`:""):`<p class="hint">Không có vật tư nào nhập về lệch giá từ ${GT_NG}%.</p>`;
   return `<div class="gtbox"><h2>Cảnh báo giá vật tư nhập về</h2>${body}</div>`+(W.length?`<div class="gtbox"><h2>Cảnh báo dữ liệu giá thành</h2>${W.map(gtARow).join("")}</div>`:"")}
 function gtWire(m,S){
+  if($m("#gt-chot"))$m("#gt-chot").onclick=()=>gtChot(S);
   const $m=s=>m.querySelector(s);
   if($m("#gt-q"))$m("#gt-q").oninput=e=>{GT.q=e.target.value;const p=e.target.selectionStart;renderMain();const q=document.getElementById("gt-q");if(q){q.focus();q.setSelectionRange(p,p)}};
   if($m("#gt-lech"))$m("#gt-lech").onchange=e=>{GT.lech=e.target.checked;renderMain()};
@@ -253,15 +272,66 @@ function gtMenu(btn){
     gtHide(x.id,x.txt);renderMain()}}
 function gtImport(file,S){
   if(typeof XLSX==="undefined"||typeof dzParseGiaThanh!=="function"){toast("Chưa tải được bộ đọc Excel, thử lại sau");return}
-  const rd=new FileReader();rd.onload=()=>{try{
+  const rd=new FileReader();rd.onload=async()=>{try{
     const wb=XLSX.read(rd.result,{type:"array"}),aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""}),r=dzParseGiaThanh(aoa);
     if(r.err||!r.rows.length){toast(r.err||"Không đọc được dòng giá thành nào");return}
     if(!r.ky&&S)r.ky=S.ky;
     if(S&&r.ky!==S.ky&&!confirm(`File là giá thành tháng ${gtKy(r.ky)}, trang đang xem tháng ${gtKy(S.ky)}. Vẫn nạp?`))return;
     /* Dùng chung chỗ lưu với Dự trù giá bán (một file MISA cho cả hai trang) */
     DB.mutate(ME.name,"nạp bảng giá thành MISA tháng "+gtKy(r.ky),d=>{d.dutru=d.dutru||{};d.dutru.gvFile={ky:r.ky,rows:r.rows,by:ME&&ME.name||"",at:new Date().toLocaleString("vi-VN")}});
-    toast("Đã nạp "+r.rows.length+" mã giá thành MISA");renderMain()}catch(e){toast("Không đọc được file: "+e.message)}};
+    toast("Đã nạp "+r.rows.length+" mã giá thành MISA");renderMain();
+    gtUp({ky:r.ky,loai:"goc",name:file.name,mime:file.type||"application/octet-stream",data:await bcB64(file)},"File MISA")}catch(e){toast("Không đọc được file: "+e.message)}};
   rd.readAsArrayBuffer(file)}
+
+/* ---------- File giá thành tháng lưu Drive (CEO duyệt bản mẫu 12/12) ----------
+   Dùng cầu nối lưu file báo cáo (bcfile.js, routes/baocaoFile.ts), kenh "gt":
+   Drive "Báo cáo kênh (web ABOS)" › tháng › "Giá thành sản xuất" › "1. File gốc" (file MISA) | "2. File tính toán" (file web lập khi bấm Chốt). */
+const GT_NHOM="Giá thành sản xuất";
+function gtFilesLoad(ky,force){
+  if(GT.fBusy||(!force&&GT.filesKy===ky&&GT.files))return;GT.fBusy=true;GT.filesKy=ky;
+  svApi("/api/hub/bc-file?kenh=gt&ky="+ky).then(r=>{GT.files=r.files||[];GT.ready=!!r.ready}).catch(()=>{GT.files=[]}).finally(()=>{GT.fBusy=false;if(PAGE==="gt_boc"&&!gtTyping())renderMain()})}
+const gtTyping=()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=="checkbox"&&a.type!=="file"};
+const gtAt=a=>{const d=new Date(new Date(a).getTime()+7*3600e3).toISOString();return d.slice(8,10)+"/"+d.slice(5,7)+" "+d.slice(11,16)};
+async function gtUp(meta,lbl){
+  try{await svApi("/api/hub/bc-file",{method:"POST",body:JSON.stringify(Object.assign({kenh:"gt",nhom:GT_NHOM},meta))});toast("Đã lưu "+lbl+" lên Drive");GT.files=null;gtFilesLoad(meta.ky,true);return true}
+  catch(e){toast(lbl+": "+e.message);return false}}
+function gtFileBox(S){
+  gtFilesLoad(S.ky);const F=(GT.files||[]).filter(f=>f.ky===S.ky).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const g=F.find(f=>f.loai==="goc"),t=F.find(f=>f.loai==="tinh");
+  const card=(f,ic,ten,no)=>f?`<a class="gtfc" href="${esc(f.url)}" target="_blank" rel="noopener"><span class="fi">${ic}</span><span><b>${ten}</b><small>${esc(f.name)} · ${esc(f.vai||f.by||"")} · ${gtAt(f.at)}</small></span></a>`:`<div class="gtfc no"><span class="fi">${ic}</span><span><b>${ten}</b><small>${no}</small></span></div>`;
+  const fold=(t||g||{}).folderUrl;
+  return `<div class="gtbox"><h2>File giá thành tháng ${esc(gtKy(S.ky))}</h2>
+    <div class="gtfiles">${card(g,"📁","File MISA (file gốc)","Chưa nạp. Bấm Nạp file giá thành MISA ở bảng dưới")}${card(t,"📊","File tính toán của web","Chưa chốt. Bấm Chốt để web lập file và lưu lên Drive")}
+      <div class="gtchot"><span class="gtst${t?" ok":""}">${t?"Đã chốt "+gtAt(t.at)+" · "+esc(t.vai||t.by||""):"Chưa chốt tháng này"}</span><button type="button" class="gtbtn${t?" o":""}" id="gt-chot"${GT.files?"":" disabled"}>${t?"Chốt lại giá thành tháng":"Chốt giá thành tháng"}</button></div></div>
+    <div class="hint" style="margin-top:8px">Lưu ở Drive: Báo cáo kênh (web ABOS) › ${esc(S.ky)} › ${GT_NHOM} › 1. File gốc | 2. File tính toán${fold?` · <a href="${esc(fold)}" target="_blank" rel="noopener">mở thư mục</a>`:""} · chỉ CEO và Kế toán xem được</div>
+    ${F.length?`<div class="gthist">${F.slice(0,6).map(f=>`<div>${gtAt(f.at)} · ${esc(f.vai||"")} ${esc(f.by||"")} · ${f.loai==="tinh"?"chốt, lưu File tính toán (bản cũ vẫn giữ trên Drive)":"nạp File MISA"}</div>`).join("")}</div>`:""}</div>`}
+async function gtChot(S){
+  if(typeof XLSX==="undefined"){toast("Chưa tải được bộ ghi Excel, thử lại sau");return}
+  const b=document.getElementById("gt-chot");if(b){b.disabled=true;b.textContent="Đang lập file…"}
+  try{const name=`Gia thanh ${gtKy(S.ky).replace("/","-")} - web ABOS (${bcStamp()}).xlsx`;
+    await gtUp({ky:S.ky,loai:"tinh",name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:gtBook(S)},"File tính toán")}
+  finally{if(b)b.disabled=false;renderMain()}}
+function gtWhy(o,S){const n=o.ten.toLowerCase(),m=o.ma.toLowerCase();return (S.warns||[]).filter(w=>{const t=w.toLowerCase();return t.includes(m)||t.includes(n)||t.split(":")[0].split(",").some(x=>x.trim().length>6&&n.includes(x.trim()))})}
+function gtBook(S){
+  const MI_=gtMisa(S),R=S.P.map(o=>Object.assign({},o,{nvl:gtNvl(o),misa:(MI_.m[o.ma.toLowerCase()]!=null?MI_.m[o.ma.toLowerCase()]:o.misa)}));
+  const TN=R.reduce((a,o)=>a+o.nvl,0),r0=x=>Math.round(x),pc=o=>o.misa?Math.round((o.tong/o.sl-o.misa)/o.misa*1000)/10:"";
+  const wb=XLSX.utils.book_new(),sh=(aoa,w)=>{const s=XLSX.utils.aoa_to_sheet(aoa);if(w)s["!cols"]=w.map(x=>({wch:x}));return s};
+  const VT=GT_VT.map(c=>c[0]),CP=GT_CP.map(c=>c[0]);
+  XLSX.utils.book_append_sheet(wb,sh([["Mã","Tên","Giai đoạn","Số lượng",...GT_VT.map(c=>c[1]),"NVL trực tiếp",...GT_CP.map(c=>c[1]),"Tổng","Giá 1 SP","MISA 1 SP","Chênh %"],
+    ...R.map(o=>[o.ma,o.ten,o.g,o.sl,...VT.map(k=>o[k]||0),o.nvl,...CP.map(k=>o[k]||0),o.tong,r0(o.tong/o.sl),o.misa||"",pc(o)]),
+    ["","CỘNG","","",...VT.map(k=>S.T[k]||0),TN,...CP.map(k=>S.T[k]||0),S.T.tong,"","",""]],[22,40,9,10,12,13,11,10,10,14,12,12,12,12,14,11,11,9]),"Tong hop");
+  XLSX.utils.book_append_sheet(wb,sh([["Mã SP","Tên SP","Mã vật tư","Mục","Số lượng","Đơn giá","Thành tiền","Phiếu gốc"],...R.flatMap(o=>(o.lines||[]).map(l=>[o.ma,o.ten,l[0],l[1]==="vo"?"Vỏ "+gtVoName(l[0]):(GT_LN[l[1]]||l[1]),l[2],l[3],l[4],""]))],[22,40,22,14,10,10,13,14]),"Chi tiet tung ma");
+  XLSX.utils.book_append_sheet(wb,sh([["Mã vật tư","Tên","Giá bình quân cuối kỳ"],...Object.entries(S.gia||{}).map(([k,v])=>[k,v[0],v[1]])],[22,36,18]),"Don gia vat tu");
+  XLSX.utils.book_append_sheet(wb,sh([["Mã BTP","Số lít mẻ","Hóa chất","Lượng dùng"],...Object.entries(S.v1||{}).flatMap(([b,a])=>a.map((x,i)=>[i?"":b,i?"":((S.lit||{})[b]||""),x[0],x[1]]))],[22,10,22,12]),"Cong thuc BTP");
+  XLSX.utils.book_append_sheet(wb,sh([["Mã","Tên","Giá trị NVL","Tỷ lệ %",...GT_CP.map(c=>c[1])],["","TỔNG CẦN CHIA",TN,100,...CP.map(k=>S.T[k]||0)],...R.map(o=>[o.ma,o.ten,o.nvl,Math.round(o.nvl/TN*10000)/100,...CP.map(k=>o[k]||0)])],[22,40,14,9,12,12,12,12]),"Chia chi phi chung");
+  XLSX.utils.book_append_sheet(wb,sh([["Mã","Tên","Số lượng","Web 1 SP","MISA 1 SP","Chênh 1 SP","Chênh %","Tiền chênh cả tháng","Lý do"],...R.filter(o=>o.misa&&Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02).sort((a,b)=>Math.abs((b.tong/b.sl-b.misa)*b.sl)-Math.abs((a.tong/a.sl-a.misa)*a.sl)).map(o=>[o.ma,o.ten,o.sl,r0(o.tong/o.sl),o.misa,r0(o.tong/o.sl-o.misa),pc(o),r0((o.tong/o.sl-o.misa)*o.sl),gtWhy(o,S).join("; ")||"Chưa rõ, Kế toán kiểm"])],[22,40,10,11,11,11,9,16,60]),"Doi chieu MISA");
+  XLSX.utils.book_append_sheet(wb,sh([["Cách tính giá thành tháng "+gtKy(S.ky)],
+    ["1. NVL trực tiếp = BTP + can/chai/túi + tem + vòi xịt + màng siu, theo phiếu đóng gói, nhân giá bình quân cuối kỳ (trang Don gia vat tu)."],
+    ["2. BTP tính theo công thức mẻ (trang Cong thuc BTP)."],
+    ["3. Nhân công, khấu hao CCDC, chi phí khác, NVL gián tiếp chia cho từng mã theo tỷ lệ giá trị NVL trực tiếp, cách của Kế toán (MISA)."],
+    ["4. Giá 1 SP = tổng ÷ số lượng nhập kho. Lệch MISA trên 2% ghi ở trang Doi chieu MISA."],
+    ...(S.warns||[]).map(w=>["Lưu ý: "+w]),[""],["Nguồn: "+(S.nguon||"")],["Lập trên web ABOS lúc "+bcStamp()+" bởi "+(ME&&ME.name||"")]],[130]),"Cach tinh");
+  return XLSX.write(wb,{type:"base64",bookType:"xlsx"})}
 
 PAGES.gt_boc=pGiaThanh;
 MODULES.push({k:"q_gt",adm:true,zone:"Quản trị",ic:"spark",n:"Giá thành sản xuất",sub:"",groups:()=>[["",[MI("gt_boc","Giá thành sản xuất",()=>gtSee())]]]});
