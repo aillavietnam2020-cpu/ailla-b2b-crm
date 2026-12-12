@@ -19,7 +19,9 @@ function ccTab(pg){
      Mở bằng "#go=<trang>" (server.js đọc khi khởi động); trang của tab riêng (Kho – Sản xuất…) mở trong đúng tab đó.
      Trang không nằm trong menu (việc toàn công ty) thì cho vào NAV_AN_MO để không bị đẩy về trang đầu. */
   if(!mo&&typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add(pg);
-  window.open((mo&&mo.tabLink||location.pathname)+"#go="+encodeURIComponent(pg),"_blank","noopener")}
+  /* 12/12: giữ ô thời gian đang xem ở tab mới (period.js đọc "&pp=từ~đến~loại~nhãn") */
+  const pp=typeof PERIOD!=="undefined"&&PERIOD.from?"&pp="+encodeURIComponent([PERIOD.from,PERIOD.to,PERIOD.k||"custom",PERIOD.label||""].join("~")):"";
+  window.open((mo&&mo.tabLink||location.pathname)+"#go="+encodeURIComponent(pg)+pp,"_blank","noopener")}
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cv_nv");
 /* Người làm mặc định: Lead (Trưởng nhóm) có chức danh / phòng khớp */
 function ccWho(re){
@@ -74,7 +76,7 @@ function ccGive(w){
   $("#ccf").onsubmit=e=>{e.preventDefault();const to=$("#cc-ng").value,ten=$("#cc-ten").value.trim(),han=today+(+$("#cc-h").value||0),mo=[w.t,w.s,$("#cc-g").value.trim()].filter(Boolean).join("\n"),bo=U.find(u=>u.id===to);if(!to||!ten||!bo)return;
     const id=uid("cv"),team=TEAMS[teamOf(bo)]?teamOf(bo):"chung";
     DB.mutate(ME.name,"giao xử lý cảnh báo: "+ten+" → "+bo.name,dt=>{const x={id,ten,moTa:mo,team,da:"",nguoi:to,phoi:[],han,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[]};
-      tkLog(x,ME.name+" giao từ cảnh báo Tổng quan vận hành · hạn "+dd(han));dt.tasks.push(x);dt.ccGiao=dt.ccGiao||{};dt.ccGiao[w.k]={tid:id,at:nowISO()};
+      tkLog(x,ME.name+" giao từ cảnh báo "+(PAGE==="exec"?"Tổng quan vận hành":"dashboard")+" · hạn "+dd(han));dt.tasks.push(x);dt.ccGiao=dt.ccGiao||{};dt.ccGiao[w.k]={tid:id,at:nowISO()};
       notifyU(dt,[to],`📌 ${ME.name} giao xử lý: "${ten}" · hạn ${dd(han)}`,"task:"+id)});
     toast("Đã giao cho "+bo.name);closePop(true);renderMain()}}
 function ccStatusCol(m){
