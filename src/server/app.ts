@@ -59,6 +59,7 @@ import { dieuhanhRoutes } from './routes/dieuhanh';
 import { soatRoutes } from './routes/soatSoLieu';
 import { hrRoutes } from './routes/hr';
 import { daoTaoRoutes } from './routes/daoTao';
+import { tuyenDungRoutes } from './routes/tuyenDung';
 import { chamCongRoutes } from './routes/chamCong';
 import { nghiPhepRoutes } from './routes/nghiPhep';
 import { thaiSanRoutes } from './routes/thaiSan';
@@ -201,6 +202,7 @@ export function createApp() {
   app.route('/api/hub/soat', soatRoutes);
   app.route('/api/hub/hr', hrRoutes);
   app.route('/api/hub/daotao', daoTaoRoutes);
+  app.route('/api/hub/tuyendung', tuyenDungRoutes);
   app.route('/api/hub/chamcong', chamCongRoutes);
   app.route('/api/hub/nghiphep', nghiPhepRoutes);
   app.route('/api/hub/thaisan', thaiSanRoutes);
