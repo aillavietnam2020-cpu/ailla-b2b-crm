@@ -406,9 +406,9 @@ function cmSetLink(id,l){l=String(l||"").trim();const c=D().cards.find(x=>x.id==
 function cmSetLich(id,val){const n=val?+val.slice(8,10):0;cmMut(`đặt lịch ${id}${n?" ngày "+n:""}`,d=>{const c=d.cards.find(x=>x.id===id);if(c)c.day=n});toast(n?"Đã đặt ngày đăng, hiện ở Calendar":"Đã bỏ ngày đăng")}
 
 /* chi tiết video kiểu Notion (ngăn bên phải) */
-function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.src==="card"&&!v.arch?D().cards.find(x=>x.id===id):null,X=cmX(id),ed=c?canEditCard(ME,c):cmSeeC(ME);
- /* video Cần sửa: mở thẳng thẻ đầy đủ để thấy ngay góp ý của Lead (CEO 12/12: bỏ bước xem nhanh) */
- if(c&&v.st==="sua"){openCard(id);return}
+function cmPeek(id,xem){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.src==="card"&&!v.arch?D().cards.find(x=>x.id===id):null,X=cmX(id),ed=c?canEditCard(ME,c):cmSeeC(ME);
+ /* video có thẻ: mở thẳng thẻ đầy đủ, không qua bước xem nhanh (CEO 12/12); video kho / đã lưu trữ (không có thẻ) vẫn xem nhanh */
+ if(c&&!xem){openCard(id);const di=$("#drawerIn");if(di&&!di.querySelector("#pkxem")){di.insertAdjacentHTML("afterbegin",`<div style="text-align:right;margin-bottom:6px"><button type="button" class="btn sm ghost" id="pkxem">Kết quả · hashtag · comment seeding</button></div>`);$("#pkxem").onclick=()=>cmPeek(id,true)}return}
  const pr=(lb,h)=>`<span>${lb}</span><div>${h}</div>`;
  const act=c?`<button type="button" class="btn sm pri" id="pkcard">${v.st==="cho"?"Mở thẻ để duyệt":v.st==="cd"||v.st==="lich"?"Mở thẻ để đăng":"Mở thẻ đầy đủ"}</button>`:"";
  const kEd=v.src==="kho"&&typeof canPB==="function"&&canPB();
@@ -424,7 +424,7 @@ function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.s
  <div class="cm-pks"><h4>Hashtag</h4>${(X.tag||[]).map((t,j)=>`<span class="cm-tag">${esc(t)}${ed?` <b data-tgx="${j}">×</b>`:""}</span>`).join("")} ${ed?`<input id="pktg" placeholder="+ thêm hashtag" style="width:150px">`:""}</div>
  <div class="cm-pks"><h4>Comment cần seeding <small class="hint">${cmSeedTxt(id)}</small></h4>${(X.seed||[]).map((s,j)=>`<label class="cm-seed ${s[1]?"ok":""}"><input type="checkbox" data-sd="${j}" ${s[1]?"checked":""} ${ed?"":"disabled"}><span>${esc(s[0])}</span></label>`).join("")||'<div class="hint">Chưa có comment cần seeding.</div>'}${ed?`<div class="cm-row" style="margin-top:6px"><input id="pksd" placeholder="Thêm comment cần seeding" style="flex:1"><button type="button" class="btn sm" id="pksa">Thêm</button></div>`:""}</div>`;
  $("#drawer").hidden=false;$("#pkx").onclick=closeDrawer;
- const xm=(label,fn)=>{DB.mutate(ME.name,label+" "+id,d=>{d.cmx=d.cmx||{};const x=d.cmx[id]=d.cmx[id]||{};fn(x)});renderMain();cmPeek(id)};
+ const xm=(label,fn)=>{DB.mutate(ME.name,label+" "+id,d=>{d.cmx=d.cmx||{};const x=d.cmx[id]=d.cmx[id]||{};fn(x)});renderMain();cmPeek(id,true)};
  const pc=$("#pkcard");if(pc)pc.onclick=()=>openCard(id);
  const ptn=$("#pkten");if(ptn)ptn.onchange=()=>{const t=ptn.value.trim();if(!t)return;DB.mutate(ME.name,"đặt tên video "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x)x.hookText=t});toast("Đã lưu tên video");renderMain()};
  const cap=$("#pkcap");if(cap)cap.onchange=()=>{DB.mutate(ME.name,"sửa caption "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x)x.caption=cap.value});toast("Đã lưu caption");renderMain()};
@@ -432,9 +432,9 @@ function cmPeek(id){const v=cmVids().find(x=>x.id===id);if(!v)return;const c=v.s
  $$("#drawerIn [data-tgx]").forEach(b=>b.onclick=()=>xm("bỏ hashtag",x=>{x.tag=(x.tag||[]).filter((_,j)=>j!==+b.dataset.tgx)}));
  $$("#drawerIn [data-sd]").forEach(cb=>cb.onchange=()=>xm("đánh dấu seeding",x=>{if(x.seed&&x.seed[+cb.dataset.sd])x.seed[+cb.dataset.sd][1]=cb.checked?1:0}));
  const sa=$("#pksa");if(sa)sa.onclick=()=>{const t=$("#pksd").value.trim();if(t)xm("thêm comment seeding",x=>{x.seed=(x.seed||[]).concat([[t,0]])})};
- const pdr2=$("#drawerIn [data-pkdr2]");if(pdr2)pdr2.onchange=()=>{cmSetDrive(id,pdr2.value);cmPeek(id)};
- const plk=$("#drawerIn [data-pklk]");if(plk)plk.onchange=()=>{cmSetLink(id,plk.value);cmPeek(id)};
- const ksv=(f,val,msg)=>{DB.mutate(ME.name,"sửa video kho "+v.ma,d=>{const k=(d.kho||[]).find(x=>x.ma===v.ma);if(!k)return;k[f]=val;if(f==="sku")k.skuText=cmSpN(val)});toast(msg);renderMain();cmPeek(id)};
+ const pdr2=$("#drawerIn [data-pkdr2]");if(pdr2)pdr2.onchange=()=>{cmSetDrive(id,pdr2.value);cmPeek(id,true)};
+ const plk=$("#drawerIn [data-pklk]");if(plk)plk.onchange=()=>{cmSetLink(id,plk.value);cmPeek(id,true)};
+ const ksv=(f,val,msg)=>{DB.mutate(ME.name,"sửa video kho "+v.ma,d=>{const k=(d.kho||[]).find(x=>x.ma===v.ma);if(!k)return;k[f]=val;if(f==="sku")k.skuText=cmSpN(val)});toast(msg);renderMain();cmPeek(id,true)};
  const psp=$("#pksp");if(psp)psp.onchange=()=>ksv("sku",psp.value,"Đã đổi sản phẩm");
  const pdr=$("#pkdr");if(pdr)pdr.onchange=()=>ksv("link",pdr.value.trim(),"Đã lưu link Drive");
  const pga=$("#pkgan");if(pga)pga.onclick=()=>{const kn=$("#pkgk").value,l=$("#pkgl").value.trim();if(!l){toast("Dán link bài đã đăng");return}const fb=!chOf(kn).needId,m2=l.match(/[0-9]{19}/);if(!fb&&!m2){toast("Link TikTok phải có dãy 19 số sau /video/");return}if(dupAlert(l,[],v.ma))return;
