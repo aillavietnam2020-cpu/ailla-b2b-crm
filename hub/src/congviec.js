@@ -806,9 +806,13 @@ function cvAutoMk(raw){
   const LP=raw?P:cvFilterNoSt(P,true);
   /* dòng tự sinh theo chỉ tiêu ở Điều phối (cmPk) gộp một việc cho cả tháng theo người × kênh × sản phẩm, hạn = hạn của video cuối cùng trong tháng (07/12) */
   LP.forEach(x=>{const c=byId[x.id],pk=!!c.cmPk&&!c.fpId,k=["mk",x.nguoi,c.kenh,c.sku,c.fpId?"fp":pk?"pk":x.mix,pk?(c.thang||""):x.han].join("|");let g=map[k];
-    if(!g){g=map[k]={key:k,kind:"mk",nguoi:x.nguoi,kenh:c.kenh,sku:c.sku,fp:!!c.fpId,han:x.han,ids:[],cats:{},late:false,lateD:0};out.push(g)}
+    if(!g){g=map[k]={key:k,kind:"mk",nguoi:x.nguoi,kenh:c.kenh,sku:c.sku,fp:!!c.fpId,pk,han:x.han,ids:[],per:{},cats:{},late:false,lateD:0};out.push(g)}
     else if(pk&&+x.han>+(g.han||0))g.han=x.han;
-    g.ids.push(c.id);g.cats[x.cat]=(g.cats[x.cat]||0)+1;if(x.late){g.late=true;g.lateD=Math.max(g.lateD,x.lateD||0)}});
+    /* trễ tính theo đúng hạn của từng video (12/12: dòng gộp cả tháng từng mượn hạn cuối tháng mà nhãn trễ lại lấy video trễ nhất) */
+    const td=d.settings.today,ol=!!x.late&&!!+x.han&&+x.han<td;g.per[c.id]={han:+x.han||0,late:ol,lateD:ol?td-x.han:0,cat:x.cat};
+    g.ids.push(c.id);g.cats[x.cat]=(g.cats[x.cat]||0)+1;if(ol){g.late=true;g.lateD=Math.max(g.lateD,td-x.han)}});
+  /* dòng gộp cả tháng: hạn hiện là hạn video cuối tháng nên trễ cũng tính theo hạn đó */
+  out.forEach(g=>{if(g.pk){const td=d.settings.today;g.late=g.late&&+g.han<td;g.lateD=g.late?td-g.han:0}});
   return out.filter(g=>{g.n=g.ids.length;g.done=(g.cats.duyet||0)+(g.cats.dang||0);return g.n-g.done>0}).map(g=>{
     const cs=Object.entries(g.cats).filter(([k])=>!["duyet","dang"].includes(k)).sort((a,b)=>b[1]-a[1]),top=cs.length?cs[0][0]:"chua";
     g.ten=`${g.fp?(top==="sua"?"Chỉnh sửa":top==="doi"?"Chờ duyệt":"Soạn"):cvVerb[top]||"Làm"} ${g.n} ${g.fp?"bài Fanpage":"video "+sk(g.sku).n}`;
