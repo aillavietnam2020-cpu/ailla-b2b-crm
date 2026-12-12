@@ -431,11 +431,9 @@ function fbvOps(m){
       <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th></tr></thead><tbody>${sR.map((x,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(x.n)}${x.o?`<br><small class="hint">hủy ${tbP(x.can,x.o)}</small>`:""}</td><td class="n"><b>${tr(x.rev)}</b></td><td class="n">${tbP(x.rev,sT)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">Chưa có số.</td></tr>`}</tbody></table></div></section>`;
     const sDg=bad.length||X.qcRaw/(X.dk||dt)>adsMax?"Theo dõi":"Tốt",sSl=K.some(x=>x.tao>=50&&x.huy/x.tao>FBBC_HUY)?"Theo dõi":"Tốt",sCs=hr>FBBC_HOAN+0.02?"Kém":hr>FBBC_HOAN?"Theo dõi":"Tốt",sNg=lw&&lw[1].dtChot<lw[0].dtChot*0.85?"Theo dõi":"Tốt";
     const subT=[{l:"Digital (quảng cáo)",v:tr(X.qcRaw),s:tbPill(sDg)+" chi quảng cáo trước thuế · "+tbP(X.qcRaw,X.dk||dt),
-        sp:st4([["ROAS chuyển đổi · tin nhắn",tbX(rw)+" · "+(ri!=null&&ri<FBBC_ROAS_HV?`<span class="t-red">${tbX(ri)}</span>`:tbX(ri))]].concat(L.lines.filter(x=>x.spend).slice(0,3).map(x=>["ROAS "+esc(x.n),x.roas<FBBC_ROAS_HV?`<span class="t-red">${tbX(x.roas)}</span>`:tbX(x.roas)]),L.unk.qcT?[["Chiến dịch chưa gán mã",tr(L.unk.qcT)]]:[]),
-        bad.length?al4({lv:"a",t:bad.map(x=>x.n).join(", ")+" dưới hòa vốn / lỗ sau quảng cáo",d:good.length?"Đề xuất: chuyển sang "+good.map(x=>x.n).join(", ")+".":""}):good.length?al4({lv:"b",t:"Chuyển ngân sách quảng cáo sang "+good.map(x=>x.n).join(", "),d:""}):"")},
+        sp:st4([["ROAS chuyển đổi · tin nhắn",tbX(rw)+" · "+(ri!=null&&ri<FBBC_ROAS_HV?`<span class="t-red">${tbX(ri)}</span>`:tbX(ri))]].concat(L.lines.filter(x=>x.spend).slice(0,3).map(x=>["ROAS "+esc(x.n),x.roas<FBBC_ROAS_HV?`<span class="t-red">${tbX(x.roas)}</span>`:tbX(x.roas)]),L.unk.qcT?[["Chiến dịch chưa gán mã",tr(L.unk.qcT)]]:[]))},
       {l:"Team Sale (chốt đơn)",v:A.chot?nf(Math.round(A.dtChot/A.chot))+"đ":"—",s:tbPill(sSl)+" TB / đơn chốt",
-        sp:st4((K.length?K.map(x=>[esc(x.n),tr(x.dt)+" · "+(x.tao&&x.huy/x.tao>FBBC_HUY?`<span class="t-red">hủy ${tbP(x.huy,x.tao)}</span>`:"hủy "+tbP(x.huy,x.tao))]):[["Bán hàng theo người",`<span class="hint">chưa có số</span>`]]).concat(O.length?[["Tài khoản quản lý, chưa gán",tr(oS("dt"))+" · "+nf(oS("tao"))+" đơn"]]:[]),
-        K.filter(x=>x.tao>=50&&x.huy/x.tao>FBBC_HUY).slice(0,1).map(x=>al4({lv:"r",t:`${x.n} hủy ${tbP(x.huy,x.tao)} (ngưỡng ${tbP(FBBC_HUY,1)})`,d:"Đề xuất: nghe lại cuộc gọi, sửa kịch bản chốt."})).join(""))},
+        sp:st4((K.length?K.map(x=>[esc(x.n),tr(x.dt)+" · "+(x.tao&&x.huy/x.tao>FBBC_HUY?`<span class="t-red">hủy ${tbP(x.huy,x.tao)}</span>`:"hủy "+tbP(x.huy,x.tao))]):[["Bán hàng theo người",`<span class="hint">chưa có số</span>`]]).concat(O.length?[["Tài khoản quản lý, chưa gán",tr(oS("dt"))+" · "+nf(oS("tao"))+" đơn"]]:[]))},
       {l:"CSKH & giao hàng",v:tbP(hr,1),red:hr>FBBC_HOAN,s:tbPill(sCs)+" "+nf(A.hoan)+" đơn hoàn",
         sp:st4((hd?[["Doanh thu bị hoàn",tr(hd)]]:[]).concat([["Ship hoàn hai chiều",tr(X.shipRet)]],mgr&&mgr.giao+mgr.hoan?[["Hoàn ở tài khoản quản lý",nf(mgr.hoan)+" · "+tbP(mgr.hoan,mgr.giao+mgr.hoan)]]:[],[["Tỷ lệ hoàn dự kiến cho đơn đang giao",tbP(X.RT.r,1)+(X.RT.ym?" (thật T"+X.RT.ym.slice(5)+")":"")]]),
         lw&&lw[0].hoan>=20&&lw[1].hoan>lw[0].hoan*1.3?al4({lv:"r",t:`Tuần ${lw[1].a}–${lw[1].b} hoàn tăng ${tbP(lw[1].hoan-lw[0].hoan,lw[0].hoan)}`,d:"Đề xuất: gọi xác nhận trước giao, ghi lý do hoàn từng đơn."}):hr>FBBC_HOAN?al4({lv:"a",t:"Hoàn vượt ngưỡng",d:"Đề xuất: gọi xác nhận trước giao, ghi lý do hoàn từng đơn."}):"")},
@@ -450,6 +448,8 @@ function fbvOps(m){
     const fb4Md=i=>i<3?`<span class="fb4-md fb4-m${i+1}">${i+1}</span>`:"",fb4Hd=t=>[...t.querySelectorAll("thead tr:last-child th")].map(x=>x.textContent.trim()),fb4C=(r,i)=>r&&i>=0&&r.children[i]?r.children[i].textContent.replace(/[▸▾]/g,"").trim():"",fb4N=x=>+(String(x).match(/-?[\d.,]+/)||["0"])[0].replace(/\./g,"").replace(",",".");
     const fb4Pl=x=>pill(x,/Lỗ|Dưới/.test(x)?"red":/mỏng|Sát/.test(x)?"amb":"grn");
     const dgD=fb4Grab("dg_tq"),slD=fb4Grab("fb_sale"),old4=subT.slice(2,4);
+    /* CEO 12/12: ô Digital / Team Sale bỏ dòng cảnh báo (đã có ở Việc cần làm), thay bằng nút Xem chi tiết mở báo cáo chuyên sâu bên dưới */
+    if(dgD)subT[0].o="dg";if(slD)subT[1].o="sl";
     const dgT=dgD?[...dgD.querySelectorAll("table")]:[],pT4=dgT.find(t=>fb4Hd(t).includes("Nhân sự")),sT4=dgT.find(t=>{const h=fb4Hd(t);return h.includes("Sản phẩm")&&h.includes("Tỷ trọng")});
     if(dgD){const t4=[];
       if(pT4){const h=fb4Hd(pT4),iM=h.indexOf("Mục tiêu"),iD=h.indexOf("Đạt"),iR=h.indexOf("Doanh số"),R=[...pT4.querySelectorAll("tbody tr")],tot=R.find(r=>r.classList.contains("tot")),pc=r=>fb4N(fb4C(r,iD));
@@ -483,7 +483,7 @@ function fbvOps(m){
 @media(max-width:1100px){.spb4 .kc4-r1{grid-template-columns:minmax(0,1fr)}}</style>`;
     const c4=dgD?`<div class="tq3x kc4x spb4 fb4-2"><div class="kc4-q">${kc4Sub(old4,null,"data-fb4x")}</div></div>`:"",sec4=(k,t,hint,id,extra)=>`<details class="card fb4-sec" data-fb4sec="${k}"${FB4O[k]===false?"":" open"}><summary><b>${t}</b> <span class="hint">· ${hint}</span></summary><div id="${id}"></div>${extra||""}</details>`;
     const deep=(dgD?sec4("dg","Báo cáo quảng cáo chuyên sâu","chỉ số, xếp hạng nhân sự, nhận định, sản phẩm theo quảng cáo, video","fb4-dg"):"")+(slD||c4?sec4("sl","Báo cáo Sale chuyên sâu","chỉ số, xếp hạng sale, chất lượng đơn, thất thoát, cảnh báo, hoàn, theo tuần","fb4-sl",c4):"");
-    const css4=`<style>.fb4-sec{margin-top:12px}.fb4-sec>summary{cursor:pointer;font-size:16px;padding:2px 0}.fb4-sec[open]>summary{margin-bottom:10px}.fb4-2 .kc4-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+    const css4=`<style>.spb4 .kc4-r1>.kc4-q{grid-auto-rows:auto}/* CEO 12/12: ô cao theo chữ, không kéo dãn để trống */.fb4-sec{margin-top:12px}.fb4-sec>summary{cursor:pointer;font-size:16px;padding:2px 0}.fb4-sec[open]>summary{margin-bottom:10px}.fb4-2 .kc4-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .fb4-md{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;color:#fff;margin-right:6px;vertical-align:middle}.fb4-m1{background:linear-gradient(135deg,#f7c948,#e0a800)}.fb4-m2{background:linear-gradient(135deg,#cfd5df,#9aa3b2)}.fb4-m3{background:linear-gradient(135deg,#e7a46b,#c1733a)}
 .fb4-bar{display:inline-block;width:70px;height:6px;border-radius:4px;background:#eef0f5;margin-right:6px;vertical-align:middle}.fb4-bar i{display:block;height:6px;border-radius:4px;background:#17915f}
 .fb4-ev{white-space:nowrap}.fb4-ev small{display:block;color:#6b7280;font-size:11.5px;white-space:normal}
@@ -494,6 +494,7 @@ function fbvOps(m){
     fbvBind(m);
     [["fb4-dg",dgD],["fb4-sl",slD]].forEach(([id,x])=>{const a=x&&m.querySelector("#"+id);if(a)a.append(...x.childNodes)});
     m.querySelectorAll("[data-fb4sec]").forEach(d=>d.addEventListener("toggle",()=>{FB4O[d.dataset.fb4sec]=d.open}));
+    m.querySelectorAll("[data-fb4o]").forEach(t=>t.onclick=()=>{const d=m.querySelector(`[data-fb4sec="${t.dataset.fb4o}"]`);if(!d)return;d.open=true;FB4O[t.dataset.fb4o]=true;d.scrollIntoView({behavior:"smooth",block:"start"})});
     m.querySelectorAll("[data-fb4sort]").forEach(b=>b.onclick=e=>{e.stopPropagation();FB4S=b.dataset.fb4sort;renderMain()});
     /* số quảng cáo tải chậm hơn trang: chưa có bảng nhân sự / sản phẩm thì vẽ lại vài lần (không vẽ khi đang gõ) */
     if(dgD&&!(sT4&&pT4)){if(FB4R<6){FB4R++;setTimeout(()=>{const a=document.activeElement;if(PAGE==="bc_fb"&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))renderMain()},2000)}}else FB4R=0;
