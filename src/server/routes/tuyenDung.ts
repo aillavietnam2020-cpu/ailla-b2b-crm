@@ -7,7 +7,7 @@ import { badRequest, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { requirePermission } from '../middleware/rbac';
 import { callAi } from '../lib/orderReader';
-import { ancestors, children, createFolder, fileInfo, moveItem, saKey, trashFile, uploadFile } from '../services/gdrive';
+import { ancestors, children, copyAsDoc, createFolder, exportDocText, fileInfo, moveItem, saKey, trashFile, uploadFile } from '../services/gdrive';
 type SaKey = NonNullable<ReturnType<typeof saKey>>;
 
 /**
@@ -282,10 +282,12 @@ tuyenDungRoutes.post('/ai', async (c) => {
     prompt = `${AILLA}\n${pos}\n${jd}\nViết một bài đăng tuyển ngắn (dưới 150 chữ) cho nhóm việc làm Facebook/Zalo: dòng đầu viết hoa tên vị trí, có nơi làm Hà Đông/Thanh Oai Hà Nội, thu nhập, 3 việc chính, yêu cầu chính, cách gửi CV. ${RULE}`;
   } else if (body.kind === 'cv') {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
-    if (!uv.cv_text) throw badRequest('NO_CV_TEXT', 'Dán nội dung hoặc tóm tắt CV vào hồ sơ ứng viên trước khi chấm');
+    if (!uv.cv_text) uv.cv_text = (await cvFileText(c.env, uv)) ?? '';
+    if (!uv.cv_text) throw badRequest('NO_CV_TEXT', uv.cv_link ? 'Chưa đọc được chữ trong file CV, dán nội dung CV vào hồ sơ rồi chấm lại' : 'Tải CV lên hoặc dán nội dung CV vào hồ sơ trước khi chấm');
     prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nChấm CV so với vị trí theo 4 tiêu chí, mỗi tiêu chí 0–100: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại". Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điểm], ...], "nhan_xet": "1–2 câu tiếng Việt"}.`;
   } else if (body.kind === 'pv') {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
+    if (!uv.cv_text) uv.cv_text = (await cvFileText(c.env, uv)) ?? '';
     prompt = `${AILLA}\n${pos}\n${jd}\nCV ứng viên ${uv.ten}:\n${(uv.cv_text || 'chưa có nội dung CV').slice(0, 6000)}\nSoạn 7 câu hỏi phỏng vấn riêng cho ứng viên này: 1 câu mở đầu, 2 câu hỏi từ chính CV (chỗ cần làm rõ), 2 câu chuyên môn theo JD, 1 câu tình huống, 1 câu về văn hóa và gắn bó. ${RULE} Chỉ trả JSON dạng [["Mở đầu","câu hỏi"],["Từ CV","..."],["Chuyên môn","..."],["Tình huống","..."],["Văn hóa","..."]].`;
   } else throw badRequest('VALIDATION_FAILED', 'Loại việc AI không hợp lệ');
   let text = '';
@@ -298,10 +300,36 @@ tuyenDungRoutes.post('/ai', async (c) => {
   if (body.kind === 'cv' || body.kind === 'pv') {
     const j = jsonIn(text);
     if (!j) throw badRequest('AI_EMPTY', 'AI trả lời sai dạng, thử lại');
-    return ok(c, { data: j });
+    return ok(c, { data: j, cv_text: uv?.cv_text ?? '' });
   }
   return ok(c, { text: text.trim() });
 });
+
+/** Đọc chữ trong file CV trên Drive (Google Docs xuất thẳng; PDF/ảnh/Word chép tạm thành Docs để Drive đọc chữ rồi bỏ bản tạm vào thùng rác).
+ *  Đọc được thì lưu vào cv_text để lần sau khỏi đọc lại. */
+async function cvFileText(env: AppEnv['Bindings'], uv: Record<string, string>): Promise<string | null> {
+  const fid = driveFileId(uv.cv_link);
+  const key = fid ? saKey(env.GDRIVE_SA_JSON) : null;
+  if (!fid || !key) return null;
+  try {
+    const f = await fileInfo(key, fid);
+    if (!f) return null;
+    let text: string | null = null;
+    if (f.mimeType === 'application/vnd.google-apps.document') text = await exportDocText(key, fid);
+    else {
+      const tmp = await copyAsDoc(key, fid, CV_ROOT, `_tam_doc_cv_${uv.id}`);
+      if (!tmp) return null;
+      try { text = await exportDocText(key, tmp); } finally { await trashFile(key, tmp); }
+    }
+    text = (text ?? '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+    if (!text) return null;
+    await env.DB.prepare('UPDATE td_ungvien SET cv_text = ? WHERE id = ?').bind(text, uv.id).run();
+    return text;
+  } catch (e) {
+    console.error('[tuyển dụng] đọc file CV', (e as Error).message);
+    return null;
+  }
+}
 
 /* ---------- Tải CV lên Drive: thư mục CV › "Tháng M" › tên vị trí (dùng thư mục có sẵn, chưa có thì tạo) ---------- */
 /** Mã file Drive trong link CV (…/d/<id>/… hoặc ?id=<id>). */

@@ -240,6 +240,12 @@ export async function uploadFile(key: SaKey, name: string, parent: string, mime:
   return { ok: r.ok, status: r.status, file: r.ok ? ((await r.json()) as DriveFile) : null };
 }
 
+/** Chép file (PDF, ảnh, Word) thành Google Docs để Drive tự đọc chữ (OCR). Trả id bản chép; người gọi tự bỏ bản chép vào thùng rác. */
+export async function copyAsDoc(key: SaKey, id: string, parent: string, name: string): Promise<string | null> {
+  const r = await shareCall(key, 'POST', `${API}/files/${encodeURIComponent(id)}/copy?supportsAllDrives=true&ocrLanguage=vi&fields=id`, { name, mimeType: 'application/vnd.google-apps.document', parents: [parent] });
+  return r.ok ? ((r.json as { id?: string })?.id ?? null) : null;
+}
+
 /** Bỏ file vào thùng rác Drive (lấy lại được trong 30 ngày), không xóa hẳn. */
 export async function trashFile(key: SaKey, id: string) {
   return (await shareCall(key, 'PATCH', `${API}/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,trashed`, { trashed: true })).ok;
