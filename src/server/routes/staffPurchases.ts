@@ -4,6 +4,7 @@ import type { AppEnv, AuthContext } from '../env';
 import { clientIp } from '../lib/audit';
 import { badRequest, forbidden, ok } from '../lib/http';
 import { recordPayment } from '../services/payments';
+import { canHr } from '../lib/hrAccess';
 
 /**
  * Nhân viên mua hàng công ty, cuối tháng trừ lương. Mỗi nhân viên là một khách cấp "Nhân viên" có mã nhân sự (staff_code).
@@ -12,8 +13,12 @@ import { recordPayment } from '../services/payments';
  */
 export const staffPurchaseRoutes = new Hono<AppEnv>();
 
-const canView = (a: AuthContext) => a.user.role === 'CEO' || a.user.role === 'MANAGER' || a.permissions.includes('order.accounting.confirm');
-const canClose = (a: AuthContext) => a.user.role === 'CEO' || a.permissions.includes('order.accounting.confirm');
+// Người làm bảng lương (danh sách nhân sự tin cậy do CEO giữ, canHr) cũng xem và chốt được: chốt kỳ lương ở trang Bảng lương
+// tự ghi "đã trừ lương" để công nợ nhân viên mua hàng về 0.
+const canView = async (db: D1Database, a: AuthContext) =>
+  a.user.role === 'CEO' || a.user.role === 'MANAGER' || a.permissions.includes('order.accounting.confirm') || (await canHr(db, a));
+const canClose = async (db: D1Database, a: AuthContext) =>
+  a.user.role === 'CEO' || a.permissions.includes('order.accounting.confirm') || (await canHr(db, a));
 const monthOk = (m: unknown): m is string => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
 
 async function load(db: D1Database, month: string) {
@@ -59,7 +64,7 @@ async function load(db: D1Database, month: string) {
 
 staffPurchaseRoutes.get('/', async (c) => {
   const auth = c.get('auth');
-  if (!canView(auth)) throw forbidden('Chỉ quản lý, kế toán hoặc CEO xem được mua hàng của nhân viên.');
+  if (!(await canView(c.env.DB, auth))) throw forbidden('Chỉ quản lý, kế toán, người làm lương hoặc CEO xem được mua hàng của nhân viên.');
   const month = c.req.query('month');
   if (!monthOk(month)) throw badRequest('BAD_MONTH', 'Chọn tháng dạng 2026-10.');
   return ok(c, await load(c.env.DB, month));
@@ -68,7 +73,7 @@ staffPurchaseRoutes.get('/', async (c) => {
 /** Chốt trừ lương: ghi "Trừ lương" cho các đơn nhân viên đã mua trong tháng; chốt lại thì chỉ ghi phần phát sinh thêm. */
 staffPurchaseRoutes.post('/close', async (c) => {
   const auth = c.get('auth');
-  if (!canClose(auth)) throw forbidden('Chỉ kế toán hoặc CEO chốt trừ lương vào công nợ nhân viên.');
+  if (!(await canClose(c.env.DB, auth))) throw forbidden('Chỉ kế toán, người làm lương hoặc CEO chốt trừ lương vào công nợ nhân viên.');
   const body = (await c.req.json().catch(() => null)) as { month?: unknown } | null;
   if (!monthOk(body?.month)) throw badRequest('BAD_MONTH', 'Chọn tháng dạng 2026-10.');
   const month = body!.month as string;
