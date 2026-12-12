@@ -320,10 +320,9 @@ function tdAddC(){const pid=TD.tab==="vt"?TD.vt:"";let cvF=null;
    <label class="field">CV<span class="td-row"><input id="td-al" placeholder="Bấm + Tải CV lên, hoặc dán link Drive" style="flex:1"><button type="button" class="btn" id="td-aup">+ Tải CV lên</button><input type="file" id="td-af" hidden accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></span><small class="hint" id="td-aupm"></small></label>
    <label class="field">Nội dung hoặc tóm tắt CV (để AI chấm)<textarea id="td-at" rows="4"></textarea></label>
    <div class="acts"><button class="btn pri" id="td-ago">Thêm</button></div></form>`);
-  const where=()=>{const v=$("#td-av").value,p=v&&tdPos(v),m=+String($("#td-ad").value||tdToday()).slice(5,7);$("#td-aup").disabled=!v;
-    $("#td-aupm").textContent=!v?"Chọn vị trí trước rồi mới tải CV":(cvF?`Đã chọn file ${cvF.name}. `:"")+`Bấm Thêm là file lưu vào Drive: CV ứng viên › Tháng ${m} › ${p.ten}`};
+  const where=()=>{const v=$("#td-av").value,p=v&&tdPos(v),m=+String($("#td-ad").value||tdToday()).slice(5,7);    $("#td-aupm").textContent=!v?"Chọn vị trí ứng tuyển trước, rồi bấm + Tải CV lên":(cvF?`Đã chọn file ${cvF.name}. `:"")+`Bấm Thêm là file lưu vào Drive: CV ứng viên › Tháng ${m} › ${p.ten}`};
   where();$("#td-av").onchange=where;$("#td-ad").onchange=where;
-  $("#td-aup").onclick=()=>$("#td-af").click();
+  $("#td-aup").onclick=()=>{const sv=$("#td-av");if(!sv.value){toast("Chọn vị trí ứng tuyển ở ô trên cùng trước");sv.focus();sv.style.outline="2px solid #e8357c";setTimeout(()=>sv.style.outline="",2500);return}$("#td-af").click()};
   $("#td-af").onchange=e=>{cvF=e.target.files[0]||null;if(cvF&&cvF.size>25*1024*1024){toast("File CV lớn hơn 25 MB");cvF=null}if(cvF)$("#td-al").value="";where()};
   $("#td-acf").onsubmit=e=>{e.preventDefault();if(!$("#td-av").value){toast("Chọn vị trí ứng tuyển");return}tdBusy($("#td-ago"),async()=>{
     const x={ten:$("#td-an").value.trim(),sdt:$("#td-ap").value.trim(),vitri_id:$("#td-av").value,nguon:$("#td-as").value,nop:$("#td-ad").value,cv_link:$("#td-al").value.trim(),cv_text:$("#td-at").value.trim(),buoc:"cv",lich_su:[{at:nowISO(),by:ME.name,t:"Thêm ứng viên, nguồn "+$("#td-as").value}]};
