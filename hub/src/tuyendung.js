@@ -113,7 +113,7 @@ function tdCp(){const L=tdCpIn().slice().sort((a,b)=>b.d.localeCompare(a.d)),ton
    <p class="hint">Lưu xong web tự lập phiếu chi ở Sổ chi phí (nhóm G18), kế toán hoặc CEO duyệt như các phiếu khác. Lọc theo ô thời gian ở thanh trên.</p></section>`}
 function tdCpAdd(){const P=(TD.v||[]).filter(p=>p.tt===1||tdCpAll().some(x=>x.vitri_id===p.id));
   openPop(`<h2>Thêm chi phí tuyển dụng</h2><form class="frm" id="td-cf"><div class="row4"><label class="field">Loại chi phí<select id="td-cl">${opt(TD_CPL,TD_CPL[0])}</select></label><label class="field">Vị trí<select id="td-cv"><option value="">Chung nhiều vị trí</option>${P.map(p=>`<option value="${p.id}">${esc(p.ten)}</option>`).join("")}</select></label></div>
-   <div class="row4"><label class="field">Ngày chi<input id="td-cd" type="date" value="${tdToday()}" required></label><label class="field">Số tiền (đ)<input id="td-ct" type="number" min="1" step="1000" required></label></div>
+   <div class="row4"><label class="field">Ngày chi<input id="td-cd" type="date" value="${tdToday()}" required></label><label class="field">Số tiền (đ)<input id="td-ct" type="number" min="1" step="any" required></label></div>
    <label class="field">Nội dung<input id="td-cn" placeholder="VD: gói 2 tin trên trang tuyển dụng" required></label>
    <div class="row4"><label class="field">Người nhận / đơn vị<input id="td-cr"></label><label class="field">Trả bằng<select id="td-ch">${opt(["Chuyển khoản","Tiền mặt","Nhân viên ứng trước"],"Chuyển khoản")}</select></label></div>
    <div class="acts"><button class="btn pri" id="td-cgo">Lưu</button></div></form>`);
