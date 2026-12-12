@@ -211,7 +211,7 @@ const cwDue=r=>r.han?cwDueN(r.han)+(r.gio?" · "+esc(r.gio):""):"Chưa có hạn
 function cwProg(r){if(r.src!=="task"||r.rvOnly||r.st==="done"||r.st==="cg")return "";const L={todo:1,nhan:2,doing:3,pause:3,review:4}[r.st]||1,N=["Chưa nhận","Đã nhận","Đang làm","Đang làm","Chờ duyệt"][L-1]||"";
   return `<span class="cwpg${r.late?" late":""}" title="Tiến trình: ${esc(N)}"><span class="bar">${[1,2,3,4,5].map(i=>`<i class="${i<=L?"on":""}"></i>`).join("")}</span><small>${esc(r.st==="pause"?"Tạm dừng":N)}</small></span>`}
 function cwStPill(r){if(r.st==="done")return pill("Xong","grn");if(r.tc)return pill("Xin từ chối","red");
-  if(r.st==="review"){const l=r.src==="kho"?(r.cardStep==="cceo"?"Chờ duyệt V2":"Chờ duyệt V1"):r.src==="card"?(r.cardStep==="dceo"?"Chờ duyệt V2":r.cardStep==="dkb"?"Chờ duyệt kịch bản":"Chờ duyệt V1"):r.vong===2?"Chờ duyệt V2":r.v2?"Chờ duyệt V1":"Chờ duyệt";return pill(r.late?l+" · trễ":l,r.late?"red":"amb")}
+  if(r.st==="review"){const l=r.src==="kho"?(r.cardStep==="cceo"?"Chờ duyệt V2":"Chờ duyệt V1"):r.src==="card"?(r.cardStep==="dceo"?(/^Bài Fanpage/.test(r.mo||"")?"Chờ CEO duyệt":"Chờ duyệt V2"):r.cardStep==="dkb"?"Chờ duyệt kịch bản":"Chờ duyệt V1"):r.vong===2?"Chờ duyệt V2":r.v2?"Chờ duyệt V1":"Chờ duyệt";return pill(r.late?l+" · trễ":l,r.late?"red":"amb")}
   if(r.late)return pill("Trễ "+r.lateD+" ngày","red");if(r.tl)return pill("Cần sửa","red");
   return r.st==="doing"?pill("Đang làm","blu"):r.st==="pause"?pill("Tạm dừng","gry"):r.st==="nhan"?pill("Đã nhận việc","blu"):r.st==="cg"?pill("Chưa giao","gry"):pill("Cần làm","gry")}
 function cwMeta(r,sub){const a=[];
@@ -235,7 +235,7 @@ function cwCardOk(id){const c=(D().cards||[]).find(x=>x.id===id);if(!c)return fa
 function cwCardFix(id,note){if(!note){toast("Ghi rõ cần sửa gì");return false}sendBack(ME,id,note);toast("Đã trả về để sửa "+id);renderMain();return true}
 /* xem video ngay trên trang: video Drive phát qua máy chủ web (Drive không cho nhúng file riêng tư); link khác mở trong khung */
 /* xem video các dòng chờ duyệt, có nút ‹ › chuyển sang video kế trong cùng danh sách */
-function cwXemOpen(r,keys){if(r.src==="kho"){cwKhoQuick(r.id);return}if(!cwVidLk(r)){toast("Video này chưa có link để xem");return}const all=cwRows(),by={};all.forEach(x=>by[x.k]=x);const Ls=(keys||[]).filter(k=>by[k]),pos=Ls.indexOf(r.k);
+function cwXemOpen(r,keys){if(r.src==="kho"){cwKhoQuick(r.id);return}/* bài Fanpage: mở thẻ bài (nội dung, link bài, ảnh) thay vì khung phát video */if(r.src==="card"&&typeof cmFpOpen==="function"){const c=D().cards.find(x=>x.id===r.id);if(c&&c.fpId){cmFpOpen(r.id);return}}if(!cwVidLk(r)){toast("Video này chưa có link để xem");return}const all=cwRows(),by={};all.forEach(x=>by[x.k]=x);const Ls=(keys||[]).filter(k=>by[k]),pos=Ls.indexOf(r.k);
   const isT=r.src==="task",pend=x=>x&&(x.src==="task"?!!(D().tasks||[]).find(t=>t.id===x.id&&t.st==="review"):D().cards.some(c=>c.id===x.id&&["dvd","dceo","dkb"].includes(c.step)));
   const tk=isT?{ok:id=>{tkApprove(id);return true},fix:(id,note)=>{if(!note){toast("Ghi rõ cần sửa gì");return false}tkReturn(id,note);toast("Đã trả lại để sửa");return true}}:{};
   cwPlay(cwVidLk(r),r.ten,isT?r.id:(r.cardStep&&r.cardStep!=="dkb"?r.id:""),{...tk,pos:pos>=0?(pos+1)+"/"+Ls.length:"",prev:pos>0?()=>cwXemOpen(by[Ls[pos-1]],Ls):null,next:pos>=0&&pos<Ls.length-1?()=>cwXemOpen(by[Ls[pos+1]],Ls):null,after:()=>{const nx=Ls[pos+1]||Ls[pos-1];renderMain();if(nx&&pend(by[nx]))cwXemOpen(by[nx],Ls.filter(k=>k!==r.k))}})}
