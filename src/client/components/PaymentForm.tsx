@@ -33,10 +33,16 @@ interface BillRead {
   duplicate?: { customer_name: string; amount: number | null; paid_at: string | null } | null;
 }
 
-type Purpose = 'ORDER' | 'DEBT' | 'DEPOSIT';
+// CHUNG: trả công nợ chung, web tự trừ đơn nợ cũ nhất trước (gửi lên máy chủ như DEBT).
+type Purpose = 'ORDER' | 'CHUNG' | 'DEBT' | 'DEPOSIT';
 
 const PURPOSES: Array<{ key: Purpose; title: string; hint: string }> = [
   { key: 'ORDER', title: 'Thanh toán đơn này', hint: 'Khách trả tiền cho đúng đơn đang mở.' },
+  {
+    key: 'CHUNG',
+    title: 'Trả công nợ chung',
+    hint: 'Không cần chọn đơn: web tự trừ vào đơn nợ cũ nhất trước, dư thì giữ làm số dư có.',
+  },
   {
     key: 'DEBT',
     title: 'Trả công nợ nhiều đơn',
@@ -55,6 +61,7 @@ const EXPLAIN_HINTS: Record<Purpose, string[]> = {
     'Khách chuyển dư, phần dư giữ làm số dư có',
     'Gồm cả tiền trả công nợ đơn cũ',
   ],
+  CHUNG: ['Khách trả công nợ chung'],
   DEBT: ['Khách thanh toán công nợ các đơn cũ', 'Khách trả dồn nhiều đơn trong tháng'],
   DEPOSIT: ['Khách cọc trước cho đơn dự kiến', 'Khách ứng trước tiền hàng'],
 };
@@ -223,6 +230,21 @@ export function PaymentForm({
   const needExplain = purpose === 'DEPOSIT';
   const unallocated = purpose === 'DEBT' ? amountNum - allocSum : 0;
 
+  // Trả công nợ chung: đơn nợ cũ nhất trước (openOrders đã xếp theo ngày).
+  const chungAlloc = useMemo(() => {
+    let left = amountNum;
+    const out: Array<{ order_id: string; order_no: string; amount: number }> = [];
+    for (const o of openOrders) {
+      if (left <= 0) break;
+      const take = Math.min(left, o.remaining_amount);
+      out.push({ order_id: o.id, order_no: o.order_no, amount: take });
+      left -= take;
+    }
+    return out;
+  }, [amountNum, openOrders]);
+  const chungLeft = amountNum - chungAlloc.reduce((a, x) => a + x.amount, 0);
+  const apiPurpose = purpose === 'CHUNG' ? 'DEBT' : purpose;
+
   function autoSplit() {
     let left = amountNum;
     const next: Record<string, string> = {};
@@ -271,7 +293,9 @@ export function PaymentForm({
       const allocations =
         purpose === 'ORDER'
           ? [{ order_id: order.id, amount: thisAlloc }]
-          : purpose === 'DEBT'
+          : purpose === 'CHUNG'
+            ? [] // máy chủ tự trừ đơn nợ cũ nhất trước cho từng bill (planAutoAllocation)
+            : purpose === 'DEBT'
             ? Object.entries(alloc)
                 .map(([order_id, v]) => ({ order_id, amount: Math.round(Number(v)) || 0 }))
                 .filter((a) => a.amount > 0)
@@ -289,7 +313,7 @@ export function PaymentForm({
         amount: firstAmount,
         paid_at: paidAt,
         method,
-        purpose,
+        purpose: apiPurpose,
         explanation: explanation.trim() || null,
         bank_ref: isTransfer ? bankRef.trim() || null : null,
         receiving_account_id: isTransfer ? accountId || null : null,
@@ -315,7 +339,7 @@ export function PaymentForm({
           amount: amt,
           paid_at: x.paidAt || paidAt,
           method,
-          purpose,
+          purpose: apiPurpose,
           explanation: explanation.trim() || null,
           bank_ref: x.bankRef.trim() || null,
           receiving_account_id: x.accountId || null,
@@ -722,6 +746,15 @@ export function PaymentForm({
                   ? `Thu một phần: đơn còn ${formatVnd(remaining - amountNum)} sau khoản này. Khách chuyển nhiều lần thì ghi từng lần một phiếu.`
                   : `Tiền về dư ${formatVnd(amountNum - remaining)} so với đơn: tự trừ các đơn đặt trước khác của khách, rồi nợ cũ; hết nợ cũ thì thành số dư có (công ty nợ khách).`
                 : 'Số tiền khớp phần còn phải thu của đơn.'}
+            </p>
+          )}
+
+          {purpose === 'CHUNG' && amountNum > 0 && (
+            <p className="muted" style={{ marginTop: 8 }}>
+              {chungAlloc.length
+                ? `Web tự trừ: ${chungAlloc.map((x) => `${x.order_no} ${formatVnd(x.amount)}`).join(' · ')}`
+                : 'Khách không còn đơn nợ nào.'}
+              {chungLeft > 0 ? ` · còn dư ${formatVnd(chungLeft)} giữ làm số dư có` : ''}
             </p>
           )}
 
