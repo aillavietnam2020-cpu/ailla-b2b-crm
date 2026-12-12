@@ -246,8 +246,8 @@ function gtAlertBoxes(){
   const body=!GT.live?`<p class="hint">${GT.err?esc(GT.err):"Đang lấy giá nhập mới nhất…"}</p>`:PA.length?PA.slice(0,n).map(gtARow).join("")+(PA.length>6?`<button type="button" class="more" id="gt-more">${GT.all?"Thu gọn":"Xem thêm "+(PA.length-6)+" cảnh báo"}</button>`:""):`<p class="hint">Không có vật tư nào nhập về lệch giá từ ${GT_NG}%.</p>`;
   return `<div class="gtbox"><h2>Cảnh báo giá vật tư nhập về</h2>${body}</div>`+(W.length?`<div class="gtbox"><h2>Cảnh báo dữ liệu giá thành</h2>${W.map(gtARow).join("")}</div>`:"")}
 function gtWire(m,S){
-  if($m("#gt-chot"))$m("#gt-chot").onclick=()=>gtChot(S);
   const $m=s=>m.querySelector(s);
+  if($m("#gt-chot"))$m("#gt-chot").onclick=()=>gtChot(S);
   if($m("#gt-q"))$m("#gt-q").oninput=e=>{GT.q=e.target.value;const p=e.target.selectionStart;renderMain();const q=document.getElementById("gt-q");if(q){q.focus();q.setSelectionRange(p,p)}};
   if($m("#gt-lech"))$m("#gt-lech").onchange=e=>{GT.lech=e.target.checked;renderMain()};
   if($m("#gt-f"))$m("#gt-f").onchange=e=>{GT.f=e.target.value;renderMain()};
