@@ -7,6 +7,8 @@ import { badRequest, forbidden, notFound, ok } from '../lib/http';
 import { newId } from '../lib/ids';
 import { requirePermission } from '../middleware/rbac';
 import { callAi } from '../lib/orderReader';
+import { children, createFolder, saKey, uploadFile } from '../services/gdrive';
+type SaKey = NonNullable<ReturnType<typeof saKey>>;
 
 /**
  * Tuyển dụng (Hành chính – Nhân sự › Tuyển dụng, hub/src/tuyendung.js). CEO duyệt demo 12/12/2026.
@@ -288,4 +290,53 @@ tuyenDungRoutes.post('/ai', async (c) => {
     return ok(c, { data: j });
   }
   return ok(c, { text: text.trim() });
+});
+
+/* ---------- Tải CV lên Drive: thư mục CV › "Tháng M/YYYY" › tên vị trí (chưa có thì tạo) ---------- */
+export const CV_ROOT = '1EeN7t3bplJTbCLEDIp2hkYjecttvojBK';
+const MAX_CV = 25 * 1024 * 1024;
+const FOLDERS = new Map<string, string>();
+/** So tên thư mục bỏ hoa/thường, khoảng trắng thừa. */
+export const folderKey = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+export const monthFolder = (ym: string) => `Tháng ${Number(ym.slice(5, 7))}/${ym.slice(0, 4)}`;
+async function subFolder(key: SaKey, parent: string, name: string): Promise<string> {
+  const k = `${parent}|${folderKey(name)}`;
+  const hit = FOLDERS.get(k);
+  if (hit) return hit;
+  const found = (await children(key, parent)).find(
+    (f) => f.mimeType === 'application/vnd.google-apps.folder' && folderKey(f.name) === folderKey(name),
+  );
+  let id = found?.id;
+  if (!id) {
+    const r = await createFolder(key, name, parent);
+    if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tạo được thư mục trên Drive, thử lại sau.');
+    id = r.file.id;
+  }
+  FOLDERS.set(k, id);
+  return id;
+}
+tuyenDungRoutes.post('/cv-upload', async (c) => {
+  await mustHr(c);
+  const vitriId = c.req.query('vitri_id') ?? '';
+  const ym = c.req.query('thang') ?? '';
+  const name = (c.req.query('name') ?? '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 180);
+  const size = Number(c.req.header('content-length') ?? 0);
+  const body = c.req.raw.body;
+  if (!/^\d{4}-\d\d$/.test(ym) || !name) throw badRequest('INVALID', 'Thiếu tháng hoặc tên file');
+  if (!size || !body) throw badRequest('INVALID', 'File rỗng');
+  if (size > MAX_CV) throw badRequest('TOO_BIG', 'File CV lớn hơn 25 MB');
+  const pos = await c.env.DB.prepare('SELECT ten FROM td_vitri WHERE id = ?').bind(vitriId).first<{ ten: string }>();
+  if (!pos) throw badRequest('INVALID', 'Chọn vị trí trước khi tải CV');
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const month = await subFolder(key, CV_ROOT, monthFolder(ym));
+  const folder = await subFolder(key, month, pos.ten.replace(/[\\/]+/g, ' ').trim());
+  const r = await uploadFile(key, name, folder, c.req.header('content-type') || 'application/octet-stream', size, body);
+  if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tải được file lên Drive, thử lại sau.');
+  return ok(c, {
+    id: r.file.id,
+    name: r.file.name,
+    link: r.file.webViewLink ?? `https://drive.google.com/open?id=${r.file.id}`,
+    folder: `${monthFolder(ym)} › ${pos.ten}`,
+  });
 });
