@@ -956,11 +956,7 @@ function cvRemindList(){
   const LB=[["tre","video trễ hạn"],["han","video đến hạn hôm nay"],["chua","video sắp tới hạn chưa bấm Đang làm"],["dang","video cần đăng hôm nay"],["dtre","video đăng trễ"],["lich","video chưa chọn ngày đăng"]],ln=o=>LB.filter(([k])=>o[k]).map(([k,t])=>o[k]+" "+t).join(", ");
   Object.entries(A).forEach(([to,o])=>{const me=ln(o.me),tm=ln(o.team),by=Object.entries(o.by).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([n,c])=>n+" "+c).join(", ");if(!me&&!tm)return;
     push("dg","vid|"+to,[to],`🔔 Nhắc việc video hôm nay ${dd(td)}: ${me?"của bạn "+me:""}${me&&tm?" · ":""}${tm?"team "+tm+(by?" (trễ: "+by+")":""):""}. Xem ở Việc của tôi.`,"page:cv_v")});
-  /* Việc CEO tự giao cho mình mà chưa bấm "Đang làm" thì không nhắc (chị Hoa 07/12) */
-  (d.tasks||[]).forEach(t=>{if(t.st==="done"||!t.han)return;if(t.tao&&t.tao===t.nguoi&&ceo.includes(t.nguoi)&&["cg","todo","nhan"].includes(t.st||"todo"))return;const mine=[t.nguoi].concat(t.phoi||[]).filter(x=>x&&cvActive(x)),who=userName(t.nguoi)||"chưa giao";
-    if(t.han>=td&&t.han-td<=2&&["todo","nhan"].includes(t.st))push("n","tk|"+t.id,mine,`Bạn chưa bấm "Đang làm": ${t.ten} · hạn ${dd(t.han)}`,"task:"+t.id);
-    if(t.han===td)push("d","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`Đến hạn hôm nay: ${t.ten} · ${who}`,"task:"+t.id);
-    if(t.han<td)push("l","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`⚠ Trễ ${td-t.han} ngày: ${t.ten} · ${who}`,"task:"+t.id)});
+  /* Việc giao tay (Task): máy chủ nhắc lúc 8 giờ, gộp mỗi người một tin (services/taskReminders.ts, CEO 12/12), trình duyệt không nhắc lẻ nữa */
   return out
 }
 function cvRemind(){
