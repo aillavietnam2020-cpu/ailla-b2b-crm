@@ -40,7 +40,8 @@ const schema = z.object({
 
 type Card = Record<string, unknown> & { id: string; sku?: string; kenh?: string; step?: string; linkVideo?: string; linkFinal?: string; linkDang?: string; nguoi?: string; nguoiEdit?: string; fpId?: string; mix?: string; history?: unknown[] };
 type User = { id?: string; crm?: string; name?: string; role?: string; active?: boolean; phongBan?: string };
-type Hub = { cards?: Card[]; users?: User[]; products?: { k: string; n: string }[]; kho?: ({ link?: string; ma?: string } & Record<string, unknown>)[]; notifs?: unknown[]; activity?: unknown[] } & Record<string, unknown>;
+type Nt = { id: string; to: string; text: string; at: string; ref: string; by: string; read: boolean; gop?: string; gopN?: number };
+type Hub = { cards?: Card[]; users?: User[]; products?: { k: string; n: string }[]; kho?: ({ link?: string; ma?: string } & Record<string, unknown>)[]; notifs?: Nt[]; activity?: unknown[] } & Record<string, unknown>;
 
 /** Bước chưa nộp video: dán link là gửi duyệt (giống ô link ở Điều phối, hub/src/bangvideo.js bvGuiDuyet). */
 const OPEN = ['cg', 'kb', 'dkb', 'quay', 'edit'];
@@ -198,7 +199,19 @@ videoLinkRoutes.post('/', async (c) => {
     if (go.length > nAg)
     for (const to of leads)
       if (to !== me.id)
-        d.notifs.push({ id: 'nt' + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 1e4).toString(36), to, text: `${by} gửi duyệt ${go.length - nAg} video (${sum})${viaAgent}`, at, ref: go[0].to || 'kho', by, read: false });
+{
+        // gộp với tin chờ duyệt chưa đọc trong 1 giờ qua (CEO 12/12: thông báo Điều phối nhiều quá), giống notifyU ở hub/src/chat.js
+        const text = `${by} gửi duyệt ${go.length - nAg} video (${sum})${viaAgent}`;
+        const t0 = Date.parse(at) - 3_600_000;
+        const old = [...d.notifs].reverse().find((n) => n.to === to && !n.read && n.gop === 'duyet' && Date.parse(n.at) > t0);
+        if (old) {
+          old.gopN = (old.gopN ?? 1) + (go.length - nAg);
+          old.text = `${old.gopN} video / kịch bản mới chờ duyệt trong giờ qua · mới nhất: ${text}`;
+          old.ref = go[0].to || 'kho';
+          old.by = by;
+        } else
+          d.notifs.push({ id: 'nt' + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 1e4).toString(36), to, text, at, ref: go[0].to || 'kho', by, read: false, gop: 'duyet', gopN: go.length - nAg });
+      }
     if (d.notifs.length > 600) d.notifs = d.notifs.slice(-600);
     d.activity = [{ t: hm, d: `${vn.slice(8, 10)}/${vn.slice(5, 7)}/${vn.slice(0, 4)}`, who: by, msg: `nhập nhanh ${go.length} link video, gửi Lead duyệt${viaAgent}` }, ...(d.activity ?? [])].slice(0, 400);
     const res = await c.env.DB.prepare('UPDATE hub_state SET version = version + 1, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?')
