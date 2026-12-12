@@ -11,7 +11,7 @@ const opsvBad=s=>OPSV_HARD.test(s)||(OPSV_SOFT.test(s)&&!OPSV_ADS.test(s));
 function opsvScrub(m,opt){
   opt=opt||{};
   /* Bảng: bỏ cột và dòng nói về giá vốn / lãi / chi phí (trừ quảng cáo). */
-  m.querySelectorAll("table").forEach(t=>{
+  m.querySelectorAll("table").forEach(t=>{/* bảng gắn data-opsv-ceo (biên sản phẩm trang Facebook, CEO chốt 12/12): tài khoản CEO được xem, người khác vẫn che */if(t.closest("[data-opsv-ceo]")&&typeof execFull==="function"&&execFull())return;
     const ths=[...t.querySelectorAll("thead th")];
     const del=ths.map((h,i)=>{const s=opsvTxt(h);return opsvBad(s)||(opt.dm&&/^định mức$/i.test(s))?i:-1}).filter(i=>i>=0);
     if(del.length)t.querySelectorAll("tr").forEach(tr=>{const c=[...tr.children];if(c.length!==ths.length)return;del.slice().reverse().forEach(i=>c[i].remove())});

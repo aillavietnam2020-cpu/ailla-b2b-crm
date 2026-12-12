@@ -461,8 +461,8 @@ function fbvOps(m){
         if(R.length)t4.push({l:"Top 3 sản phẩm bán chạy",v:(Math.round(R.reduce((a,r)=>a+fb4N(fb4C(r,iT)),0)*10)/10).toString().replace(".",",")+"%",s:R.length+" sản phẩm chiếm doanh số quảng cáo",
           sp:st4(R.map((r,i)=>[(i+1)+". "+esc(fb4C(r,iN)),esc(fb4C(r,iR))+" · ROAS "+esc(fb4C(r,iO))]))})}
       if(t4.length===2)subT.splice(2,2,...t4)}
-    /* web vận hành có lớp che lãi / biên (opsview.js): ở đó không thêm cột biên và nút Top biên, chờ CEO quyết có mở hay không */
-    const fb4B=!(typeof OPSV==="function"&&OPSV());
+    /* web vận hành có lớp che lãi / biên (opsview.js): CEO chốt 12/12 chỉ tài khoản CEO thấy cột biên và nút Top biên (bảng gắn data-opsv-ceo) */
+    const fb4Ops=typeof OPSV==="function"&&OPSV(),fb4B=!fb4Ops||(typeof execFull==="function"&&execFull());
     if(sT4){const h=fb4Hd(sT4),iN=h.indexOf("Sản phẩm"),iC=h.indexOf("% CP sau thuế"),tb=sT4.querySelector("tbody"),G=[];
       sT4.querySelector("thead tr:last-child").insertAdjacentHTML("beforeend",(fb4B?`<th class="n">Biên sau quảng cáo</th>`:"")+`<th>Đánh giá &amp; đề xuất</th>`);
       [...tb.children].forEach(r=>{if(r.classList.contains("adq-con")){r.insertAdjacentHTML("beforeend",fb4B?"<td></td><td></td>":"<td></td>");if(G.length)G[G.length-1].push(r);return}
@@ -471,7 +471,7 @@ function fbvOps(m){
         r.insertAdjacentHTML("beforeend",(fb4B?`<td class="n"><b>${r._b==null?"—":tbP(r._b,1)}</b></td>`:"")+`<td class="wrap fb4-ev">${l&&l.dg?fb4Pl(l.dg):ov?pill("Cảnh báo","red"):""}${ev.length?`<small>${esc(ev.join(" · "))}</small>`:""}</td>`)});
       if(fb4B&&FB4S==="bien"){G.sort((a,b)=>(b[0]._b==null?-1e9:b[0]._b)-(a[0]._b==null?-1e9:a[0]._b));G.forEach(g=>g.forEach(r=>tb.appendChild(r)))}
       G.forEach((g,i)=>{const c=g[0].querySelector(".adq-rk");if(c)c.textContent=i+1});
-      const sec=sT4.closest("section"),seg=sec&&sec.querySelector(".card-h .adq-seg");
+      const sec=sT4.closest("section"),seg=sec&&sec.querySelector(".card-h .adq-seg");if(sec&&fb4Ops&&fb4B)sec.dataset.opsvCeo="1";
       if(seg&&fb4B)seg.insertAdjacentHTML("afterbegin",`<span class="fb4-tg"><button type="button" class="${FB4S!=="bien"?"on":""}" data-fb4sort="dt">Top doanh thu</button><button type="button" class="${FB4S==="bien"?"on":""}" data-fb4sort="bien">Top biên lợi nhuận</button></span>`)}
     [dgD,slD].forEach(x=>{if(!x)return;x.querySelectorAll("table").forEach(t=>{const h=fb4Hd(t);if(!(h.includes("Nhân sự")||h.includes("Người xử lý đơn")))return;
       let i=0;t.querySelectorAll("tbody tr").forEach(r=>{const c=r.children[0];if(!c)return;const k=c.querySelector(".pc-rk")||c;const n=+k.textContent.trim();if(n>=1&&n<=3&&!r.classList.contains("tot")){if(k===c)c.innerHTML=fb4Md(n-1);else k.outerHTML=fb4Md(n-1)}i++})})});
