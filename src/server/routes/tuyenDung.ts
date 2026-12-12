@@ -264,7 +264,7 @@ tuyenDungRoutes.post('/ai', async (c) => {
   const jd = v.jd ? `JD đã duyệt:\n${v.jd.slice(0, 6000)}` : 'Chưa có JD.';
   let prompt = '';
   if (body.kind === 'jd') {
-    prompt = `${AILLA}\n${pos}\nViết JD theo mẫu AILLA gồm các mục: Giới thiệu công ty; Mô tả công việc (5–7 gạch đầu dòng); Yêu cầu bắt buộc; Ưu tiên; Quyền lợi (ghi đúng thu nhập đã cho); Cách ứng tuyển. ${RULE} Trả về chữ thường, mỗi mục một tiêu đề, gạch đầu dòng bằng dấu -.`;
+    prompt = `${AILLA}\n${pos}\nViết JD theo mẫu AILLA gồm các mục: Giới thiệu công ty; Mô tả công việc (5–7 gạch đầu dòng); Yêu cầu bắt buộc; Ưu tiên; Quyền lợi (ghi đúng thu nhập đã cho); Cách ứng tuyển. ${RULE} Trả về văn bản thường (không dùng markdown, không dấu * hay #), viết hoa đúng chính tả tiếng Việt, mỗi mục một dòng tiêu đề, gạch đầu dòng bằng dấu -.`;
   } else if (body.kind === 'bai') {
     prompt = `${AILLA}\n${pos}\n${jd}\nViết một bài đăng tuyển ngắn (dưới 150 chữ) cho nhóm việc làm Facebook/Zalo: dòng đầu viết hoa tên vị trí, có nơi làm Hà Đông/Thanh Oai Hà Nội, thu nhập, 3 việc chính, yêu cầu chính, cách gửi CV. ${RULE}`;
   } else if (body.kind === 'cv') {
