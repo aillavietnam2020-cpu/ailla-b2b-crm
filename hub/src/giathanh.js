@@ -311,7 +311,8 @@ async function gtChot(S){
   try{const name=`Gia thanh ${gtKy(S.ky).replace("/","-")} - web ABOS (${bcStamp()}).xlsx`;
     await gtUp({ky:S.ky,loai:"tinh",name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:gtBook(S)},"File tính toán")}
   finally{if(b)b.disabled=false;renderMain()}}
-function gtWhy(o,S){const n=o.ten.toLowerCase(),m=o.ma.toLowerCase();return (S.warns||[]).filter(w=>{const t=w.toLowerCase();return t.includes(m)||t.includes(n)||t.split(":")[0].split(",").some(x=>x.trim().length>6&&n.includes(x.trim()))})}
+/* Lý do đã biết: dòng lưu ý có nhắc mã, hoặc phần trước dấu ":" có một cụm mà mọi chữ đều nằm trong tên sản phẩm (vd "tẩy lồng túi" ~ "Tẩy lồng giặt túi Ailla") */
+function gtWhy(o,S){const n=o.ten.toLowerCase(),m=o.ma.toLowerCase(),nw=new Set(n.split(/\s+/));return (S.warns||[]).filter(w=>{const t=w.toLowerCase();if(t.includes(m))return true;const h=t.split(":");return h.length>1&&h[0].split(",").some(x=>{const ws=x.trim().split(/\s+/).filter(Boolean);return ws.length>=3&&ws.every(y=>nw.has(y))})})}
 function gtBook(S){
   const MI_=gtMisa(S),R=S.P.map(o=>Object.assign({},o,{nvl:gtNvl(o),misa:(MI_.m[o.ma.toLowerCase()]!=null?MI_.m[o.ma.toLowerCase()]:o.misa)}));
   const TN=R.reduce((a,o)=>a+o.nvl,0),r0=x=>Math.round(x),pc=o=>o.misa?Math.round((o.tong/o.sl-o.misa)/o.misa*1000)/10:"";
