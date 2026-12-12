@@ -415,9 +415,91 @@ function fbvOps(m){
   const topP=PR.length?`<section class="card"><div class="card-h"><h2>Top sản phẩm bán chạy</h2><span class="hint">team thấy số bán và ROAS nhóm hàng, không thấy lãi · "Ưu tiên quảng cáo" do web tính từ lãi sau quảng cáo bên quản trị</span></div>
    ${tbl(["#","Sản phẩm","Số bán","Doanh thu","% kênh","ROAS nhóm","Ưu tiên quảng cáo"],PR.slice(0,8).map((x,i)=>{const l=lineOf(x);return `<tr><td><span class="tb-rk">${i+1}</span></td><td>${esc(x.n)}</td><td class="n">${nf(x.q)}</td><td class="n">${tr(x.dt)}</td><td class="n">${tbP(x.dt,pT)}</td><td class="n">${l&&l.roas!=null?tbX(l.roas):"—"}</td><td>${l&&l.pri?tbPill(l.pri):""}</td></tr>`}))}</section>`:"";
   const old=document.createElement("div");try{pFbdash(old,true)}catch(e){}
+  /* CEO 12/12: Facebook web vận hành theo khuôn dashboard các kênh (kenhcs.js): giữ đúng chỉ số đang có, chỉ bày lại */
+  if(typeof kc4Lay==="function"&&typeof FBV3_CSS==="string"){
+    const st4=(rw,ls)=>`<div class="kc4-li spb4-li">${rw.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>${ls||""}`;
+    const al4=a=>a?`<div class="spb4-al"><i class="tb-dot" style="background:${a.lv==="r"?"#d92d20":a.lv==="a"?"#f5a524":a.lv==="g"?"#17915f":"#4b54d1"}"></i><span><b>${esc(a.t)}</b>${a.d?" · "+esc(a.d):""}</span></div>`:"";
+    const kpT=[{l:X.dk!=null?"Doanh thu dự kiến":"Doanh thu thực",v:tr(X.dk!=null?X.dk:dt),s:X.dk!=null?fbvDkTxt(X):"đơn giao thành công · cùng số trang quản trị"},
+      {l:"Doanh thu chốt",v:tr(A.dtChot),s:nf(A.chot)+" đơn chốt · gồm đơn đang giao, sẽ hoàn"},
+      {l:"Đơn tạo",v:nf(A.tao),s:"chốt "+tbP(A.chot,A.tao)+" · hủy "+tbP(A.huy,A.tao)},
+      {l:"Chi phí quảng cáo",v:tr(X.qcRaw),s:"trước thuế · "+tbP(X.qcRaw,X.dk||dt)+(X.dk!=null?" doanh thu dự kiến":" doanh thu thực")+" · ngưỡng "+tbP(adsMax,1)},
+      {l:"ROAS · chi / đơn chốt",v:tbX(X.qcRaw?A.dtChot/X.qcRaw:null),s:A.chot?nf(Math.round(X.qcRaw/A.chot))+"đ / đơn chốt":""},
+      {l:"Hoàn",v:`<span class="${hr>FBBC_HOAN?"tq3-dn":""}">${tbP(hr,1)}</span>`,s:nf(A.hoan)+" đơn · ngưỡng "+tbP(FBBC_HOAN,1)}];
+    const TC=["#e8357c","#3b5bdb","#7a4fe0","#f5a04a","#9aa1b5"],sR=src.filter(x=>x.rev>0);let ac=0;
+    const cg=sR.length&&sT?sR.map((x,i)=>{const a=ac/sT*100;ac+=x.rev;return `${TC[i%TC.length]} ${a.toFixed(2)}% ${(ac/sT*100).toFixed(2)}%`}).join(","):"#eef0f5 0 100%";
+    const co=`<section class="card spb4-co"><h2>Nguồn đơn &amp; trang bán hàng</h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu chốt<b>${tr(sT)}</b></div></div>
+      <table class="tb2-t"><thead><tr><th>Nguồn</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th></tr></thead><tbody>${sR.map((x,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(x.n)}${x.o?`<br><small class="hint">hủy ${tbP(x.can,x.o)}</small>`:""}</td><td class="n"><b>${tr(x.rev)}</b></td><td class="n">${tbP(x.rev,sT)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">Chưa có số.</td></tr>`}</tbody></table></div></section>`;
+    const sDg=bad.length||X.qcRaw/(X.dk||dt)>adsMax?"Theo dõi":"Tốt",sSl=K.some(x=>x.tao>=50&&x.huy/x.tao>FBBC_HUY)?"Theo dõi":"Tốt",sCs=hr>FBBC_HOAN+0.02?"Kém":hr>FBBC_HOAN?"Theo dõi":"Tốt",sNg=lw&&lw[1].dtChot<lw[0].dtChot*0.85?"Theo dõi":"Tốt";
+    const subT=[{l:"Digital (quảng cáo)",v:tr(X.qcRaw),s:tbPill(sDg)+" chi quảng cáo trước thuế · "+tbP(X.qcRaw,X.dk||dt),
+        sp:st4([["ROAS chuyển đổi · tin nhắn",tbX(rw)+" · "+(ri!=null&&ri<FBBC_ROAS_HV?`<span class="t-red">${tbX(ri)}</span>`:tbX(ri))]].concat(L.lines.filter(x=>x.spend).slice(0,3).map(x=>["ROAS "+esc(x.n),x.roas<FBBC_ROAS_HV?`<span class="t-red">${tbX(x.roas)}</span>`:tbX(x.roas)]),L.unk.qcT?[["Chiến dịch chưa gán mã",tr(L.unk.qcT)]]:[]),
+        bad.length?al4({lv:"a",t:bad.map(x=>x.n).join(", ")+" dưới hòa vốn / lỗ sau quảng cáo",d:good.length?"Đề xuất: chuyển sang "+good.map(x=>x.n).join(", ")+".":""}):good.length?al4({lv:"b",t:"Chuyển ngân sách quảng cáo sang "+good.map(x=>x.n).join(", "),d:""}):"")},
+      {l:"Team Sale (chốt đơn)",v:A.chot?nf(Math.round(A.dtChot/A.chot))+"đ":"—",s:tbPill(sSl)+" TB / đơn chốt",
+        sp:st4((K.length?K.map(x=>[esc(x.n),tr(x.dt)+" · "+(x.tao&&x.huy/x.tao>FBBC_HUY?`<span class="t-red">hủy ${tbP(x.huy,x.tao)}</span>`:"hủy "+tbP(x.huy,x.tao))]):[["Bán hàng theo người",`<span class="hint">chưa có số</span>`]]).concat(O.length?[["Tài khoản quản lý, chưa gán",tr(oS("dt"))+" · "+nf(oS("tao"))+" đơn"]]:[]),
+        K.filter(x=>x.tao>=50&&x.huy/x.tao>FBBC_HUY).slice(0,1).map(x=>al4({lv:"r",t:`${x.n} hủy ${tbP(x.huy,x.tao)} (ngưỡng ${tbP(FBBC_HUY,1)})`,d:"Đề xuất: nghe lại cuộc gọi, sửa kịch bản chốt."})).join(""))},
+      {l:"CSKH & giao hàng",v:tbP(hr,1),red:hr>FBBC_HOAN,s:tbPill(sCs)+" "+nf(A.hoan)+" đơn hoàn",
+        sp:st4((hd?[["Doanh thu bị hoàn",tr(hd)]]:[]).concat([["Ship hoàn hai chiều",tr(X.shipRet)]],mgr&&mgr.giao+mgr.hoan?[["Hoàn ở tài khoản quản lý",nf(mgr.hoan)+" · "+tbP(mgr.hoan,mgr.giao+mgr.hoan)]]:[],[["Tỷ lệ hoàn dự kiến cho đơn đang giao",tbP(X.RT.r,1)+(X.RT.ym?" (thật T"+X.RT.ym.slice(5)+")":"")]]),
+        lw&&lw[0].hoan>=20&&lw[1].hoan>lw[0].hoan*1.3?al4({lv:"r",t:`Tuần ${lw[1].a}–${lw[1].b} hoàn tăng ${tbP(lw[1].hoan-lw[0].hoan,lw[0].hoan)}`,d:"Đề xuất: gọi xác nhận trước giao, ghi lý do hoàn từng đơn."}):hr>FBBC_HOAN?al4({lv:"a",t:"Hoàn vượt ngưỡng",d:"Đề xuất: gọi xác nhận trước giao, ghi lý do hoàn từng đơn."}):"")},
+      {l:"Doanh thu chốt theo tuần",v:lw?tr(lw[1].dtChot):"—",s:tbPill(sNg)+(lw?` tuần ${lw[1].a}–${lw[1].b}`:""),
+        sp:lw?st4([[`Doanh thu chốt tuần ${lw[0].a}–${lw[0].b} → ${lw[1].a}–${lw[1].b}`,tr(lw[0].dtChot)+" → "+tr(lw[1].dtChot)],[`Đơn tạo tuần ${lw[1].a}–${lw[1].b}`,nf(lw[1].tao)+(lw[0].tao?" · "+(lw[1].tao>=lw[0].tao?"+":"−")+tbP(Math.abs(lw[1].tao-lw[0].tao),lw[0].tao):"")]]):`<div class="kc4-sp"></div>`}];
+    /* CEO 12/12 chọn phương án B (demo-facebook-van-hanh-B-12-12.html): bỏ 3 nút Doanh thu / team Sale / team Digital (setup.js),
+       dưới trang có sẵn 2 báo cáo chuyên sâu = đủ số 2 trang team. Ô CSKH & giao hàng, Doanh thu chốt theo tuần đổi thành Mục tiêu tháng,
+       Top 3 sản phẩm; số 2 ô cũ chuyển vào Báo cáo Sale chuyên sâu. Bảng sản phẩm của Digital thêm Biên sau quảng cáo (fbbcLines, cùng số quản trị),
+       Đánh giá & đề xuất, nút Top doanh thu / Top biên lợi nhuận (bỏ bảng Top sản phẩm riêng). Bảng xếp hạng người có huy hiệu hạng 1-2-3. */
+    const fb4See=pg=>{try{return visibleMods().some(mo=>modGroups(mo).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){return false}};
+    const fb4Grab=pg=>{if(!fb4See(pg)||!PAGES[pg])return null;const t=document.createElement("div");try{PAGES[pg](t)}catch(e){console.warn("Facebook: bỏ khối "+pg,e);return null}const ph=t.querySelector(":scope > .ph");if(ph)ph.remove();return t};
+    const fb4Md=i=>i<3?`<span class="fb4-md fb4-m${i+1}">${i+1}</span>`:"",fb4Hd=t=>[...t.querySelectorAll("thead tr:last-child th")].map(x=>x.textContent.trim()),fb4C=(r,i)=>r&&i>=0&&r.children[i]?r.children[i].textContent.replace(/[▸▾]/g,"").trim():"",fb4N=x=>+(String(x).match(/-?[\d.,]+/)||["0"])[0].replace(/\./g,"").replace(",",".");
+    const fb4Pl=x=>pill(x,/Lỗ|Dưới/.test(x)?"red":/mỏng|Sát/.test(x)?"amb":"grn");
+    const dgD=fb4Grab("dg_tq"),slD=fb4Grab("fb_sale"),old4=subT.slice(2,4);
+    const dgT=dgD?[...dgD.querySelectorAll("table")]:[],pT4=dgT.find(t=>fb4Hd(t).includes("Nhân sự")),sT4=dgT.find(t=>{const h=fb4Hd(t);return h.includes("Sản phẩm")&&h.includes("Tỷ trọng")});
+    if(dgD){const t4=[];
+      if(pT4){const h=fb4Hd(pT4),iM=h.indexOf("Mục tiêu"),iD=h.indexOf("Đạt"),iR=h.indexOf("Doanh số"),R=[...pT4.querySelectorAll("tbody tr")],tot=R.find(r=>r.classList.contains("tot")),pc=r=>fb4N(fb4C(r,iD));
+        if(iM>=0&&tot&&/\d/.test(fb4C(tot,iM))){const P=R.filter(r=>!r.classList.contains("tot")&&!r.classList.contains("phu")&&/\d/.test(fb4C(r,iM))).sort((a,b)=>pc(b)-pc(a));
+          t4.push({l:"Mục tiêu tháng",v:fb4C(tot,iD)||"—",s:fb4Pl(pc(tot)>=100?"Đạt":"Theo dõi")+" "+esc(fb4C(tot,iR))+" / "+esc(fb4C(tot,iM))+" mục tiêu",
+            sp:st4(P.slice(0,4).map((r,i)=>[fb4Md(i)+esc(fb4C(r,1)),`<span class="fb4-bar"><i style="width:${Math.min(100,pc(r))}%"></i></span>${pc(r)}%`]))})}
+        else t4.push({l:"Mục tiêu tháng",v:"—",s:"chọn cả tháng và nhập mục tiêu để xem tiến độ",sp:`<div class="kc4-sp"></div>`})}
+      if(sT4){const h=fb4Hd(sT4),iN=h.indexOf("Sản phẩm"),iT=h.indexOf("Tỷ trọng"),iR=h.indexOf("Doanh số"),iO=h.indexOf("ROAS"),R=[...sT4.querySelectorAll("tbody tr")].filter(r=>!r.classList.contains("adq-con")&&!r.classList.contains("tot")).slice(0,3);
+        if(R.length)t4.push({l:"Top 3 sản phẩm bán chạy",v:(Math.round(R.reduce((a,r)=>a+fb4N(fb4C(r,iT)),0)*10)/10).toString().replace(".",",")+"%",s:R.length+" sản phẩm chiếm doanh số quảng cáo",
+          sp:st4(R.map((r,i)=>[(i+1)+". "+esc(fb4C(r,iN)),esc(fb4C(r,iR))+" · ROAS "+esc(fb4C(r,iO))]))})}
+      if(t4.length===2)subT.splice(2,2,...t4)}
+    /* web vận hành có lớp che lãi / biên (opsview.js): ở đó không thêm cột biên và nút Top biên, chờ CEO quyết có mở hay không */
+    const fb4B=!(typeof OPSV==="function"&&OPSV());
+    if(sT4){const h=fb4Hd(sT4),iN=h.indexOf("Sản phẩm"),iC=h.indexOf("% CP sau thuế"),tb=sT4.querySelector("tbody"),G=[];
+      sT4.querySelector("thead tr:last-child").insertAdjacentHTML("beforeend",(fb4B?`<th class="n">Biên sau quảng cáo</th>`:"")+`<th>Đánh giá &amp; đề xuất</th>`);
+      [...tb.children].forEach(r=>{if(r.classList.contains("adq-con")){r.insertAdjacentHTML("beforeend",fb4B?"<td></td><td></td>":"<td></td>");if(G.length)G[G.length-1].push(r);return}
+        const l=L.lines.find(x=>x.k!=="KH"&&x.k===fbbcLineOf(fb4C(r,iN))),cp=r.children[iC],ov=cp&&fb4N(cp.textContent)/100>adsMax,ev=[];G.push([r]);r._b=l&&l.conPct!=null?l.conPct:null;
+        if(ov)ev.push("% CP vượt "+tbP(adsMax,1));if(l&&l.pri)ev.push("QC: "+l.pri.toLowerCase());
+        r.insertAdjacentHTML("beforeend",(fb4B?`<td class="n"><b>${r._b==null?"—":tbP(r._b,1)}</b></td>`:"")+`<td class="wrap fb4-ev">${l&&l.dg?fb4Pl(l.dg):ov?pill("Cảnh báo","red"):""}${ev.length?`<small>${esc(ev.join(" · "))}</small>`:""}</td>`)});
+      if(fb4B&&FB4S==="bien"){G.sort((a,b)=>(b[0]._b==null?-1e9:b[0]._b)-(a[0]._b==null?-1e9:a[0]._b));G.forEach(g=>g.forEach(r=>tb.appendChild(r)))}
+      G.forEach((g,i)=>{const c=g[0].querySelector(".adq-rk");if(c)c.textContent=i+1});
+      const sec=sT4.closest("section"),seg=sec&&sec.querySelector(".card-h .adq-seg");
+      if(seg&&fb4B)seg.insertAdjacentHTML("afterbegin",`<span class="fb4-tg"><button type="button" class="${FB4S!=="bien"?"on":""}" data-fb4sort="dt">Top doanh thu</button><button type="button" class="${FB4S==="bien"?"on":""}" data-fb4sort="bien">Top biên lợi nhuận</button></span>`)}
+    [dgD,slD].forEach(x=>{if(!x)return;x.querySelectorAll("table").forEach(t=>{const h=fb4Hd(t);if(!(h.includes("Nhân sự")||h.includes("Người xử lý đơn")))return;
+      let i=0;t.querySelectorAll("tbody tr").forEach(r=>{const c=r.children[0];if(!c)return;const k=c.querySelector(".pc-rk")||c;const n=+k.textContent.trim();if(n>=1&&n<=3&&!r.classList.contains("tot")){if(k===c)c.innerHTML=fb4Md(n-1);else k.outerHTML=fb4Md(n-1)}i++})})});
+    const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${todo.length?todo.map(x=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",x.lv==="r"?"red":"amb")}<span class="tq3-at"><b>${x.team?esc(x.team)+": ":""}${esc(x.t)}</b></span></div>`).join(""):`<p class="hint">Không có việc gấp.</p>`}</aside>`;
+    const css=`<style>.spb4 .kc4-r1{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) 260px}.spb4 .kc4-q{grid-template-columns:repeat(2,minmax(0,1fr))}.spb4 .kc4-q .tq3-tile{padding:12px 16px}.spb4 .kc4-q .kc4-l{min-height:0;height:auto}
+.spb4 .spb4-li{margin-top:6px}.spb4 .spb4-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.spb4 .spb4-li span{color:#6b7280;white-space:normal}.spb4 .spb4-li b{font-weight:500;text-align:right}
+.spb4 .spb4-al{margin-top:8px;padding-top:6px;border-top:1px solid #eef0f5;font-size:12px;color:#4b5263;display:flex;gap:6px;align-items:baseline}.spb4 .spb4-al .tb-dot{flex:none}
+.spb4 .spb4-co .tb-donut{width:180px;height:180px}.spb4 .spb4-co .tb-donut::after{inset:30px}.spb4 .spb4-co .tb-donut .ct b{font-size:20px}
+@media(max-width:1100px){.spb4 .kc4-r1{grid-template-columns:minmax(0,1fr)}}</style>`;
+    const c4=dgD?`<div class="tq3x kc4x spb4 fb4-2"><div class="kc4-q">${kc4Sub(old4,null,"data-fb4x")}</div></div>`:"",sec4=(k,t,hint,id,extra)=>`<details class="card fb4-sec" data-fb4sec="${k}"${FB4O[k]===false?"":" open"}><summary><b>${t}</b> <span class="hint">· ${hint}</span></summary><div id="${id}"></div>${extra||""}</details>`;
+    const deep=(dgD?sec4("dg","Báo cáo quảng cáo chuyên sâu","chỉ số, xếp hạng nhân sự, nhận định, sản phẩm theo quảng cáo, video","fb4-dg"):"")+(slD||c4?sec4("sl","Báo cáo Sale chuyên sâu","chỉ số, xếp hạng sale, chất lượng đơn, thất thoát, cảnh báo, hoàn, theo tuần","fb4-sl",c4):"");
+    const css4=`<style>.fb4-sec{margin-top:12px}.fb4-sec>summary{cursor:pointer;font-size:16px;padding:2px 0}.fb4-sec[open]>summary{margin-bottom:10px}.fb4-2 .kc4-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.fb4-md{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;color:#fff;margin-right:6px;vertical-align:middle}.fb4-m1{background:linear-gradient(135deg,#f7c948,#e0a800)}.fb4-m2{background:linear-gradient(135deg,#cfd5df,#9aa3b2)}.fb4-m3{background:linear-gradient(135deg,#e7a46b,#c1733a)}
+.fb4-bar{display:inline-block;width:70px;height:6px;border-radius:4px;background:#eef0f5;margin-right:6px;vertical-align:middle}.fb4-bar i{display:block;height:6px;border-radius:4px;background:#17915f}
+.fb4-ev{white-space:nowrap}.fb4-ev small{display:block;color:#6b7280;font-size:11.5px;white-space:normal}
+.fb4-tg{display:inline-flex;gap:3px;background:#f2f3f8;border-radius:9px;padding:3px;margin-right:8px}.fb4-tg button{border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:7px;cursor:pointer;color:#555b6e}.fb4-tg button.on{background:#fff;color:#4b54d1;box-shadow:0 1px 3px rgba(0,0,0,.08)}</style>`;
+    m.innerHTML=H("Facebook",`${esc(pLabel())} · số tự cập nhật mỗi sáng từ Pancake, Facebook Ads`)+FBV3_CSS+css+css4+`<div class="tq3x kc4x spb4">`+kc4Lay({kp:kpT,co,sub:subT,side,at:"data-fb4o"})+`</div>`+(sT4?"":topP)+deep
+     +`<details class="card"><summary><b>Số chi tiết: chỉ số theo ngày, nguồn đơn, nhân viên, nhóm sản phẩm</b></summary>${old.innerHTML.replace(/^<div class="ph">[\s\S]*?<\/div><\/div>/,"")}</details>`
+     +srcNote("Pancake (đơn, doanh thu theo ngày tạo đơn), Facebook Ads (chi phí), Sheet Pancake (sản phẩm).");
+    fbvBind(m);
+    [["fb4-dg",dgD],["fb4-sl",slD]].forEach(([id,x])=>{const a=x&&m.querySelector("#"+id);if(a)a.append(...x.childNodes)});
+    m.querySelectorAll("[data-fb4sec]").forEach(d=>d.addEventListener("toggle",()=>{FB4O[d.dataset.fb4sec]=d.open}));
+    m.querySelectorAll("[data-fb4sort]").forEach(b=>b.onclick=e=>{e.stopPropagation();FB4S=b.dataset.fb4sort;renderMain()});
+    return}
   m.innerHTML=H("Facebook · Hiệu quả Marketing & Sale",`${esc(pLabel())} · số tự cập nhật mỗi sáng từ Pancake, Facebook Ads`)+kp+td+cards+topP
    +`<details class="card"><summary><b>Số chi tiết: chỉ số theo ngày, nguồn đơn, nhân viên, nhóm sản phẩm</b></summary>${old.innerHTML.replace(/^<div class="ph">[\s\S]*?<\/div><\/div>/,"")}</details>`
    +srcNote("Pancake (đơn, doanh thu theo ngày tạo đơn), Facebook Ads (chi phí), Sheet Pancake (sản phẩm).");
   fbvBind(m);
 }
+var FB4S="dt",FB4O={};/* chọn Top doanh thu / biên, khối chuyên sâu đóng-mở trên trang Facebook vận hành */
 PAGES.bc_fb=m=>{if(fbdFull())return FBD.tab==="pl"?fbvAdm(m):pFbPL(m);fbvOps(m)};
