@@ -125,9 +125,11 @@ function gtCss(){if(document.getElementById("gt-css"))return;const s=document.cr
 .gtp .gtbox{background:#fff;border-radius:18px;padding:16px;margin-bottom:16px;box-shadow:0 2px 10px rgba(75,84,209,.06)}
 .gtp .gtbox h2{font-size:16px;margin:0 0 12px}
 .gtp .gttools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
-.gtp .gttools input[type=search],.gtp .gttools select{border:1px solid #dcdaf3;border-radius:12px;padding:8px 12px;font:inherit;min-width:220px}
-.gtp .gtlech{display:flex;align-items:center;gap:6px;color:#4b4f7a}
-.gtp .gtnap{margin-left:auto}
+.gtp .gttools input[type=search],.gtp .gttools select{border:1px solid #dcdaf3;border-radius:12px;padding:8px 12px;font:inherit;width:260px;max-width:100%;flex:0 0 auto}
+.gtp .gttools input[type=search]{width:300px}
+.gtp .gtlech{display:flex;align-items:center;gap:6px;color:#4b4f7a;white-space:nowrap;width:auto;flex:0 0 auto}
+.gtp .gtlech input{width:auto;margin:0}
+.gtp .gtnap{margin-left:auto;display:flex;align-items:center;gap:8px}
 .gtp .gtbtn{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;background:linear-gradient(90deg,#4b54d1,#7253e0);color:#fff}
 .gtp .gtw{max-height:calc(100vh - 150px);overflow-x:hidden;overflow-y:auto;border:1px solid #eeedf8;border-radius:12px}
 .gtp .gtw table{table-layout:fixed;border-collapse:collapse}
