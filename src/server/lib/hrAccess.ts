@@ -60,6 +60,39 @@ export async function canHr(db: D1Database, auth: AuthContext): Promise<boolean>
   return ids.includes(auth.user.id);
 }
 
+/**
+ * Người chỉ làm Tuyển dụng (quyền "tuyendung.lam", CEO cấp ở Phân quyền): vào được trang Tuyển dụng nhưng KHÔNG xem
+ * lương, hồ sơ nhân sự. Giống hr_grant: danh sách tin cậy chỉ cập nhật khi CEO ghi bản dữ liệu chung.
+ */
+export const TD_GRANT_KEY = 'td_grant';
+
+export function tdGrantFromUsers(users: HubUser[] | undefined): string[] {
+  return (users ?? []).filter((u) => !!u && !!u.crm && u.active !== false && !!u.perms?.includes('tuyendung.lam')).map((u) => String(u.crm));
+}
+
+export async function saveTdGrant(db: D1Database, ids: string[], userId: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    )
+    .bind(TD_GRANT_KEY, JSON.stringify(ids), nowIso(), userId)
+    .run();
+}
+
+/** Ai được làm Tuyển dụng: người xem được nhân sự (canHr) hoặc người CEO cấp riêng quyền Tuyển dụng. */
+export async function canTuyenDung(db: D1Database, auth: AuthContext): Promise<boolean> {
+  if (await canHr(db, auth)) return true;
+  const row = await db.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(TD_GRANT_KEY).first<{ data: string }>();
+  if (!row) return false;
+  try {
+    const v = JSON.parse(row.data);
+    return Array.isArray(v) && v.map(String).includes(auth.user.id);
+  } catch {
+    return false;
+  }
+}
+
 /** Người bị khóa (Đã nghỉ) thì rút khỏi danh sách được xem nhân sự ngay, không đợi CEO ghi lại. */
 export async function dropHrGrant(db: D1Database, crmIds: string[], userId: string): Promise<void> {
   const ids = await loadHrGrant(db);
