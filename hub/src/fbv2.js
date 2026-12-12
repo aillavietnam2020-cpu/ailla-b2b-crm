@@ -447,7 +447,7 @@ function fbvOps(m){
     const fb4Grab=pg=>{if(!fb4See(pg)||!PAGES[pg])return null;const t=document.createElement("div");try{PAGES[pg](t)}catch(e){console.warn("Facebook: bỏ khối "+pg,e);return null}const ph=t.querySelector(":scope > .ph");if(ph)ph.remove();return t};
     const fb4Md=i=>i<3?`<span class="fb4-md fb4-m${i+1}">${i+1}</span>`:"",fb4Hd=t=>[...t.querySelectorAll("thead tr:last-child th")].map(x=>x.textContent.trim()),fb4C=(r,i)=>r&&i>=0&&r.children[i]?r.children[i].textContent.replace(/[▸▾]/g,"").trim():"",fb4N=x=>+(String(x).match(/-?[\d.,]+/)||["0"])[0].replace(/\./g,"").replace(",",".");
     const fb4Pl=x=>pill(x,/Lỗ|Dưới/.test(x)?"red":/mỏng|Sát/.test(x)?"amb":"grn");
-    const dgD=fb4Grab("dg_tq"),slD=fb4Grab("fb_sale"),old4=subT.slice(2,4);
+    const dgD=fb4Grab("dg_tq"),slD=fb4Grab("fb_sale"),old4=subT.slice(2,4);if(dgD)dgD.querySelectorAll(".adq-dc").forEach(x=>x.remove());/* CEO 12/12: bỏ dải 5 ô chi quảng cáo sau thuế, đơn xác nhận, giá data, giá tin nhắn ở trang Facebook */
     /* CEO 12/12: ô Digital / Team Sale bỏ dòng cảnh báo (đã có ở Việc cần làm), thay bằng nút Xem chi tiết mở báo cáo chuyên sâu bên dưới */
     if(dgD)subT[0].o="dg";if(slD)subT[1].o="sl";
     const dgT=dgD?[...dgD.querySelectorAll("table")]:[],pT4=dgT.find(t=>fb4Hd(t).includes("Nhân sự")),sT4=dgT.find(t=>{const h=fb4Hd(t);return h.includes("Sản phẩm")&&h.includes("Tỷ trọng")});
