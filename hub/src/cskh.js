@@ -213,6 +213,8 @@ function csKdHtml(pg){csKdCss();
   const gvOk=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin",hasC=gvOk&&!!cost,hasL=!!lg,cp=r=>r.gv+r.ship+(hasL?r.luong:0),lai=r=>r.dt-cp(r);
   /* CEO 11/12 duyệt demo nhóm chỉ số trang kênh: trang CSKH cũ bên quản trị gộp 5 tab thành một trang theo khuôn các kênh (kenhcs.js) */
   if(pg==="cskh_cu"&&gvOk&&typeof kc4Lay==="function")return csKd4(K,T,TP,days,A,per,cost,lg,hasC,hasL,cp,lai);
+  /* CEO 12/12: bên vận hành gom 5 tab về một trang (csKd5) */
+  if(!gvOk&&typeof kc4Lay==="function")return csKd5(K,T,TP,days,A,per,cost,lg,hasL);
   const tabs=[["kq","Kết quả kinh doanh"],["don","Đơn hàng"],["kh","Khách & chăm sóc"],["sp","Sản phẩm"],["ns","Nhân sự"]];
   const tab=tabs.some(x=>x[0]===CSKD.tab)?CSKD.tab:"kq";
   const nav=`<nav class="fbd-tabs">${tabs.map(([k,t])=>`<button type="button" data-cskdtab="${k}" class="${tab===k?"on":""}">${t}</button>`).join("")}</nav>`;
@@ -279,7 +281,70 @@ function csKd4(K,T,TP,days,A,per,cost,lg,hasC,hasL,cp,lai){
     ${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),pc(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`;
   return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<style>.pc-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}@media(max-width:1000px){.pc-3{grid-template-columns:minmax(0,1fr)}}</style><div class="tq3x kc4x">`
     +kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4Cost(costR,T.dt,CP||0,"cs4"),flow:kc4Flow(T.dt,CP,L,null,null)})+`</div>`+more}
-function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
+/* CEO 12/12 duyệt demo-cskh-tong-quan-12-12.html: Tổng quan CSKH bên vận hành bỏ 5 tab, gom một trang theo khung dashboard (không bỏ số nào của 5 tab).
+   6 ô chính → doanh thu theo hạng khách | 4 ô có "Xem chi tiết" (bảng mở ngay dưới hàng) | Việc cần làm → biểu đồ theo ngày | xếp hạng nhân viên → sản phẩm & combo. */
+function csKd5(K,T,TP,days,A,per,cost,lg,hasL){
+  const pc=csKdPct,ch=(a,b,low)=>kc4Chg(a,b,low),qua=K.own.reduce((a,o)=>a+o.qua,0),cham=per.reduce((a,r)=>a+(+r.khach||0),0),nG=K.results.reduce((a,r)=>a+r.n,0);
+  const P=csKdProds(K),C=csKdCombos(K),top3=P.slice(0,3),t3=top3.reduce((a,p)=>a+p.v,0),nRes=K.results.slice().sort((a,b)=>b.n-a.n);
+  const tbN=(h,rows)=>`<div class="pc-tw"><table class="pc-t"><thead><tr>${h.map(x=>x[0]==="#"||!/^[<]?n:/.test(x)?`<th>${x}</th>`:`<th class="n">${x.slice(2)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`,li=R=>`<div class="cs5-li">${R.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`,tbl=(h,rows)=>csKdTbl(h,rows),trr=csKdTr;
+  const kpT=[{l:"Doanh thu thực",v:tr(T.dt),ch:ch(T.dt,TP.dt),s:nf(T.giao)+" đơn giao thành công"},
+    {l:"Đơn giao thành công",v:nf(T.giao),ch:ch(T.giao,TP.giao),s:nf(T.gui)+" gửi đi · "+nf(T.dang)+" đang giao"},
+    {l:"Tỷ lệ hoàn",v:`<span class="${T.gui&&T.hoan/T.gui>0.09?"tq3-dn":""}">${pc(T.hoan,T.gui)}</span>`,ch:"",s:nf(T.hoan)+" đơn hoàn · giao TC "+pc(T.sGiao,T.gui)},
+    {l:"Giá trị TB / đơn",v:T.giao?nf(Math.round(T.dt/T.giao))+"đ":"—",ch:T.giao&&TP.giao?ch(T.dt/T.giao,TP.dt/TP.giao):"",s:nf(T.sl)+" sản phẩm bán ra"},
+    {l:"Cuộc gọi",v:nf(T.goi),ch:ch(T.goi,TP.goi),s:nf(K.cared)+" khách được gọi"},
+    {l:"Tỷ lệ chốt sau gọi",v:`<span class="${T.goi&&T.chot/T.goi<0.05?"tq3-dn":""}">${pc(T.chot,T.goi)}</span>`,ch:"",s:nf(T.chot)+" cuộc chốt / "+nf(T.goi)+" cuộc gọi"}];
+  const subT=[{l:"Chăm sóc khách",v:`<span class="${qua?"tq3-dn":""}">${nf(qua)}</span>`,s:"khách quá hạn gọi / "+nf(cham)+" đang chăm",o:"ch",
+      sp:li([["Khách được gọi",nf(K.cared)],["Khách ngừng chăm",nf(K.stopped)]].concat(per.filter(r=>r.qua).slice(0,2).map(r=>["Quá hạn: "+esc(r.name),`<span class="tq3-dn">${nf(r.qua)}</span>`])))},
+    {l:"Kết quả cuộc gọi",v:nf(nG)+" cuộc",s:"chốt "+nf(T.chot)+" · "+pc(T.chot,T.goi),o:"cg",sp:li(nRes.filter(r=>r.result!=="Đã chốt đơn").slice(0,5).map(r=>[esc(r.result||"Khác"),nf(r.n)+" · "+pc(r.n,nG)]))},
+    {l:"Giao hàng",v:pc(T.sGiao,T.gui),s:"giao thành công / "+nf(T.gui)+" đơn gửi đi",o:"gh",
+      sp:li([["Giao thành công",nf(T.sGiao)],["Đang giao",nf(T.dang)],["Hoàn",nf(T.hoan)]].concat(cost?[["Chi phí vận chuyển",tr(T.ship)+" · "+pc(T.ship,T.dt)+" DT"]]:[],[["Lương CSKH",hasL?tr(T.luong):'<span class="hint">chưa có số</span>']]))},
+    {l:"Top 3 sản phẩm bán chạy",v:pc(t3,P.reduce((a,p)=>a+p.v,0)),s:top3.length+" sản phẩm chiếm tiền hàng bán ra",o:"sp",sp:li(top3.map((p,i)=>[(i+1)+". "+esc(p.n),tr(p.v)+" · "+nf(p.don)+" đơn"]))}];
+  const TC=["#4b54d1","#a9aef0","#7a5af8","#0e9384","#f58a1f"],tt=K.tiers.reduce((a,t)=>a+(+t.dt||0),0);let acc=0;
+  const cg=K.tiers.map((t,i)=>{const a=acc;acc+=tt?t.dt/tt*100:0;return `${TC[i%TC.length]} ${a.toFixed(2)}% ${acc.toFixed(2)}%`}).join(",")||"#e5e7ef 0 100%";
+  const co=`<section class="card"><h2>Doanh thu theo hạng khách</h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${tr(T.dt)}</b></div></div>
+    <table class="tb2-t"><thead><tr><th>Hạng</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th><th class="n">Khách</th></tr></thead><tbody>${K.tiers.map((t,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(t.n)}</td><td class="n"><b>${tr(t.dt)}</b></td><td class="n">${pc(t.dt,tt)}</td><td class="n">${nf(t.khach)}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Kỳ này chưa có số.</td></tr>`}</tbody></table></div></section>`;
+  const al=(c,t,s2)=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",c)}<span class="tq3-at"><b>${esc(t)}</b>${s2?`<small>${esc(s2)}</small>`:""}</span></div>`;
+  const V=[],noOne=per.find(r=>!r.id&&r.dt);
+  if(qua)V.push(al("red",nf(qua)+" khách quá hạn gọi","chia lại lịch gọi cho nhân viên CSKH"));
+  if(T.goi&&T.chot/T.goi<0.05)V.push(al("amb",nf(T.goi)+" cuộc gọi, chỉ chốt "+nf(T.chot)+" đơn ("+pc(T.chot,T.goi)+")",nRes.length?"nhiều nhất: "+(nRes[0].result||"khác")+" "+nf(nRes[0].n)+" cuộc":""));
+  if(noOne)V.push(al("amb",nf(noOne.don)+" đơn chưa rõ người chốt ("+tr(noOne.dt)+")","gán người chốt để tính đúng doanh thu từng người"));
+  if(T.gui&&T.hoan/T.gui>0.09)V.push(al("red","Hoàn "+pc(T.hoan,T.gui)+" (ngưỡng 9%)","gọi xác nhận trước giao"));
+  if(hasL&&lg.tam)V.push(al("","Lương CSKH là số tạm tính","bảng lương tháng chưa chốt"));if(!hasL)V.push(al("","Chưa trừ lương CSKH","chỉ CEO, kế toán xem lương"));
+  const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${V.length?V.join(""):`<p class="hint">Không có việc nào.</p>`}</aside>`;
+  /* bảng mở khi bấm Xem chi tiết */
+  const DT={ch:["Chăm sóc khách",`<div class="cs5-g2">${tbl(["Nhân viên","Đang chăm","Quá hạn gọi","% quá hạn"],per.filter(r=>r.id).map(r=>trr([esc(r.name),nf(r.khach),r.qua?`<b class="tq3-dn">${nf(r.qua)}</b>`:"0",pc(r.qua,r.khach)])).concat([trr(["Tổng",nf(cham),nf(qua),pc(qua,cham)],1)]))}
+      ${tbl(["Hạng khách","Khách mua","Doanh thu thực","TB / khách"],K.tiers.map(t=>trr([esc(t.n),nf(t.khach),nf(t.dt),t.khach?nf(Math.round(t.dt/t.khach)):"—"])))}</div><p class="cskd-note">Khách được gọi trong kỳ: ${nf(K.cared)} · khách ngừng chăm: ${nf(K.stopped)}.</p>`],
+    cg:["Kết quả cuộc gọi",`<div class="cs5-g2">${K.results.length?tbl(["Kết quả","Cuộc","Tỷ lệ"],nRes.map(r=>trr([esc(r.result||"Khác"),nf(r.n),pc(r.n,nG)])).concat([trr(["Tổng",nf(nG),nG?"100%":"—"],1)])):`<p class="cskd-note">Kỳ này chưa có cuộc gọi nào được ghi.</p>`}
+      ${tbl(["Nhân viên","Cuộc gọi","Chốt","Tỷ lệ chốt"],per.filter(r=>r.goi).map(r=>trr([esc(r.name),nf(r.goi),nf(r.chot),pc(r.chot,r.goi)])))}</div>`],
+    gh:["Giao hàng",`<div class="cs5-g2">${tbl(["Tình trạng đơn gửi trong kỳ","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>trr([n,nf(v),pc(v,T.gui)])).concat([trr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)]))}
+      ${tbl(["Chỉ số","Kỳ này","Kỳ trước"],[trr(["Đơn gửi đi",nf(T.gui),nf(TP.gui)]),trr(["Đơn giao thành công",nf(T.giao),nf(TP.giao)]),trr(["Giá trị TB / đơn",T.giao?nf(Math.round(T.dt/T.giao)):"—",TP.giao?nf(Math.round(TP.dt/TP.giao)):"—"])]
+        .concat(cost?[trr(["Chi phí vận chuyển",nf(T.ship),nf(TP.ship)])]:[],[trr(["Lương CSKH",hasL?nf(T.luong):"chưa có số",hasL?nf(TP.luong):""])]))}</div><p class="cskd-note">Tỷ lệ hoàn tính riêng với hủy. Đơn đang giao chưa tính vào doanh thu thực.</p>`]};
+  const dk=CSKD.det&&DT[CSKD.det]?CSKD.det:"",det=dk?`<section class="card cs5-det"><h2>${DT[dk][0]}<span class="cs5-x" data-cs5d="${dk}">✕</span></h2>${DT[dk][1]}</section>`:"";
+  /* biểu đồ theo ngày: một khung, nút đổi Doanh thu / Đơn gửi / Cuộc gọi */
+  const cm=CSKD.ch||"dt",cv=k=>(A[k]||{})[cm]||0,mx=Math.max(1,...days.map(cv)),fm=v=>!v?"":cm==="dt"?tr(v):nf(v);
+  const chart=`<section class="card"><h2>Theo ngày <span class="cs5-seg">${[["dt","Doanh thu"],["gui","Đơn gửi"],["goi","Cuộc gọi"]].map(([k,t])=>`<button type="button" data-cs5c="${k}" class="${cm===k?"on":""}">${t}</button>`).join("")}</span></h2>
+    <div class="cs5-ch">${days.map(k=>`<div title="${fbdVN2(k)}: ${fm(cv(k))||0}"><i style="height:${(cv(k)/mx*100).toFixed(1)}%"><span>${fm(cv(k))}</span></i><small>${days.length>16?(+k.slice(8)%3===1?k.slice(8):""):days.length>8?k.slice(8):k.slice(8)+"/"+k.slice(5,7)}</small></div>`).join("")}</div></section>`;
+  const md=i=>i<3?`<span class="cs5-md m${i+1}">${i+1}</span>`:String(i+1);
+  const rank=`<section class="card"><h2>Xếp hạng nhân viên CSKH <span class="hint" style="font-weight:400;font-size:12px">theo doanh thu thực</span></h2>${tbN(["#","Nhân viên","n:Doanh thu","n:Đơn","n:Gọi","n:Chốt","n:Đang chăm","n:Quá hạn"],
+    per.map((r,i)=>`<tr><td>${md(i)}</td><td>${esc(r.name)}</td><td class="n"><b>${nf(r.dt)}</b></td><td class="n">${nf(r.don)}</td><td class="n">${nf(r.goi)}</td><td class="n">${pc(r.chot,r.goi)}</td><td class="n">${nf(r.khach)}</td><td class="n">${r.qua>4?`<b class="tq3-dn">${nf(r.qua)}</b>`:nf(r.qua)}</td></tr>`))}</section>`;
+  const spT=`<details class="card cs5-sp" id="cs5-sp"${CSKD.spOpen===false?"":" open"}><summary><b>Sản phẩm &amp; combo</b></summary><div class="cs5-g2">
+    ${P.length?tbN(["#","Sản phẩm","n:SL","n:Đơn","n:Doanh thu thực","n:%"],P.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.n)}</td><td class="n">${nf(p.q)}</td><td class="n">${nf(p.don)}</td><td class="n"><b>${nf(p.v)}</b></td><td class="n">${pc(p.v,T.dt)}</td></tr>`)):`<p class="cskd-note">Kỳ này chưa có đơn CSKH giao thành công.</p>`}
+    ${C.length?tbN(["#","Combo (đơn từ 2 sản phẩm)","n:Đơn","n:Doanh thu thực"],C.slice(0,10).map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.n)}</td><td class="n">${nf(c.don)}</td><td class="n"><b>${nf(c.v)}</b></td></tr>`)):`<p class="cskd-note">Kỳ này chưa có combo.</p>`}</div></details>`;
+  const css=`<style>.cs5 .kc4-r1{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) 280px}.cs5 .kc4-r1>.kc4-q{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-content:start}.cs5 .kc4-q .tq3-tile{padding:12px 16px}.cs5 .kc4-q .kc4-l{min-height:0;height:auto}
+.cs5-li{margin-top:6px}.cs5-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.cs5-li span{color:#6b7280}.cs5-li b{font-weight:500;text-align:right}
+.cs5-det{margin-bottom:10px;border:1.5px solid #2457c5}.cs5-x{float:right;cursor:pointer;color:#6b7280;font-weight:400}.cs5-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cs5-r2{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:10px;margin-bottom:10px;align-items:start}.cs5-r2>.card,.cs5-sp{margin:0 0 10px}
+.cs5-seg{float:right;display:inline-flex;border:1px solid #dfe3ea;border-radius:8px;overflow:hidden}.cs5-seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}.cs5-seg .on{background:#2457c5;color:#fff}
+.cs5-ch{display:flex;align-items:stretch;gap:4px;height:190px;padding-top:16px}.cs5-ch>div{flex:1;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end}.cs5-ch i{display:block;background:#4b6fd6;border-radius:4px 4px 0 0;min-height:2px;position:relative}.cs5-ch i span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:10.5px;color:#6b7280;white-space:nowrap;font-style:normal}.cs5-ch small{text-align:center;font-size:10.5px;color:#6b7280;height:16px;margin-top:3px;white-space:nowrap}
+.cs5-md{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:700;color:#fff}.cs5-md.m1{background:linear-gradient(#f7c948,#d99a00)}.cs5-md.m2{background:linear-gradient(#c8ced8,#98a1b0)}.cs5-md.m3{background:linear-gradient(#e7a172,#b9652f)}
+.cs5-sp>.cs5-g2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.cs5-sp>summary{cursor:pointer;font-size:15px;margin-bottom:10px}
+@media(max-width:1100px){.cs5 .kc4-r1,.cs5-r2,.cs5-g2{grid-template-columns:minmax(0,1fr)}}</style>`;
+  return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+css+`<div class="tq3x kc4x cs5">`+kc4Lay({kp:kpT,co,sub:subT,side,on:dk,at:"data-cs5o"})+`</div>`+det+`<div class="cs5-r2">${chart}${rank}</div>`+spT}
+function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});
+  m.querySelectorAll("[data-cs5o]").forEach(t=>t.onclick=()=>{const k=t.dataset.cs5o;if(k==="sp"){const d=m.querySelector("#cs5-sp");if(d){d.open=true;CSKD.spOpen=true;d.scrollIntoView({behavior:"smooth",block:"start"})}return}CSKD.det=CSKD.det===k?"":k;renderMain()});
+  m.querySelectorAll("[data-cs5d]").forEach(x=>x.onclick=()=>{CSKD.det="";renderMain()});
+  m.querySelectorAll("[data-cs5c]").forEach(x=>x.onclick=()=>{CSKD.ch=x.dataset.cs5c;renderMain()});
+  const sp=m.querySelector("#cs5-sp");if(sp)sp.addEventListener("toggle",()=>{CSKD.spOpen=sp.open});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
 
 function pCsTq(m){
   if(CSK.me&&!csLead()&&!CSK.today)csLoad("today","/today");
