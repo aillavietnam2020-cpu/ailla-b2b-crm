@@ -38,12 +38,12 @@ async function gtLoadLive(force){
     const mo=new Date(Date.now()+7*36e5).toISOString().slice(0,7);
     const [mp,pr,cl]=await Promise.all([kApi("/mh/material-prices?month="+mo),svApi("/api/prices?limit=1000").catch(()=>null),svApi("/api/customer-prices").catch(()=>[])]);
     const gia={};(mp&&mp.rows||[]).forEach(r=>{if(r.last_price>0)gia[r.item]={moi:r.last_price,ngay:r.last_date||""}});
-    const ban={},ten={},byId=new Map(),put=k=>ban[k]=ban[k]||{npp:null,gc:[]};
-    ((pr&&pr.products)||[]).forEach(p=>{byId.set(p.id,p);if(p.misa_code)ten[String(p.misa_code).toLowerCase()]=(ten[String(p.misa_code).toLowerCase()]||"")+" "+p.name;const np=p.eff_prices&&p.eff_prices.NPP;if(p.active&&p.misa_code&&np!=null)put(String(p.misa_code).toLowerCase()).npp=np});
+    const ban={},ten={},nm={},byId=new Map(),put=k=>ban[k]=ban[k]||{npp:null,gc:[]};
+    ((pr&&pr.products)||[]).forEach(p=>{byId.set(p.id,p);if(p.misa_code){const k=String(p.misa_code).toLowerCase();ten[k]=(ten[k]||"")+" "+p.name;if(p.active&&!nm[k])nm[k]=p.name}const np=p.eff_prices&&p.eff_prices.NPP;if(p.active&&p.misa_code&&np!=null)put(String(p.misa_code).toLowerCase()).npp=np});
     for(const c of (cl||[]).filter(c=>c.price_count>0)){
       const L=await svApi("/api/customer-prices/"+c.id).catch(()=>[]);
       (L||[]).forEach(r=>{const p=byId.get(r.product_id);if(p&&p.misa_code&&r.amount>0)put(String(p.misa_code).toLowerCase()).gc.push([c.name,r.amount])})}
-    GT.live={gia,ban,ten};GT.err=""}
+    GT.live={gia,ban,ten,nm};GT.err=""}
   catch(e){GT.err=e.message||"Không tải được giá nhập"}
   GT.busy=false;GT.at=Date.now();
   const ae=document.activeElement;/* đang gõ thì không vẽ lại */
@@ -118,7 +118,7 @@ function gtHide(id,t){DB.mutate(ME.name,"bỏ qua cảnh báo: "+t,dt=>{const B=
 function gtCss(){if(document.getElementById("gt-css"))return;const s=document.createElement("style");s.id="gt-css";s.textContent=`
 .gtp{font-size:14px;color:#1f2140}
 .gtp .gtcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}
-.gtp .gtcard .s{font-size:12.5px;color:#6b6f95;margin-top:2px}.gtp .gtcard .v.up{color:#c0392b}.gtp .gtcard .v.dn{color:#1d7a4c}.gtp .gtcard .v.mu{color:#9a9cbc}
+.gtp .gtmisa{display:block;font-size:11px;color:#8a90a6;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gtcard .s{font-size:12.5px;color:#6b6f95;margin-top:2px}.gtp .gtcard .v.up{color:#c0392b}.gtp .gtcard .v.dn{color:#1d7a4c}.gtp .gtcard .v.mu{color:#9a9cbc}
 .gtp .gtcard{background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 2px 10px rgba(75,84,209,.06)}
 .gtp .gtcard .k{display:flex;align-items:center;gap:8px;color:#5b5f88;font-size:13px}
 .gtp .gtdot{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:13px;font-weight:700;flex:none}
@@ -231,7 +231,8 @@ function gtTable(m,R,COLS){
   const cell=(o,k)=>GT_CHUA.includes(k)&&!o[k]?'<span class="cg">chưa ghi</span>':gtF(o[k]/o.sl);
   const L=R.filter(o=>(!GT.f||String(o.g)===GT.f)&&(!GT.lech||(o.misa&&Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02))&&(!q||kd(o.ma+" "+o.ten+" "+((GT.live&&GT.live.ten&&GT.live.ten[String(o.ma).toLowerCase()])||"")+" "+(o.lines||[]).map(l=>l[0]).join(" ")).includes(q)));
   tb.innerHTML=`<colgroup>${CW.map(w=>`<col style="width:${w}px">`).join("")}</colgroup><tr>${COLS.map((c,i)=>`<th class="${c[2]||""}" style="position:sticky">${c[0]}<span class="rz" data-i="${i}"></span></th>`).join("")}</tr>`+
-    L.map(o=>{const ch=o.misa?o.tong/o.sl-o.misa:null;return `<tr class="r${o.ma===GT.sel?" sel":""}" data-m="${esc(o.ma)}"><td title="${esc(o.ten)}"><b>${esc(o.ten)}</b></td><td class="ma" title="${esc(o.ma)}">${esc(o.ma)}</td>${GT_VT.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="nv">${gtF(o.nvl/o.sl)}</td>${GT_CP.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="tot">${gtF(o.tong/o.sl)}</td><td>${o.misa?gtF(o.misa):"—"}</td><td class="${ch>0?"up":"dn"}">${ch==null?"":(ch>0?"+":"")+gtF(ch)}</td></tr>`}).join("");
+    L.map(o=>{const ch=o.misa?o.tong/o.sl-o.misa:null;return `<tr class="r${o.ma===GT.sel?" sel":""}" data-m="${esc(o.ma)}">${(()=>{/* CEO 13/12: tên theo bảng giá web, tên trên phiếu MISA khác thì ghi nhỏ bên dưới */const w=GT.live&&GT.live.nm&&GT.live.nm[String(o.ma).toLowerCase()],kd=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/\s+/g," ").trim();
+      return w&&kd(w)!==kd(o.ten)?`<td title="${esc(w)} · trên phiếu MISA: ${esc(o.ten)}"><b>${esc(w)}</b><small class="gtmisa">MISA: ${esc(o.ten)}</small></td>`:`<td title="${esc(o.ten)}"><b>${esc(o.ten)}</b></td>`})()}<td class="ma" title="${esc(o.ma)}">${esc(o.ma)}</td>${GT_VT.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="nv">${gtF(o.nvl/o.sl)}</td>${GT_CP.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="tot">${gtF(o.tong/o.sl)}</td><td>${o.misa?gtF(o.misa):"—"}</td><td class="${ch>0?"up":"dn"}">${ch==null?"":(ch>0?"+":"")+gtF(ch)}</td></tr>`}).join("");
   tb.style.width=CW.reduce((a,b)=>a+b,0)+"px";
   tb.querySelectorAll("tr.r").forEach(x=>x.onclick=()=>{GT.sel=x.dataset.m;tb.querySelectorAll("tr.r.sel").forEach(y=>y.classList.remove("sel"));x.classList.add("sel");gtDetail(R)});
   tb.querySelectorAll(".rz").forEach(z=>z.onmousedown=e=>{e.preventDefault();e.stopPropagation();const i=+z.dataset.i,x0=e.clientX,w0=CW[i],col=tb.querySelectorAll("col")[i];z.classList.add("on");
