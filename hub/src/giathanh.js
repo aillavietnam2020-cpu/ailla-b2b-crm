@@ -118,7 +118,8 @@ function gtHide(id,t){DB.mutate(ME.name,"bỏ qua cảnh báo: "+t,dt=>{const B=
 function gtCss(){if(document.getElementById("gt-css"))return;const s=document.createElement("style");s.id="gt-css";s.textContent=`
 .gtp{font-size:14px;color:#1f2140}
 .gtp .gtcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}
-.gtp .gtmisa{display:block;font-size:11px;color:#8a90a6;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gtcard .s{font-size:12.5px;color:#6b6f95;margin-top:2px}.gtp .gtcard .v.up{color:#c0392b}.gtp .gtcard .v.dn{color:#1d7a4c}.gtp .gtcard .v.mu{color:#9a9cbc}
+.gtp .gtmisa{display:block;font-size:11px;color:#8a90a6;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gtp .gtcard .s{font-size:12.5px;color:#6b6f95;margin-top:2px}.gtp .gtcard .v.up{color:#c0392b}.gtp .gtcard .v.dn{color:#1d7a4c}.gtp .gtcard .v.mu{color:#9a9cbc}
 .gtp .gtcard{background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 2px 10px rgba(75,84,209,.06)}
 .gtp .gtcard .k{display:flex;align-items:center;gap:8px;color:#5b5f88;font-size:13px}
 .gtp .gtdot{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:13px;font-weight:700;flex:none}
