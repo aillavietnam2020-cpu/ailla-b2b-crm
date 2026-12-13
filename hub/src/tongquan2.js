@@ -22,6 +22,11 @@ const tq2Go=(pg,sub)=>{if(sub){SUB.exec=sub;PAGE="exec"}else PAGE=pg;try{localSt
 function tq2Don(from,to){const r=(s,i)=>rSum(s,i,from,to).v,co=typeof tqCo==="function"?tqCo(from,to)||{}:{},spe=r("spe",0),adsSpe=typeof tqSpeAds==="function"?tqSpeAds(from,to):0;
   const adsFb=rAds(0,from,to)*(1+(typeof FB_ADS_TAX!=="undefined"?FB_ADS_TAX:0.1)),adsTt=r("tts",10);
   return {dt:r("fb",6)+r("tts",0)+spe,don:r("fb",1)+r("tts",1)+(r("spe",4)||co.SHOPEE||0),ads:adsFb+adsTt+adsSpe,spe,adsSpe}}
+/* Kênh phân phối "theo đơn" trên Tổng quan công ty (chị Hoa 13/12): đơn đã duyệt theo ngày lên đơn, gồm cả đơn chờ xuất kho,
+   trừ đơn hoàn, cho cùng kiểu với Facebook (đơn chốt) và TikTok (GMV). Doanh thu thực (P&L) vẫn theo ngày xuất kho. */
+const tq2PpBook=o=>kpOk(o)&&o.delivery_status!=="HOAN",tq2PpDay=o=>String(o.order_date||"").slice(0,10);
+function tq2PpDon(from,to){const O=typeof KP!=="undefined"&&KP.d&&KP.d.orders;if(!O)return null;
+  return O.filter(o=>tq2PpBook(o)&&tq2PpDay(o)>=from&&tq2PpDay(o)<=to).reduce((a,o)=>a+kpRev(o),0)}
 /* Số của tháng đang xem (theo ô thời gian trên cùng), cùng nguồn với P&L công ty. */
 function tq2Nums(){const ym=plYmNow(),A=plMonth(ym),PA=plMonth(plYmAdd(ym,-1)),T=plcTot(A,""),P=plcTot(PA,"");
   const ch=ks=>{const cs=ks.map(k=>A.cols[k]).filter(Boolean),s=f=>cs.reduce((a,c)=>a+(c[f]||0),0);if(!cs.length)return null;
@@ -33,7 +38,7 @@ function tq2Health(N){const T=N.T,P=N.P,ng=dhGet().nguong||{},out=[],add=(go,l,v
   const KH=mtGet(N.ym),run=N.A.R.partial;
   /* Tháng đang chạy: ô đầu theo đơn đã lên, cập nhật liên tục (chị Hoa 06/11), mọi kênh = bán lẻ theo đơn + Kênh phân phối, OEM (đơn đã xuất kho).
      Doanh thu thực (P&L) ghi dòng dưới; tháng đã qua giữ doanh thu thực. */
-  if(run){const LD=tq2Don(N.A.R.from,N.A.R.to),b=((N.A.cols.b2b||{}).dt||0)+((N.A.cols.gc||{}).dt||0),v=LD.dt+b;
+  if(run){const LD=tq2Don(N.A.R.from,N.A.R.to),bd=tq2PpDon(N.A.R.from,N.A.R.to),b=(bd!=null?bd:(N.A.cols.b2b||{}).dt||0)+((N.A.cols.gc||{}).dt||0),v=LD.dt+b;
     add("pl","Doanh số theo đơn",tr(v),(KH&&KH.tong?"đạt "+Math.round(v/KH.tong*100)+"% kế hoạch · ":"")+"doanh thu thực đã giao "+tr(T.dt)+", chốt cuối tháng",KH&&KH.tong?(v/KH.tong>=.95?"grn":v/KH.tong>=.8?"amb":"red"):"gry")}
   else add("pl","Doanh thu thực",tr(T.dt),KH&&KH.tong?"đạt "+Math.round(T.dt/KH.tong*100)+"% kế hoạch · kế hoạch "+tr(KH.tong):"chưa có kế hoạch tháng",KH&&KH.tong?(T.dt/KH.tong>=.95?"grn":T.dt/KH.tong>=.8?"amb":"red"):"gry");
   const parts=[["quảng cáo",T.ads],["giá vốn",T.gv],["phí sàn, ship",T.phi],["chi phí chung",T.chung||0]].sort((a,b)=>b[1]-a[1]);
@@ -134,8 +139,8 @@ function tq2Page(m){
   /* kỳ trước = cùng ngày của tháng trước (ngày không có ở tháng trước, ví dụ 31/11, bỏ qua) */
   const pvD=d=>{const y=+d.slice(0,4),mm=+d.slice(5,7)-1,dd=+d.slice(8,10),x=new Date(Date.UTC(y,mm-1,dd));return x.getUTCDate()===dd?x.toISOString().slice(0,10):""};
   const cmp=days.length>0&&days.length<=31,pf=cmp?pvD(days[0]):"",pt=cmp?pvD(last)||plYmEnd(plYmAdd(last.slice(0,7),-1)):"",pm=pf?+pf.slice(5,7):0;
-  const KS=((typeof KP!=="undefined"&&KP.d&&KP.d.orders)||[]).filter(kpShip),KM={};KS.forEach(o=>{KM[o.ship_day]=(KM[o.ship_day]||0)+kpRev(o)});
-  const kpIn=(a,b)=>KS.filter(o=>o.ship_day>=a&&o.ship_day<=b),sumR=A=>A.reduce((a,o)=>a+kpRev(o),0),ppC=kpIn(R.from,R.to),ppP=pf?kpIn(pf,pt):[];
+  const KS=((typeof KP!=="undefined"&&KP.d&&KP.d.orders)||[]).filter(tq2PpBook),KM={};KS.forEach(o=>{const d=tq2PpDay(o);KM[d]=(KM[d]||0)+kpRev(o)});
+  const kpIn=(a,b)=>KS.filter(o=>tq2PpDay(o)>=a&&tq2PpDay(o)<=b),sumR=A=>A.reduce((a,o)=>a+kpRev(o),0),ppC=kpIn(R.from,R.to),ppP=pf?kpIn(pf,pt):[];
   const tax=1+(typeof FB_ADS_TAX!=="undefined"?FB_ADS_TAX:0.1),r1=(s,i,a,b)=>rSum(s,i,a,b||a).v,spA=(a,b)=>typeof tqSpeAds==="function"?tqSpeAds(a,b):0;
   const day=d=>!d?{le:0,pp:0,ads:0,ok:0}:{le:r1("fb",6,d)+r1("tts",0,d)+r1("spe",0,d),pp:KM[d]||0,ads:rAds(0,d,d)*tax+r1("tts",10,d)+spA(d,d),ok:1};
   const cur=days.map(day),old=days.map(d=>day(pvD(d))),S=(A,k)=>A.reduce((a,x)=>a+x[k],0),LP=pf?tq2Don(pf,pt):null;
@@ -151,13 +156,13 @@ function tq2Page(m){
     const x=k==="fb"?{dt:r1("fb",6,R.from,R.to),pv:pf?r1("fb",6,pf,pt):0,don:r1("fb",1,R.from,R.to),ads:rAds(0,R.from,R.to)*tax}
       :k==="tts"?{dt:r1("tts",0,R.from,R.to),pv:pf?r1("tts",0,pf,pt):0,don:r1("tts",1,R.from,R.to),ads:r1("tts",10,R.from,R.to)}
       :k==="spe"?{dt:r1("spe",0,R.from,R.to),pv:pf?r1("spe",0,pf,pt):0,don:r1("spe",4,R.from,R.to)||CO.SHOPEE||0,ads:LD.adsSpe}
-      :k==="b2b"?{dt:col("b2b").dt||0,pv:sumR(ppP),don:ppC.length,ads:0}:{dt:col("gc").dt||0,pv:0,don:col("gc").don||0,ads:0};
+      :k==="b2b"?{dt:run&&KP.d?sumR(ppC):col("b2b").dt||0,pv:sumR(ppP),don:ppC.length,ads:0}:{dt:col("gc").dt||0,pv:0,don:col("gc").don||0,ads:0};
     return Object.assign(x,{n,c,k,thuc:cl?cl.dt:null,lai:cl&&cl.lai!=null?cl.lai:null})});
   const CS=CH.filter(x=>x.dt),tot=CS.reduce((a,x)=>a+x.dt,0);let off=25;
   const donut=tot?`<div class="tq3-donut"><svg viewBox="0 0 42 42">${CS.map(x=>{const p=x.dt/tot*100,h=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="${x.c}" stroke-width="5.5" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"><title>${x.n} ${tr(x.dt)}</title></circle>`;off-=p;return h}).join("")}<text x="21" y="21" text-anchor="middle" font-size="5" font-weight="700">${tr(tot)}</text><text x="21" y="26" text-anchor="middle" font-size="3" fill="#8a91a5">doanh số</text></svg>
     <table class="tq3-t"><thead><tr><th>Kênh</th><th class="n">Doanh số</th><th class="n">Tỷ trọng</th><th class="n">Kỳ trước</th></tr></thead><tbody>${CH.filter(x=>x.dt||x.pv||x.don).map(x=>`<tr><td><i class="tq3-dot" style="background:${x.c}"></i>${x.n}</td><td class="n">${x.dt?`<b>${tr(x.dt)}</b>`:'<span class="hint">chưa có số tiền</span>'}</td><td class="n">${x.dt?pc(x.dt,tot):"—"}</td><td class="n">${x.dt&&x.pv?chg(x.dt,x.pv,0,1):"—"}</td></tr>`).join("")}</tbody></table></div>`:`<p class="hint">Kỳ này chưa có số.</p>`;
   const spark=(a,c)=>{if(a.length<2)return "";const mx=Math.max(...a,1),pts=a.map((q,i)=>`${i*100/(a.length-1)},${38-q/mx*34}`).join(" ");return `<svg class="tq3-sp" viewBox="0 0 100 40" preserveAspectRatio="none"><polygon points="0,40 ${pts} 100,40" fill="${c}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`};
-  const q4=[["le","Kênh bán lẻ","Kênh bán lẻ",tr(LD.dt),chg(LD.dt,LP?LP.dt:0),spark(cur.map(x=>x.le),"#d6246c")],["pp","Kênh phân phối","Kênh phân phối",pp?tr(pp.dt):"—",pp?chg(pp.dt,sumR(ppP)):"",spark(cur.map(x=>x.pp),"#0e9384")||tq3Ft("chưa có số theo ngày")],
+  const q4=[["le","Kênh bán lẻ","Kênh bán lẻ",tr(LD.dt),chg(LD.dt,LP?LP.dt:0),spark(cur.map(x=>x.le),"#d6246c")],["pp","Kênh phân phối","Kênh phân phối",run&&KP.d?tr(sumR(ppC)):pp?tr(pp.dt):"—",run&&KP.d?chg(sumR(ppC),sumR(ppP)):pp?chg(pp.dt,sumR(ppP)):"",spark(cur.map(x=>x.pp),"#0e9384")||tq3Ft("chưa có số theo ngày")],
     ["cm","Content & Media","Video đã đăng",nf(C.xong)+" video","đã đăng · "+nf(C.dang)+" chờ đăng",`<div class="tq3-ft"><span class="tq3-dn">${nf(C.late)} thẻ trễ hạn</span></div>`],
     ["sx","Sản xuất & kho","Sắp hết / âm kho",nf(amb.length)+" mã","sắp hết, âm kho",`<div class="tq3-ft"><span class="${need.length?"tq3-dn":""}">${nf(need.length)} vật tư dưới tồn tối thiểu</span></div>`]];
   const qH=`<div class="tq3-q">${q4.map(([k,l,ic,v,s,ft])=>`<div class="card tq3-tile${TQ2.mang===k?" sel":""}" data-tq3o="${k}"><div class="tq3-hd">${kpIco(ic)}<small class="tq3-tl">${l}</small></div><div class="tq3-v">${v}</div><small>${s||"&nbsp;"}</small>${ft}<span class="tq3-go">Xem chi tiết ▾</span></div>`).join("")}</div>`;
@@ -165,7 +170,7 @@ function tq2Page(m){
   const lineCh=(v,o,c,lb)=>{if(days.length<2)return "";const W=1100,H=200,L=56,B=22,T0=12,n=days.length,co=cmp&&o.some(Boolean),mx=Math.max(...v,...(co?o:[]),1)*1.1,x=i=>L+i*(W-L-16)/(n-1),y=q=>H-B-q/mx*(H-B-T0),ln=A=>A.map((q,i)=>x(i)+","+y(q)).join(" ");
     return `<div class="tq3-lg"><span><i style="background:${c}"></i>${lb}</span>${co?`<span><i style="background:#b8bfd0"></i>cùng ngày tháng ${pm}</span>`:""}</div><svg class="tq3-svg" viewBox="0 0 ${W} ${H}">${[0,1,2,3].map(i=>`<line x1="${L}" x2="${W}" y1="${y(mx*i/3.3)}" y2="${y(mx*i/3.3)}" stroke="#eef0f5"/><text x="${L-8}" y="${y(mx*i/3.3)+4}" text-anchor="end">${i?tr(mx*i/3.3):0}</text>`).join("")}${days.map((d,i)=>n<=16||i%Math.ceil(n/12)===0?`<text x="${x(i)}" y="${H-5}" text-anchor="middle">${d.slice(8,10)}/${d.slice(5,7)}</text>`:"").join("")}${co?`<polyline fill="none" stroke="#b8bfd0" stroke-width="2" stroke-dasharray="5 4" points="${ln(o)}"/>`:""}<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${ln(v)}"/></svg>`};
   const cum=a=>{let s=0;return a.map(q=>s+=q)};
-  TQ2.pn={le:["Kênh bán lẻ","bc_tong",bLe+lineCh(cur.map(x=>x.le),old.map(x=>x.le),"#d6246c","Doanh số theo đơn")],pp:["Kênh phân phối","bc_b2b",bPp+lineCh(cum(cur.map(x=>x.pp)),cum(old.map(x=>x.pp)),"#0e9384","Doanh thu cộng dồn")],cm:["Content & Media","bang_video",bCt],sx:["Sản xuất & kho","sx_tq",bKho]};
+  TQ2.pn={le:["Kênh bán lẻ","bc_tong",bLe+lineCh(cur.map(x=>x.le),old.map(x=>x.le),"#d6246c","Doanh số theo đơn")],pp:["Kênh phân phối","bc_b2b",bPp+lineCh(cum(cur.map(x=>x.pp)),cum(old.map(x=>x.pp)),"#0e9384",run?"Doanh số theo đơn cộng dồn":"Doanh thu cộng dồn")],cm:["Content & Media","bang_video",bCt],sx:["Sản xuất & kho","sx_tq",bKho]};
   if(TQ2.mang&&!TQ2.pn[TQ2.mang])TQ2.mang="";
   const pnH=k=>{const p=TQ2.pn[k];return `<div class="tq3-ph"><h2>Chi tiết · ${p[0]}</h2><a data-tq2go="${p[1]}">Mở trang ›</a><button type="button" class="tq3-x" data-tq3x>Đóng ✕</button></div><div class="tq3-mets">${p[2]}</div>`};TQ2.pnH=pnH;
   /* doanh số và quảng cáo theo ngày */
