@@ -85,6 +85,8 @@ function plcPhieuPop(title,L,v){const t=L.reduce((a,x)=>a+x.t,0);
   plcPop(`<section class="card plc-pc plc-phieu"><h2>${esc(title)}</h2><table class="plc-t"><thead><tr><th>Ngày</th><th>Số CT</th><th>Diễn giải</th><th class="n">Số tiền (đ)</th></tr></thead><tbody>${L.map(x=>`<tr><td>${x.d?vnd(x.d.slice(0,10)):plcVn(x.ym)}</td><td>${esc(x.ct)}</td><td>${esc(x.dg)}</td><td class="n">${nf(Math.round(x.t))}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Không có phiếu nào.</td></tr>`}
    <tr class="plc-tot"><td colspan="3">Cộng ${L.length} dòng</td><td class="n">${nf(Math.round(t))}</td></tr></tbody></table><p class="hint">= ${plcM(t)} triệu${v!=null&&Math.abs(t-v)>=1000?` · lệch ô ${plcM(t-v)}`:""}</p></section>`)}
 
+function plcGvTheo(ym){const ks=new Set();(D().skus||[]).forEach(s=>Object.entries(s.giaVon||{}).forEach(([k,v])=>{if(+v>0)ks.add(k)}));
+  const m=[...ks].filter(k=>k<=ym).sort().pop();return m?{chot:m===ym,m:"T"+m.slice(5)+"/"+m.slice(0,4)}:null}
 function pPLCty(m){
   if(!dhOk()){m.innerHTML=H("Lãi lỗ P&L","")+`<div class="note">Trang này chỉ dành cho CEO và kế toán.</div>`;return}
   dhLoad();
@@ -136,7 +138,9 @@ function pPLCty(m){
   const cdRow=`<tr class="plc-tot"><td>Lãi/lỗ ròng cộng dồn từ đầu năm</td>${C.map(c=>{const o=c.cmp?null:c.ms.filter(x=>x.cd!=null).pop();return `<td class="n ${cc(c)}">${o?plcNum(o.cd):`<span class="hint">—</span>`}</td>`}).join("")}</tr>`;
   /* Bảng chi tiết theo mẫu */
   let b=head("Doanh thu thực")+secRows("dt")+tr("Tổng doanh thu thực",o=>o.T.dt,"plc-sub",{ck:"dt",nm:"Doanh thu thực"});
-  b+=head("Giá vốn hàng bán")+secRows("gv",1)+tr("Hàng giao chưa có giá vốn (để riêng)",o=>o.T.ngv||null,"plc-it",{neg:1,ck:"ngv"})
+  /* CEO 13/12: giá vốn theo giá thành tháng đã chốt, chưa chốt thì tạm theo giá thành tháng gần nhất */
+  const gvTag=c=>{const ym=c.one&&c.one.ym;if(c.cmp||c.gap||!ym)return "";const t=plcGvTheo(ym);return t?`<span class="plc-tag ${t.chot?"ok":"du"}">${t.chot?"giá thành "+t.m+" đã chốt":"tạm · giá "+t.m}</span>`:""};
+  b+=head("Giá vốn hàng bán")+`<tr class="plc-it"><td>Giá vốn theo</td>${C.map(c=>`<td class="n ${cc(c)}">${gvTag(c)}</td>`).join("")}</tr>`+secRows("gv",1)+tr("Hàng giao chưa có giá vốn (để riêng)",o=>o.T.ngv||null,"plc-it",{neg:1,ck:"ngv"})
     +tr("Doanh thu kênh chưa có giá vốn (để riêng)",o=>o.ngvDt||null,"plc-it",{neg:1,miss:o=>o.noGv.length?o.noGv.map(k=>PLC_NOI[k]).join(", ")+" chưa có giá vốn":null})
     +tr("Lợi nhuận gộp",o=>o.T.lg,"plc-big")+pct("% lợi nhuận gộp trên doanh thu",o=>o.T.lg,o=>o.T.dt);
   [["bh","Tổng chi phí bán hàng"],["mk","Tổng chi phí Marketing"],["ns","Tổng chi phí nhân sự"],["ql","Tổng chi phí quản lý, văn phòng"],["mb","Tổng chi phí mặt bằng, công cụ, khấu hao"],["sx","Tổng chi phí xưởng sản xuất"],["kh","Tổng chi phí khác"]].forEach(([s,t])=>{

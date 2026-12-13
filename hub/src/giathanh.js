@@ -321,15 +321,33 @@ function gtFileBox(S){
   const fold=(t||g||{}).folderUrl;
   return `<div class="gtbox"><h2>File giá thành tháng ${esc(gtKy(S.ky))}</h2>
     <div class="gtfiles">${card(g,"📁","File MISA (file gốc)","Chưa nạp. Bấm Nạp file giá thành MISA ở bảng dưới")}${card(t,"📊","File tính toán của web","Chưa chốt. Bấm Chốt để web lập file và lưu lên Drive")}
-      <div class="gtchot"><span class="gtst${t?" ok":""}">${t?"Đã chốt "+gtAt(t.at)+" · "+esc(t.vai||""):"Chưa chốt tháng này"}</span><button type="button" class="gtbtn${t?" o":""}" id="gt-chot"${GT.files?"":" disabled"}>${t?"Chốt lại giá thành tháng":"Chốt giá thành tháng"}</button></div></div>
+      <div class="gtchot"><span class="gtst${t?" ok":""}">${t?"Đã chốt "+gtAt(t.at)+" · "+esc(t.vai||""):"Chưa chốt tháng này"}</span>${(()=>{const low=x=>String(x).toLowerCase(),SK=D().skus||[],P=S.P.filter(p=>p.sl>0&&p.tong>0),n=P.filter(p=>{const k=SK.find(x=>low(x.ma)===low(p.ma));return k&&k.giaVon&&+k.giaVon[S.ky]===Math.round(p.tong/p.sl)}).length;return `<span class="gtst${n===P.length?" ok":""}">Giá vốn đã nhận ${n}/${P.length} mã</span>`})()}<button type="button" class="gtbtn${t?" o":""}" id="gt-chot"${GT.files?"":" disabled"}>${t?"Chốt lại giá thành tháng":"Chốt giá thành tháng"}</button></div></div>
     <div class="hint" style="margin-top:8px">Lưu ở Drive: Báo cáo kênh (web ABOS) › ${esc(S.ky)} › ${GT_NHOM} › 1. File gốc | 2. File tính toán${fold?` · <a href="${esc(fold)}" target="_blank" rel="noopener">mở thư mục</a>`:""} · chỉ CEO và Kế toán xem được</div>
     ${F.length?`<div class="gthist">${F.slice(0,6).map(f=>`<div>${gtAt(f.at)} · ${esc(f.vai||"Kế toán")} · ${f.loai==="tinh"?"chốt, lưu File tính toán (bản cũ vẫn giữ trên Drive)":"nạp File MISA"}</div>`).join("")}</div>`:""}</div>`}
 async function gtChot(S){
   if(typeof XLSX==="undefined"){toast("Chưa tải được bộ ghi Excel, thử lại sau");return}
   const b=document.getElementById("gt-chot");if(b){b.disabled=true;b.textContent="Đang lập file…"}
   try{const name=`Gia thanh ${gtKy(S.ky).replace("/","-")} - web ABOS (${bcStamp()}).xlsx`;
-    await gtUp({ky:S.ky,loai:"tinh",name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:gtBook(S)},"File tính toán")}
+    if(!await gtUp({ky:S.ky,loai:"tinh",name,mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",data:gtBook(S)},"File tính toán"))return;
+    if(b)b.textContent="Đang đưa vào giá vốn…";const g=await gtGvGhi(S);if(g)toast(`Đã đưa giá vốn ${gtKy(S.ky)} vào ${g.n} mã (${g.doi} mã đổi giá)`);
+    if(b)b.textContent="Đang tính lại các kênh…";await gtGvKenh(S.ky)}
   finally{if(b)b.disabled=false;renderMain()}}
+/* CEO 13/12: giá vốn = giá thành web. Chốt giá thành tháng thì ghi giá 1 SP từng mã vào Giá vốn SKU tháng đó (có lịch sử giá cũ → mới);
+   tháng sau chưa chốt thì mọi kênh tự tạm dùng giá tháng gần nhất (ttMakeCostOf lấy tháng gần nhất không sau tháng báo cáo). */
+async function gtGvGhi(S){const ky=S.ky,low=s=>String(s).toLowerCase(),SK=D().skus||[];
+  const W=S.P.filter(p=>p.sl>0&&p.tong>0).map(p=>{const s=SK.find(x=>low(x.ma)===low(p.ma)),o=s&&s.giaVon&&+s.giaVon[ky]>0?Math.round(+s.giaVon[ky]):null;return {ma:p.ma,ten:p.ten,v:Math.round(p.tong/p.sl),old:o}});
+  const C=W.filter(w=>w.old!==w.v);if(!C.length)return {n:W.length,doi:0};
+  try{for(const w of C)await svApi("/api/hub/sanpham/cost-log",{method:"POST",body:JSON.stringify({code:w.ma,ky,old:w.old,new:w.v})})}
+  catch(e){toast("Chưa đưa vào giá vốn vì không ghi được lịch sử giá: "+e.message);return null}
+  await DB.mutate(ME.name,"giá vốn tháng "+gtKy(ky)+" = giá thành web",dt=>{dt.skus=dt.skus||[];C.forEach(w=>{let s=dt.skus.find(x=>low(x.ma)===low(w.ma));
+    if(!s){s={ma:w.ma,ten:w.ten,k:typeof guessSku==="function"?guessSku(w.ten)||"KHAC":"KHAC",qc:"",giaVon:{},giaBan:0,active:true};dt.skus.push(s)}s.giaVon=s.giaVon||{};s.giaVon[ky]=w.v})});
+  return {n:W.length,doi:C.length}}
+/* Báo cáo TikTok, Shopee đã lưu từ tháng chốt trở đi: tính lại giá vốn theo giá mới rồi lưu (Facebook, Kênh phân phối, OEM tự nhân theo giá nên không cần). */
+async function gtGvKenh(ky){const now=iso(new Date()).slice(0,7),ks=[];for(let m=ky;m<=now;m=plYmAdd(m,1))ks.push(m);const out=[];
+  try{if(typeof tsbGvAuto==="function"){const r=await tsbGvAuto(ks);if(r.n)out.push(`TikTok ${r.n} tháng`);if(r.bo.length)toast("TikTok chưa tính lại: "+r.bo.join("; "))}}catch(e){toast("TikTok: "+e.message)}
+  try{if(typeof speGvAuto==="function"){const r=await speGvAuto(ks);if(r.n)out.push(`Shopee ${r.n} shop-tháng`);if(r.bo.length)toast("Shopee chưa tính lại: "+r.bo.join("; "))}}catch(e){toast("Shopee: "+e.message)}
+  if(typeof dtLoadRows==="function")try{dtLoadRows(true)}catch(e){}
+  if(out.length)toast("Đã tính lại giá vốn "+out.join(", "))}
 /* Lý do đã biết: dòng lưu ý có nhắc mã, hoặc phần trước dấu ":" có một cụm mà mọi chữ đều nằm trong tên sản phẩm (vd "tẩy lồng túi" ~ "Tẩy lồng giặt túi Ailla") */
 function gtWhy(o,S){const n=o.ten.toLowerCase(),m=o.ma.toLowerCase(),nw=new Set(n.split(/\s+/));return (S.warns||[]).filter(w=>{const t=w.toLowerCase();if(t.includes(m))return true;const h=t.split(":");return h.length>1&&h[0].split(",").some(x=>{const ws=x.trim().split(/\s+/).filter(Boolean);return ws.length>=3&&ws.every(y=>nw.has(y))})})}
 function gtBook(S){

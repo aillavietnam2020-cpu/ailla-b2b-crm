@@ -161,6 +161,15 @@ async function tsbRecalc(){
   try{const M=S.data.M;TSB.prev={ky:M.ky,M,P:ttPL(M,await tsbCostOf(M.ky),tsbExtra(M.ky)),files:S.data.files,recalc:true}}catch(e){toast(e.message)}
   TSB.busy="";renderMain();
 }
+/* CEO 13/12: chốt giá thành xong thì tính lại giá vốn các tháng TikTok đã lưu (gtGvKenh gọi); tháng đã khoá sổ thì bỏ qua, báo lại. */
+async function tsbGvAuto(kys){await tsbLoadMonths(true);TSB.cost=null;let n=0;const bo=[];
+  for(const r of (TSB.rows||[]).filter(r=>kys.includes(r.ky))){
+    if(r.locked_at){bo.push(`${tsbShopL(r.shop)} ${tsbKyL(r.ky)} đã khoá sổ`);continue}
+    try{const x=await tsbApi("/month/"+r.ky+tsbQ(r.shop));if(!x||!x.data||!x.data.M)continue;
+      const P=ttPL(x.data.M,await tsbCostOf(r.ky),tsbExtra(r.ky));
+      await tsbApi("/month/"+r.ky+tsbQ(r.shop),{method:"PUT",body:JSON.stringify({data:{...x.data,pl:ttPackPL(P),todo:ttTodo(P),at:new Date().toISOString(),by:ME.name},summary:ttSummary(P),files:x.data.files||x.files})});
+      delete (TSB.dataBy[r.shop]||{})[r.ky];n++}catch(e){bo.push(`${tsbShopL(r.shop)} ${tsbKyL(r.ky)}: ${e.message}`)}}
+  await tsbLoadMonths(true);return {n,bo}}
 async function tsbLock(lock){
   const ky=TSB.ky;if(lock&&((TSB.sum||{})[ky]||{}).den){toast("Bản này là báo cáo giữa tháng. Sáng ngày 10 tải báo cáo chốt sổ (file income tới hết ngày 09 tháng sau) rồi mới khoá sổ.");return}if(lock&&iso(new Date())<ttKyNext(ky)+"-10"){toast(`Tháng ${tsbKyL(ky)} khoá sổ từ ngày 10/${ttKyNext(ky).slice(5)} (đợi đơn cuối tháng giao xong, quyết toán hết ngày 09).`);return}if(!confirm(lock?`Khoá sổ TikTok ${tsbKyL(ky)}? Sau khi khoá không tải lại file tháng này được nữa.`:`Mở khoá sổ ${tsbKyL(ky)}?`))return;
   const sh=tsbShopFor(ky);try{await tsbApi("/month/"+ky+"/lock"+tsbQ(sh),{method:"POST",body:JSON.stringify({lock})});toast(lock?"Đã khoá sổ":"Đã mở khoá");delete (TSB.dataBy[sh]||{})[ky];await Promise.all([tsbLoadMonths(true),tsbLoadMonth(ky)])}catch(e){toast(e.message)}
