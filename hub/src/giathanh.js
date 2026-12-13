@@ -38,12 +38,12 @@ async function gtLoadLive(force){
     const mo=new Date(Date.now()+7*36e5).toISOString().slice(0,7);
     const [mp,pr,cl]=await Promise.all([kApi("/mh/material-prices?month="+mo),svApi("/api/prices?limit=1000").catch(()=>null),svApi("/api/customer-prices").catch(()=>[])]);
     const gia={};(mp&&mp.rows||[]).forEach(r=>{if(r.last_price>0)gia[r.item]={moi:r.last_price,ngay:r.last_date||""}});
-    const ban={},byId=new Map(),put=k=>ban[k]=ban[k]||{npp:null,gc:[]};
-    ((pr&&pr.products)||[]).forEach(p=>{byId.set(p.id,p);const np=p.eff_prices&&p.eff_prices.NPP;if(p.active&&p.misa_code&&np!=null)put(String(p.misa_code).toLowerCase()).npp=np});
+    const ban={},ten={},byId=new Map(),put=k=>ban[k]=ban[k]||{npp:null,gc:[]};
+    ((pr&&pr.products)||[]).forEach(p=>{byId.set(p.id,p);if(p.misa_code)ten[String(p.misa_code).toLowerCase()]=(ten[String(p.misa_code).toLowerCase()]||"")+" "+p.name;const np=p.eff_prices&&p.eff_prices.NPP;if(p.active&&p.misa_code&&np!=null)put(String(p.misa_code).toLowerCase()).npp=np});
     for(const c of (cl||[]).filter(c=>c.price_count>0)){
       const L=await svApi("/api/customer-prices/"+c.id).catch(()=>[]);
       (L||[]).forEach(r=>{const p=byId.get(r.product_id);if(p&&p.misa_code&&r.amount>0)put(String(p.misa_code).toLowerCase()).gc.push([c.name,r.amount])})}
-    GT.live={gia,ban};GT.err=""}
+    GT.live={gia,ban,ten};GT.err=""}
   catch(e){GT.err=e.message||"Không tải được giá nhập"}
   GT.busy=false;GT.at=Date.now();
   const ae=document.activeElement;/* đang gõ thì không vẽ lại */
@@ -229,7 +229,7 @@ function pGiaThanh(m){
 function gtTable(m,R,COLS){
   const tb=m.querySelector("#gt-tb");if(!tb)return;const CW=GT.CW,kd=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d"),q=kd(GT.q).trim();/* tìm không cần dấu, khớp cả mã vật tư, BTP dùng (vd "bot" ra tẩy vạn năng dùng BOTTAYVANNANG) */
   const cell=(o,k)=>GT_CHUA.includes(k)&&!o[k]?'<span class="cg">chưa ghi</span>':gtF(o[k]/o.sl);
-  const L=R.filter(o=>(!GT.f||String(o.g)===GT.f)&&(!GT.lech||(o.misa&&Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02))&&(!q||kd(o.ma+" "+o.ten+" "+(o.lines||[]).map(l=>l[0]).join(" ")).includes(q)));
+  const L=R.filter(o=>(!GT.f||String(o.g)===GT.f)&&(!GT.lech||(o.misa&&Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02))&&(!q||kd(o.ma+" "+o.ten+" "+((GT.live&&GT.live.ten&&GT.live.ten[String(o.ma).toLowerCase()])||"")+" "+(o.lines||[]).map(l=>l[0]).join(" ")).includes(q)));
   tb.innerHTML=`<colgroup>${CW.map(w=>`<col style="width:${w}px">`).join("")}</colgroup><tr>${COLS.map((c,i)=>`<th class="${c[2]||""}" style="position:sticky">${c[0]}<span class="rz" data-i="${i}"></span></th>`).join("")}</tr>`+
     L.map(o=>{const ch=o.misa?o.tong/o.sl-o.misa:null;return `<tr class="r${o.ma===GT.sel?" sel":""}" data-m="${esc(o.ma)}"><td title="${esc(o.ten)}"><b>${esc(o.ten)}</b></td><td class="ma" title="${esc(o.ma)}">${esc(o.ma)}</td>${GT_VT.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="nv">${gtF(o.nvl/o.sl)}</td>${GT_CP.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="tot">${gtF(o.tong/o.sl)}</td><td>${o.misa?gtF(o.misa):"—"}</td><td class="${ch>0?"up":"dn"}">${ch==null?"":(ch>0?"+":"")+gtF(ch)}</td></tr>`}).join("");
   tb.style.width=CW.reduce((a,b)=>a+b,0)+"px";
