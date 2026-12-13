@@ -265,8 +265,9 @@ async function khoOpenDoc(id,warnings){
    <div class="row7">${KHO_SPLIT[d.type]?`<button class="btn" id="kd-pa">In ${khoSubNos(d)[0]}</button><button class="btn" id="kd-pb">In ${khoSubNos(d)[1]}</button>`:`<button class="btn" id="kd-print">In phiếu</button><button class="btn" id="kd-blank">In bản điền tay</button>`}${!cancelled&&(d.type==="TD"?ME.role==="admin":(kCan(d.type)||ME.role==="admin"))?`<button class="btn" id="kd-cancel">Hủy phiếu</button>`:""}${!cancelled&&d.type==="PN"&&(kCan(d.type)||ME.role==="admin")?`<button class="btn pri" id="kd-edit">Sửa phiếu</button>`:""}</div>`);
   if($("#kd-edit"))$("#kd-edit").onclick=()=>khoEditPN(d,r.moves);
   if(KHO_SPLIT[d.type]){const sp=KHO_SPLIT[d.type],nos=khoSubNos(d),sub=(role,no,typ,nm,neg)=>({doc:Object.assign({},d,{no,type:typ}),moves:r.moves.filter(m=>m.role===role).map(m=>Object.assign({},m,{qty:Math.abs(m.qty),role:neg?"OUT":"IN"}))});
-    $("#kd-pa").onclick=()=>khoPrintDoc(sub(sp.inRole,nos[0],"PN",sp.inName,false),Object.assign({},KHO_TYPES.PN,{name:sp.inName}),price,ex);
-    $("#kd-pb").onclick=()=>khoPrintDoc(sub(sp.outRole,nos[1],"XK",sp.outName,true),Object.assign({},KHO_TYPES.XB,{name:sp.outName}),price,ex)}
+    /* 14/12 Kế toán trưởng: bản in hai phiếu phải giống khung trên màn hình (Mã, Tên, ĐVT, Số lượng; phiếu xuất NVL pha chế thêm Định mức), không cột đơn giá. */
+    $("#kd-pa").onclick=()=>khoPrintDoc(sub(sp.inRole,nos[0],"PN",sp.inName,false),Object.assign({},KHO_TYPES.PN,{name:sp.inName}),false,ex);
+    $("#kd-pb").onclick=()=>khoPrintDoc(sub(sp.outRole,nos[1],"XK",sp.outName,true),Object.assign({},KHO_TYPES.XB,{name:sp.outName,showStd:d.type==="PC"}),false,ex)}
   else{$("#kd-print").onclick=()=>khoPrintDoc(r,T,price,ex);
   $("#kd-blank").onclick=()=>khoPrintDoc(r,T,price,ex,true)}
   if($("#kd-cancel"))$("#kd-cancel").onclick=async()=>{const why=prompt("Lý do hủy phiếu "+d.no+" (bắt buộc). Phiếu hủy vẫn còn dấu vết, số kho được trả lại như chưa có phiếu:");if(!why||why.trim().length<3)return;
@@ -281,16 +282,16 @@ function khoPrintDoc(r,T,price,ex,blank){
   const d=r.doc,isPC=d.type==="PC",isPN=d.type==="PN"&&price&&!blank,cancelled=!blank&&d.status==="HUY";
   const meta=[["Số phiếu",d.no],["Ngày",kDd(d.doc_date)],d.partner?[d.type==="PN"?"Nhà cung cấp":d.type==="XB"||d.type==="XK"?"Khách hàng / nơi nhận":"Đối tác",d.partner]:null,d.ref_no?[d.type==="PC"?(/^YCPC/.test(d.ref_no)?"Yêu cầu pha chế":"Phiếu sản xuất / lô"):d.type==="KS"?"Phiếu sản xuất / lô":"Tham chiếu",d.ref_no]:null,
     d.ref_qty!=null?[isPC&&/^YCPC/.test(d.ref_no||"")?"Số lít theo yêu cầu":"Số lượng theo phiếu sản xuất",knum(d.ref_qty)]:null,isPC&&blank&&+ex.liters>0?["Số lít cần pha (1 bồn)",knum(ex.liters)+" lít"]:null,isPC&&(blank||ex.liters)?["Số lít thực tế thu được",blank?"…………… lít":knum(ex.liters)]:null,isPC&&ex.bon>1?["Số bồn",knum(ex.bon)+" bồn × "+knum(ex.lit_bon||0)+" lít"]:null,ex.nguoi&&ex.nguoi.length?["Người sản xuất",ex.nguoi.join(", ")]:null,ex.kind?["Loại xuất",ex.kind]:null,["Người lập",blank?"……………………":(d.created_by_name||"—")]].filter(Boolean);
-  const cols=["STT","Mã hàng","Tên hàng","ĐVT"].concat(isPC?["Công thức / 1 lít","Định lượng","Thực tế","Chênh lệch"]:["Số lượng"]).concat(isPN?["Đơn giá","Thành tiền"]:[]).concat(["Ghi chú"]);
+  const cols=["STT","Mã hàng","Tên hàng","ĐVT"].concat(isPC?["Công thức / 1 lít","Định lượng","Thực tế","Chênh lệch"]:["Số lượng"].concat(T.showStd?["Định mức"]:[])).concat(isPN?["Đơn giá","Thành tiền"]:[]).concat(["Ghi chú"]);
   let tong=0;
   const body=r.moves.map((m,i)=>{const q=isPC?(m.role==="PRODUCT"?m.qty:-m.qty):Math.abs(m.qty);const qshow=d.type==="TL"&&m.role==="DROP"?knum(m.std_qty):knum(q);
     let cells=[i+1,m.item,m.name,m.unit];
     if(isPC){const std=m.role==="USE"?m.std_qty:null,lech=std!=null&&std>0?q-std:null,pc=lech!=null?lech*100/std:0,per=std!=null&&+ex.liters>0?Math.round(std/ex.liters*1e6)/1e6:null;cells=cells.concat([per!=null?knum(per):"—",std!=null?knum(std):"—",qshow,lech==null?"—":(lech>0?"+":"")+knum(lech)+(Math.abs(pc)>=0.05?" ("+(pc>0?"+":"")+pc.toFixed(1)+"%)":"")])}
-    else cells.push(qshow);
+    else{cells.push(qshow);if(T.showStd)cells.push(m.std_qty!=null?knum(m.std_qty):"—")}
     if(isPN){const th=(m.price||0)*q;tong+=th;cells=cells.concat([m.price!=null?nf(m.price):"—",m.price!=null?nf(th):"—"])}
     const nt=[KHO_ROLE[m.role]&&!["IN","OUT"].includes(m.role)?KHO_ROLE[m.role]:"",m.note].filter(Boolean).join(" · ");cells.push(nt);
     if(blank){if(isPC){if(m.role==="PRODUCT")cells=cells.slice(0,4).concat(["—","—","",""]);else cells[6]="",cells[7]="";cells[8]=""}else{cells[4]="";cells[cells.length-1]=""}}
-    const fillIdx=blank?(isPC?[6,7,cells.length-1]:[4,cells.length-1]):[];const num=isPC?[4,5,6,7]:[4];const rowCls=m.role==="PRODUCT"?" class=\"pr\"":!blank&&isPC&&m.role==="USE"&&m.std_qty>0&&Math.abs(-m.qty-m.std_qty)*100/m.std_qty>5?" class=\"lech\"":"";
+    const fillIdx=blank?(isPC?[6,7,cells.length-1]:[4,cells.length-1]):[];const num=isPC?[4,5,6,7]:T.showStd?[4,5]:[4];const rowCls=m.role==="PRODUCT"?" class=\"pr\"":!blank&&isPC&&m.role==="USE"&&m.std_qty>0&&Math.abs(-m.qty-m.std_qty)*100/m.std_qty>5?" class=\"lech\"":"";
     return "<tr"+rowCls+">"+cells.map((c,j)=>"<td class=\""+(num.includes(j)&&j>=4?"n ":"")+(j===0?"c ":"")+(fillIdx.includes(j)?"fill":"")+"\">"+esc(String(c))+"</td>").join("")+"</tr>"}).join("");
   const sign=d.type==="PN"?["Người giao hàng","Thủ kho","Kế toán"]:isPC?["Quản lý sản xuất","Kỹ thuật pha chế","Thủ kho"]:d.type==="KS"?["Quản lý sản xuất","Kế toán kho","Thủ kho"]:["Người nhận hàng","Thủ kho","Kế toán"];
   const w=khoPrintWin();
