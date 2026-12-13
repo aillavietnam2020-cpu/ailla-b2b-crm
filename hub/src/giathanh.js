@@ -227,9 +227,9 @@ function pGiaThanh(m){
   GT.S=S;gtTable(m,R,COLS);gtWire(m,S);
 }
 function gtTable(m,R,COLS){
-  const tb=m.querySelector("#gt-tb");if(!tb)return;const CW=GT.CW,q=GT.q.toLowerCase();
+  const tb=m.querySelector("#gt-tb");if(!tb)return;const CW=GT.CW,kd=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d"),q=kd(GT.q).trim();/* tìm không cần dấu, khớp cả mã vật tư, BTP dùng (vd "bot" ra tẩy vạn năng dùng BOTTAYVANNANG) */
   const cell=(o,k)=>GT_CHUA.includes(k)&&!o[k]?'<span class="cg">chưa ghi</span>':gtF(o[k]/o.sl);
-  const L=R.filter(o=>(!GT.f||String(o.g)===GT.f)&&(!GT.lech||(o.misa&&Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02))&&(o.ma+" "+o.ten).toLowerCase().includes(q));
+  const L=R.filter(o=>(!GT.f||String(o.g)===GT.f)&&(!GT.lech||(o.misa&&Math.abs(o.tong/o.sl-o.misa)/o.misa>0.02))&&(!q||kd(o.ma+" "+o.ten+" "+(o.lines||[]).map(l=>l[0]).join(" ")).includes(q)));
   tb.innerHTML=`<colgroup>${CW.map(w=>`<col style="width:${w}px">`).join("")}</colgroup><tr>${COLS.map((c,i)=>`<th class="${c[2]||""}" style="position:sticky">${c[0]}<span class="rz" data-i="${i}"></span></th>`).join("")}</tr>`+
     L.map(o=>{const ch=o.misa?o.tong/o.sl-o.misa:null;return `<tr class="r${o.ma===GT.sel?" sel":""}" data-m="${esc(o.ma)}"><td title="${esc(o.ten)}"><b>${esc(o.ten)}</b></td><td class="ma" title="${esc(o.ma)}">${esc(o.ma)}</td>${GT_VT.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="nv">${gtF(o.nvl/o.sl)}</td>${GT_CP.map(c=>`<td>${cell(o,c[0])}</td>`).join("")}<td class="tot">${gtF(o.tong/o.sl)}</td><td>${o.misa?gtF(o.misa):"—"}</td><td class="${ch>0?"up":"dn"}">${ch==null?"":(ch>0?"+":"")+gtF(ch)}</td></tr>`}).join("");
   tb.style.width=CW.reduce((a,b)=>a+b,0)+"px";
