@@ -523,3 +523,15 @@
   /* Android tự bắn "chuột phải" khi giữ lâu: menu đã mở rồi thì bỏ qua để không mở hai lần */
   document.addEventListener("contextmenu",e=>{if(narrow.matches&&Date.now()-lpAt<1500&&e.target.closest&&e.target.closest("#tnmsgs")){e.preventDefault();e.stopPropagation()}},true);
 })();
+/* Rà điện thoại 13/12: tên trang dài làm hàng nút bị tách (ảnh đại diện rơi xuống dòng dưới một mình) → cho tên trang một dòng riêng, các nút đi cùng nhau */
+(function(){
+  if(typeof window==="undefined"||!window.matchMedia)return;
+  const narrow=window.matchMedia("(max-width:760px)");
+  const fit=()=>{const tb=document.querySelector(".topbar");if(!tb)return;tb.classList.remove("tbfull");if(!narrow.matches)return;
+    const ic=[...tb.querySelectorAll(":scope>.zlbtn,:scope>.chatbtn,:scope>.bell,:scope>.uchip")].filter(e=>e.offsetWidth);if(ic.length<2)return;
+    const t0=ic[0].getBoundingClientRect().top;if(ic.some(e=>Math.abs(e.getBoundingClientRect().top-t0)>8))tb.classList.add("tbfull")};
+  const later=()=>{try{fit()}catch(e){}setTimeout(()=>{try{fit()}catch(e){}},400)};
+  if(typeof render==="function"){const _r=render;render=function(){const r=_r.apply(this,arguments);later();return r}}
+  if(typeof renderMain==="function"){const _m=renderMain;renderMain=function(){const r=_m.apply(this,arguments);later();return r}}
+  window.addEventListener("resize",later);
+})();

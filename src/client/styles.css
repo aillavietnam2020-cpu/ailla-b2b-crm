@@ -2476,3 +2476,13 @@ html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size
 .kpo-dt > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .kpo-dt[open] > summary { margin-bottom: 10px; }
 @media (max-width: 1100px) { .kpo-r1, .kpo-r2 { grid-template-columns: 1fr; } .kpo-sc { contain: none; max-height: 420px; } }
+
+/* Rà điện thoại 13/12: bảng còn cột bị che bên phải thì mép phải mờ dần; vuốt hết thì hết mờ. */
+@keyframes mo-more { 0%, 97% { -webkit-mask-image: linear-gradient(to left, transparent, #000 36px); mask-image: linear-gradient(to left, transparent, #000 36px); } 100% { -webkit-mask-image: none; mask-image: none; } }
+@media (max-width: 760px) {
+  @supports (animation-timeline: scroll()) {
+    .table-wrap, .stagerow { animation: mo-more linear both; animation-timeline: scroll(self inline); }
+  }
+  /* chữ trong ô số không cắt "…", xuống dòng cho đủ ý */
+  .dq-1l { white-space: normal; overflow: visible; text-overflow: clip; }
+}

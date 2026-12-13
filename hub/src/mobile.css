@@ -459,3 +459,23 @@
   @keyframes tnrb{50%{opacity:.3}}
 }
 #chinst .pulse{animation:chpulse 1s ease-in-out 4}@keyframes chpulse{50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(99,91,255,.25)}}
+
+/* Rà điện thoại 13/12: bảng/thanh tab còn cột bị che bên phải thì mép phải mờ dần (dấu hiệu vuốt ngang); vuốt hết thì hết mờ. Máy cũ không hỗ trợ thì giữ như cũ. */
+@keyframes mo-more{0%,97%{-webkit-mask-image:linear-gradient(to left,transparent,#000 36px);mask-image:linear-gradient(to left,transparent,#000 36px)}100%{-webkit-mask-image:none;mask-image:none}}
+@media (max-width:760px){
+  @supports (animation-timeline:scroll()){
+    main table,.tbl,.pbt,.tblwrap,.pc-ms,.pc-tw,.cm-tw,.cm-kb,.ql-scroll,.cwtabs,.settabs,.modtabs,.sxtabs,.tabs,.stabs,.kstab,.dptab,.dgtab,.nv-tabs,.sctabs,.ac-strip{animation:mo-more linear both;animation-timeline:scroll(self inline)}
+  }
+}
+/* Rà điện thoại 13/12: chữ phụ dưới ô số không cắt "…" nữa, xuống dòng cho đủ ý */
+@media (max-width:760px){
+  .kpi .kb .l,.tq3-k small.tq3-s2,.tq3-k small.kc4-l{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;display:block!important;min-height:0!important;height:auto!important}
+  .tq3-tile .tq3-dn,.kpi .kb .s{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  /* Quản lý kênh › Tiến độ tháng: 6 cột → 3 cột × 2 hàng để số không bị cắt */
+  .ql-strip{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:0!important}
+  .ql-strip>div{text-align:left!important;padding:6px 8px!important;border-right:0!important;border-bottom:1px solid var(--ln)}
+  .ql-strip .ql-lb,.ql-strip span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  /* thanh trên cùng: tên trang dài thì nằm một dòng riêng, các nút Zalo/Tin nhắn/Thông báo/ảnh luôn đi cùng một hàng (mobile.js gắn lớp tbfull) */
+  .topbar.tbfull>.tbslot:not(:empty),.topbar.tbfull>.crumb{flex:1 1 100%!important}
+  .topbar .tbslot:not(:empty)~.crumb{display:none}
+}
