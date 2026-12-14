@@ -20,9 +20,9 @@ function bqInfo(el){
   const s=bqTx(el.querySelector(".tq3-at small,small,.s")),de=bqTx(el.querySelector(".tq3-dx")).replace(/^Đề xuất:\s*/,"");
   return {w:{k:"bq:"+(PAGE||"")+":"+t.replace(/[\d.,%]+/g,"#"),t,s,de},go:el.dataset.bqGo||PAGE}}
 /* CEO 14/12: "Xem chi tiết" phải mở đúng trang đang có vấn đề, không mở lại chính dashboard. Dòng không ghi trang (data-bq-go) thì dò theo chữ. */
-const BQ_GUESS=[[/quá hạn gọi|cuộc gọi|khách cần gọi|chưa gọi/i,"cs_today"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hoàn/i,"kho_hoan"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"]];
+const BQ_GUESS=[[/chưa có báo cáo/i,"kq_nap"],[/\blive\b/i,"live"],[/koc/i,"bc_koc"],[/video/i,"dg_win"],[/quảng cáo|\bqc\b/i,"fb_ads","bc_fb"],[/quảng cáo|\bqc\b/i,"adshieuqua"],[/hủy/i,"fb_sale","bc_fb"],[/quá hạn gọi|cuộc gọi|khách cần gọi|chưa gọi/i,"cs_today"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hoàn/i,"kho_hoan"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"]];
 function bqGuess(el,info){const g=el.dataset.bqGo;if(g)return g;const tx=(info.w.t||"")+" "+(info.w.s||"");
-  const r=BQ_GUESS.find(([re,pg])=>re.test(tx)&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:info.go}
+  const r=BQ_GUESS.find(([re,pg,on])=>re.test(tx)&&(!on||on===PAGE)&&pg!==PAGE&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:info.go}
 function bqOpen(pg){
   if(!pg)return;if(typeof ccTab==="function")ccTab(pg);else window.open(location.pathname+"#go="+encodeURIComponent(pg),"_blank","noopener")}
 function bqCloseMenu(){const m=document.getElementById("bq-m");if(m)m.remove()}
