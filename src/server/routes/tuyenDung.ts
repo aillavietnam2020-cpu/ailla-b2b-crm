@@ -321,7 +321,7 @@ tuyenDungRoutes.post('/ai', async (c) => {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
     if (!uv.cv_text) uv.cv_text = (await cvFileText(c.env, uv)) ?? '';
     if (!uv.cv_text) throw badRequest('NO_CV_TEXT', uv.cv_link ? 'Chưa đọc được chữ trong file CV (file mờ hoặc không phải file Drive), mở CV rồi ghi điểm tay' : 'Tải CV lên trước khi chấm');
-    prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nBạn là chuyên viên tuyển dụng kỹ tính. Đọc kỹ từng mốc thời gian, chức danh, công ty, số liệu trong CV; so với vị trí và JD.
+    prompt = `${AILLA} Nơi làm việc theo JD; JD không ghi thì tính khoảng cách đi lại từ nơi ở của ứng viên tới nhà máy ở Thanh Oai, Hà Nội.\n${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nBạn là chuyên viên tuyển dụng kỹ tính. Đọc kỹ từng mốc thời gian, chức danh, công ty, số liệu trong CV; so với vị trí và JD.
 Chấm theo 4 tiêu chí, mỗi tiêu chí 0–100, kèm lý do cụ thể dẫn chứng từ CV: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại".
 Rồi liệt kê: điểm mạnh; điểm yếu hoặc thiếu so với vị trí; nghi vấn cần làm rõ (khoảng trống thời gian, nhảy việc nhanh, chức danh hoặc số liệu khó tin, thông tin mâu thuẫn, kinh nghiệm không khớp ngành, thiếu thông tin quan trọng như nơi ở, mức lương mong muốn); câu hỏi phỏng vấn cụ thể để làm rõ từng nghi vấn; lưu ý cho HCNS (ví dụ cần gọi xác minh nơi làm cũ, khả năng đòi lương cao, đi lại xa).
 Chỉ ghi điều có căn cứ trong CV, không bịa. Mỗi ý một câu ngắn, ghi rõ mốc hoặc chi tiết trong CV. CV không có thông tin thì ghi là chưa có thông tin.
