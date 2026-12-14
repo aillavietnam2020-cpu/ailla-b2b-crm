@@ -121,3 +121,8 @@
   /* Giữ lại (không hiện) các mục của web kia để chỗ khác còn tìm theo tên: modGroups tự ẩn mục không thuộc web đang mở. */
   MODULES.splice(0,MODULES.length,...NEW,...SRC.filter(m=>ADMH?!m.adm:m.adm));
 }
+/* Chị Hoa 14/12: Nhân sự xếp theo luồng (tuyển → hồ sơ → chấm công → phép, tạm ứng → hiệu suất → lương → thiết bị); Tổng quan nhân sự thành dòng riêng đầu tiên.
+   Gọi trong modGroups (setup.js) vì nhiều file nạp sau vẫn thêm nhóm vào Nhân sự. Nhóm chưa có trong danh sách giữ ở cuối. */
+function hrOrder(G){const ORD=["Tuyển dụng","Hồ sơ","Chấm công","Nghỉ phép & tạm ứng","Hiệu suất","Lương","Thiết bị – đồ dùng"],rk=g=>{const i=ORD.indexOf(g);return i<0?ORD.length:i};
+  let top=[];G=G.map(([g,its])=>{if(g==="Hồ sơ"){top=its.filter(i=>i&&i[0]==="hr_tq");its=its.filter(i=>!(i&&i[0]==="hr_tq"))}return [g,its]}).filter(x=>x[1].length);
+  G.sort((x,y)=>rk(x[0])-rk(y[0]));return top.length?[["",top]].concat(G):G}
