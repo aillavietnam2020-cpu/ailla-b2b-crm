@@ -11,7 +11,7 @@ const TD={v:null,u:[],cfg:{},busy:false,err:"",at:0,tab:"tq",vt:null,vtTab:"uv",
 const TD_ST=[["cv","Đã nộp CV","#8a91a5"],["loc","Đạt sàng lọc","#3b5bdb"],["hen","Hẹn phỏng vấn","#f5a04a"],["pv","Đã phỏng vấn","#7a4fe0"],["offer","Gửi offer","#e8357c"],["nhan","Nhận việc, chờ đi làm","#17915f"],["tv","Đang thử việc","#14a3b8"],["qua","Qua thử việc","#3c9a2e"],["loai","Loại","#c0262d"]];
 const TD_STN=Object.fromEntries(TD_ST.map(s=>[s[0],s[1]]));
 const TD_TT=["Chưa mở","Đang tuyển","Tạm dừng","Đủ người"];
-const TD_SRC=["TopCV","Nhóm việc làm Facebook","Zalo","Fanpage AILLA","Người quen giới thiệu","Tuyển dụng thuê ngoài","Khác"];
+const TD_SRC=["TopCV","Nhóm việc làm Facebook","Zalo","Fanpage AILLA","Nhân sự giới thiệu","Tuyển dụng thuê ngoài","Khác"];
 const TD_PB=["Hành chính – Nhân sự","Kinh doanh","Sản xuất & kho","Sale B2C & CSKH","Vận hành sàn","Marketing","Kế toán"];
 const TD_NG=["HCNS","TTS tuyển dụng","Lead Sale","Lead Digital","Lead Content","Quản lý kho","CEO"];
 /* Khung onboarding chung: [nhóm, [[mã, việc, người làm, tài liệu gửi?]]] */
@@ -48,7 +48,7 @@ const tdOk=()=>!!ME&&(ME.role==="admin"||ME.phongBan==="HCNS"||can(ME,"nhansu.qu
 async function tdLoad(force){
   if(TD.busy||(!force&&TD.v&&Date.now()-TD.at<60000))return;
   TD.busy=true;
-  try{const r=await svApi("/api/hub/tuyendung/all");TD.v=r.vitri||[];TD.u=r.ungvien||[];TD.cfg=r.cfg||{};TD.err="";TD.at=Date.now()}
+  try{const r=await svApi("/api/hub/tuyendung/all");TD.v=r.vitri||[];TD.u=(r.ungvien||[]).map(c=>c.nguon==="Người quen giới thiệu"?{...c,nguon:"Nhân sự giới thiệu"}:c);TD.cfg=r.cfg||{};TD.err="";TD.at=Date.now()}
   catch(e){TD.err=e.status===403?"Chỉ HCNS, kế toán và CEO xem được phần Tuyển dụng.":"Chưa tải được dữ liệu tuyển dụng, thử tải lại trang."}
   finally{TD.busy=false;if(PAGE==="hr_td"&&!(typeof svTyping==="function"&&svTyping()))renderMain()}
 }
@@ -329,7 +329,7 @@ function tdNgHs(c,p){const ct=Array.isArray(c.diem_ct)?c.diem_ct:(c.diem_ct&&c.d
   return `<div class="td-g2"><section class="card"><h2>Thông tin</h2><div class="frm">
    <div class="row4"><label class="field">Họ tên<input data-tduf="ten" value="${esc(c.ten)}"></label><label class="field">Điện thoại<input data-tduf="sdt" value="${esc(c.sdt||"")}" inputmode="tel"></label><label class="field">Email<input data-tduf="email" value="${esc(c.email||"")}" type="email"></label></div>
    <div class="row4"><label class="field">Nguồn<select data-tduf="nguon">${opt(TD_SRC,c.nguon||"")}</select></label><label class="field">Vị trí<select data-tduf="vitri_id">${(TD.v||[]).map(x=>`<option value="${x.id}" ${x.id===c.vitri_id?"selected":""}>${esc(x.ten)}</option>`).join("")}</select></label><label class="field">Bước hiện tại<select data-tduf="buoc">${TD_ST.map(s=>`<option value="${s[0]}" ${c.buoc===s[0]?"selected":""}>${s[1]}</option>`).join("")}</select></label></div>
-   ${c.nguon==="Người quen giới thiệu"?tdGtBox(c):""}
+   ${c.nguon==="Nhân sự giới thiệu"?tdGtBox(c):""}
    <label class="field">CV<span class="td-row"><input data-tduf="cv_link" value="${esc(c.cv_link||"")}" placeholder="Bấm + Tải CV lên, hoặc dán link Drive" style="flex:1"><button type="button" class="btn" data-tdact="cvup">+ Tải CV lên</button><input type="file" id="td-nf-cv" hidden accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></span></label>
    <label class="field">Nội dung hoặc tóm tắt CV (để AI chấm, soạn câu hỏi)<textarea data-tduf="cv_text" rows="5">${esc(c.cv_text||"")}</textarea></label>
    <label class="field">Ghi chú<textarea data-tduf="ghi" rows="3" placeholder="Ghi chú cho người phỏng vấn">${esc(c.ghi||"")}</textarea></label></div>
