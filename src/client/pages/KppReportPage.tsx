@@ -403,28 +403,25 @@ function bqSkip(t: string, s: string) {
   if (B?.skip) return B.skip(t, s);
   localStorage.setItem(BQ_LS, JSON.stringify({ ...bqLs(), [`${t}|${s}`]: 1 }));
 }
-function RowMenu({ t, s, onDetail, onSkip }: { t: string; s: string; onDetail: () => void; onSkip: () => void }) {
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const open = !!pos;
-  const setOpen = (v: boolean) => { if (!v) setPos(null); };
+/** Thanh 3 nút cuối cửa sổ Xem: Xem chi tiết (trang có việc, tab mới) · Bỏ qua · Giao việc. */
+function BqActs({ t, s, href, onSkip, close }: { t: string; s: string; href?: string | null; onSkip: () => void; close: () => void }) {
   const B = hubBq();
   return (
-    <span className="kpo-mw">
-      <button className="kpo-xb" onClick={(e) => { if (pos) return setPos(null); const r = e.currentTarget.getBoundingClientRect(); setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 130), left: r.left }); }}>
-        Xem ▾
-      </button>
-      {open && (
-        <span className="kpo-m" style={{ top: pos!.top, left: pos!.left }} onMouseLeave={() => setOpen(false)}>
-          {B?.give && (
-            <button onClick={() => { setOpen(false); B.give!({ k: `kpo:${t}`, t, s }); }}>
-              Giao việc
-            </button>
-          )}
-          <button onClick={() => { setOpen(false); onDetail(); }}>Xem chi tiết</button>
-          <button onClick={() => { setOpen(false); bqSkip(t, s); onSkip(); }}>Bỏ qua</button>
-        </span>
+    <div className="kpo-acts">
+      {href && (
+        <a className="btn" href={href} target="_blank" rel="noopener">
+          Xem chi tiết ↗
+        </a>
       )}
-    </span>
+      <button className="btn" onClick={() => { bqSkip(t, s); close(); onSkip(); }}>
+        Bỏ qua
+      </button>
+      {B?.give && (
+        <button className="btn primary" onClick={() => { close(); B.give!({ k: `kpo:${t}`, t, s }); }}>
+          Giao việc
+        </button>
+      )}
+    </div>
   );
 }
 function BqFoot({ n }: { n: number }) {
@@ -442,6 +439,8 @@ function BqFoot({ n }: { n: number }) {
     </p>
   );
 }
+/** Trang có việc cho từng dòng Cần xử lý ngay (Xem chi tiết, tab mới). */
+const TODO_PAGE: Record<string, string> = { apv: '/admin/orders', chia: '/admin/customers', tre: '/admin/customers', hs: '/admin/customers' };
 /** Trang xử lý cho từng loại cảnh báo (mở tab mới). */
 const ALERT_PAGE: Record<string, [string, string]> = {
   TASK_OVERDUE: ['/admin/customers', 'Khách hàng'],
@@ -453,8 +452,6 @@ const ALERT_PAGE: Record<string, [string, string]> = {
   ACCOUNTING_PENDING: ['/admin/orders', 'Đơn hàng & duyệt'],
   IMPORT_RECONCILIATION_FAILED: ['/admin/imports', 'Nhập dữ liệu'],
 };
-/** Việc phải vào trang khác mới làm được (nhập giá, xác nhận kế toán, đối soát nhập): Xem chi tiết mở thẳng trang đó ở tab mới; còn lại mở cửa sổ ngay tại trang. */
-const ALERT_DIRECT = new Set(['MISSING_PRICE', 'ACCOUNTING_PENDING', 'IMPORT_RECONCILIATION_FAILED']);
 const alertHref = (a: AlertItem) => {
   const e = (a.entity_type || '').toUpperCase();
   if (e === 'CUSTOMER') return `/admin/customers/${a.entity_id}`;
@@ -487,7 +484,9 @@ function AlertsCard({ bare }: { bare?: boolean }) {
             <KpIco label={g.label} />
             <div>
               <b>{g.label}</b>
-              <RowMenu t={g.label} s={String(g.items.length)} onDetail={() => (ALERT_DIRECT.has(code) && ALERT_PAGE[code] ? window.open(ALERT_PAGE[code][0], '_blank', 'noopener') : setOpenCode(code))} onSkip={() => setTick((x) => x + 1)} />
+              <button className="kpo-xb" onClick={() => setOpenCode(code)}>
+                Xem
+              </button>
             </div>
             <span className={`kpo-n${g.crit ? ' pk-dn' : ''}`}>{g.items.length}</span>
           </div>
@@ -496,13 +495,6 @@ function AlertsCard({ bare }: { bare?: boolean }) {
         {det && (
           <Modal title={`${det[1].label} (${det[1].items.length})`} onClose={() => setOpenCode('')} wide>
             <div className="modal-body">
-              {ALERT_PAGE[det[0]] && (
-                <p style={{ marginTop: 0 }}>
-                  <a className="btn" href={ALERT_PAGE[det[0]][0]} target="_blank" rel="noopener">
-                    Mở trang {ALERT_PAGE[det[0]][1]} ↗
-                  </a>
-                </p>
-              )}
               <div className="table-wrap">
                 <table className="pk">
                   <tbody>
@@ -518,6 +510,7 @@ function AlertsCard({ bare }: { bare?: boolean }) {
                   </tbody>
                 </table>
               </div>
+              <BqActs t={det[1].label} s={String(det[1].items.length)} href={ALERT_PAGE[det[0]]?.[0]} close={() => setOpenCode('')} onSkip={() => setTick((x) => x + 1)} />
             </div>
           </Modal>
         )}
@@ -759,7 +752,9 @@ function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: '
                 <b>{label}</b>
                 <small>{sub}</small>
                 {k === 'apv' && !can('order.approve.normal') ? null : (
-                  <RowMenu t={label} s={String(n ?? '')} onDetail={() => setCur(k)} onSkip={() => setDone((x) => ({ ...x }))} />
+                  <button className="kpo-xb" onClick={() => setCur(k)}>
+                    Xem
+                  </button>
                 )}
               </div>
               <span className="kpo-n pk-dn">{n == null ? '…' : n}</span>
@@ -769,7 +764,10 @@ function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: '
         {zero.length > 0 && <p className="muted kpo-z">{zero.map((x) => `${x[1]}: 0`).join(' · ')}</p>}
         {cur && title && (
           <Modal title={`${title[1]} (${title[2] ?? 0})`} onClose={() => setCur('')} wide>
-            <div className="modal-body">{pbody}</div>
+            <div className="modal-body">
+              {pbody}
+              <BqActs t={title[1]} s={String(title[2] ?? '')} href={TODO_PAGE[cur]} close={() => setCur('')} onSkip={() => setDone((x) => ({ ...x }))} />
+            </div>
           </Modal>
         )}
       </>

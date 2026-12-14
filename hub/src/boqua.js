@@ -19,35 +19,33 @@ function bqInfo(el){
   const t=bqTx(el.querySelector(".tq3-at b,b"));if(!t)return null;
   const s=bqTx(el.querySelector(".tq3-at small,small,.s")),de=bqTx(el.querySelector(".tq3-dx")).replace(/^Đề xuất:\s*/,"");
   return {w:{k:"bq:"+(PAGE||"")+":"+t.replace(/[\d.,%]+/g,"#"),t,s,de},go:el.dataset.bqGo||PAGE}}
-/* CEO 14/12: "Xem chi tiết" mặc định mở cửa sổ ngay trên trang đang xem. Chỉ việc phải vào trang khác mới làm được (chủ yếu kế toán: nạp báo cáo, giá thành, sổ chi phí, lương, công nợ, hàng hoàn, nhập giá/mã) mới mở trang đó ở tab mới. */
-const BQ_GUESS=[[/chưa có báo cáo|chờ báo cáo/i,"kq_nap"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hàng hoàn|đơn hoàn/i,"kho_hoan"],[/thiếu giá|nhập giá|chưa có giá|thiếu mã|thêm mã|chưa có mã/i,"sp_gia"]];
-function bqGuess(el,info){const g=el.dataset.bqGo;if(g)return g;const tx=(info.w.t||"")+" "+(info.w.s||"");
-  const r=BQ_GUESS.find(([re,pg])=>re.test(tx)&&pg!==PAGE&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:null}
-function bqPop(el,info){const w=info.w;
-  openPop(`<h2 style="margin:0 0 6px">${esc(w.t)}</h2>${w.s?`<p style="margin:0 0 6px">${esc(w.s)}</p>`:""}${w.de?`<p class="hint" style="margin:0 0 6px">Đề xuất: ${esc(w.de)}</p>`:""}
-   <div class="acts" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" id="bq-px">Đóng</button><button type="button" class="btn pri" id="bq-pg">Giao việc</button></div>`);
-  document.getElementById("bq-px").onclick=()=>closePop(true);
-  document.getElementById("bq-pg").onclick=()=>{closePop(true);ccGive(info.go&&!w.go?Object.assign({},w,{go:info.go}):w)}}
+/* CEO 14/12: bấm "Xem" là ra cửa sổ xem ngay trên trang; trong cửa sổ có Xem chi tiết (mở trang có việc/vấn đề đó, tab mới) · Giao việc · Bỏ qua.
+   Trang của dòng: data-bq-go, hoặc trang của cảnh báo (Tổng quan), hoặc dò theo chữ dưới đây. */
+const BQ_GUESS=[[/chưa có báo cáo|chờ báo cáo/i,"kq_nap"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hàng hoàn|đơn hoàn/i,"kho_hoan"],[/thiếu giá|nhập giá|chưa có giá|thiếu mã|thêm mã|chưa có mã/i,"sp_gia"],
+  [/\blive\b/i,"live"],[/koc/i,"bc_koc"],[/video/i,"dg_win"],[/quảng cáo|\bqc\b/i,"fb_ads","bc_fb"],[/quảng cáo|\bqc\b/i,"adshieuqua"],[/hủy/i,"fb_sale","bc_fb"],[/quá hạn gọi|cuộc gọi|khách cần gọi|chưa gọi/i,"cs_today"]];
+function bqGuess(el,info){const g=el.dataset.bqGo;if(g)return g;if(el.classList.contains("cqtit"))return info.go||null;const tx=(info.w.t||"")+" "+(info.w.s||"");
+  const r=BQ_GUESS.find(([re,pg,on])=>re.test(tx)&&(!on||on===PAGE)&&pg!==PAGE&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:null}
 function bqOpen(pg){
   if(!pg)return;if(typeof ccTab==="function")ccTab(pg);else window.open(location.pathname+"#go="+encodeURIComponent(pg),"_blank","noopener")}
-function bqCloseMenu(){const m=document.getElementById("bq-m");if(m)m.remove()}
-function bqMenu(btn,el,info){
-  const was=document.getElementById("bq-m");bqCloseMenu();if(was&&was._for===btn)return;
-  const r=btn.getBoundingClientRect(),m=document.createElement("div");m.id="bq-m";m.className="bq-m";m._for=btn;
-  m.innerHTML=`<button type="button" data-bqa="g">Giao việc</button><button type="button" data-bqa="x">Xem chi tiết <small>tab mới</small></button><button type="button" data-bqa="b">Bỏ qua</button>`;
-  document.body.appendChild(m);
-  const top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-8);m.style.top=Math.max(8,top)+"px";m.style.left=Math.max(8,r.right-m.offsetWidth)+"px";
-  m.onclick=e=>{const b=e.target.closest("[data-bqa]");if(!b)return;e.stopPropagation();bqCloseMenu();const k=b.dataset.bqa;
+function bqSkip(el,info){const sg=bqSig(info.w),td=D().settings.today;
+  DB.mutate(ME.name,"bỏ qua cảnh báo: "+info.w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};
+    Object.keys(u).forEach(x=>{if(td-(u[x].at||0)>62)delete u[x]});u[sg]={t:info.w.t,p:PAGE||"",ky:bqKy(),at:td}});
+  el.style.display="none";el.dataset.bqHid="1";bqFoot(el.closest(".cqtsc,.tq3-side,aside"))}
+/* thanh 3 nút gắn cuối cửa sổ đang mở */
+function bqActs(el,info){const box=document.getElementById("popIn");if(!box)return;const old=box.querySelector(".bq-acts");if(old)old.remove();
+  const a=info.a,pg=bqGuess(el,info),hasX=!!(pg||(a&&(a.fn||typeof vcAtGo==="function")));
+  box.insertAdjacentHTML("beforeend",`<div class="acts bq-acts">${hasX?`<button type="button" class="btn" data-bqp="x">Xem chi tiết ↗</button>`:""}<button type="button" class="btn" data-bqp="b">Bỏ qua</button><button type="button" class="btn pri" data-bqp="g">Giao việc</button></div>`);
+  box.querySelector(".bq-acts").onclick=e=>{const b=e.target.closest("[data-bqp]");if(!b)return;const k=b.dataset.bqp;closePop(true);
     if(k==="g"){ccGive(info.go&&!info.w.go?Object.assign({},info.w,{go:info.go}):info.w);return}
-    if(k==="x"){const a=info.a;if(a&&!a.go){if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);return}
-      /* dòng có cửa sổ chi tiết riêng (nút .tq3-al của TikTok, Shopee, Facebook, Kênh phân phối, Tổng quan): mở cửa sổ đó, trong có nút mở trang xử lý */
-      if(!el.dataset.bqGo&&el.tagName==="BUTTON"&&!el.classList.contains("cqtit")){el.click();return}
-      if(el.classList.contains("cqtit")){bqOpen(info.go);return}
-      const pg=bqGuess(el,info);if(pg)bqOpen(pg);else bqPop(el,info);return}
-    const sg=bqSig(info.w),td=D().settings.today;
-    DB.mutate(ME.name,"bỏ qua cảnh báo: "+info.w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};
-      Object.keys(u).forEach(x=>{if(td-(u[x].at||0)>62)delete u[x]});u[sg]={t:info.w.t,p:PAGE||"",ky:bqKy(),at:td}});
-    el.style.display="none";el.dataset.bqHid="1";bqFoot(el.closest(".cqtsc,.tq3-side,aside"))}}
+    if(k==="b"){bqSkip(el,info);return}
+    if(pg){bqOpen(pg);return}if(a){if(a.fn)a.fn();else vcAtGo(a)}}}
+function bqView(el,info){
+  /* dòng đã có cửa sổ chi tiết riêng (nút .tq3-al của TikTok, Shopee, Facebook, Kênh phân phối, Tổng quan): mở cửa sổ đó rồi gắn 3 nút vào cuối */
+  if(el.tagName==="BUTTON"&&!el.classList.contains("cqtit")){el.click();setTimeout(()=>{const p=document.getElementById("pop");if(p&&!p.hidden)bqActs(el,info);else bqPopRow(el,info)},60);return}
+  bqPopRow(el,info)}
+function bqPopRow(el,info){const w=info.w;
+  openPop(`<h2 style="margin:0 0 6px">${esc(w.t)}</h2>${w.s?`<p style="margin:0 0 6px">${esc(w.s)}</p>`:""}${w.de?`<p class="hint" style="margin:0 0 6px">Đề xuất: ${esc(w.de)}</p>`:""}`);
+  bqActs(el,info)}
 function bqFoot(box){
   if(!box)return;const n=box.querySelectorAll("[data-bq-hid]").length;let f=box.querySelector(":scope > .bq-foot");
   if(!n){if(f)f.remove();return}
@@ -70,8 +68,8 @@ function bqRow(el,U){
   el.querySelectorAll("button[data-ccw],button[data-cca]").forEach(b=>b.remove());
   let g=null;try{g=!el.querySelector(".cqtdone")&&info.w.k&&typeof ccGiven==="function"?ccGiven(info.w):null}catch(e){}
   if(g)el.insertAdjacentHTML("beforeend",`<span class="cqtdone">Đã giao · ${esc(g.who)} · hạn ${dd(g.han)}</span>`);
-  const b=document.createElement("span");b.className="bq-b";b.setAttribute("role","button");b.tabIndex=0;b.textContent="Xem ▾";
-  const go=e=>{e.stopPropagation();e.preventDefault();bqMenu(b,el,info)};
+  const b=document.createElement("span");b.className="bq-b";b.setAttribute("role","button");b.tabIndex=0;b.textContent="Xem";
+  const go=e=>{e.stopPropagation();e.preventDefault();bqView(el,info)};
   b.addEventListener("click",go);b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")go(e)});
   /* cột Việc cần làm hẹp: nút nằm dưới chữ để chữ không bị ép; khung Cần chị quan tâm: nút bên phải */
   const inner=el.classList.contains("cqtit")?null:el.querySelector(".tq3-at")||el.querySelector(":scope > div");
@@ -96,6 +94,7 @@ if(typeof window!=="undefined")window.bqBridge={
 .bq-m{position:fixed;z-index:9999;background:#fff;border:1px solid #e3e6ee;border-radius:10px;box-shadow:0 8px 24px rgba(20,24,40,.14);padding:4px;min-width:170px}
 .bq-m button{display:flex;align-items:baseline;gap:6px;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:13px;padding:8px 10px;border-radius:7px;cursor:pointer;color:#1f2433;white-space:nowrap}.bq-m button:hover{background:#f2f3fb}.bq-m small{color:#8a90a0;font-size:11px}
 .bq-foot{margin:6px 0 0;padding:6px 4px 2px;font-size:12px;color:#7a8190;border-top:1px dashed #e6e8ee}.cqtsc>.bq-foot{padding:6px 18px}
+.bq-acts{justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid #eef0f5;gap:8px}
 .bq-li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f1f2f6;font-size:13px}.bq-li span{flex:1}`;
   document.head.appendChild(s);
   /* trang đầu đã vẽ trước khi file này chạy (không còn thay đổi nào để bắt) nên quét luôn một lần */
@@ -103,5 +102,4 @@ if(typeof window!=="undefined")window.bqBridge={
   let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(bqScan,80)}).observe(document.documentElement,{childList:true,subtree:true});
   /* web vận hành lúc tải đầu có lúc không báo thay đổi: quét nhẹ mỗi 1,5 giây cho chắc (chỉ đọc, dòng đã gắn thì bỏ qua) */
   setInterval(()=>{if(!document.hidden)bqScan()},1500);
-  document.addEventListener("click",e=>{if(!e.target.closest("#bq-m,.bq-b"))bqCloseMenu()});
-  addEventListener("scroll",bqCloseMenu,true)})();
+})();

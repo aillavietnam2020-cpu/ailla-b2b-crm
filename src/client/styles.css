@@ -2491,3 +2491,4 @@ html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size
 .kpo-m button { text-align: left; border: 0; background: none; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 .kpo-m button:hover { background: #f2f3fb; }
 .kpo-lnk { border: 0; background: none; color: #2457c5; font: inherit; cursor: pointer; padding: 0; }
+.kpo-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef0f5; }
