@@ -111,6 +111,12 @@ function shippedAt(o: PosOrder, channel: string): number | null {
   return t;
 }
 
+/**
+ * Đơn cũ kéo bù về cửa hàng Pancake: giờ sang trạng thái là giờ kéo về, không phải giờ rời kho, nên không trừ kho theo đơn.
+ * Shop Tẩy lồng Aibio (chị Hoa 14/12/2026): đơn 01/10–14/12 kéo về lúc 9h23–9h26 ngày 14/12, kế toán xuất kho tay theo tháng gửi hàng.
+ */
+const BACKFILLS = [{ store: '860062136', from: Date.parse('2026-12-14T09:00:00+07:00'), to: Date.parse('2026-12-14T09:45:00+07:00') }];
+
 export function splitName(name: string): { sku: string; name: string } {
   const i = name.indexOf(' - ');
   if (i > 0) return { sku: name.slice(0, i).trim(), name: name.slice(i + 3).trim() };
@@ -179,6 +185,7 @@ export async function fetchShippedLines(
         if (!oid || seen.has(oid)) continue;
         const t = shippedAt(o, channel);
         if (t === null || t < start || t >= end) continue;
+        if (BACKFILLS.some((b) => b.store === shopId && t >= b.from && t < b.to)) continue;
         seen.add(oid);
         if (onOrder) onOrder(oid, o);
         const acc = String(o.account ?? '');
