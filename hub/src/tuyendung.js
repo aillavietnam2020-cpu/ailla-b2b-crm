@@ -65,6 +65,9 @@ async function tdCvUp(f,vitri_id,nop,ten){if(!vitri_id)throw new Error("Chọn v
 /* JD: điền chữ đọc từ file vào ô JD rồi lưu nháp luôn (CEO 14/12: tải JD từ Drive hoặc từ máy). */
 async function tdJdFill(p,text,link){$("#td-jdl").value=link;if(text)$("#td-jd").value=text;
   await tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_link:link,jd_tt:p.jd_tt==="Chưa có"&&$("#td-jd").value.trim()?"Nháp":p.jd_tt},text?"Đã lấy JD vào ô nội dung và lưu nháp. Xem lại rồi Gửi CEO duyệt":"Đã lưu file JD lên Drive nhưng chưa đọc được chữ trong file, dán nội dung JD vào ô");renderMain()}
+/* Người làm tiếp sau phỏng vấn: phụ trách tuyển dụng của vị trí; chưa gán thì các bạn phòng HCNS (trừ người đang thao tác). */
+function tdTdIds(c){const U=(D().users||[]).filter(u=>u.active!==false&&u.id!==(ME&&ME.id)),pt=foldName(tdPos(c.vitri_id).phu_trach||"");
+  const a=pt?U.filter(u=>foldName(u.name)===pt||foldName(u.name).endsWith(" "+pt)):[];return (a.length?a:U.filter(u=>u.phongBan==="HCNS"&&u.role!=="admin")).map(u=>u.id)}
 async function tdAi(kind,vitri_id,uv_id){return svApi("/api/hub/tuyendung/ai",{method:"POST",body:JSON.stringify({kind,vitri_id,uv_id})})}
 function tdBusy(b,fn){if(!b||b.disabled)return;const t=b.textContent;b.disabled=true;b.textContent="Đang làm…";Promise.resolve().then(fn).catch(e=>toast(e.message||"Chưa làm được")).finally(()=>{b.disabled=false;b.textContent=t})}
 const tdChip=(t,col)=>`<span class="td-chip" style="color:${col};background:${col}1a">${esc(t)}</span>`;
@@ -532,7 +535,8 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="addq"){const v=$("#td-qn").value.trim();if(!v)return;return tdSave("uv",c.id,{cau_hoi:(c.cau_hoi||[]).concat([["Người phỏng vấn",v]])},"Đã thêm câu hỏi").then(()=>renderMain())}
   if(a==="pvsave"){const ct=[...document.querySelectorAll("[data-tdpvs]")].map(e=>+e.value),tong=tdScore("[data-tdpvs]","tdpvs"),kq=$("#td-pvkq").value;
     const pc={ct,test:$("#td-pvt").value===""?null:+$("#td-pvt").value,tong,kq,nx:$("#td-pvnx").value.trim(),by:ME.name,at:nowISO(),...((c.pv_cham||{}).td?{td:c.pv_cham.td}:{})};
-    return tdSave("uv",c.id,{pv_cham:pc,buoc:kq==="Không đạt"?"loai":c.buoc==="hen"||c.buoc==="loc"||c.buoc==="cv"?"pv":c.buoc,lich_su:tdLog(c,`Phỏng vấn: ${kq} · ${tong} điểm`+(kq==="Không đạt"?" → Loại":""))},kq==="Không đạt"?c.ten+" không đạt → Loại":"Đã lưu phiếu chấm phỏng vấn").then(()=>renderMain())}
+    return tdSave("uv",c.id,{pv_cham:pc,buoc:kq==="Không đạt"?"loai":c.buoc==="hen"||c.buoc==="loc"||c.buoc==="cv"?"pv":c.buoc,lich_su:tdLog(c,`Phỏng vấn: ${kq} · ${tong} điểm`+(kq==="Không đạt"?" → Loại":""))},kq==="Không đạt"?c.ten+" không đạt → Loại":"Đã lưu phiếu chấm phỏng vấn").then(ok=>{if(ok!==false){const ids=tdTdIds(c);const vc={"Đạt":"báo đạt cho ứng viên rồi gửi offer","Cân nhắc":"chờ quyết định, báo ứng viên khi có kết quả","Cần phỏng vấn vòng 2":"hẹn lịch phỏng vấn vòng 2","Không đạt":"báo ứng viên không đạt (đã chuyển Loại)"}[kq]||"làm bước tiếp theo";
+      if(ids.length)DB.mutate(ME.name,"báo kết quả phỏng vấn "+c.ten,dt=>notifyU(dt,ids,`Phỏng vấn ${c.ten} (${tdPos(c.vitri_id).ten}): ${kq}, ${tong} điểm. Việc tiếp: ${vc} · Nhân sự › Tuyển dụng`,"hr_td"));if(ids.length)toast("Đã báo "+ids.map(i=>((D().users||[]).find(u=>u.id===i)||{}).name).filter(Boolean).join(", ")+" làm tiếp")}renderMain()})}
   if(a==="pvredo")return tdSave("uv",c.id,{pv_cham:(c.pv_cham||{}).td?{td:c.pv_cham.td}:null}).then(()=>renderMain());
   if(a==="nhac"){const hid=tdHubId(c.user_id);if(!hid){toast("Hồ sơ chưa gắn tài khoản web");return}DB.mutate(ME.name,"nhắc onboarding "+c.ten,dt=>notifyU(dt,[hid],`Bạn còn ${tdObMiss(c)} mục onboarding chưa xác nhận · vào Của tôi › Onboarding của tôi`,"td_ob"));toast("Đã nhắc nhân viên");return}
   if(a==="gk"){const dg={...(c.dg||{}),gk:{kq:$("#td-gkk").value,nx:$("#td-gkn").value.trim(),by:ME.name,at:nowISO()}},ob=tdOb(c);ob.h={...ob.h,gk:nowISO()};ob.n={...ob.n,gk:nowISO()};
