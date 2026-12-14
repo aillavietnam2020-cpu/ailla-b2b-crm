@@ -33,8 +33,8 @@ function bqSkip(el,info){const sg=bqSig(info.w),td=D().settings.today;
   el.style.display="none";el.dataset.bqHid="1";bqFoot(el.closest(".cqtsc,.tq3-side,aside"))}
 /* thanh 3 nút gắn cuối cửa sổ đang mở */
 function bqActs(el,info){const box=document.getElementById("popIn");if(!box)return;const old=box.querySelector(".bq-acts");if(old)old.remove();
-  const a=info.a,pg=bqGuess(el,info),hasX=!!(pg||(a&&(a.fn||typeof vcAtGo==="function")));
-  box.insertAdjacentHTML("beforeend",`<div class="acts bq-acts">${hasX?`<button type="button" class="btn" data-bqp="x">Xem chi tiết ↗</button>`:""}<button type="button" class="btn" data-bqp="b">Bỏ qua</button><button type="button" class="btn pri" data-bqp="g">Giao việc</button></div>`);
+  const a=info.a,pg=bqGuess(el,info),hasX=!!(pg||(a&&(a.fn||typeof vcAtGo==="function"))),hasG=!!box.querySelector("[data-fbv3give],[data-kp3give],[data-spb3give],[data-tb3give],[data-tq3give]");
+  box.insertAdjacentHTML("beforeend",`<div class="acts bq-acts">${hasX?`<button type="button" class="btn" data-bqp="x">Xem chi tiết ↗</button>`:""}<button type="button" class="btn" data-bqp="b">Bỏ qua</button>${hasG?"":`<button type="button" class="btn pri" data-bqp="g">Giao việc</button>`}</div>`);
   box.querySelector(".bq-acts").onclick=e=>{const b=e.target.closest("[data-bqp]");if(!b)return;const k=b.dataset.bqp;closePop(true);
     if(k==="g"){ccGive(info.go&&!info.w.go?Object.assign({},info.w,{go:info.go}):info.w);return}
     if(k==="b"){bqSkip(el,info);return}
@@ -70,7 +70,9 @@ function bqRow(el,U){
   if(g)el.insertAdjacentHTML("beforeend",`<span class="cqtdone">Đã giao · ${esc(g.who)} · hạn ${dd(g.han)}</span>`);
   const b=document.createElement("span");b.className="bq-b";b.setAttribute("role","button");b.tabIndex=0;b.textContent="Xem";
   const go=e=>{e.stopPropagation();e.preventDefault();bqView(el,info)};
-  b.addEventListener("click",go);b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")go(e)});
+  b.addEventListener("click",go);
+  /* bấm thẳng vào dòng (không qua nút Xem) cũng mở cửa sổ riêng của trang: gắn Bỏ qua vào cửa sổ đó */
+  if(el.tagName==="BUTTON"&&!el.classList.contains("cqtit"))el.addEventListener("click",e=>{if(e.target.closest(".bq-b"))return;setTimeout(()=>{const p=document.getElementById("pop");if(p&&!p.hidden)bqActs(el,info)},60)});b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")go(e)});
   /* cột Việc cần làm hẹp: nút nằm dưới chữ để chữ không bị ép; khung Cần chị quan tâm: nút bên phải */
   const inner=el.classList.contains("cqtit")?null:el.querySelector(".tq3-at")||el.querySelector(":scope > div");
   if(inner){b.classList.add("bq-in");inner.appendChild(b)}else el.appendChild(b)}

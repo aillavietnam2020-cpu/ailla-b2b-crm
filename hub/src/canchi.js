@@ -84,8 +84,13 @@ function ccGive(w){
    <div class="cqt2"><label class="field">Người làm<select id="cc-ng" required><option value="">Chọn người</option>${U.map(u=>`<option value="${u.id}"${u.id===def?" selected":""}>${esc(u.name)}${u.title?" · "+esc(u.title):""}</option>`).join("")}</select></label>
    <label class="field">Hạn<select id="cc-h"><option value="0">Hôm nay</option><option value="2" selected>2 ngày (${dd(today+2)})</option><option value="6">1 tuần (${dd(today+6)})</option></select></label></div>
    <label class="field">Dặn thêm (không bắt buộc)<textarea id="cc-g" rows="2"></textarea></label>
-   <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" id="cc-x">Hủy</button><button class="btn pri">Giao việc</button></div></form>`);
+   <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" id="cc-b" style="margin-right:auto">Bỏ qua</button><button type="button" class="btn" id="cc-x">Hủy</button><button class="btn pri">Giao việc</button></div></form>`);
   $("#cc-x").onclick=()=>closePop(true);
+  /* CEO 14/12: hộp Giao xử lý mở từ cảnh báo nào cũng có Bỏ qua (giống cửa sổ Xem). w.skip: trang có cách bỏ qua riêng (giá thành); còn lại lưu như boqua.js */
+  $("#cc-b").onclick=()=>{closePop(true);if(typeof w.skip==="function"){w.skip();return}
+    if(typeof bqSig!=="function")return;const sg=bqSig({t:w.t,s:w.s||""});
+    DB.mutate(ME.name,"bỏ qua cảnh báo: "+w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};u[sg]={t:w.t,p:PAGE||"",ky:bqKy(),at:dt.settings.today}});
+    toast("Đã bỏ qua: "+w.t);renderMain()};
   $("#ccf").onsubmit=e=>{e.preventDefault();const to=$("#cc-ng").value,ten=$("#cc-ten").value.trim(),han=today+(+$("#cc-h").value||0),mo=[w.t,w.s,$("#cc-g").value.trim()].filter(Boolean).join("\n"),bo=U.find(u=>u.id===to);if(!to||!ten||!bo)return;
     const id=uid("cv"),team=TEAMS[teamOf(bo)]?teamOf(bo):"chung";
     /* trang xử lý: cảnh báo có sẵn trang, hoặc dò từ nút mở trang, hoặc trang đang đứng (trừ Tổng quan) */

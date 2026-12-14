@@ -286,7 +286,7 @@ function gtMenu(btn){
   openPop((a?`<div class="gtpop"><h2 style="margin:0 0 4px">${esc(a.ten)} <small class="mu">${esc(a.ma)}</small></h2><p>Phiếu nhập ${a.ngay?esc(a.ngay.slice(8,10)+"/"+a.ngay.slice(5,7)):""}: ${gtF(a.cu)} → ${gtF(a.moi)} đ (<b class="${a.pct>0?"up":"dn"}">${a.pct>0?"+":""}${a.pct.toLocaleString("vi-VN",{maximumFractionDigits:1})}%</b>)</p>${gtDetTable(a)}</div>`:`<h2 style="margin:0 0 8px">Cảnh báo dữ liệu giá thành</h2><p>${x.t}</p>`)
     +`<div class="acts bq-acts"><button type="button" class="btn" id="gt-pb">Bỏ qua</button><button type="button" class="btn pri" id="gt-pg">Giao việc</button></div>`);
   document.getElementById("gt-pb").onclick=()=>{closePop(true);gtHide(x.id,x.txt);renderMain()};
-  document.getElementById("gt-pg").onclick=()=>{closePop(true);if(typeof ccGive==="function")ccGive({k:"gt-"+x.id,t:x.txt,s:a?`${a.sp.length} mã ${a.pct>0?"tăng":"giảm"} giá thành`:"",de:a?(a.lo?"xem lại giá bán các mã bán lỗ":"kiểm tra giá nhập, cập nhật giá thành"):"sửa dữ liệu giá thành",who:/kế toán/i})}}
+  document.getElementById("gt-pg").onclick=()=>{closePop(true);if(typeof ccGive==="function")ccGive({k:"gt-"+x.id,t:x.txt,skip:()=>{gtHide(x.id,x.txt);renderMain()},s:a?`${a.sp.length} mã ${a.pct>0?"tăng":"giảm"} giá thành`:"",de:a?(a.lo?"xem lại giá bán các mã bán lỗ":"kiểm tra giá nhập, cập nhật giá thành"):"sửa dữ liệu giá thành",who:/kế toán/i})}}
 function gtImport(file,S){
   if(typeof XLSX==="undefined"||typeof dzParseGiaThanh!=="function"){toast("Chưa tải được bộ đọc Excel, thử lại sau");return}
   const rd=new FileReader();rd.onload=async()=>{try{
