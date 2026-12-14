@@ -338,8 +338,8 @@ function kqPosCell(s){kqStores();if(!s.pos)return `<span title="Kho chưa trừ 
 function kqPos(id){const s=(BCS.list||[]).find(x=>x.id===id);if(!s)return;const ch=KQ_CH[s.kenh],L=(KQ.stores||[]).filter(x=>x.channel===ch),P=s.pos||{};
   openDrawerHTML(`<h2>Nguồn đơn · ${esc(s.ten)}</h2><p class="hint">Mỗi sáng web đọc đơn đã gửi của shop này trên Pancake để trừ tồn kho, xuất bán lẻ và nhận hàng hoàn. Web chỉ đọc, không sửa gì trên Pancake.</p>
     <div class="frm"><label class="field">Cửa hàng Pancake chứa đơn của shop này<select id="kp-st"><option value="">Chọn…</option>${L.map(x=>`<option value="${esc(x.store)}"${P.store===x.store?" selected":""}>${esc(x.name)} (${esc(x.store)})</option>`).join("")}<option value="new">＋ Cửa hàng Pancake mới…</option></select></label>
-    <div id="kp-new" style="display:none"><label class="field">Mã cửa hàng Pancake<input id="kp-id" inputmode="numeric" placeholder="dãy số trên địa chỉ trang Pancake, ví dụ 1635334048"></label>
-      <label class="field">Mã API<input id="kp-key" type="password" autocomplete="off" placeholder="Dán mã API của cửa hàng"><small class="hint">Web cất kín, không hiện lại. Lấy trong cửa hàng trên Pancake: Cấu hình › Nâng cao › Tích hợp bên thứ 3 › Webhook/API.</small></label>
+    <div id="kp-new" style="display:none"><label class="field">Link trang cửa hàng trên Pancake (hoặc mã số)<input id="kp-id" name="kp-pos-link" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="Dán nguyên đường link, ví dụ https://pos.pancake.vn/shop/1635334048/…"><small class="hint" id="kp-idn"></small></label>
+      <label class="field">Mã API<input id="kp-key" type="text" name="kp-pos-token" autocomplete="off" data-lpignore="true" data-1p-ignore spellcheck="false" style="-webkit-text-security:disc" placeholder="Dán mã API của cửa hàng"><small class="hint">Web cất kín, không hiện lại. Lấy trong cửa hàng trên Pancake: Cấu hình › Nâng cao › Tích hợp bên thứ 3 › Webhook/API.</small></label>
       <button class="btn sm" id="kp-chk">Kiểm tra</button></div>
     </div><div id="kp-acc" style="margin:4px 0 8px"></div>
     <div class="acts">${s.pos?`<button class="btn" id="kp-off" style="color:#b42318;margin-right:auto">Gỡ nối</button>`:""}<button class="btn" id="kp-no">Hủy</button><button class="btn pri" id="kp-ok">Lưu</button></div>`);
@@ -351,7 +351,10 @@ function kqPos(id){const s=(BCS.list||[]).find(x=>x.id===id);if(!s)return;const 
     w.querySelectorAll('[name="kp-a"]').forEach(r=>r.onchange=()=>{acc=r.value})};
   const load=sto=>{q("#kp-acc").innerHTML=`<p class="hint">Đang đọc đơn trên Pancake…</p>`;svApi("/api/hub/kho/online/store-accounts?store="+encodeURIComponent(sto)).then(A=>{if(st===sto)accs(A||[],sto)}).catch(e=>{q("#kp-acc").innerHTML=`<p class="t-red">${esc(e.message)}</p>`})};
   q("#kp-st").onchange=()=>{const v=q("#kp-st").value;q("#kp-new").style.display=v==="new"?"block":"none";st=v==="new"?"":v;acc=null;q("#kp-acc").innerHTML="";if(st)load(st)};
-  q("#kp-chk").onclick=async()=>{if(busy)return;const sid=q("#kp-id").value.trim(),key=q("#kp-key").value.trim();if(!/^\d{3,20}$/.test(sid)){toast("Mã cửa hàng là một dãy số");return}if(!key){toast("Dán mã API của cửa hàng");return}
+  /* 14/12: dán nguyên link Pancake, web tự lấy mã cửa hàng (số sau /shop/, không có thì dãy số dài nhất) */
+  const sidOf=v=>{v=String(v||"").trim();const m=v.match(/shop\/(\d{3,20})/i);if(m)return m[1];const L=v.match(/\d{3,20}/g)||[];return L.sort((a,b)=>b.length-a.length)[0]||""};
+  q("#kp-id").oninput=()=>{const v=q("#kp-id").value.trim(),d=sidOf(v);q("#kp-idn").textContent=v&&!/^\d+$/.test(v)?(d?"Mã cửa hàng: "+d:"Chưa thấy mã cửa hàng trong link này"):""};
+  q("#kp-chk").onclick=async()=>{if(busy)return;const sid=sidOf(q("#kp-id").value),key=q("#kp-key").value.trim();if(!/^\d{3,20}$/.test(sid)){toast("Dán link trang cửa hàng trên Pancake (có dãy số sau /shop/)");return}if(!key){toast("Dán mã API của cửa hàng");return}
     busy=1;q("#kp-acc").innerHTML=`<p class="hint">Đang kiểm trên Pancake…</p>`;
     try{const r=await svApi("/api/hub/kho/online/stores",{method:"PUT",body:JSON.stringify({channel:ch,store:sid,api_key:key})});q("#kp-key").value="";KQ.stores=null;kqStores();st=sid;acc=null;accs(r.accounts||[],sid);toast("Đã lưu cửa hàng "+(r.name||sid))}
     catch(e){q("#kp-acc").innerHTML=`<p class="t-red">${esc(e.message)}</p>`}busy=0};
