@@ -160,7 +160,7 @@ function khoEditPC(d,moves,ex){
     $("#kf-d").value=d.doc_date;if($("#kf-r"))$("#kf-r").value=d.ref_no||"";if($("#kf-rq")&&d.ref_qty!=null)$("#kf-rq").value=d.ref_qty;if($("#kf-n"))$("#kf-n").value=d.note||"";
     const nguoi=ex.nguoi||[];let p=document.querySelector("#kf .sdm-pn");nguoi.forEach((n,i)=>{if(i>0){const b=[...document.querySelectorAll("#kf .sdm-padd")].pop();if(b)b.click();p=[...document.querySelectorAll("#kf .sdm-pn")].pop()}if(p)p.value=n});
     const b=$("#kf-btp"),bt=ex.btp||(prod&&prod.item)||"";b.value=bt;b.dataset.code=bt;$("#kf-lit").value=String(lit);$("#kf-lit").dispatchEvent(new Event("input"));
-    const h=document.querySelector("#drawer h2");if(h)h.insertAdjacentHTML("afterend",`<div class="note amb">Đang sửa phiếu <b>${esc(d.no)}</b>. Bấm Ghi phiếu thì web lập phiếu mới theo số dưới đây và tự hủy ${esc(d.no)} (cùng hai phiếu nhập / xuất đi kèm).</div>`);
+    const h=document.querySelector("#drawer h2");if(h)h.insertAdjacentHTML("afterend",`<div class="note amb">Đang sửa phiếu <b>${esc(d.no)}</b>. Bấm Ghi phiếu thì phiếu đúng giữ nguyên số ${esc(d.no)}; bản cũ được lưu lại với tên "${esc(d.no)} (bản hủy)".</div>`);
     /* Form tự dựng dòng theo công thức (bất đồng bộ): đặt lại định lượng và số thực tế cũ vào từng dòng; nguyên liệu cũ không có trong công thức thì thêm dòng. */
     const ly=(use.find(m=>m.note)||{}).note||"";let n=0;
     const put=()=>{const rows=[...document.querySelectorAll("#kf-b tr")];if(!rows.length&&++n<25){setTimeout(put,200);return}if(!$("#kf"))return;

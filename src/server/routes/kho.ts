@@ -1866,6 +1866,7 @@ khoRoutes.post('/docs', async (c) => {
 
   // Sửa phiếu pha chế (chị Hoa 14/12: gõ nhầm số thực tế, phiếu PC chỉ có Hủy): ghi phiếu mới, phiếu cũ tự hủy cùng lúc.
   // Kiểm âm kho bỏ qua phiếu cũ (không trừ đôi); sổ đã khóa đến ngày phiếu cũ thì không sửa được, như Hủy.
+  let pcOld: { id: number; no: string } | null = null;
   if (type === 'PC' && b.replace_doc_id != null) {
     const old = await c.env.DB.prepare('SELECT id, no, type, status, doc_date FROM kho_docs WHERE id = ?')
       .bind(Number(b.replace_doc_id))
@@ -1875,6 +1876,7 @@ khoRoutes.post('/docs', async (c) => {
     const lk = (await loadAccRules(c.env.DB)).lock_date;
     if (lk && old.doc_date <= lk) throw conflict('SO_DA_KHOA', `Sổ kho đã khóa đến hết ngày ${ddmm(lk)}, không sửa được phiếu ngày ${ddmm(old.doc_date)}.`);
     replaced.push({ id: old.id, no: old.no });
+    pcOld = { id: old.id, no: old.no };
     if (!b.reason) b.reason = `sửa phiếu ${old.no}`;
   }
 
@@ -1934,13 +1936,20 @@ khoRoutes.post('/docs', async (c) => {
   const now = nowIso();
   let docId = 0;
   let no = '';
+  // 14/12 chị Hoa chọn: sửa phiếu pha chế thì phiếu mới GIỮ NGUYÊN số cũ (khớp MISA, giấy đã in); phiếu bị thay đổi tên "… (bản hủy)".
+  let tenHuy = '';
+  if (pcOld) {
+    tenHuy = `${pcOld.no} (bản hủy)`;
+    for (let k = 2; await c.env.DB.prepare('SELECT 1 FROM kho_docs WHERE no = ?').bind(tenHuy).first(); k++) tenHuy = `${pcOld.no} (bản hủy ${k})`;
+    await c.env.DB.prepare('UPDATE kho_docs SET no = ? WHERE id = ?').bind(tenHuy, pcOld.id).run();
+  }
   for (let attempt = 0; attempt < 4 && !docId; attempt++) {
     const row = await c.env.DB.prepare(
       'SELECT MAX(CAST(substr(no, instr(no, char(45)) + 1) AS INTEGER)) AS n FROM kho_docs WHERE type = ? AND no LIKE ?',
     )
       .bind(type, `${type}${ym}-%`)
       .first<{ n: number }>();
-    no = `${type}${ym}-${String((row?.n ?? 0) + 1 + attempt).padStart(3, '0')}`;
+    no = pcOld ? pcOld.no : `${type}${ym}-${String((row?.n ?? 0) + 1 + attempt).padStart(3, '0')}`;
     try {
       await c.env.DB.prepare(
         `INSERT INTO kho_docs (no, type, doc_date, partner, ref_no, ref_qty, note, extra, status, created_by, created_at)
@@ -1953,7 +1962,10 @@ khoRoutes.post('/docs', async (c) => {
       if (!String(e).includes('UNIQUE')) throw e;
     }
   }
-  if (!docId) throw conflict('NO_CLASH', 'Không cấp được số phiếu, thử lại');
+  if (!docId) {
+    if (pcOld) await c.env.DB.prepare('UPDATE kho_docs SET no = ? WHERE id = ?').bind(pcOld.no, pcOld.id).run(); // trả lại số cũ nếu không ghi được
+    throw conflict('NO_CLASH', 'Không cấp được số phiếu, thử lại');
+  }
 
   await c.env.DB.batch([
     // Chia nhóm 12 dòng / câu lệnh (D1 giới hạn 100 tham số mỗi câu) để nạp tồn đầu hàng nghìn mã vẫn chạy.
@@ -2018,7 +2030,8 @@ khoRoutes.post('/docs', async (c) => {
     warnings.push(`Đã ghi nhận hàng về cho phiếu mua ${poRow.no}.`);
   }
   for (const po of new Set(replacedReceipts.map((r) => r.po_id))) if (po !== poRow?.id) await poStatus(c.env.DB, po);
-  if (replaced.length && (type === 'PN' || type === 'PC')) warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
+  if (pcOld) warnings.push(`Đã sửa phiếu ${no}. Bản cũ vẫn lưu, tên ${tenHuy} (đã hủy).`);
+  else if (replaced.length && type === 'PN') warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
   if (type === 'PC' && String(b.ref_no ?? '').trim()) {
     await c.env.DB.prepare("UPDATE tasks SET status = 'DONE', completed_at = ?, updated_at = ? WHERE status = 'OPEN' AND title LIKE ?")
       .bind(nowIso(), nowIso(), `Pha chế theo yêu cầu ${String(b.ref_no).trim()}:%`)

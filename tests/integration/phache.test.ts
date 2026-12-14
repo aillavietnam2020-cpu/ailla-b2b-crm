@@ -176,7 +176,9 @@ describe('sửa phiếu pha chế (14/12)', () => {
     expect(await ton('SLES')).toBe(288);
     const b = await pc({ replace_doc_id: a.body.data.id, lines: [{ item: 'SLES', qty: 21.2, std_qty: 10, note: 'đặc' }] });
     expect(b.status).toBe(200);
-    expect(b.body.data.warnings.join(' ')).toContain('đã tự hủy');
+    expect(b.body.data.no).toBe(a.body.data.no); // giữ nguyên số phiếu cũ (chị Hoa chọn 14/12)
+    expect(b.body.data.warnings.join(' ')).toContain(`${a.body.data.no} (bản hủy)`);
+    expect((await ctx.db.prepare('SELECT no FROM kho_docs WHERE id = ?').bind(a.body.data.id).first<{ no: string }>())!.no).toBe(`${a.body.data.no} (bản hủy)`);
     const st = await ctx.db.prepare('SELECT id, status FROM kho_docs WHERE type = ? ORDER BY id').bind('PC').all<{ id: number; status: string }>();
     expect(st.results.map((x) => x.status)).toEqual(['HUY', 'OK']);
     expect(await ton('SLES')).toBe(478.8); // 500 − 21,2, không trừ 212 nữa
