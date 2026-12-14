@@ -373,3 +373,24 @@ PAGES.gt_boc=pGiaThanh;
 MODULES.push({k:"q_gt",adm:true,zone:"Quản trị",ic:"spark",n:"Giá thành sản xuất",sub:"",groups:()=>[["",[MI("gt_boc","Giá thành sản xuất",()=>gtSee())]]]});
 /* Lấy giá nhập + báo chuông một lần sau khi mở web (chỉ tài khoản xem được giá vốn) */
 setTimeout(()=>{try{if(gtCan()&&gtLatest())gtLoadLive()}catch(e){}},8000);
+/* CEO 14/12: trang Giá vốn SKU có khung "Mã bán trong tháng chưa có giá vốn" (Kênh phân phối, Kênh OEM): nhập giá 1 đơn vị kho/MISA,
+   lưu vào Giá vốn SKU đúng tháng ở ô thời gian (có lịch sử giá), Lãi lỗ tự tính lại. Mã chưa có trong danh sách SKU thì tạo mới. */
+function gtThieuGv(){const from=PERIOD.from,to=PERIOD.to,d=typeof plB2b==="function"?plB2b(from,to):null;if(!d)return null;const m=new Map();
+  (d.lines||[]).filter(l=>+l.revenue>0&&b2bUnitCost(l.sku,l.month)==null).forEach(l=>{const mp=B2BR.map&&B2BR.map.get(String(l.sku).toLowerCase()),code=mp?mp.misa_code:l.sku,f=mp?(+mp.factor||1):1;
+    const x=m.get(code)||{code,ten:(mp&&mp.misa_name)||l.name,dvt:(mp&&mp.misa_unit)||"",sku:new Set(),ch:new Set(),q:0,dt:0};x.sku.add(l.sku);x.ch.add(l.channel==="GIA_CONG"?"Kênh OEM":"Kênh phân phối");x.q+=(+l.qty||0)*f;x.dt+=+l.revenue||0;m.set(code,x)});
+  return [...m.values()].sort((a,b)=>b.dt-a.dt)}
+async function gtThieuGvLuu(code,ten,v,ky){const low=s=>String(s).toLowerCase(),s=(D().skus||[]).find(x=>low(x.ma)===low(code)),old=s&&s.giaVon&&+s.giaVon[ky]>0?+s.giaVon[ky]:null;
+  await svApi("/api/hub/sanpham/cost-log",{method:"POST",body:JSON.stringify({code,ky,old,new:v})});
+  await DB.mutate(ME.name,"giá vốn "+code+" tháng "+ky.slice(5)+"/"+ky.slice(0,4),dt=>{dt.skus=dt.skus||[];let x=dt.skus.find(y=>low(y.ma)===low(code));
+    if(!x){x={ma:code,ten,k:typeof guessSku==="function"?guessSku(ten)||"KHAC":"KHAC",qc:"",giaVon:{},giaBan:0,active:true};dt.skus.push(x)}x.giaVon=x.giaVon||{};x.giaVon[ky]=v})}
+{const _p=PAGES.sku;PAGES.sku=function(m){const r=_p.apply(this,arguments);try{
+  const ky=pMonth(),L=gtThieuGv(),ed=can(ME,"thietlap.quanly");if(L===null){setTimeout(()=>{if(PAGE==="sku"&&gtThieuGv()!==null)renderMain()},4000)}
+  if(L&&L.length){const sec=document.createElement("section");sec.className="card";sec.innerHTML=`<h3 style="margin:0 0 4px">Mã bán tháng ${ky.slice(5)}/${ky.slice(0,4)} chưa có giá vốn · ${L.length} mã · ${nf(L.reduce((a,x)=>a+x.dt,0))}đ doanh thu</h3>
+    <p class="hint" style="margin:0 0 8px">Kênh phân phối và Kênh OEM. Nhập giá vốn 1 đơn vị kho, web lưu vào giá vốn tháng ${ky.slice(5)}/${ky.slice(0,4)} và tính lại Lãi lỗ.</p>
+    <div class="tbl"><table><thead><tr><th>Mã kho / MISA</th><th>Tên</th><th>Kênh</th><th class="n">Số lượng</th><th class="n">Doanh thu</th><th class="n">Giá vốn 1 đơn vị</th></tr></thead><tbody>
+    ${L.map(x=>`<tr><td class="mono">${esc(x.code)}</td><td>${esc(x.ten)}</td><td>${esc([...x.ch].join(", "))}</td><td class="n">${nf(x.q)} ${esc(x.dvt)}</td><td class="n">${nf(x.dt)}</td><td class="n">${ed?`<input class="gtgv-in n" inputmode="numeric" style="width:110px" data-c="${esc(x.code)}" data-n="${esc(x.ten)}" placeholder="đ / ${esc(x.dvt||"đơn vị")}">`:"—"}</td></tr>`).join("")}</tbody></table></div>`;
+    const h=m.querySelector(".filters");if(h)h.insertAdjacentElement("beforebegin",sec);else m.prepend(sec);
+    sec.querySelectorAll(".gtgv-in").forEach(x=>{x.onkeydown=e=>{if(e.key==="Enter")x.blur()};x.onchange=async()=>{const v=+String(x.value).replace(/[^0-9]/g,"");if(!(v>0)){toast("Giá vốn phải lớn hơn 0");return}
+      if(!confirm("Lưu giá vốn "+x.dataset.c+" ("+x.dataset.n+") = "+nf(v)+"đ cho tháng "+ky.slice(5)+"/"+ky.slice(0,4)+"?"))return;
+      x.disabled=true;try{await gtThieuGvLuu(x.dataset.c,x.dataset.n,v,ky);toast("Đã lưu giá vốn "+x.dataset.c+": "+nf(v)+"đ");renderMain()}catch(e){toast("Chưa lưu được: "+e.message);x.disabled=false}}})}
+  }catch(e){}return r}}
