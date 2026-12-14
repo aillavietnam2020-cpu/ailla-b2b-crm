@@ -56,7 +56,7 @@ function nlStats(d,uid){const {I,cards,kho}=nlItems(d,uid),skus=new Set(I.map(x=
   T.nop=T.lam;T.duyet=T.ok+T.dang;return {R,kho,T,cards,I}}
 const nlBar=(a,b)=>`<span class="nlbar"><i style="width:${b?Math.min(100,a/b*100).toFixed(0):0}%"></i></span>`;
 const NL_CSS=`<style>.nlbar{display:inline-block;width:80px;height:8px;border-radius:99px;background:#e6e9f2;overflow:hidden;vertical-align:middle}.nlbar i{display:block;height:100%;background:#2f9e5b}.nlk{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:8px 0}.nlk>button{font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line,#e6e9f2);background:var(--card,#fff);color:inherit;border-radius:12px;padding:8px 10px}.nlk>button.on{border-color:#4b54d1;box-shadow:0 0 0 2px #c7cbff}.nlk>.hl{background:#eef0ff;border-color:#c7cbff}.nlk span{display:block;font-size:12px;color:#6b7280}.nlk b{font-size:20px}.nlchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.nlchips b{font-size:12px;color:#6b7280;margin-right:2px;align-self:center}.nlchips button{font:inherit;font-size:13px;border:1px solid var(--line,#e6e9f2);background:var(--card,#fff);color:inherit;border-radius:999px;padding:3px 10px;cursor:pointer}.nlchips button.on{background:#4b54d1;border-color:#4b54d1;color:#fff}.nltb{width:100%;border-collapse:collapse;font-size:13px}.nltb th{font-weight:500;color:#6b7280;text-align:right;padding:6px 8px;border-bottom:1px solid #eceef5;font-size:12px}.nltb td{padding:6px 8px;border-bottom:1px solid #eceef5;text-align:right}.nltb th:first-child,.nltb td:first-child{text-align:left}.nltb td.clk{cursor:pointer;color:#4b54d1}.nltb td.clk:hover{text-decoration:underline}.nltb tr.tot td{font-weight:700}.nltb input{width:58px;text-align:right}</style>`;
-let NLV={st:"",sp:"",kn:"",uid:"",vai:""};
+let NLV={st:"",sp:"",kn:"",uid:"",vai:"",nb:""};
 /* video của các kênh mình phụ trách (người đăng): chờ duyệt, chờ đăng, đã đăng (chị Hoa 19/11: chị Quỳnh không có chỗ xem video theo trạng thái) */
 function nlKenhItems(d,own){const td=d.settings.today;return d.cards.filter(c=>own.includes(c.kenh)&&["dvd","dceo","dang","xong"].includes(c.step)&&(c.step!=="xong"||(+c.ngayDang||0)>=td-14)).map(c=>({id:c.id,sku:c.sku,kn:chOf(c.kenh).short,kenh:c.kenh,st:nlCardSt(c),sub:c.step==="dvd"?"Chờ duyệt V1":c.step==="dceo"?"Chờ duyệt V2":c.step==="dang"?(+c.day?"Chờ đăng "+dd(+c.day):"Chờ đăng, chưa chọn ngày"):"",link:c.linkFinal||c.linkVideo||"",note:mkOf(c)?"Người làm: "+userName(mkOf(c)):"",card:1}))}
 /* khối "Video của tôi" ở Công việc › Việc của tôi (Lead/CEO chọn xem của từng người) */
@@ -67,6 +67,7 @@ function nlVideoToi(uid0){const d=D(),boss=xvGive(),team=xvTeam();if(boss&&NLV.u
   const inC=team.some(u=>u.id===ME.id),meHas=uid===ME.id?(I.length||hasKpi):(nlItems(d,ME.id).I.length||ptPairs().some(x=>knShown(d,x)&&nlTarget(d,ME.id,x.kenh,x.sku)));
   if(!inC&&!meHas)return "";
   const fK=x=>!NLV.kn||x.kn===NLV.kn,fS=x=>!NLV.sp||x.sku===NLV.sp,fT=x=>!NLV.st||x.st===NLV.st;
+  const NBS=new Set(d.cards.filter(nbIs).map(c=>c.id)),fN=x=>!NLV.nb||NBS.has(x.id);
   const skus=[...new Set(I.map(x=>x.sku).concat(ptPairs().filter(x=>knShown(d,x)&&nlTarget(d,uid,x.kenh,x.sku)).map(x=>x.sku)))];
   const kns=[...new Set(I.map(x=>x.kn).concat(ptPairs().filter(x=>knShown(d,x)&&nlTarget(d,uid,x.kenh,x.sku)).map(x=>chOf(x.kenh).short)))];
   const ctOf=s=>NLV.kn===NL_KHO?0:nlKpi(d,uid,s,NLV.kn);
@@ -76,7 +77,7 @@ function nlVideoToi(uid0){const d=D(),boss=xvGive(),team=xvTeam();if(boss&&NLV.u
   const rows=skus.map(s=>{const L=I.filter(fK).filter(x=>x.sku===s);return Object.assign(nlSum(L,ctOf(s)),{sku:s})}).filter(r=>r.tong||r.ct).sort((a,b)=>b.ct-a.ct||b.tong-a.tong);
   const T=nlSum(I.filter(fK),sum(rows,r=>r.ct));T.thieu=sum(rows,r=>r.thieu);
   const cell=(s,k,n)=>`<td class="${n?"clk":""}" ${n?`data-nlcell="${esc(s)}|${k}"`:""}>${n}</td>`;
-  const F=I.filter(fK).filter(fS).filter(fT),ord={sua:0,chua:1,cho:2,ok:3,dang:4};F.sort((a,b)=>ord[a.st]-ord[b.st]||String(b.id).localeCompare(String(a.id)));
+  const F=I.filter(fK).filter(fS).filter(fT).filter(fN),ord={sua:0,chua:1,cho:2,ok:3,dang:4};F.sort((a,b)=>ord[a.st]-ord[b.st]||String(b.id).localeCompare(String(a.id)));
   const lead=ptPairs().some(x=>knShown(d,x)&&nlCt(d,x.kenh,x.sku));
   /* 14/12: danh sách hiện tên video (đúng tên file Drive) ngay bên ngoài, khỏi phải bấm vào thẻ */
   const TEN=new Map(d.cards.map(c=>[c.id,c.tenDrive||c.hookText||c.yTuong||""]).concat((d.kho||[]).map(k=>[k.ma,k.ten||""]))),tenOf=x=>TEN.get(x.id)||"";
@@ -90,15 +91,16 @@ function nlVideoToi(uid0){const d=D(),boss=xvGive(),team=xvTeam();if(boss&&NLV.u
   <div class="bvscroll" style="overflow-x:auto;margin-top:6px"><table class="nltb"><tr><th>Sản phẩm</th><th>KPI</th><th>Đã làm</th><th>Còn thiếu / vượt</th>${NL_ST.map(([k,l])=>`<th>${l}</th>`).join("")}<th>Tổng video</th><th>Tiến độ</th></tr>
   ${rows.map(r=>`<tr><td><b>${swatch(r.sku)}${esc(sk(r.sku).n)}</b></td><td>${r.ct||"—"}</td><td>${r.lam}</td><td>${nlTv(r.lam,r.ct)}</td>${NL_ST.map(([k])=>cell(r.sku,k,r[k])).join("")}<td>${r.tong}</td><td>${r.ct?nlBar(r.lam,r.ct):""}</td></tr>`).join("")}
   <tr class="tot"><td>Tổng</td><td>${T.ct||"—"}</td><td>${T.lam}</td><td>${T.ct?T.thieu+(sum(rows,r=>r.ct&&r.lam>r.ct?r.lam-r.ct:0)?` · <b style="color:#2f9e5b">vượt +${sum(rows,r=>r.ct&&r.lam>r.ct?r.lam-r.ct:0)}</b>`:""):"—"}</td>${NL_ST.map(([k])=>`<td>${T[k]}</td>`).join("")}<td>${T.tong}</td><td>${T.ct?nlBar(T.lam,T.ct):""}</td></tr></table></div>
-  <div class="row7" style="margin:12px 0 6px;align-items:center"><b>Danh sách video</b><span class="hint">${F.length} video${NLV.st||NLV.sp||NLV.kn?` theo bộ lọc · <a class="lnk" href="javascript:void 0" id="nl-clr">Bỏ lọc</a>`:""}</span></div>
+  <div class="row7" style="margin:12px 0 6px;align-items:center"><b>Danh sách video</b><span class="hint">${F.length} video${NLV.st||NLV.sp||NLV.kn||NLV.nb?` theo bộ lọc · <a class="lnk" href="javascript:void 0" id="nl-clr">Bỏ lọc</a>`:""}</span></div>
+  <div class="nlchips"><b>Loại</b>${chip("nb","","Tất cả")}${chip("nb","1","Nhân bản win",I.filter(fK).filter(fS).filter(x=>NBS.has(x.id)).length)}</div>
   <div class="bvscroll" style="overflow-x:auto;max-height:520px;overflow-y:auto"><table class="nltb"><tr><th>Mã</th><th style="text-align:left">Tên video</th><th>Sản phẩm</th><th>Kênh</th><th>Trạng thái</th><th>Video</th><th>Ghi chú</th></tr>
-  ${F.slice(0,400).map(x=>{const s=NL_ST.find(z=>z[0]===x.st);return `<tr><td>${x.card?`<a class="lnk" href="javascript:void 0" data-card="${esc(x.id)}">${esc(x.id)}</a>`:esc(x.id)}</td><td style="text-align:left">${esc(tenOf(x))||'<span class="hint">—</span>'}</td><td>${esc(sk(x.sku).n)}</td><td>${esc(x.kn)}</td><td>${pill(x.sub||s[1],s[2])}</td><td>${x.link?`<a class="lnk" href="${esc(/^https?:/.test(x.link)?x.link:"https://"+x.link)}" target="_blank" rel="noopener">Mở ↗</a>`:""}</td><td class="hint">${esc(x.note)}</td></tr>`}).join("")||`<tr><td colspan="7" class="empty">Không có video.</td></tr>`}</table></div></section>`}
+  ${F.slice(0,400).map(x=>{const s=NL_ST.find(z=>z[0]===x.st);return `<tr><td>${x.card?`<a class="lnk" href="javascript:void 0" data-card="${esc(x.id)}">${esc(x.id)}</a>`:esc(x.id)}</td><td style="text-align:left">${NBS.has(x.id)?nbTag+" ":""}${esc(tenOf(x))||'<span class="hint">—</span>'}</td><td>${esc(sk(x.sku).n)}</td><td>${esc(x.kn)}</td><td>${pill(x.sub||s[1],s[2])}</td><td>${x.link?`<a class="lnk" href="${esc(/^https?:/.test(x.link)?x.link:"https://"+x.link)}" target="_blank" rel="noopener">Mở ↗</a>`:""}</td><td class="hint">${esc(x.note)}</td></tr>`}).join("")||`<tr><td colspan="7" class="empty">Không có video.</td></tr>`}</table></div></section>`}
 function nlVideoToiBind(m){
   m.querySelectorAll("#nl-toi [data-nlf]").forEach(b=>b.onclick=()=>{const [k,v]=b.dataset.nlf.split("|");NLV[k]=NLV[k]===v?"":v;renderMain()});
   m.querySelectorAll("#nl-toi [data-nlcell]").forEach(td=>td.onclick=()=>{const [s,k]=td.dataset.nlcell.split("|");NLV.sp=s;NLV.st=k;renderMain();setTimeout(()=>{const x=document.querySelector("#nl-toi .row7");if(x)x.scrollIntoView({block:"start",behavior:"smooth"})},50)});
-  m.querySelectorAll("#nl-toi [data-nlvai]").forEach(b=>b.onclick=()=>{NLV.vai=b.dataset.nlvai;NLV.st=NLV.sp=NLV.kn="";renderMain()});
-  const c=m.querySelector("#nl-clr");if(c)c.onclick=()=>{NLV.st=NLV.sp=NLV.kn="";renderMain()};
-  const w=m.querySelector("#nl-who");if(w)w.onchange=()=>{NLV.uid=w.value;NLV.st=NLV.sp=NLV.kn="";renderMain()};
+  m.querySelectorAll("#nl-toi [data-nlvai]").forEach(b=>b.onclick=()=>{NLV.vai=b.dataset.nlvai;NLV.st=NLV.sp=NLV.kn=NLV.nb="";renderMain()});
+  const c=m.querySelector("#nl-clr");if(c)c.onclick=()=>{NLV.st=NLV.sp=NLV.kn=NLV.nb="";renderMain()};
+  const w=m.querySelector("#nl-who");if(w)w.onchange=()=>{NLV.uid=w.value;NLV.st=NLV.sp=NLV.kn=NLV.nb="";renderMain()};
   m.querySelectorAll("#nl-toi [data-card]").forEach(a=>a.onclick=e=>{e.preventDefault();openCard(a.dataset.card)})}
 /* bảng chia chỉ tiêu theo người ở ② Điều phối (một kênh) */
 function nlCtHtml(d,kenh,team){const prs=ptPairs().filter(x=>x.kenh===kenh&&knShown(d,x)&&nlPlan(d,kenh,x.sku)>0);if(!prs.length)return "";

@@ -6,7 +6,7 @@
      (máy chủ /api/drive/names), ghi vào hookText nên Kho video hiện cùng tên.
    - Lead Content duyệt / cần sửa (có ô góp ý) ngay trong cửa sổ xem video. Chỉ Lead duyệt, duyệt xong là Chờ đăng (CEO 03/12).
    ===================================================================== */
-const DPX={ng:"",k:"",sp:"",st:"",late:0,open:"",gy:0,sel:new Set(),sync:0};
+const DPX={nb:"",ng:"",k:"",sp:"",st:"",late:0,open:"",gy:0,sel:new Set(),sync:0};
 const DPX_ST=[["lam","Chưa làm","#6b7280","○"],["cho","Chờ duyệt","#7c3aed","⏳"],["sua","Cần sửa","#dc2626","✎"],["cd","Chờ đăng","#0d9488","⇪"],["dang","Đã đăng","#16a34a","✓"]];
 const DPX_HT=["Quay mới","Reup","Nhân bản video win","Dựng AI (Worker)"];
 const dpxLoai=h=>({"Reup":"reup","Nhân bản video win":"nhanban"})[h]||"moi";
@@ -162,6 +162,7 @@ function dpxqBind(m){const a=m.querySelector("#dpqadd");if(a)a.onclick=()=>dpxqF
 
 PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=dpxLead()||cmEd(),RA=dpxRows(),R0=RA.filter(r=>!r.ton),TON=RA.filter(r=>r.ton),mon=cmMon();
  const NG1=lead?DPX.ng:(ME.name||""),f0=r=>(!DPX.ng||r.ng===DPX.ng)&&(!DPX.k||r.k===DPX.k)&&(!DPX.sp||r.sp===DPX.sp),base=R0.filter(f0),L=DPX.st==="ton"?TON.filter(f0):base.filter(r=>(!DPX.st||r.st===DPX.st)&&(!DPX.late||dpxLate(r)));
+ const LL=DPX.nb?L.filter(r=>nbIs(r.c)):L;/* lọc Loại: Nhân bản win chỉ áp cho Danh sách video */
  const P=(D().cmPlan||{})[mon],chi=P?cmSum((P.nsp||[]).filter(r=>(!NG1||r.nguoi===NG1)&&(!DPX.k||r.kenh===DPX.k)&&(!DPX.sp||r.sp===DPX.sp))):0,mine=r=>!NG1||r.ng===NG1,ton=TON.filter(f0).filter(mine),lt=base.filter(mine).filter(dpxLate).length;
  /* cách đếm (CEO 07/12): chỉ đếm video thật đã gửi duyệt trong tháng, cho người làm, sản phẩm / kênh nào cũng tính (kể cả Ads order); dòng trống không đếm; video phát sinh để riêng */
  const isM=r=>!r.ton&&dpxNop(r.c).startsWith(mon),M=base.filter(mine).filter(isM),cnt=s=>M.filter(r=>r.st===s).length,dt=(a,b)=>a>b?`dư ${a-b}`:a<b?`thiếu ${b-a}`:a?"đủ":"–";
@@ -184,9 +185,9 @@ PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=d
  const NS=cmNS().filter(n=>n!=="Agency"),K=cmTT(),SP=[...new Set(((P||{}).nsp||[]).map(r=>r.sp).concat((D().products||[]).map(p=>p.n)).filter(Boolean))];
  const sel=(f,id,L,v,dis)=>`<select class="dpx-s dpx-c${f}" data-dpf="${f}" data-id="${id}"${dis?" disabled":""}>${L.map(o=>{const [val,lb]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}"${val===v?" selected":""}>${esc(lb)}</option>`}).join("")}</select>`;
  const flt=(key,lb,L)=>`<select class="btn sm dpx-f${DPX[key]?" on":""}" data-dpflt="${key}"><option value="">${lb}: tất cả ▾</option>${L.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}"${DPX[key]===v?" selected":""}>${lb}: ${esc(t)}</option>`}).join("")}</select>`;
- const srt=L.slice().sort((a,b)=>(b.them-a.them)||a.ng.localeCompare(b.ng)||a.k.localeCompare(b.k)||a.sp.localeCompare(b.sp)||(a.han||"9").localeCompare(b.han||"9"));
+ const srt=LL.slice().sort((a,b)=>(b.them-a.them)||a.ng.localeCompare(b.ng)||a.k.localeCompare(b.k)||a.sp.localeCompare(b.sp)||(a.han||"9").localeCompare(b.han||"9"));
  const rows=srt.map((r,i)=>{const c=r.c,mine=r.uid===ME.id,ed=lead||mine,T=[...new Set((D().tuyen||[]).filter(t=>t.kenh===c.kenh&&t.sku===c.sku&&t.tuyen).map(t=>t.tuyen).concat(c.tuyen?[c.tuyen]:[]))];
-  return `<tr data-dpr="${r.id}"><td class="n hint clk" data-dpo="${r.id}" title="${r.id}">${i+1}</td><td class="clk" data-dpo="${r.id}">${r.ten?`<span class="dpx-ten dr" title="${esc(r.ten)}">${esc(r.ten)}</span>`:`<span class="dpx-ten no">chưa có video</span>`}</td>
+  return `<tr data-dpr="${r.id}"><td class="n hint clk" data-dpo="${r.id}" title="${r.id}">${i+1}</td><td class="clk" data-dpo="${r.id}">${nbIs(c)?nbTag+" ":""}${r.ten?`<span class="dpx-ten dr" title="${esc(r.ten)}">${esc(r.ten)}</span>`:`<span class="dpx-ten no">chưa có video</span>`}</td>
   <td>${lead?sel("ng",r.id,(r.ng&&!NS.includes(r.ng)?[r.ng]:[]).concat(r.ng?[]:[["","— chọn —"]]).concat(NS),r.ng):esc(r.ng||"—")}</td><td>${sel("k",r.id,K.map(k=>[k,cmKn(k)]),c.kenh,!lead)}</td><td>${sel("sp",r.id,SP.includes(r.sp)?SP:[r.sp].concat(SP),r.sp,!lead)}</td>
   <td>${sel("tuyen",r.id,(c.tuyen?[]:[["","— chọn —"]]).concat(T).concat(ed?[["__new","+ Tuyến mới…"]]:[]),c.tuyen||"",!ed)}</td><td>${sel("ht",r.id,DPX_HT.includes(dpxHt(c))?DPX_HT:[dpxHt(c)].concat(DPX_HT),dpxHt(c),!ed)}</td>
   <td>${ed&&["lam","sua","cho"].includes(r.st)?`<input type="url" class="dpx-lk" data-dpl="${r.id}" value="${esc(r.link)}" placeholder="Dán link Drive">`:r.link?cmLink(r.link):'<span class="hint">—</span>'}</td>
@@ -197,7 +198,7 @@ PAGES.cm_dp=cmPage(()=>{setTimeout(()=>{dpxFixThang();dpxSinh()},0);const lead=d
   +`<section class="card"><div class="dpx-gh"><b>Tổng quan</b><small class="hint">bấm một ô hoặc một người để lọc bảng bên dưới</small></div>${strip}</section>`
   +`<section class="card"><div class="dpx-gh"><b>${!lead?"Của tôi · theo sản phẩm":DPX.ng?esc(DPX.ng)+" · theo sản phẩm":"Theo người làm"}</b><small class="hint">chỉ đếm video đã gửi duyệt trong tháng (có link), sản phẩm / kênh nào cũng tính, kể cả Ads order · video phát sinh không tính${lead&&!DPX.ng?" · bấm tên một người để xem theo sản phẩm":""}</small></div><div class="dpx-ptw">${ppl}</div></section>`
   +`<section class="card"><div class="dpx-gh"><b>Danh sách video</b><small class="hint">sửa thẳng trên dòng · dán link Drive là web tự lấy đúng tên file và gửi Lead duyệt · bấm tên video để xem nhanh</small></div>
-  <div class="dpx-tools">${lead?flt("ng","Người làm",NG):""}${flt("k","Kênh",K.map(k=>[k,cmKn(k)]))}${flt("sp","Sản phẩm",[...new Set(R0.map(r=>r.sp))].filter(Boolean))}${flt("st","Trạng thái",DPX_ST.map(x=>[x[0],x[1]]))}<span class="sp"></span>${lead?`<button type="button" class="btn sm" id="dpxsync"${DPX.sync?" disabled":""}>${DPX.sync?"Đang đọc Drive…":"Đồng bộ tên từ Drive"}</button>`:""}<small class="hint">${L.length} dòng</small><button type="button" class="btn sm pri" id="dpxadd">+ Thêm dòng</button></div>
+  <div class="dpx-tools">${lead?flt("ng","Người làm",NG):""}${flt("k","Kênh",K.map(k=>[k,cmKn(k)]))}${flt("sp","Sản phẩm",[...new Set(R0.map(r=>r.sp))].filter(Boolean))}${flt("st","Trạng thái",DPX_ST.map(x=>[x[0],x[1]]))}${flt("nb","Loại",[["1","Nhân bản win"]])}<span class="sp"></span>${lead?`<button type="button" class="btn sm" id="dpxsync"${DPX.sync?" disabled":""}>${DPX.sync?"Đang đọc Drive…":"Đồng bộ tên từ Drive"}</button>`:""}<small class="hint">${LL.length} dòng</small><button type="button" class="btn sm pri" id="dpxadd">+ Thêm dòng</button></div>
   <div class="cm-tw tall dpx-tw"><table class="dpx-t dpx-vt"><thead><tr><th class="n">#</th><th>Tên video</th><th>Người làm</th><th>Kênh</th><th>Sản phẩm</th><th>Tuyến</th><th>Dạng</th><th>Link Drive</th><th>Ngày làm</th><th>Hạn đăng</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`});
 /* việc bấm được ở ô trạng thái: [mã, chữ, lý do chưa bấm được] */
 function dpxActs(r){const A=[],lead=dpxLead(),c=r.c;

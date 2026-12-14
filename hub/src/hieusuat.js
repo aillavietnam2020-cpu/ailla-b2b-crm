@@ -9,9 +9,9 @@
    Bộ lọc là nút bấm xổ danh sách (chị Hoa chốt 06/12). Mỗi người thấy của mình; người quản lý chọn xem từng người.
    Tên toàn cục bắt đầu bằng "hs". */
 const HS={m:"",u:"",lo:"",st:"",q:"",dd:"",wt:"pb",wq:""};
-const HS_LO=[["","Tất cả"],["giao","Việc được giao"],["tu","Việc tự giao"],["vid","Video"],["fb","Bài đăng"],["khac","Công việc khác"]];
+const HS_LO=[["","Tất cả"],["giao","Việc được giao"],["tu","Việc tự giao"],["vid","Video"],["fb","Bài đăng"],["khac","Công việc khác"],["nb","Nhân bản win"]];
 const HS_ST=[["","Tất cả"],["done","Hoàn thành"],["lam","Đang làm"],["cho","Chờ duyệt"],["tre","Trễ"],["sua","Cần sửa"]];
-const HS_TAG={giao:["Việc được giao","#2563eb"],tu:["Việc tự giao","#0d9488"],vid:["Video","#d97706"],fb:["Bài đăng","#9333ea"]};
+const HS_TAG={giao:["Việc được giao","#2563eb"],tu:["Việc tự giao","#0d9488"],vid:["Video","#d97706"],fb:["Bài đăng","#9333ea"],nb:["Nhân bản win","#be185d"]};
 const HS_PL={xong:["Đúng hạn","#16a34a"],xtre:["Xong trễ","#d97706"],lam:["Đang làm","#2563eb"],cho:["Chờ duyệt","#7c3aed"],tre:["Đang trễ","#dc2626"],sua:["Cần sửa","#dc2626"],duyet:["Chờ đăng","#0d9488"],dang:["Đã lên kênh","#16a34a"],bai:["Đã đăng","#16a34a"]};
 const hsNhom=t=>/video|quay|edit|dựng|nhân bản|hook|kịch bản|worker/i.test(t)?"vid":/bài|fanpage|caption|page/i.test(t)?"fb":"khac";
 const hsPad=n=>String(n).padStart(2,"0");
@@ -30,7 +30,7 @@ function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),o
   const T=cur?(d.tasks||[]):(L.tasks||[]).filter(t=>t.thang===M);
   T.forEach(t=>{if(t.nguoi!==uid)return;const han=hsIso(M,t.han),xong=t.st==="done"?hsIso(M,t.xongNgay):"",tu=!!t.tuThem||(!!t.tao&&t.tao===t.nguoi);
     const st=t.st==="done"?(xong&&han&&xong>han?"xtre":"xong"):t.tlNote?"sua":t.st==="review"?"cho":(han&&han<td)?"tre":"lam";
-    out.push({lo:tu?"tu":"giao",nhom:hsNhom(t.ten||""),ten:String(t.ten||"").trim(),ai:tu?"Tự giao":userName(t.tao)||"—",ngay:xong||han,han,xong,st,don:null,gmv:null,open:()=>openTask(t.id)})});
+    out.push({lo:tu?"tu":"giao",nhom:hsNhom(t.ten||""),nb:/nhân bản/i.test(t.ten||""),ten:String(t.ten||"").trim(),ai:tu?"Tự giao":userName(t.tao)||"—",ngay:xong||han,han,xong,st,don:null,gmv:null,open:()=>openTask(t.id)})});
   const C=(d.cards||[]).concat(L.cards||[]);
   C.forEach(c=>{if(typeof cmIsFpCard==="function"&&cmIsFpCard(c))return;if(c.fpId||!chOf(c.kenh).needId||c.repostOf||c.agency)return;
     if(typeof mixOf==="function"&&mixOf(c)==="ton")return;if((typeof mkOf==="function"?mkOf(c):c.nguoiEdit)!==uid)return;
@@ -38,7 +38,9 @@ function hsRows(uid,M){const d=D(),L=d.luuTru||{},cur=M===d.month,td=hsToday(),o
     let st;if(duyet&&["dceo","dang","xong"].includes(c.step)){if(!duyet.startsWith(M))return;st=c.step==="xong"?"dang":c.step==="dceo"?"cho":"duyet"}
     else{if(!cur||!["kb","edit","quay","dkb","dvd","worker"].includes(c.step))return;st=c.step==="dvd"?"cho":(c.gopy||[]).length?"sua":"lam"}
     const dang=c.step==="xong"?at(["xong"]):"";
-    out.push({lo:"vid",ten:(c.maVideo||c.id)+" · "+String(c.hookText||c.yTuong||"Video").slice(0,70)+" · "+sk(c.sku).n,ai:chOf(c.kenh).short,ngay:duyet||at(["dvd"])||"",han:"",xong:duyet,dang,st,don:+c.don||0,gmv:+c.gmv||0,open:()=>openCard(c.id)})});
+    /* bản nhân video win có hạn giao, quá hạn chưa nộp thì tính trễ (14/12) */
+    const nb=typeof nbIs==="function"&&nbIs(c),han=nb?hsIso(M,c.han):"";if(nb&&st==="lam"&&han&&han<td)st="tre";
+    out.push({lo:"vid",nb,ten:(c.maVideo||c.id)+" · "+String(c.hookText||c.yTuong||"Video").slice(0,70)+" · "+sk(c.sku).n,ai:chOf(c.kenh).short,ngay:duyet||at(["dvd"])||han,han,xong:duyet,dang,st,don:+c.don||0,gmv:+c.gmv||0,open:()=>openCard(c.id)})});
   if(typeof cmFpPosts==="function"){const nm=userName(uid);cmFpPosts().forEach(p=>{if(p.nguoi!==nm||!String(p.ngay||"").startsWith(M))return;
     const st=p.st==="p"?(p.ngay&&p.link?"bai":"bai"):p.st==="d"?"duyet":p.st==="c"||p.st==="e"?"cho":p.st==="s"?"sua":(p.ngay<td?"tre":"lam");
     out.push({lo:"fb",ten:String(p.angle||"Bài đăng").slice(0,90),ai:p.page,ngay:p.ngay,han:p.ngay,xong:p.st==="p"?p.ngay:"",st,don:null,gmv:null,open:()=>{if(typeof cmFpOpen==="function")cmFpOpen(p.id)}})})}
@@ -62,7 +64,7 @@ function hsWho(){const w=document.getElementById("hs-who");if(!w)return;const P=
   const i=w.querySelector("#hs-wq");if(i)i.oninput=e=>{HS.wq=e.target.value;const pos=e.target.selectionStart;hsWho();const j=document.getElementById("hs-wq");if(j){j.focus();j.setSelectionRange(pos,pos)}}}
 const hsDone=r=>["xong","xtre","duyet","dang","bai"].includes(r.st);
 const hsStOk=(r,f)=>!f||(f==="done"?hsDone(r):f==="tre"?(r.st==="tre"||r.st==="xtre"):r.st===f);
-const hsLoOk=(r,k)=>!k||(k==="giao"||k==="tu"?r.lo===k:k==="khac"?(r.lo==="giao"||r.lo==="tu")&&r.nhom==="khac":r.lo===k||((r.lo==="giao"||r.lo==="tu")&&r.nhom===k));
+const hsLoOk=(r,k)=>!k||(k==="nb"?!!r.nb:k==="giao"||k==="tu"?r.lo===k:k==="khac"?(r.lo==="giao"||r.lo==="tu")&&r.nhom==="khac":r.lo===k||((r.lo==="giao"||r.lo==="tu")&&r.nhom===k));
 const hsPill=(t,c)=>`<span class="hs-pl" style="background:${c}1f;color:${c}">${esc(t)}</span>`;
 function hsCss(){if(document.getElementById("hs-css"))return;const s=document.createElement("style");s.id="hs-css";s.textContent=`
 .hs-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}.hs-bar .sp{flex:1}
@@ -95,7 +97,7 @@ function hsBody(){const box=document.getElementById("hs-body");if(!box)return;co
   box.innerHTML=`<div class="hs-kp">${K.map((k,i)=>`<div class="hs-k${HS.st===k[3]?" on":""}" data-hsk="${i}"><small>${esc(k[0])}</small><b${(k[3]==="tre"||k[3]==="sua")&&k[1]?' style="color:#dc2626"':""}>${k[1]}</b></div>`).join("")}</div>
   <section class="card"><div class="hs-fl">${dd("lo","Loại việc",HS_LO,HS.lo,nL)}${dd("st","Trạng thái",HS_ST,HS.st,nS)}${HS.lo||HS.st?'<button type="button" class="lnk" id="hs-clr">Xóa lọc</button>':""}<span class="hint">${Lr.length} việc</span></div>
    <div class="tbl-wrap"><table class="tbl hs-t"><thead><tr><th>Ngày</th><th>Loại</th><th>Việc</th>${many?"<th>Người làm</th>":""}<th>Ai giao / kênh</th><th>Hạn</th><th>Xong ngày</th><th>Tình trạng</th>${sv?'<th class="n">Đơn</th><th class="n">GMV</th>':""}</tr></thead><tbody>
-   ${Lr.map((r,i)=>`<tr class="clk" data-hsr="${i}"><td>${hsDM(r.ngay)}</td><td>${hsPill(HS_TAG[r.lo][0],HS_TAG[r.lo][1])}</td><td class="wrap" title="${esc(r.ten)}">${esc(r.ten)}</td>${many?`<td>${esc(r.who||"—")}</td>`:""}<td>${esc(r.ai||"—")}</td><td>${hsDM(r.han)}</td><td>${hsDM(r.xong)}</td><td>${hsPill(HS_PL[r.st][0],HS_PL[r.st][1])}</td>${sv?`<td class="n">${r.don==null?"":r.don?nf(r.don):"—"}</td><td class="n">${r.gmv==null?"":r.gmv?money(r.gmv):"—"}</td>`:""}</tr>`).join("")||`<tr><td colspan="${(many?8:7)+(sv?2:0)}" class="empty">Không có việc nào.</td></tr>`}</tbody></table></div>
+   ${Lr.map((r,i)=>`<tr class="clk" data-hsr="${i}"><td>${hsDM(r.ngay)}</td><td>${hsPill(...HS_TAG[r.nb?"nb":r.lo])}</td><td class="wrap" title="${esc(r.ten)}">${esc(r.ten)}</td>${many?`<td>${esc(r.who||"—")}</td>`:""}<td>${esc(r.ai||"—")}</td><td>${hsDM(r.han)}</td><td>${hsDM(r.xong)}</td><td>${hsPill(HS_PL[r.st][0],HS_PL[r.st][1])}</td>${sv?`<td class="n">${r.don==null?"":r.don?nf(r.don):"—"}</td><td class="n">${r.gmv==null?"":r.gmv?money(r.gmv):"—"}</td>`:""}</tr>`).join("")||`<tr><td colspan="${(many?8:7)+(sv?2:0)}" class="empty">Không có việc nào.</td></tr>`}</tbody></table></div>
    <p class="hint">Bấm một dòng để mở việc. Video tính vào tháng Lead duyệt, cho người làm; video kho đem đăng lại không tính là video làm mới.</p></section>`;
   box.querySelectorAll("[data-hsk]").forEach(e=>e.onclick=()=>{HS.st=K[+e.dataset.hsk][3];hsBody()});
   box.querySelectorAll("[data-hsdd]").forEach(b=>b.onclick=e=>{e.stopPropagation();HS.dd=HS.dd===b.dataset.hsdd?"":b.dataset.hsdd;hsBody()});
