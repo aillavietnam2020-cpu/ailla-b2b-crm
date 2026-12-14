@@ -22,7 +22,7 @@ function nbDraw(m){let box=m.querySelector("#nbv");const kp=[...m.querySelectorA
   if(NBV.don)L.sort((a,b)=>b.don-a.don);else L.sort((a,b)=>a.who.localeCompare(b.who)||String(a.ma).localeCompare(String(b.ma)));
   const who=[...new Set(All.map(x=>x.who))].sort((a,b)=>a.localeCompare(b));
   const num=(u,st,n)=>`<td class="n">${n?`<button type="button" class="lnk" data-nbq="${esc(u)}|${st}"><b${st==="tre"?' style="color:#dc2626"':""}>${n}</b></button>`:"—"}</td>`;
-  const sel=(k,lb,list)=>`<select class="btn sm" data-nbf="${k}">${opt([["",lb+": tất cả"]].concat(list),NBV[k])}</select>`;
+  const sel=(k,lb,list)=>`<select class="btn sm" data-nbf="${k}" style="width:auto">${opt([["",lb+": tất cả"]].concat(list),NBV[k])}</select>`;
   box.innerHTML=`<section class="card"><div class="card-h"><h2>Theo người làm</h2><span class="hint">bấm một số để lọc bảng dưới</span><span class="sp"></span><button type="button" class="btn sm" data-nbx="1">Đóng</button></div>
    ${tbl(["Người làm","Được giao"].concat(NB_ST.map(z=>z[1])),who.map(u=>{const A=All.filter(x=>x.who===u);return `<tr><td><b>${esc(u)}</b></td>${num(u,"",A.length)}${NB_ST.map(([k])=>num(u,k,A.filter(x=>x.st===k).length)).join("")}</tr>`}))}</section>
    <section class="card"><div class="card-h" style="flex-wrap:wrap;gap:8px"><h2>Chi tiết từng bản</h2>${sel("u","Người",who.map(u=>[u,u]))}${sel("ng","Nguồn",["Inhouse","KOC","Đối thủ"].map(x=>[x,x]))}${sel("st","Trạng thái",NB_ST.map(z=>[z[0],z[1]]))}<span class="hint">${L.length} bản</span><span class="sp"></span><button type="button" class="btn sm" data-nbcsv="1">⬇ Xuất Excel</button></div>
