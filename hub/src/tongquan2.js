@@ -16,7 +16,7 @@ const tq2Strip=s=>String(s==null?"":s).replace(/<[^>]+>/g,"");
 /* Cửa sổ Thiết lập (ngưỡng cảnh báo, tỷ lệ tạm tính, lương team theo kênh): cùng nội dung, cùng nút lưu với thẻ Thiết lập cũ. Lưu xong trang vẽ lại thì cửa sổ cũng vẽ lại. */
 function tq2CaiDat(){let h="";try{h=dhTabCaiDat()}catch(e){h=`<div class="note red">Lỗi: ${esc(e.message)}</div>`}
   openPop(`<div class="tq2-cd"><h2 style="margin:4px 0 12px;font-size:17px">Thiết lập</h2>${h}</div>`);const p=document.getElementById("popIn");if(p)try{dhBind(p,"caidat")}catch(e){}}
-const tq2Go=(pg,sub)=>{if(sub){SUB.exec=sub;PAGE="exec"}else PAGE=pg;try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}renderMain();scrollTo(0,0)};
+const tq2Go=(pg,sub)=>{if(typeof CC_CAP!=="undefined"&&CC_CAP){CC_CAP.pg=sub?"exec":pg;CC_CAP.sub=sub||"";return}if(sub){SUB.exec=sub;PAGE="exec"}else PAGE=pg;try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}renderMain();scrollTo(0,0)};
 /* Kênh bán lẻ theo đơn đã lên trong khoảng ngày: Facebook doanh thu đơn chốt (Pancake), TikTok GMV (Key metrics agent nạp), Shopee báo cáo theo ngày
    (chưa có thì đếm đơn xuất kho Poscake). Quảng cáo: Facebook cả kỳ gồm thuế, TikTok GMV Max gồm VAT, Shopee Ads theo báo cáo. */
 function tq2Don(from,to){const r=(s,i)=>rSum(s,i,from,to).v,co=typeof tqCo==="function"?tqCo(from,to)||{}:{},spe=r("spe",0),adsSpe=typeof tqSpeAds==="function"?tqSpeAds(from,to):0;
@@ -248,7 +248,7 @@ function tq3Md(kind,i){
   const p=document.getElementById("popIn");if(!p)return;
   p.querySelector("[data-tq3go]").onclick=run(go);
   const bb=p.querySelector("[data-tq3bo]");if(bb)bb.onclick=()=>tq3BoSet("tq",t);
-  const gb=p.querySelector("[data-tq3give]");if(gb)gb.onclick=()=>ccGive({k:"tq3:"+kind+":"+t,t,s,de:job,who:TQ3_WHO(t+" "+s)});
+  const gb=p.querySelector("[data-tq3give]");if(gb)gb.onclick=()=>ccGive({k:"tq3:"+kind+":"+t,t,s,de:job,who:TQ3_WHO(t+" "+s),goFn:go});
   p.querySelectorAll("[data-tq3i]").forEach(b=>b.onclick=run(acts[+b.dataset.tq3i]))}
 /* bấm trong trang: mở / đóng chi tiết 4 mảng, mở cửa sổ việc, ẩn / hiện cột Việc cần làm */
 function tq3Bind(m){

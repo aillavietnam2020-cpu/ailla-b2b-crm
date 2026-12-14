@@ -29,7 +29,7 @@ function bqMenu(btn,el,info){
   document.body.appendChild(m);
   const top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-8);m.style.top=Math.max(8,top)+"px";m.style.left=Math.max(8,r.right-m.offsetWidth)+"px";
   m.onclick=e=>{const b=e.target.closest("[data-bqa]");if(!b)return;e.stopPropagation();bqCloseMenu();const k=b.dataset.bqa;
-    if(k==="g"){ccGive(info.w);return}
+    if(k==="g"){ccGive(info.go&&!info.w.go?Object.assign({},info.w,{go:info.go}):info.w);return}
     if(k==="x"){const a=info.a;if(a&&!a.go){if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);return}bqOpen(info.go);return}
     const sg=bqSig(info.w),td=D().settings.today;
     DB.mutate(ME.name,"bỏ qua cảnh báo: "+info.w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};

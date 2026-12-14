@@ -10,7 +10,11 @@
    Chạy sau cùng (sau menutab.js), chỉ sửa giao diện trang exec, không đổi số liệu.
    ===================================================================== */
 const CCQ={W:[],A:[]};
+/* 14/12: dò trang đích của nút "Mở trang xử lý" mà không chuyển trang (để việc giao từ cảnh báo nhớ trang xử lý) */
+let CC_CAP=null;
+function ccGoOf(fn){if(typeof fn!=="function"||!/tq2Go\(|ccTab\(|bqOpen\(/.test(String(fn)))return null;CC_CAP={};try{fn()}catch(e){}const r=CC_CAP;CC_CAP=null;return r&&r.pg?r:null}
 function ccTab(pg){
+  if(CC_CAP){CC_CAP.pg=pg;return}
   if(!pg)return;
   if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
   let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
@@ -76,7 +80,9 @@ function ccGive(w){
   $("#cc-x").onclick=()=>closePop(true);
   $("#ccf").onsubmit=e=>{e.preventDefault();const to=$("#cc-ng").value,ten=$("#cc-ten").value.trim(),han=today+(+$("#cc-h").value||0),mo=[w.t,w.s,$("#cc-g").value.trim()].filter(Boolean).join("\n"),bo=U.find(u=>u.id===to);if(!to||!ten||!bo)return;
     const id=uid("cv"),team=TEAMS[teamOf(bo)]?teamOf(bo):"chung";
-    DB.mutate(ME.name,"giao xử lý cảnh báo: "+ten+" → "+bo.name,dt=>{const x={id,ten,moTa:mo,team,da:"",nguoi:to,phoi:[],han,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[]};
+    /* trang xử lý: cảnh báo có sẵn trang, hoặc dò từ nút mở trang, hoặc trang đang đứng (trừ Tổng quan) */
+    const gg=(typeof w.go==="string"&&w.go)?{pg:w.go}:(ccGoOf(w.goFn)||(PAGE&&PAGE!=="exec"&&PAGES[PAGE]?{pg:PAGE,sub:(typeof SUB!=="undefined"&&SUB[PAGE])||""}:null));
+    DB.mutate(ME.name,"giao xử lý cảnh báo: "+ten+" → "+bo.name,dt=>{const x={id,ten,moTa:mo,team,da:"",nguoi:to,phoi:[],han,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[]};if(gg){x.go=gg.pg;if(gg.sub)x.goSub=gg.sub}
       tkLog(x,ME.name+" giao từ cảnh báo "+(PAGE==="exec"?"Tổng quan vận hành":"dashboard")+" · hạn "+dd(han));dt.tasks.push(x);dt.ccGiao=dt.ccGiao||{};dt.ccGiao[w.k]={tid:id,at:nowISO()};
       notifyU(dt,[to],`📌 ${ME.name} giao xử lý: "${ten}" · hạn ${dd(han)}`,"task:"+id)});
     toast("Đã giao cho "+bo.name);closePop(true);renderMain()}}
