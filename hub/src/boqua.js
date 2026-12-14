@@ -19,6 +19,10 @@ function bqInfo(el){
   const t=bqTx(el.querySelector(".tq3-at b,b"));if(!t)return null;
   const s=bqTx(el.querySelector(".tq3-at small,small,.s")),de=bqTx(el.querySelector(".tq3-dx")).replace(/^Đề xuất:\s*/,"");
   return {w:{k:"bq:"+(PAGE||"")+":"+t.replace(/[\d.,%]+/g,"#"),t,s,de},go:el.dataset.bqGo||PAGE}}
+/* CEO 14/12: "Xem chi tiết" phải mở đúng trang đang có vấn đề, không mở lại chính dashboard. Dòng không ghi trang (data-bq-go) thì dò theo chữ. */
+const BQ_GUESS=[[/quá hạn gọi|cuộc gọi|khách cần gọi|chưa gọi/i,"cs_today"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hoàn/i,"kho_hoan"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"]];
+function bqGuess(el,info){const g=el.dataset.bqGo;if(g)return g;const tx=(info.w.t||"")+" "+(info.w.s||"");
+  const r=BQ_GUESS.find(([re,pg])=>re.test(tx)&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:info.go}
 function bqOpen(pg){
   if(!pg)return;if(typeof ccTab==="function")ccTab(pg);else window.open(location.pathname+"#go="+encodeURIComponent(pg),"_blank","noopener")}
 function bqCloseMenu(){const m=document.getElementById("bq-m");if(m)m.remove()}
@@ -30,7 +34,10 @@ function bqMenu(btn,el,info){
   const top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-8);m.style.top=Math.max(8,top)+"px";m.style.left=Math.max(8,r.right-m.offsetWidth)+"px";
   m.onclick=e=>{const b=e.target.closest("[data-bqa]");if(!b)return;e.stopPropagation();bqCloseMenu();const k=b.dataset.bqa;
     if(k==="g"){ccGive(info.go&&!info.w.go?Object.assign({},info.w,{go:info.go}):info.w);return}
-    if(k==="x"){const a=info.a;if(a&&!a.go){if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);return}bqOpen(info.go);return}
+    if(k==="x"){const a=info.a;if(a&&!a.go){if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);return}
+      /* dòng có cửa sổ chi tiết riêng (nút .tq3-al của TikTok, Shopee, Facebook, Kênh phân phối, Tổng quan): mở cửa sổ đó, trong có nút mở trang xử lý */
+      if(!el.dataset.bqGo&&el.tagName==="BUTTON"&&!el.classList.contains("cqtit")){el.click();return}
+      bqOpen(el.classList.contains("cqtit")?info.go:bqGuess(el,info));return}
     const sg=bqSig(info.w),td=D().settings.today;
     DB.mutate(ME.name,"bỏ qua cảnh báo: "+info.w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};
       Object.keys(u).forEach(x=>{if(td-(u[x].at||0)>62)delete u[x]});u[sg]={t:info.w.t,p:PAGE||"",ky:bqKy(),at:td}});
@@ -69,6 +76,13 @@ function bqScan(){
   const U={},M=bqMine();Object.keys(M).forEach(k=>U[k]=1);const box=new Set();
   R.forEach(el=>{if(!el.dataset.bq){try{bqRow(el,U)}catch(e){console.error(e)}}box.add(el.closest(".cqtsc,.tq3-side,aside"))});
   box.forEach(bqFoot)}
+/* Cầu nối cho trang CRM nhúng trong khung (Kênh phân phối, Kênh OEM: React chạy trong iframe cùng tên miền) dùng chung Giao việc / Bỏ qua của web. */
+if(typeof window!=="undefined")window.bqBridge={
+  give:w=>{if(typeof ccGive==="function")ccGive(w)},
+  hid:(t,s)=>{try{return !!bqMine()[bqSig({t,s})]}catch(e){return false}},
+  skip:(t,s)=>{const sg=bqSig({t,s}),td=D().settings.today;DB.mutate(ME.name,"bỏ qua cảnh báo: "+t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};
+    Object.keys(u).forEach(x=>{if(td-(u[x].at||0)>62)delete u[x]});u[sg]={t,p:PAGE||"",ky:bqKy(),at:td}})},
+  list:()=>bqList()};
 (function(){if(typeof document==="undefined")return;
   const s=document.createElement("style");s.id="bq-css";s.textContent=`
 .bq-b{flex:none;align-self:center;margin-left:auto;border:1px solid #dfe2ea;background:#fff;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:600;color:#1f2433;cursor:pointer;white-space:nowrap;line-height:18px}.bq-b:hover{border-color:#4b54d1;color:#4b54d1}

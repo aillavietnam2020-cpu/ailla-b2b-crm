@@ -375,10 +375,96 @@ function TeamCard({ d }: { d: Report }) {
   );
 }
 
+/** Nút "Xem ▾" mỗi dòng Việc cần làm (quy tắc CEO 12/12, như boqua.js của web): Giao việc · Xem chi tiết · Bỏ qua.
+ *  Trong khung web: Giao việc và Bỏ qua đi qua window.parent.bqBridge (lưu theo người, theo kỳ); mở riêng thì Bỏ qua nhớ trên máy. */
+type BqBridge = { give?: (w: Record<string, unknown>) => void; hid?: (t: string, s: string) => boolean; skip?: (t: string, s: string) => void; list?: () => void };
+function hubBq(): BqBridge | null {
+  try {
+    if (window.parent === window) return null;
+    return (window.parent as unknown as { bqBridge?: BqBridge }).bqBridge ?? null;
+  } catch {
+    return null;
+  }
+}
+const BQ_LS = 'kpo-bq';
+const bqLs = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(BQ_LS) || '{}');
+  } catch {
+    return {};
+  }
+};
+const bqHidden = (t: string, s: string) => {
+  const B = hubBq();
+  return B?.hid ? B.hid(t, s) : !!bqLs()[`${t}|${s}`];
+};
+function bqSkip(t: string, s: string) {
+  const B = hubBq();
+  if (B?.skip) return B.skip(t, s);
+  localStorage.setItem(BQ_LS, JSON.stringify({ ...bqLs(), [`${t}|${s}`]: 1 }));
+}
+function RowMenu({ t, s, onDetail, onSkip }: { t: string; s: string; onDetail: () => void; onSkip: () => void }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const open = !!pos;
+  const setOpen = (v: boolean) => { if (!v) setPos(null); };
+  const B = hubBq();
+  return (
+    <span className="kpo-mw">
+      <button className="kpo-xb" onClick={(e) => { if (pos) return setPos(null); const r = e.currentTarget.getBoundingClientRect(); setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 130), left: r.left }); }}>
+        Xem ▾
+      </button>
+      {open && (
+        <span className="kpo-m" style={{ top: pos!.top, left: pos!.left }} onMouseLeave={() => setOpen(false)}>
+          {B?.give && (
+            <button onClick={() => { setOpen(false); B.give!({ k: `kpo:${t}`, t, s }); }}>
+              Giao việc
+            </button>
+          )}
+          <button onClick={() => { setOpen(false); onDetail(); }}>Xem chi tiết</button>
+          <button onClick={() => { setOpen(false); bqSkip(t, s); onSkip(); }}>Bỏ qua</button>
+        </span>
+      )}
+    </span>
+  );
+}
+function BqFoot({ n }: { n: number }) {
+  const B = hubBq();
+  if (!n) return null;
+  return (
+    <p className="muted kpo-z">
+      Đã bỏ qua {n} dòng
+      {B?.list && (
+        <>
+          {' · '}
+          <button className="kpo-lnk" onClick={() => B.list!()}>Xem lại</button>
+        </>
+      )}
+    </p>
+  );
+}
+/** Trang xử lý cho từng loại cảnh báo (mở tab mới). */
+const ALERT_PAGE: Record<string, [string, string]> = {
+  TASK_OVERDUE: ['/admin/customers', 'Khách hàng'],
+  REORDER_DUE: ['/admin/customers', 'Khách hàng'],
+  DEBT_LIMIT_EXCEEDED: ['/admin/debts', 'Công nợ'],
+  PROJECTED_DEBT_EXCEEDED: ['/admin/debts', 'Công nợ'],
+  MISSING_PRICE: ['/admin/prices', 'Bảng giá'],
+  PRICE_OVERRIDE: ['/admin/orders', 'Đơn hàng & duyệt'],
+  ACCOUNTING_PENDING: ['/admin/orders', 'Đơn hàng & duyệt'],
+  IMPORT_RECONCILIATION_FAILED: ['/admin/imports', 'Nhập dữ liệu'],
+};
+const alertHref = (a: AlertItem) => {
+  const e = (a.entity_type || '').toUpperCase();
+  if (e === 'CUSTOMER') return `/admin/customers/${a.entity_id}`;
+  if (e === 'ORDER') return `/admin/orders/${a.entity_id}`;
+  return ALERT_PAGE[a.code]?.[0] ?? null;
+};
+
 /** Cảnh báo gom theo loại việc (chị Hoa 07/12): mỗi loại một dòng có số lượng, bấm mở danh sách bên dưới. */
 function AlertsCard({ bare }: { bare?: boolean }) {
   const alerts = useApi<AlertItem[]>('/api/alerts');
   const [openCode, setOpenCode] = useState('');
+  const [, setTick] = useState(0);
   const groups = new Map<string, { label: string; crit: boolean; items: AlertItem[] }>();
   for (const a of alerts.data ?? []) {
     const g = groups.get(a.code) ?? { label: a.label, crit: false, items: [] };
@@ -387,32 +473,55 @@ function AlertsCard({ bare }: { bare?: boolean }) {
     groups.set(a.code, g);
   }
   const list = [...groups.entries()].sort((x, y) => Number(y[1].crit) - Number(x[1].crit) || y[1].items.length - x[1].items.length);
-  if (bare)
+  if (bare) {
+    const shown = list.filter(([, g]) => !bqHidden(g.label, String(g.items.length)));
+    const det = list.find(([c]) => c === openCode);
     return (
       <>
         <div className="kpo-sub">Cảnh báo{alerts.data?.length ? ` · ${alerts.data.length}` : ''}</div>
         {alerts.loading && !alerts.data ? <p className="muted">Đang tải…</p> : !list.length ? <p className="muted">Không có cảnh báo nào.</p> : null}
-        {list.map(([code, g]) => (
+        {shown.map(([code, g]) => (
           <div key={code} className="kpo-al">
             <KpIco label={g.label} />
             <div>
               <b>{g.label}</b>
-              {openCode === code && (
-                <ul className="dq-al-l">
-                  {g.items.map((a) => (
-                    <li key={a.id}>{a.message}</li>
-                  ))}
-                </ul>
-              )}
-              <button className="kpo-xb" onClick={() => setOpenCode(openCode === code ? '' : code)}>
-                {openCode === code ? 'Thu gọn ▴' : 'Xem ▾'}
-              </button>
+              <RowMenu t={g.label} s={String(g.items.length)} onDetail={() => setOpenCode(code)} onSkip={() => setTick((x) => x + 1)} />
             </div>
             <span className={`kpo-n${g.crit ? ' pk-dn' : ''}`}>{g.items.length}</span>
           </div>
         ))}
+        <BqFoot n={list.length - shown.length} />
+        {det && (
+          <Modal title={`${det[1].label} (${det[1].items.length})`} onClose={() => setOpenCode('')} wide>
+            <div className="modal-body">
+              {ALERT_PAGE[det[0]] && (
+                <p style={{ marginTop: 0 }}>
+                  <a className="btn" href={ALERT_PAGE[det[0]][0]} target="_blank" rel="noopener">
+                    Mở trang {ALERT_PAGE[det[0]][1]} ↗
+                  </a>
+                </p>
+              )}
+              <div className="table-wrap">
+                <table className="pk">
+                  <tbody>
+                    {det[1].items.map((a) => {
+                      const h = alertHref(a);
+                      return (
+                        <tr key={a.id}>
+                          <td>{a.message}</td>
+                          <td className="nowrap">{h && <a href={h} target="_blank" rel="noopener">Mở xử lý ↗</a>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </Modal>
+        )}
       </>
     );
+  }
   return (
     <Card title="Cảnh báo cần xử lý" bodyClass="card-body dq-alb" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
       {/* Chị Hoa 07/12: khung cảnh báo cao bằng bảng sale bên cạnh, dài hơn thì có thanh trượt dọc. */}
@@ -636,24 +745,25 @@ function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: '
   );
   if (side) {
     const zero = boxes.filter((x) => x[2] === 0);
+    const live = boxes.filter((x) => x[2] !== 0);
+    const shown = live.filter((x) => x[2] == null || !bqHidden(x[1], String(x[2])));
     return (
       <>
         <div className="kpo-sub">Cần xử lý ngay</div>
-        {boxes
-          .filter((x) => x[2] !== 0)
-          .map(([k, label, n, sub]) => (
+        {shown.map(([k, label, n, sub]) => (
             <div key={k} className="kpo-al">
               <KpIco label={label} />
               <div>
                 <b>{label}</b>
                 <small>{sub}</small>
-                <button className="kpo-xb" onClick={() => setCur(k)} disabled={k === 'apv' && !can('order.approve.normal')}>
-                  Xem ▾
-                </button>
+                {k === 'apv' && !can('order.approve.normal') ? null : (
+                  <RowMenu t={label} s={String(n ?? '')} onDetail={() => setCur(k)} onSkip={() => setDone((x) => ({ ...x }))} />
+                )}
               </div>
               <span className="kpo-n pk-dn">{n == null ? '…' : n}</span>
             </div>
           ))}
+        <BqFoot n={live.length - shown.length} />
         {zero.length > 0 && <p className="muted kpo-z">{zero.map((x) => `${x[1]}: 0`).join(' · ')}</p>}
         {cur && title && (
           <Modal title={`${title[1]} (${title[2] ?? 0})`} onClose={() => setCur('')} wide>
