@@ -116,6 +116,8 @@ const MKT_G=()=>{if(typeof cmSetApply==="function")cmSetApply();const cmN=typeof
  /* Chị Hoa 02/11: team Content (Lead Content sẽ vận hành cả Booking) xem được Booking KOC và Thư viện video ads của Digital. */
  ["",[MI("bc_koc","Booking KOC",u=>{const T=userTeam(u);return T==="content"||((!T||T==="all"||T==="koc")&&(tq(u)||u.role==="admin"||T==="koc"))})]],
  ["",[MI("live","Livestream",tm("live"))]],
+ /* Website & SEO (CEO duyệt bản mẫu 14/12, trang ở seo.js): hiện chỉ CEO dùng. */
+ ["Website & SEO",[["seo_kh","Kế hoạch từ khóa"],["seo_viet","Viết bài"],["seo_duyet","Duyệt & đăng"],["seo_kiem","Kiểm tra web"],["seo_do","Đo lường"]].map(([k,t])=>MI(k,t,u=>u.role==="admin"))],
  ["",[MI("dg_tq","Tổng quan Digital",tm("ads",dgOk)),MI("dg_lib","Thư viện video ads",u=>tm("ads",dgOk)(u)||userTeam(u)==="content"),
    MI("fb_ads","Báo cáo Ads theo ngày",tm("ads",dgOk)),
    MI("order","Order cho Content",tm("ads",u=>dgOk(u)||can(u,"order.xem")),ordCnt),
