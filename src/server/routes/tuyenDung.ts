@@ -283,7 +283,7 @@ tuyenDungRoutes.post('/ai', async (c) => {
   } else if (body.kind === 'cv') {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
     if (!uv.cv_text) uv.cv_text = (await cvFileText(c.env, uv)) ?? '';
-    if (!uv.cv_text) throw badRequest('NO_CV_TEXT', uv.cv_link ? 'Chưa đọc được chữ trong file CV, dán nội dung CV vào hồ sơ rồi chấm lại' : 'Tải CV lên hoặc dán nội dung CV vào hồ sơ trước khi chấm');
+    if (!uv.cv_text) throw badRequest('NO_CV_TEXT', uv.cv_link ? 'Chưa đọc được chữ trong file CV (file mờ hoặc không phải file Drive), mở CV rồi ghi điểm tay' : 'Tải CV lên trước khi chấm');
     prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nChấm CV so với vị trí theo 4 tiêu chí, mỗi tiêu chí 0–100: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại". Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điểm], ...], "nhan_xet": "1–2 câu tiếng Việt"}.`;
   } else if (body.kind === 'pv') {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
