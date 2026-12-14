@@ -50,7 +50,7 @@ async function tdLoad(force){
   TD.busy=true;
   try{const r=await svApi("/api/hub/tuyendung/all");TD.v=r.vitri||[];TD.u=(r.ungvien||[]).map(c=>c.nguon==="Người quen giới thiệu"?{...c,nguon:"Nhân sự giới thiệu"}:c);TD.cfg=r.cfg||{};TD.err="";TD.at=Date.now()}
   catch(e){TD.err=e.status===403?"Chỉ HCNS, kế toán và CEO xem được phần Tuyển dụng.":"Chưa tải được dữ liệu tuyển dụng, thử tải lại trang."}
-  finally{TD.busy=false;if(PAGE==="hr_td"&&!(typeof svTyping==="function"&&svTyping()))renderMain()}
+  finally{TD.busy=false;if((PAGE==="hr_td"||PAGE==="hr_tailieu")&&!(typeof svTyping==="function"&&svTyping()))renderMain()}
 }
 async function tdSave(kind,id,patch,msg){
   try{await svApi(`/api/hub/tuyendung/${kind}/${id}`,{method:"PUT",body:JSON.stringify(patch)});
@@ -100,7 +100,7 @@ function pTuyenDung(m){
 function tdGo(t,id){TD.tab=t;TD.vt=id||null;if(id)TD.vtTab="uv";renderMain();try{scrollTo(0,0)}catch(e){}}
 function tdOpen(id,sub){if(TD.tab!=="ng")TD.back=TD.tab==="vt"&&TD.vt?"vt:"+TD.vt:TD.tab;TD.ng=id;TD.ngTab=sub||"hs";TD.obAs="hcns";TD.tab="ng";renderMain();try{scrollTo(0,0)}catch(e){}}
 /* Việc cần làm › Xem chi tiết mở tab mới: ghi chỗ cần mở để tab mới đọc (trong 20 giây) */
-function tdGoFromLink(){try{const g=JSON.parse(localStorage.getItem("tdGo")||"null");if(!g||Date.now()-g.at>20000)return;localStorage.removeItem("tdGo");const [t,id]=g.to.split(":");if(t==="vt"||t==="vtjd")TD.vt=id,TD.vtTab=t==="vtjd"?"jd":"uv",TD.tab="vt";else if(t==="ng")TD.ng=id,TD.ngTab="hs",TD.tab="ng",TD.back="tq";else TD.tab=t}catch(e){}}
+function tdGoFromLink(){try{const g=JSON.parse(localStorage.getItem("tdGo")||"null");if(!g||Date.now()-g.at>20000)return;localStorage.removeItem("tdGo");const [t,id]=g.to.split(":");if(t==="vt"||t==="vtjd")TD.vt=id,TD.vtTab=t==="vtjd"?"jd":"uv",TD.tab="vt",TD.jdEd=t==="vtjd"?id:TD.jdEd;else if(t==="ng")TD.ng=id,TD.ngTab="hs",TD.tab="ng",TD.back="tq";else TD.tab=t}catch(e){}}
 document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-td-go]");if(r)try{localStorage.setItem("tdGo",JSON.stringify({to:r.dataset.tdGo,at:Date.now()}))}catch(x){}},true);
 
 /* ---------- Chi phí tuyển dụng (CEO 12/12: gọn — nhập, xem theo tháng, cột ở Tổng quan) ----------
@@ -248,7 +248,7 @@ function tdVt(){const P=(TD.v||[]).filter(p=>p.tt===1);
   <div class="td-mini"><div><b>${L.length}</b><small>CV</small></div><div><b>${tdCnt(L,tdDone)}</b><small>Đã PV</small></div><div><b>${tdCnt(L,c=>c.buoc==="hen")}</b><small>Sắp PV</small></div><div><b>${n}/${p.can_sl}</b><small>Nhận</small></div></div>
   <div class="td-pb"><i style="width:${Math.min(100,p.can_sl?n/p.can_sl*100:0)}%"></i></div><div class="td-row" style="margin-top:8px">${pill("JD: "+p.jd_tt,p.jd_tt==="Đã duyệt"?"grn":p.jd_tt==="Chờ CEO duyệt"?"amb":"red")}<span class="sp" style="flex:1"></span><small class="hint">${l==null?"":l<0?"quá hạn "+(-l)+" ngày":"còn "+l+" ngày"}</small></div></div>`}).join("")||`<p class="hint">Chưa có vị trí đang tuyển. Vào Kế hoạch tuyển dụng, đổi Trạng thái sang Đang tuyển.</p>`}</div>`}
 function tdVtPage(){const p=tdPos(TD.vt),L=TD.u.filter(c=>c.vitri_id===p.id),n=tdCnt(L,tdHired);
-  const st=[["uv","Ứng viên ("+L.length+")"],["jd","JD & bộ hồ sơ vị trí"],["bd","Bài đăng & kênh"],["pv","Lịch phỏng vấn"],["ob","Onboarding & chỉ tiêu riêng"]];
+  const st=[["uv","Ứng viên ("+L.length+")"],["jd","Hồ sơ vị trí ("+(1+(typeof tlcOfPos==="function"?tlcOfPos(p).length:0))+")"],["bd","Bài đăng & kênh"],["pv","Lịch phỏng vấn"],["ob","Onboarding & chỉ tiêu riêng"]];
   const body={uv:tdPosUv,jd:tdPosJd,bd:tdPosBd,pv:tdPosPv,ob:tdPosOb}[TD.vtTab]||tdPosUv;
   const k=[["CV",L.length],["Đạt sàng lọc",tdCnt(L,tdPassed)],["Đã phỏng vấn",tdCnt(L,tdDone)],["Sắp phỏng vấn",tdCnt(L,c=>c.buoc==="hen")],["Gửi offer",tdCnt(L,c=>c.buoc==="offer")],["Nhận việc",n+" / "+p.can_sl]];
   return `<button class="btn sm" data-tdtab="vt">‹ Vị trí đang tuyển</button>
@@ -259,15 +259,24 @@ function tdVtPage(){const p=tdPos(TD.vt),L=TD.u.filter(c=>c.vitri_id===p.id),n=t
 function tdPosUv(p,L){return `<div class="filters"><button class="btn pri" data-tdact="addc">+ Thêm ứng viên</button>${tdRvBulkBtn(p.id)}<button class="btn" data-tdact="aiscore">Chấm CV chưa chấm bằng AI (${tdCnt(L,c=>c.diem==null&&(c.cv_text||c.cv_link))})</button><span class="sp" style="flex:1"></span><span class="hint">Kéo thẻ sang cột khác để đổi bước, bấm thẻ để mở hồ sơ</span></div>
   <div class="td-kb">${TD_ST.map(s=>{const C=L.filter(c=>tdSt(c)===s[0]);return `<div class="td-col" data-tdcol="${s[0]}"><h4><span style="color:${s[2]}">● ${s[1]}</span><span class="hint">${C.length}</span></h4>${C.map(c=>`<div class="td-cd" draggable="true" data-tdc="${c.id}">${tdSc(c.diem)}<b>${esc(c.ten)}</b><small>${esc(c.nguon||"")} · nộp ${tdDm(c.nop)}</small>${c.buoc==="hen"&&c.pv?`<small style="color:#b45309">PV ${tdDm(c.pv.ngay)} ${esc(c.pv.gio||"")}</small>`:""}${c.pv_cham&&c.pv_cham.kq?`<small>PV: ${esc(c.pv_cham.kq)} (${c.pv_cham.tong})</small>`:""}</div>`).join("")}</div>`}).join("")}</div>`}
 function tdJdHtml(t){return `<div class="td-jd">${esc(t).replace(/^(#+\s*)?([A-ZÀ-Ỹ][^\n]{0,60}):?\s*$/gm,"<b>$2</b>").replace(/\n/g,"<br>")}</div>`}
-function tdPosJd(p){const ceo=ME.role==="admin";
-  return `<div class="td-g2"><section class="card"><div class="card-h"><h2>JD vị trí ${pill(p.jd_tt,p.jd_tt==="Đã duyệt"?"grn":p.jd_tt==="Chờ CEO duyệt"?"amb":"red")}</h2><button class="btn" data-tdact="aijd">${p.jd?"Viết lại bằng AI":"Viết JD bằng AI theo mẫu AILLA"}</button></div>
+function tdPosJd(p){const ceo=ME.role==="admin",ed=TD.jdEd===p.id,T=typeof tlcOfPos==="function"?tlcOfPos(p):[];
+  const jc=p.jd_tt==="Đã duyệt"?"#16a34a":p.jd_tt==="Chờ CEO duyệt"?"#f59e0b":"#9ca3af";
+  const jd=`<div class="tl-doc"><span class="tl-ic" style="background:${jc}">JD</span><div class="tl-t"><b>JD ${esc(p.ten)}</b><small>Riêng vị trí · JD đã duyệt thì AI dùng để viết bài đăng, chấm CV, soạn câu hỏi phỏng vấn</small></div>${pill(p.jd_tt,p.jd_tt==="Đã duyệt"?"grn":p.jd_tt==="Chờ CEO duyệt"?"amb":"red")}${ceo&&p.jd_tt==="Chờ CEO duyệt"?`<button class="btn sm pri" data-tdact="okjd">Duyệt JD</button><button class="btn sm" data-tdact="nojd">Trả lại</button>`:""}${p.jd_link?`<a class="btn sm" href="${esc(p.jd_link)}" target="_blank" rel="noopener">Mở ↗</a>`:""}<button class="btn sm" data-tdact="jdtog">${ed?"Đóng JD":p.jd?"Xem / sửa JD":"Viết JD"}</button></div>`;
+  const has=k=>T.some(x=>x.nhom===k&&x.st==="chot"),thieu=[];
+  if(p.jd_tt!=="Đã duyệt")thieu.push(["JD chưa được duyệt","AI chưa dùng được JD để chấm CV"]);
+  if(!has("luong"))thieu.push(["Chưa có cơ chế lương đã chốt",T.some(x=>x.nhom==="luong")?"Có tài liệu lương đang chờ CEO chốt":"Chốt trước khi deal lương với ứng viên"]);
+  if(!has("onb"))thieu.push(["Chưa có tài liệu onboarding của phòng","Thêm ở Tài liệu chính thức, áp dụng cho phòng "+(p.pb||"")]);
+  if(!T.some(x=>x.nhom==="test"))thieu.push(["Chưa có bài test ứng viên","Thêm bằng nút + Thêm tài liệu, loại Bài test"]);
+  return TLC_CSS+`<div class="td-g2"><section class="card"><div class="card-h"><h2>Tài liệu của vị trí</h2><button class="btn pri sm" data-tl="add" data-ad="vt:${p.id}" data-chinh="0" data-nhom="khac">+ Thêm tài liệu</button></div>
+   ${jd}${ed?`<div style="background:#f7f8fd;border-radius:14px;padding:12px 14px;margin:4px 0 10px"><div class="card-h"><h3 style="margin:0">Nội dung JD</h3><button class="btn" data-tdact="aijd">${p.jd?"Viết lại bằng AI":"Viết JD bằng AI theo mẫu AILLA"}</button></div>
    <label class="field">Nội dung JD<textarea id="td-jd" rows="16" placeholder="Dán JD hoặc bấm Viết JD bằng AI">${esc(p.jd||"")}</textarea></label>
    <div class="td-row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:240px;margin:0">Link file JD trên Drive<input id="td-jdl" value="${esc(p.jd_link||"")}" placeholder="https://docs.google.com/..."></label><button class="btn" data-tdact="jdread">Lấy JD từ link Drive</button><label class="btn" style="cursor:pointer">Tải file JD từ máy<input type="file" id="td-jdf" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" hidden></label></div>
    <p class="hint" id="td-jdmsg" style="margin-top:4px">Tải file hoặc dán link Drive: web đọc chữ trong file rồi điền vào ô Nội dung JD.</p>
-   <div class="acts"><button class="btn" data-tdact="savejd">Lưu nháp</button>${p.jd_tt!=="Đã duyệt"?`<button class="btn pri" data-tdact="sendjd">Gửi CEO duyệt</button>`:""}${ceo&&p.jd_tt==="Chờ CEO duyệt"?`<button class="btn pri" data-tdact="okjd">Duyệt JD</button><button class="btn" data-tdact="nojd">Trả lại</button>`:""}${p.jd_link?`<a class="btn" href="${esc(p.jd_link)}" target="_blank" rel="noopener">Mở trên Drive ↗</a>`:""}</div>
-   <p class="hint">JD đã duyệt thì AI dùng để viết bài đăng, chấm CV và soạn câu hỏi phỏng vấn.</p></section>
-   <section class="card"><h2>Bộ hồ sơ vị trí</h2>${tbl(["Tài liệu","Có chưa"],[["JD vị trí",p.jd_tt==="Đã duyệt"],["Câu hỏi phỏng vấn và phiếu chấm (khung chung)",true],["Phiếu đánh giá thử việc (khung chung)",true],["Chỉ tiêu thử việc riêng",(p.kpi||[]).length>0],["Tài liệu onboarding riêng",(p.ob_rieng||[]).length>0]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]?pill("Đã có","grn"):pill("Chưa có","gry")}</td></tr>`))}
-   <p class="hint">Chỉ tiêu và tài liệu riêng thêm ở tab Onboarding & chỉ tiêu riêng.</p><a class="btn" href="${TD_DRIVE}" target="_blank" rel="noopener">Thư mục Tuyển dụng trên Drive ↗</a></section></div>`}
+   <div class="acts"><button class="btn" data-tdact="savejd">Lưu nháp</button>${p.jd_tt!=="Đã duyệt"?`<button class="btn pri" data-tdact="sendjd">Gửi CEO duyệt</button>`:""}${p.jd_link?`<a class="btn" href="${esc(p.jd_link)}" target="_blank" rel="noopener">Mở trên Drive ↗</a>`:""}</div></div>`:""}${T.map(tlcRow).join("")}
+   <p class="hint" style="margin-top:8px">Tài liệu chung (lương, xếp bậc, onboarding phòng) lấy từ mục Nhân sự › Tài liệu chính thức, tự hiện theo phòng và vị trí.</p></section>
+   <section class="card"><h2>Còn thiếu</h2>${thieu.length?thieu.map(x=>`<div class="tl-doc"><span class="tl-ic" style="background:#ef4444">!</span><div class="tl-t"><b>${x[0]}</b><small>${esc(x[1])}</small></div></div>`).join(""):`<p class="hint">Đủ tài liệu chính cho vị trí này.</p>`}
+   <h3 style="margin:16px 0 6px">Khung chung đã có sẵn</h3>${tbl(["Tài liệu","Có chưa"],[["Câu hỏi phỏng vấn và phiếu chấm",true],["Phiếu đánh giá thử việc",true],["Chỉ tiêu thử việc riêng",(p.kpi||[]).length>0],["Tài liệu onboarding riêng",(p.ob_rieng||[]).length>0]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]?pill("Đã có","grn"):pill("Chưa có","gry")}</td></tr>`))}
+   <p class="hint">Chỉ tiêu và onboarding riêng sửa ở tab Onboarding & chỉ tiêu riêng.</p></section></div>`}
 function tdPosBd(p){const B=p.bai||[];
   return `<section class="card"><div class="card-h"><h2>Bài đăng & kênh</h2><button class="btn" data-tdact="aipost">Viết bài đăng bằng AI từ JD</button><button class="btn pri" data-tdact="addpost">+ Thêm bài đã đăng</button></div>
   ${tbl(["Kênh","Bài","Link","Chi phí (tr)","Trạng thái","Ngày đăng","CV từ kênh",""],B.map((b,i)=>`<tr><td>${esc(b.kenh||"")}</td><td>${esc(b.tieu_de||"")}</td><td>${b.link?`<a href="${esc(b.link)}" target="_blank" rel="noopener">Mở ↗</a>`:"—"}</td><td class="n">${b.chi_phi||0}</td><td>${pill(b.tt||"Đã đăng",b.tt==="Nháp"?"gry":"grn")}</td><td>${tdDmy(b.ngay)}</td><td class="n">${tdCnt(TD.u,c=>c.vitri_id===p.id&&c.nguon===b.kenh)}</td><td><button class="btn sm" data-tddelpost="${i}">Xóa</button></td></tr>`))}
@@ -469,7 +478,7 @@ function tdBind(m){
     if(x=q("[data-tdday]")){TD.day=x.dataset.tdday;renderMain();return}
     if(x=q("[data-tdust]")){TD.fSt=TD.fSt===x.dataset.tdust?"":x.dataset.tdust;renderMain();return}
     if(q("[data-tdback]")){const [b,id]=TD.back.split(":");TD.tab=b;TD.vt=id||null;renderMain();return}
-    if((x=q("[data-tdjd]"))&&t.tagName!=="A"){TD.tab="vt";TD.vt=x.dataset.tdjd;TD.vtTab="jd";renderMain();try{scrollTo(0,0)}catch(e){}return}
+    if((x=q("[data-tdjd]"))&&t.tagName!=="A"){TD.tab="vt";TD.vt=x.dataset.tdjd;TD.vtTab="jd";TD.jdEd=x.dataset.tdjd;renderMain();try{scrollTo(0,0)}catch(e){}return}
     if((x=q("[data-tdpos]"))&&!(q("[data-tdrow]")&&t.tagName!=="BUTTON")){tdGo("vt",x.dataset.tdpos);return}
     if(x=q("[data-tdjump]")){const el=document.getElementById("td-gp-"+x.dataset.tdjump);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return}
     if(x=q("[data-tdedit]")){tdEditPos(tdPos(x.dataset.tdedit));return}
@@ -554,7 +563,8 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="jdread")return tdBusy(b,async()=>{const l=$("#td-jdl").value.trim();if(!l)throw new Error("Dán link file JD trên Drive trước");const r=await svApi("/api/hub/tuyendung/jd-read",{method:"POST",body:JSON.stringify({link:l})});await tdJdFill(p,r.text,l)});
   if(a==="savejd")return tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_link:$("#td-jdl").value.trim(),jd_tt:p.jd_tt==="Chưa có"&&$("#td-jd").value.trim()?"Nháp":p.jd_tt},"Đã lưu JD").then(()=>renderMain());
   if(a==="sendjd"){if(!$("#td-jd").value.trim()){toast("JD đang trống");return}return tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_link:$("#td-jdl").value.trim(),jd_tt:"Chờ CEO duyệt"},"Đã gửi CEO duyệt JD").then(ok=>{if(ok)DB.mutate(ME.name,"gửi duyệt JD "+p.ten,dt=>notifyU(dt,(dt.users||[]).filter(u=>u.role==="admin").map(u=>u.id),`JD ${p.ten} chờ CEO duyệt · Nhân sự › Tuyển dụng`,"td_jd"));renderMain()})}
-  if(a==="okjd")return tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_tt:"Đã duyệt"},"Đã duyệt JD").then(()=>renderMain());
+  if(a==="jdtog"){TD.jdEd=TD.jdEd===p.id?null:p.id;renderMain();return}
+  if(a==="okjd")return tdSave("vitri",p.id,{jd:$("#td-jd")?$("#td-jd").value:p.jd,jd_tt:"Đã duyệt"},"Đã duyệt JD").then(()=>renderMain());
   if(a==="nojd")return tdSave("vitri",p.id,{jd_tt:"Nháp"},"Đã trả lại JD để sửa").then(()=>renderMain());
   if(a==="aipost")return tdBusy(b,async()=>{const r=await tdAi("bai",p.id);openPop(`<h2>Bài đăng do AI viết từ JD</h2><label class="field">Nội dung (sửa được, chép đi đăng)<textarea id="td-pt" rows="12">${esc(r.text||"")}</textarea></label><div class="acts"><button class="btn" id="td-pcp">Chép nội dung</button><button class="btn pri" id="td-psv">Lưu thành bài nháp</button></div>`);
     $("#td-pcp").onclick=()=>{try{navigator.clipboard.writeText($("#td-pt").value).then(()=>toast("Đã chép"))}catch(e){toast("Chọn nội dung để chép")}};

@@ -425,6 +425,23 @@ tuyenDungRoutes.post('/jd-upload', async (c) => {
   const text = await driveText(key, r.file.id, `_tam_doc_jd_${r.file.id}`).catch(() => null);
   return ok(c, { link: r.file.webViewLink ?? `https://drive.google.com/open?id=${r.file.id}`, text: text ?? '' });
 });
+/* ---------- Tài liệu chính thức (CEO 14/12): tải file từ máy vào thư mục HCNS › "Tài liệu chính thức (đã chốt)"; web chưa vào được thư mục HCNS thì cất ở thư mục Tuyển dụng ---------- */
+const HCNS_ROOT = '1l_WzM0jsIvHYMqiwHLtzw7tcIPrm2aKl';
+const TL_FOLDER = 'Tài liệu chính thức (đã chốt)';
+tuyenDungRoutes.post('/tl-upload', async (c) => {
+  await mustHr(c);
+  const name = (c.req.query('name') ?? '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 180);
+  const size = Number(c.req.header('content-length') ?? 0);
+  const body = c.req.raw.body;
+  if (!name || !size || !body) throw badRequest('INVALID', 'File rỗng');
+  if (size > MAX_CV) throw badRequest('TOO_BIG', 'File lớn hơn 25 MB');
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const dir = await subFolder(key, HCNS_ROOT, TL_FOLDER).catch(() => subFolder(key, CV_ROOT, TL_FOLDER));
+  const r = await uploadFile(key, name, dir, c.req.header('content-type') || 'application/octet-stream', size, body);
+  if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tải được file lên Drive, thử lại sau.');
+  return ok(c, { link: r.file.webViewLink ?? `https://drive.google.com/open?id=${r.file.id}`, folder: `https://drive.google.com/drive/folders/${dir}` });
+});
 tuyenDungRoutes.post('/jd-read', async (c) => {
   await mustHr(c);
   const { link } = await c.req.json<{ link?: string }>().catch(() => ({ link: '' }));
