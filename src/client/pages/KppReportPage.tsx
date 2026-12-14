@@ -453,6 +453,8 @@ const ALERT_PAGE: Record<string, [string, string]> = {
   ACCOUNTING_PENDING: ['/admin/orders', 'Đơn hàng & duyệt'],
   IMPORT_RECONCILIATION_FAILED: ['/admin/imports', 'Nhập dữ liệu'],
 };
+/** Việc phải vào trang khác mới làm được (nhập giá, xác nhận kế toán, đối soát nhập): Xem chi tiết mở thẳng trang đó ở tab mới; còn lại mở cửa sổ ngay tại trang. */
+const ALERT_DIRECT = new Set(['MISSING_PRICE', 'ACCOUNTING_PENDING', 'IMPORT_RECONCILIATION_FAILED']);
 const alertHref = (a: AlertItem) => {
   const e = (a.entity_type || '').toUpperCase();
   if (e === 'CUSTOMER') return `/admin/customers/${a.entity_id}`;
@@ -485,7 +487,7 @@ function AlertsCard({ bare }: { bare?: boolean }) {
             <KpIco label={g.label} />
             <div>
               <b>{g.label}</b>
-              <RowMenu t={g.label} s={String(g.items.length)} onDetail={() => setOpenCode(code)} onSkip={() => setTick((x) => x + 1)} />
+              <RowMenu t={g.label} s={String(g.items.length)} onDetail={() => (ALERT_DIRECT.has(code) && ALERT_PAGE[code] ? window.open(ALERT_PAGE[code][0], '_blank', 'noopener') : setOpenCode(code))} onSkip={() => setTick((x) => x + 1)} />
             </div>
             <span className={`kpo-n${g.crit ? ' pk-dn' : ''}`}>{g.items.length}</span>
           </div>
