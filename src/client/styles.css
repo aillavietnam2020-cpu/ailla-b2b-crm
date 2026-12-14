@@ -2486,3 +2486,8 @@ html body .kpl.kpl { display: block; color: #1f2433; font-weight: 600; font-size
   /* chữ trong ô số không cắt "…", xuống dòng cho đủ ý */
   .dq-1l { white-space: normal; overflow: visible; text-overflow: clip; }
 }
+.kpo-mw { position: relative; display: inline-block; }
+.kpo-m { position: fixed; z-index: 60; background: #fff; border: 1px solid #e3e6ee; border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 24, 40, .14); padding: 4px; min-width: 150px; display: flex; flex-direction: column; }
+.kpo-m button { text-align: left; border: 0; background: none; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.kpo-m button:hover { background: #f2f3fb; }
+.kpo-lnk { border: 0; background: none; color: #2457c5; font: inherit; cursor: pointer; padding: 0; }
