@@ -100,7 +100,7 @@ function pTuyenDung(m){
 function tdGo(t,id){TD.tab=t;TD.vt=id||null;if(id)TD.vtTab="uv";renderMain();try{scrollTo(0,0)}catch(e){}}
 function tdOpen(id,sub){if(TD.tab!=="ng")TD.back=TD.tab==="vt"&&TD.vt?"vt:"+TD.vt:TD.tab;TD.ng=id;TD.ngTab=sub||"hs";TD.obAs="hcns";TD.tab="ng";renderMain();try{scrollTo(0,0)}catch(e){}}
 /* Việc cần làm › Xem chi tiết mở tab mới: ghi chỗ cần mở để tab mới đọc (trong 20 giây) */
-function tdGoFromLink(){try{const g=JSON.parse(localStorage.getItem("tdGo")||"null");if(!g||Date.now()-g.at>20000)return;localStorage.removeItem("tdGo");const [t,id]=g.to.split(":");if(t==="vt")TD.vt=id,TD.vtTab="uv",TD.tab="vt";else if(t==="ng")TD.ng=id,TD.ngTab="hs",TD.tab="ng",TD.back="tq";else TD.tab=t}catch(e){}}
+function tdGoFromLink(){try{const g=JSON.parse(localStorage.getItem("tdGo")||"null");if(!g||Date.now()-g.at>20000)return;localStorage.removeItem("tdGo");const [t,id]=g.to.split(":");if(t==="vt"||t==="vtjd")TD.vt=id,TD.vtTab=t==="vtjd"?"jd":"uv",TD.tab="vt";else if(t==="ng")TD.ng=id,TD.ngTab="hs",TD.tab="ng",TD.back="tq";else TD.tab=t}catch(e){}}
 document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-td-go]");if(r)try{localStorage.setItem("tdGo",JSON.stringify({to:r.dataset.tdGo,at:Date.now()}))}catch(x){}},true);
 
 /* ---------- Chi phí tuyển dụng (CEO 12/12: gọn — nhập, xem theo tháng, cột ở Tổng quan) ----------
@@ -184,7 +184,7 @@ function tdAlerts(){
   P.forEach(p=>{const L=TD.u.filter(c=>c.vitri_id===p.id);const cv=L.filter(c=>c.buoc==="cv");
     if(cv.length)A.push(["amb",`${cv.length} CV ${p.ten} chưa sàng lọc`,`nộp từ ${tdDm(cv.map(c=>c.nop).sort()[0])}`,"vt:"+p.id,"Sàng lọc CV, chuyển người đạt sang hẹn phỏng vấn"]);
     const n=tdCnt(L,tdHired),l=tdLeft(p.han);if(l!=null&&l<=21&&n<p.can_sl&&L.length<p.can_sl*4)A.push(["red",`${p.ten} mới ${L.length} CV, còn ${l} ngày`,`cần ${p.can_sl}, đã nhận ${n}`,"vt:"+p.id,"Đăng thêm kênh hoặc nhờ giới thiệu"]);
-    if(p.jd_tt!=="Đã duyệt")A.push([p.jd_tt==="Chờ CEO duyệt"?"amb":"red",`JD ${p.ten} ${p.jd_tt==="Chờ CEO duyệt"?"chờ CEO duyệt":"chưa có"}`,"vị trí đang tuyển","vt:"+p.id,p.jd_tt==="Chờ CEO duyệt"?"CEO duyệt JD":"Viết JD theo mẫu AILLA"])});
+    if(p.jd_tt!=="Đã duyệt")A.push([p.jd_tt==="Chờ CEO duyệt"?"amb":"red",`JD ${p.ten} ${p.jd_tt==="Chờ CEO duyệt"?"chờ CEO duyệt":"chưa có"}`,"vị trí đang tuyển","vtjd:"+p.id,p.jd_tt==="Chờ CEO duyệt"?"CEO duyệt JD":"Viết JD theo mẫu AILLA"])});
   TD.u.filter(c=>c.buoc==="qua"&&tdGt(c)&&!tdCpAll().some(r=>r.uv_id===c.id)).forEach(c=>A.push(["amb",`Chưa ghi thưởng giới thiệu cho ${tdGt(c).name}`,`${c.ten} đã qua thử việc`,"ng:"+c.id,"Ghi thưởng ở hồ sơ ứng viên"]));
   if(tdCpXnOk(ME)){const cx=tdCpAll().filter(x=>x.st==="cho");if(cx.length)A.push(["amb",`${cx.length} khoản chi phí tuyển dụng chờ xác nhận`,tdVnd(cx.reduce((s,x)=>s+(+x.t||0),0))+" đ","cp","Xác nhận để chuyển sang kế toán"])}
   {const dd=TD.u.filter(c=>c.buoc==="loc"&&!c.pv&&(tdRv(c)||{}).kq==="duyet");if(dd.length)A.push(["amb",`${dd.length} CV đã duyệt, chưa hẹn phỏng vấn`,dd.slice(0,3).map(c=>c.ten).join(", "),"uv","Liên hệ ứng viên, bấm Hẹn phỏng vấn"]);
@@ -314,7 +314,7 @@ function tdMau(){return `<div class="td-g2"><section class="card"><h2>Khung onbo
 /* ---------- Tài liệu (Drive) ---------- */
 function tdFiles(){const P=(TD.v||[]).filter(p=>p.tt===1||p.jd_link);
   return `<section class="card"><div class="card-h"><h2>Thư mục trên Drive</h2></div>${tbl(["Thư mục","Gồm",""],[["Tuyển dụng – CV ứng viên","CV, bài test, phiếu chấm phỏng vấn",TD_DRIVE],["TEAM HCNS","Kế hoạch tuyển dụng, JD, mẫu onboarding, hợp đồng",TD_DRIVE_HCNS]].map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td><td><a class="btn sm" href="${x[2]}" target="_blank" rel="noopener">Mở ↗</a></td></tr>`))}</section>
-  <section class="card"><h2>JD theo vị trí</h2>${tbl(["Vị trí","JD","File trên Drive"],P.map(p=>`<tr class="td-ck" data-tdpos="${p.id}"><td>${esc(p.ten)}</td><td>${pill(p.jd_tt,p.jd_tt==="Đã duyệt"?"grn":p.jd_tt==="Chờ CEO duyệt"?"amb":"gry")}</td><td>${p.jd_link?`<a href="${esc(p.jd_link)}" target="_blank" rel="noopener">Mở ↗</a>`:"—"}</td></tr>`))}</section>`}
+  <section class="card"><h2>JD theo vị trí</h2>${tbl(["Vị trí","JD","File trên Drive",""],P.map(p=>`<tr class="td-ck" data-tdjd="${p.id}"><td>${esc(p.ten)}</td><td>${pill(p.jd_tt,p.jd_tt==="Đã duyệt"?"grn":p.jd_tt==="Chờ CEO duyệt"?"amb":"gry")}</td><td>${p.jd_link?`<a href="${esc(p.jd_link)}" target="_blank" rel="noopener">Mở ↗</a>`:"—"}</td><td><button class="btn sm${ME.role==="admin"&&p.jd_tt==="Chờ CEO duyệt"?" pri":""}">${ME.role==="admin"&&p.jd_tt==="Chờ CEO duyệt"?"Xem và duyệt":"Xem JD"}</button></td></tr>`))}</section>`}
 
 /* ---------- Trang riêng từng người ---------- */
 function tdNg(){const c=tdUv(TD.ng);if(!c)return `<p class="hint">Không tìm thấy hồ sơ.</p>`;const p=tdPos(c.vitri_id),st=tdSt(c),si=TD_STI[st];
@@ -469,6 +469,7 @@ function tdBind(m){
     if(x=q("[data-tdday]")){TD.day=x.dataset.tdday;renderMain();return}
     if(x=q("[data-tdust]")){TD.fSt=TD.fSt===x.dataset.tdust?"":x.dataset.tdust;renderMain();return}
     if(q("[data-tdback]")){const [b,id]=TD.back.split(":");TD.tab=b;TD.vt=id||null;renderMain();return}
+    if((x=q("[data-tdjd]"))&&t.tagName!=="A"){TD.tab="vt";TD.vt=x.dataset.tdjd;TD.vtTab="jd";renderMain();try{scrollTo(0,0)}catch(e){}return}
     if((x=q("[data-tdpos]"))&&!(q("[data-tdrow]")&&t.tagName!=="BUTTON")){tdGo("vt",x.dataset.tdpos);return}
     if(x=q("[data-tdjump]")){const el=document.getElementById("td-gp-"+x.dataset.tdjump);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return}
     if(x=q("[data-tdedit]")){tdEditPos(tdPos(x.dataset.tdedit));return}
