@@ -222,7 +222,7 @@ function removePlanChannel(u,k,kenh){const p=D().products.find(x=>x.k===k);if(!p
   DB.mutate(u.name,`bỏ ${esc(sk(k).n)} khỏi kênh ${kenh}`,d=>{const x=d.products.find(y=>y.k===k),e=pKenhs(x).find(y=>y.kenh===kenh);x.kenhs=pKenhs(x).filter(y=>y.kenh!==kenh);x.kenh=x.kenhs[0].kenh;x.huong=x.kenhs[0].huong;if(e&&d.goals[k])d.goals[k].gmv=Math.max(0,d.goals[k].gmv-(e.gmv||0))});return ""}
 function removePlanProduct(u,k){const d=D();if(d.cards.some(c=>c.sku===k&&c.nguon!=="Footage cũ")||d.tuyen.some(t=>t.sku===k))return "Sản phẩm đã có tuyến hoặc thẻ việc trong tháng, xóa tuyến/thẻ trước.";DB.mutate(u.name,`bỏ ${esc(sk(k).n)} khỏi kế hoạch tháng`,dd2=>{dd2.products=dd2.products.filter(p=>p.k!==k);delete dd2.goals[k]});return ""}
 /* tên để nhận ra video khi thẻ chưa đặt tên; khóa giữ link bản đã dựng của thẻ */
-const cardName=c=>c.hookText||c.yTuong||c.tuyen||("Video "+sk(c.sku).n+" · "+c.id);
+const cardName=c=>c.tenDrive||c.hookText||c.yTuong||("Video "+sk(c.sku).n+" · "+c.id);
 const cardLinkKey=c=>c.linkFinal||(typeof bvMau==="function"&&chOf(c.kenh).needId&&bvMau(c))?"linkFinal":"linkVideo";
 function sendBack(u,id,note){DB.mutate(u.name,`trả lại ${id}: ${note||"cần sửa"}`,d=>{const x=d.cards.find(y=>y.id===id);if(["dvd","dceo"].includes(x.step)){x.step="edit";if(x.nguoiEdit)x.nguoi=x.nguoiEdit}else{x.step="kb";if(x.nguoiKB)x.nguoi=x.nguoiKB}x.gopy=(x.gopy||[]).concat({t:new Date().toLocaleString("vi-VN"),who:u.name,note:note||"Cần sửa",link:String(x.linkFinal||x.linkVideo||"").trim()})})}
 function assignCard(u,id,to){DB.mutate(u.name,`giao ${id} cho ${esc(userName(to))}`,d=>{const x=d.cards.find(y=>y.id===id);x.nguoi=to;if(x.step==="cg"){const L=loaiOf(x);x.step=L==="moi"?"kb":L==="kho"?"dang":"edit"}if(x.step==="edit")x.nguoiEdit=to})}
