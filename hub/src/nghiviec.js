@@ -104,7 +104,7 @@ function nvHrDo(a,id){const x=nvL().find(r=>r.id===id);if(!x||!nvHr(ME))return;
 /* ---------- Trang ---------- */
 function pNghiViec(m){const hr=nvHr(ME)&&PAGE==="hr_nghiviec";
   const cho=nvChoToi(),L=nvL(),tt=L.filter(x=>x.st==="tt").sort((a,b)=>String(a.ngayChot).localeCompare(String(b.ngayChot)));
-  let h=NV_CSS+H(hr?"Nghỉ việc":"Xin nghỉ việc",hr?"Đơn xin nghỉ việc, thủ tục bàn giao và thu hồi trước ngày nghỉ.":"Gửi đơn cho Lead phòng (chưa có Lead thì CEO). Duyệt xong HCNS làm thủ tục.");
+  let h=NV_CSS+H(hr?"Nghỉ việc":"Thủ tục thôi việc",hr?"Đơn xin nghỉ việc, thủ tục bàn giao và thu hồi trước ngày nghỉ.":"");
   if(!hr)h+=nvMine();
   if(cho.length)h+=`<h2 style="margin:14px 0 8px">Đơn chờ bạn duyệt · ${cho.length}</h2>`+cho.map(nvDuyetCard).join("");
   if(hr){const P=L.filter(x=>x.st==="xong"&&typeof inP==="function"&&inP(x.ngayChot)),dangCho=L.filter(x=>x.st==="cho");
