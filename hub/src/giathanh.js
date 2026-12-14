@@ -171,7 +171,7 @@ function gtCss(){if(document.getElementById("gt-css"))return;const s=document.cr
 .gtp .arow.clk{cursor:pointer}.gtp .arow.clk:hover{background:#faf9ff}.gtp .arow .r{font-size:13px;font-weight:600;white-space:nowrap}
 .gtp .adet{padding:4px 46px 10px 34px}
 .gtp .ic{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:700;flex:none;color:#fff}.gtp .ic.u{background:#e0736a}.gtp .ic.d{background:#4fb487}.gtp .ic.w{background:#e0b84a}
-.gtp .dots{border:0;background:#f1effb;color:#4b4f7a;border-radius:10px;width:32px;height:28px;font-size:18px;line-height:1;cursor:pointer;flex:none}.gtp .dots:hover{background:#e3dffb}
+.gtp .dots{border:1px solid #dfe2ea;background:#fff;color:#1f2433;border-radius:8px;padding:3px 12px;height:28px;font-size:12px;font-weight:600;line-height:1;cursor:pointer;flex:none}.gtp .dots:hover{border-color:#4b54d1;color:#4b54d1}
 .gtp .more{margin-top:8px;border:0;background:none;color:#7253e0;font:inherit;font-weight:600;cursor:pointer}
 .gtp .gtnote{background:#fff6d6;border:1px solid #f0dc9a;color:#7a5a00;border-radius:12px;padding:10px 14px;margin-bottom:14px}
 @media (max-width:820px){.gtpd .gtdet{grid-template-columns:1fr}}`;document.head.appendChild(s)}
@@ -261,7 +261,7 @@ function gtAlertRows(){
   const PA=A.map(a=>({id:"g-"+a.key,up:a.pct>0,t:`<b>${esc(a.ten)}</b> ${gtPctTxt(a)}${a.lo?` · <span class="up"><b>${a.lo} mã bán lỗ</b></span>`:""}`,txt:gtAlertTxt(a),r:`${a.sp.length} mã ${a.pct>0?"tăng":"giảm"} giá thành`,a}));
   const W=((S&&S.warns)||[]).map((t,i)=>({id:"d-"+i,warn:1,t:esc(t),txt:t}));
   return {PA:PA.filter(x=>!gtHidden(x.id)),W:W.filter(x=>!gtHidden(x.id))}}
-function gtARow(x){const op=x.a&&GT.openA===x.id;return `<div class="arow${x.a?" clk":""}" data-gta="${esc(x.id)}"><span class="ic ${x.warn?"w":x.up?"u":"d"}">${x.warn?"!":x.up?"▲":"▼"}</span><span class="t">${x.t}</span>${x.r?`<span class="r ${x.up?"up":"dn"}">${x.r} ${op?"▴":"▾"}</span>`:""}<button type="button" class="dots" title="Xử lý" data-gtd="${esc(x.id)}">⋯</button></div>${op?`<div class="adet">${gtDetTable(x.a)}</div>`:""}`}
+function gtARow(x){const op=x.a&&GT.openA===x.id;return `<div class="arow${x.a?" clk":""}" data-gta="${esc(x.id)}"><span class="ic ${x.warn?"w":x.up?"u":"d"}">${x.warn?"!":x.up?"▲":"▼"}</span><span class="t">${x.t}</span>${x.r?`<span class="r ${x.up?"up":"dn"}">${x.r} ${op?"▴":"▾"}</span>`:""}<button type="button" class="dots" title="Xem" data-gtd="${esc(x.id)}">Xem</button></div>${op?`<div class="adet">${gtDetTable(x.a)}</div>`:""}`}
 function gtAlertBoxes(){
   const {PA,W}=gtAlertRows(),n=GT.all?PA.length:6;
   const body=!GT.live?`<p class="hint">${GT.err?esc(GT.err):"Đang lấy giá nhập mới nhất…"}</p>`:PA.length?PA.slice(0,n).map(gtARow).join("")+(PA.length>6?`<button type="button" class="more" id="gt-more">${GT.all?"Thu gọn":"Xem thêm "+(PA.length-6)+" cảnh báo"}</button>`:""):`<p class="hint">Không có vật tư nào nhập về lệch giá từ ${GT_NG}%.</p>`;
@@ -280,17 +280,13 @@ function gtWire(m,S){
   m.querySelectorAll(".arow.clk").forEach(r=>r.onclick=e=>{if(e.target.closest(".dots"))return;GT.openA=GT.openA===r.dataset.gta?"":r.dataset.gta;renderMain()});
   m.querySelectorAll("[data-gtd]").forEach(b=>b.onclick=e=>{e.stopPropagation();gtMenu(b)})}
 function gtFind(id){const {PA,W}=gtAlertRows();return PA.concat(W).find(x=>x.id===id)}
+/* CEO 14/12: bấm "Xem" ra cửa sổ chi tiết ngay; cuối cửa sổ có Bỏ qua · Giao việc (dòng này đang ở đúng trang xử lý nên không cần Xem chi tiết sang trang khác) */
 function gtMenu(btn){
-  const old=document.getElementById("bq-m");if(old){old.remove();if(old._for===btn)return}
-  const x=gtFind(btn.dataset.gtd);if(!x)return;
-  const r=btn.getBoundingClientRect(),mm=document.createElement("div");mm.id="bq-m";mm.className="bq-m";mm._for=btn;
-  mm.innerHTML=`<button type="button" data-a="x">Xem chi tiết</button><button type="button" data-a="g">Giao việc</button><button type="button" data-a="b">Bỏ qua</button>`;
-  document.body.appendChild(mm);mm.style.position="fixed";mm.style.zIndex=9999;mm.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-mm.offsetHeight-8))+"px";mm.style.left=Math.max(8,r.right-mm.offsetWidth)+"px";
-  const close=()=>{mm.remove();removeEventListener("mousedown",out,true)},out=e=>{if(!mm.contains(e.target)&&e.target!==btn)close()};addEventListener("mousedown",out,true);
-  mm.onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;close();const k=b.dataset.a;
-    if(k==="x"){const a=x.a;openPop(a?`<div class="gtpop"><h2 style="margin:0 0 4px">${esc(a.ten)} <small class="mu">${esc(a.ma)}</small></h2><p>Phiếu nhập ${a.ngay?esc(a.ngay.slice(8,10)+"/"+a.ngay.slice(5,7)):""}: ${gtF(a.cu)} → ${gtF(a.moi)} đ (<b class="${a.pct>0?"up":"dn"}">${a.pct>0?"+":""}${a.pct.toLocaleString("vi-VN",{maximumFractionDigits:1})}%</b>)</p>${gtDetTable(a)}</div>`:`<h2 style="margin:0 0 8px">Cảnh báo dữ liệu giá thành</h2><p>${x.t}</p>`);return}
-    if(k==="g"){if(typeof ccGive==="function")ccGive({k:"gt-"+x.id,t:x.txt,s:x.a?`${x.a.sp.length} mã ${x.a.pct>0?"tăng":"giảm"} giá thành`:"",de:x.a?(x.a.lo?"xem lại giá bán các mã bán lỗ":"kiểm tra giá nhập, cập nhật giá thành"):"sửa dữ liệu giá thành",who:/kế toán/i});return}
-    gtHide(x.id,x.txt);renderMain()}}
+  const x=gtFind(btn.dataset.gtd);if(!x)return;const a=x.a;
+  openPop((a?`<div class="gtpop"><h2 style="margin:0 0 4px">${esc(a.ten)} <small class="mu">${esc(a.ma)}</small></h2><p>Phiếu nhập ${a.ngay?esc(a.ngay.slice(8,10)+"/"+a.ngay.slice(5,7)):""}: ${gtF(a.cu)} → ${gtF(a.moi)} đ (<b class="${a.pct>0?"up":"dn"}">${a.pct>0?"+":""}${a.pct.toLocaleString("vi-VN",{maximumFractionDigits:1})}%</b>)</p>${gtDetTable(a)}</div>`:`<h2 style="margin:0 0 8px">Cảnh báo dữ liệu giá thành</h2><p>${x.t}</p>`)
+    +`<div class="acts bq-acts"><button type="button" class="btn" id="gt-pb">Bỏ qua</button><button type="button" class="btn pri" id="gt-pg">Giao việc</button></div>`);
+  document.getElementById("gt-pb").onclick=()=>{closePop(true);gtHide(x.id,x.txt);renderMain()};
+  document.getElementById("gt-pg").onclick=()=>{closePop(true);if(typeof ccGive==="function")ccGive({k:"gt-"+x.id,t:x.txt,s:a?`${a.sp.length} mã ${a.pct>0?"tăng":"giảm"} giá thành`:"",de:a?(a.lo?"xem lại giá bán các mã bán lỗ":"kiểm tra giá nhập, cập nhật giá thành"):"sửa dữ liệu giá thành",who:/kế toán/i})}}
 function gtImport(file,S){
   if(typeof XLSX==="undefined"||typeof dzParseGiaThanh!=="function"){toast("Chưa tải được bộ đọc Excel, thử lại sau");return}
   const rd=new FileReader();rd.onload=async()=>{try{
