@@ -48,13 +48,19 @@ function dpxSinh(){const mon=cmMon(),P=(D().cmPlan||{})[mon];if(!P||!cmEd()||!(P
    r.sinh=tot})});
  renderMain()}
 /* tên file trên Drive cho các thẻ / video kho có link (mỗi lượt 50 file) */
-async function dpxNames(ids,all){const d=D(),C=(d.cards||[]).filter(c=>(all||ids.includes(c.id))&&dpxFid(c.linkFinal||c.linkVideo)),K=all?(d.kho||[]).filter(k=>dpxFid(k.link)):[];
+async function dpxNames(ids,all,bu){const d=D(),C=(d.cards||[]).filter(c=>(all||ids.includes(c.id))&&dpxFid(c.linkFinal||c.linkVideo)),K=(d.kho||[]).filter(k=>(all||ids.includes(k.ma))&&dpxFid(k.link));
  const F=[...new Set(C.map(c=>dpxFid(c.linkFinal||c.linkVideo)).concat(K.map(k=>dpxFid(k.link))))],N={};
  for(let i=0;i<F.length;i+=50){try{const r=await svApi("/api/drive/names?ids="+F.slice(i,i+50).join(","));Object.assign(N,(r&&r.names)||{})}catch(e){if(!all)return 0;toast(e.message||"Không đọc được Drive");break}}
- let ok=0,miss=0;DB.mutate(ME.name,all?"đồng bộ tên video theo tên file Drive":"lấy tên video từ Drive "+ids.join(","),dt=>{
-  (dt.cards||[]).forEach(c=>{const f=dpxFid(c.linkFinal||c.linkVideo);if(!f||!(f in N))return;if(N[f]){if(c.hookText!==N[f]||c.tenDrive!==N[f]){c.hookText=N[f];c.tenDrive=N[f];ok++}}else miss++});
-  if(all)(dt.kho||[]).forEach(k=>{const f=dpxFid(k.link);if(!f||!(f in N))return;if(N[f]){if(k.ten!==N[f]){k.ten=N[f];ok++}}else miss++})});
+ if(!all&&!F.some(f=>N[f]))return [0,F.length];
+ let ok=0,miss=0;DB.mutate(ME.name,all?"đồng bộ tên video theo tên file Drive":"lấy tên video từ Drive "+ids.slice(0,5).join(",")+(ids.length>5?" và "+(ids.length-5)+" video nữa":""),dt=>{
+  (dt.cards||[]).forEach(c=>{const f=dpxFid(c.linkFinal||c.linkVideo);if(!f||!(f in N))return;if(N[f]){c.tenFid=f;if(c.tenDrive!==N[f]||!bu&&c.hookText!==N[f]){if(!bu||!c.hookText||c.hookText===c.tenDrive)c.hookText=N[f];c.tenDrive=N[f];ok++}}else miss++});
+  (dt.kho||[]).forEach(k=>{if(!all&&!ids.includes(k.ma))return;const f=dpxFid(k.link);if(!f||!(f in N))return;if(N[f]){k.tenFid=f;if(k.ten!==N[f]){k.ten=N[f];ok++}}else miss++})});
  renderMain();return [ok,miss]}
+/* 14/12: link gửi từ cửa sổ thẻ, Việc hôm nay… chưa lấy tên file nên Kho video hiện nhầm tên tuyến: mở Kho video là web tự lấy bù (mỗi file thử một lần mỗi phiên) */
+const DPX_TRIED=new Set();
+function dpxNamesAuto(){const need=(o,l)=>{const f=dpxFid(l);return !!f&&o.tenFid!==f&&!DPX_TRIED.has(f)},C=(D().cards||[]).filter(c=>need(c,c.linkFinal||c.linkVideo)),K=(D().kho||[]).filter(k=>need(k,k.link));
+ if(!C.length&&!K.length)return;C.forEach(c=>DPX_TRIED.add(dpxFid(c.linkFinal||c.linkVideo)));K.forEach(k=>DPX_TRIED.add(dpxFid(k.link)));
+ dpxNames(C.map(c=>c.id).concat(K.map(k=>k.ma)),false,true)}
 function dpxSetLink(id,l){l=String(l||"").trim();const c=D().cards.find(x=>x.id===id);if(!c)return;
  if(l&&!dpxFid(l)){toast("Dán link file video trên Google Drive (có /file/d/…)");renderMain();return}
  DB.mutate(ME.name,(l?"dán link video ":"xóa link video ")+id,d=>{const x=d.cards.find(y=>y.id===id);if(!x)return;x.linkVideo=l;if(x.linkFinal)x.linkFinal=l;if(!l){x.tenDrive="";bvRutDuyet(d,x);return}if(!x.cmLam)x.cmLam=dpxTd();bvGuiDuyet(d,x)});
