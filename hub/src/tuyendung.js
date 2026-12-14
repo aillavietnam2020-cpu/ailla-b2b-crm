@@ -11,7 +11,7 @@ const TD={v:null,u:[],cfg:{},busy:false,err:"",at:0,tab:"tq",vt:null,vtTab:"uv",
 const TD_ST=[["cv","Đã nộp CV","#8a91a5"],["loc","Đạt sàng lọc","#3b5bdb"],["hen","Hẹn phỏng vấn","#f5a04a"],["pv","Đã phỏng vấn","#7a4fe0"],["offer","Gửi offer","#e8357c"],["nhan","Nhận việc, chờ đi làm","#17915f"],["tv","Đang thử việc","#14a3b8"],["qua","Qua thử việc","#3c9a2e"],["loai","Loại","#c0262d"]];
 const TD_STN=Object.fromEntries(TD_ST.map(s=>[s[0],s[1]]));
 const TD_TT=["Chưa mở","Đang tuyển","Tạm dừng","Đủ người"];
-const TD_SRC=["TopCV","Nhóm việc làm Facebook","Zalo","Fanpage AILLA","Người quen giới thiệu","Khác"];
+const TD_SRC=["TopCV","Nhóm việc làm Facebook","Zalo","Fanpage AILLA","Người quen giới thiệu","Tuyển dụng thuê ngoài","Khác"];
 const TD_PB=["Hành chính – Nhân sự","Kinh doanh","Sản xuất & kho","Sale B2C & CSKH","Vận hành sàn","Marketing","Kế toán"];
 const TD_NG=["HCNS","TTS tuyển dụng","Lead Sale","Lead Digital","Lead Content","Quản lý kho","CEO"];
 /* Khung onboarding chung: [nhóm, [[mã, việc, người làm, tài liệu gửi?]]] */
@@ -164,7 +164,7 @@ function tdTq(){
   const own=tdOwnAll().map(n=>{const Q=P.filter(p=>tdOwn(p).includes(n)),L=ALL.filter(c=>Q.some(p=>p.id===c.vitri_id));return [n,Q.length,tdCnt(L,c=>c.buoc==="cv"),tdCnt(L,c=>c.buoc==="hen"),tdCnt(L,tdHired)]}).filter(r=>r[1]);
   const noOwn=tdCnt(P,p=>!p.phu_trach);
   const up=ALL.filter(c=>c.buoc==="hen"&&c.pv&&c.pv.ngay>=t).sort((a,b)=>(a.pv.ngay+a.pv.gio).localeCompare(b.pv.ngay+b.pv.gio)).slice(0,8);
-  const src=TD_SRC.map(s=>[s,tdCnt(A,c=>(c.nguon||"Khác")===s),tdCnt(A,c=>(c.nguon||"Khác")===s&&tdPassed(c))]).filter(s=>s[1]||TD_SRC.indexOf(s[0])<5),mx=Math.max(1,...src.map(s=>s[1]));
+  const src=TD_SRC.map(s=>[s,tdCnt(A,c=>(c.nguon||"Khác")===s),tdCnt(A,c=>(c.nguon||"Khác")===s&&tdPassed(c))]).filter(s=>s[1]||s[0]!=="Khác"),mx=Math.max(1,...src.map(s=>s[1]));
   return kc4Lay({kp,co,sub,side:tdSide(),at:"data-tdsub"})+
    `<div class="td-g2"><section class="card"><h2>Tiến độ kế hoạch theo vị trí</h2><div class="td-scroll"><table class="td-t"><thead><tr><th>Vị trí</th><th class="n">Cần</th><th class="n">CV</th><th class="n">Đã PV</th><th class="n">Sắp PV</th><th class="n">Nhận</th><th>Tiến độ</th><th class="n">Hạn còn</th><th class="n">Chi phí (đ)</th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="hint">Chưa có vị trí đang tuyển. Mở vị trí ở Kế hoạch tuyển dụng.</td></tr>`}</tbody></table></div></section>
    <section class="card"><h2>Người phụ trách tuyển dụng</h2><div class="td-scroll"><table class="td-t"><thead><tr><th>Người</th><th class="n">Vị trí</th><th class="n">CV chưa lọc</th><th class="n">Sắp PV</th><th class="n">Đã nhận</th></tr></thead><tbody>${own.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`).join("")||`<tr><td colspan="5" class="hint">Chưa gán người phụ trách.</td></tr>`}</tbody></table></div>${noOwn?`<p class="hint">${noOwn} vị trí chưa có người phụ trách, gán ở Kế hoạch tuyển dụng.</p>`:""}</section></div>
