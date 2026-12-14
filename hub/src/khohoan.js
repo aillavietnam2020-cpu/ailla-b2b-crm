@@ -46,6 +46,15 @@ function retTicketCard(list,day){
    <p class="hint pad">Web gộp sẵn theo sản phẩm từ ${cho.length} gói đã quét: <b>Hàng ổn</b> = dự kiến trừ phần bất thường (thiếu / hỏng) đã khai. Kế toán nhập <b>Thực nhập</b> sau khi bóc đếm; lệch thì hiện chênh. Tồn kho tăng đúng số thực nhập. Món thiếu thì không cộng tồn (khiếu nại sàn để lấy lại tiền; đơn Facebook tự chịu).${bad?` <b style="color:#c2410c">Đang có ${bad} sản phẩm lệch so với dự kiến.</b>`:""}</p>
    ${T.length?`<div style="overflow:auto"><table class="tbl"><thead><tr><th>Mã MISA</th><th>Sản phẩm</th><th class="n">Dự kiến theo đơn</th><th class="n">Bất thường</th><th class="n">Hàng ổn</th><th class="n">Thực nhập</th><th class="n">Chênh</th></tr></thead><tbody>${T.map(row).join("")}</tbody></table></div>`:`<p class="hint pad">Chưa có sản phẩm nào có mã MISA trong các gói đã quét.</p>`}</section>`;
 }
+/* Hàng hoàn theo ngày trong kỳ của ô thời gian trên cùng (chị Hoa 14/12: chị Huệ xem theo tháng). Bấm một ngày thì xem gói của ngày đó ở dưới. */
+async function retLoadDays(k,P){RET.daysK=k;RET.days=null;try{RET.days=await kApi("/ret/days?from="+P.from+"&to="+P.to)}catch(e){toast(e.message);RET.days=[]}if(PAGE==="kho_hoan"&&RET.daysK===k)renderMain()}
+function retDaysCard(){
+  const P=kPer(),k=P.from+"|"+P.to;if(RET.daysK!==k)retLoadDays(k,P);
+  const L=RET.days,sum=f=>(L||[]).reduce((a,r)=>a+(+r[f]||0),0);
+  const rows=(L||[]).map(r=>`<tr class="clk" data-rday="${r.day}"${r.day===(RET.day||retToday())?' style="background:#fff0f6"':""}><td><b>${kDd(r.day)}</b></td><td class="n">${knum(r.batches)}</td><td class="n"><b>${knum(r.n)}</b></td><td class="n">${knum(r.tiktok)}</td><td class="n">${knum(r.shopee)}</td><td class="n">${knum(r.facebook)}</td><td class="n">${knum(r.unknown)}</td><td class="n">${r.cho?`<b style="color:#c2410c">${knum(r.cho)}</b>`:"0"}</td><td class="n">${knum(r.nhap)}</td></tr>`);
+  return `<section class="card flush"><div class="card-h pad"><h2>Hàng hoàn trong kỳ ${kPerLabel(P)}</h2><span class="hint">${L?`${L.length} ngày · ${knum(sum("n"))} gói · còn chờ nhập kho ${knum(sum("cho"))} gói · bấm vào một ngày để xem các gói`:"Đang tải…"}</span></div>
+   ${L&&L.length?`<div style="overflow:auto;max-height:360px">${tbl(["Ngày nhận","Số phiếu quét","Số gói","TikTok","Shopee","Facebook","Không rõ kênh","Chờ nhập kho","Đã nhập kho"],rows)}</div>`:L?`<p class="hint pad">Không có gói hàng hoàn nào trong kỳ này.</p>`:""}</section>`;
+}
 function retScanTab(){
   const S=RET.scans,list=(S&&S.scans)||[],day=RET.day||retToday(),cho=list.filter(s=>s.state==="CHO"&&s.channel);
   const cnt=ch=>list.filter(s=>s.channel===ch).length,unk=list.filter(s=>!s.channel).length;
@@ -58,7 +67,8 @@ function retScanTab(){
     <input id="rt-code" autocomplete="off" placeholder="Đặt con trỏ ở đây rồi quét (nhớ tắt Unikey: chữ E)" style="width:100%;font-size:20px;padding:12px">
     <ol class="rtsteps"><li>Tít từng gói vào ô trên. Web tự nhận sàn, đơn, hàng trong gói.</li><li>Gói thiếu, hỏng, sai: bấm <b>Báo lỗi</b> ở gói đó.</li><li>Quét xong lượt của shipper: bấm <b>Chốt phiếu</b>, in biên bản cho shipper ký.</li></ol></section>
    <div class="grid kpis">${kpi("Đã quét",knum(list.length))}${kpi("TikTok",knum(cnt("TIKTOK")))}${kpi("Shopee",knum(cnt("SHOPEE")))}${kpi("Facebook",knum(cnt("FACEBOOK")))}${kpi("Không rõ kênh",knum(unk))}</div>
-   <section class="card flush"><div class="card-h pad"><h2>Gói đã quét ngày ${kDd(day)}</h2><div class="filters"></div></div>
+   ${retDaysCard()}
+   <section class="card flush" id="rt-daylist"><div class="card-h pad"><h2>Gói đã quét ngày ${kDd(day)}</h2><div class="filters"></div></div>
     ${(RET.files||[]).length?`<div class="pad" style="padding-top:0"><span class="hint">Ảnh phiếu kiểm đã tải:</span> ${RET.files.map((f,i)=>`<a href="/api/hub/kho/ret/files/${f.id}" target="_blank" rel="noopener">Ảnh ${i+1}</a>`).join(" · ")}</div>`:""}
     ${RET.busy&&!list.length?`<p class="hint pad">Đang tải…</p>`:list.length?retGroups(list).map(g=>`<div class="rtbh pad"><b>${esc(g.title)}</b> <span class="hint">${g.sub}</span>${g.b?` <button type="button" class="btn sm" data-bb="${g.b.id}">In biên bản cho shipper ký</button>${g.b.closed_at?` <span class="tag">Đã chốt</span>`:` <span class="tag amb">Đang quét</span> <button type="button" class="btn sm" data-bc="${g.b.id}">Chốt phiếu</button>`}`:` <button type="button" class="btn sm" data-bb="0">In biên bản cho shipper ký</button>`}</div><div style="overflow:auto"><table class="tbl"><thead><tr><th>Giờ quét</th><th>Kênh</th><th>Mã vận đơn</th><th>Hàng trong gói</th><th>Tình trạng</th><th></th></tr></thead><tbody>${g.L.map(card).join("")}</tbody></table></div>`).join(""):`<p class="hint pad">Chưa quét gói nào.</p>`}</section>`+retBulkCard(list)+retTicketCard(list,day);
 }
@@ -114,8 +124,8 @@ function retClaimTab(){
 function pKhoHoan(m){
   const T=[["scan","Quét hàng hoàn"],["unm","Chưa tra ra đơn"],["recon","Đối soát"],["claim","Khiếu nại"],["docs","Phiếu đã nhập"]];
   let nav=`<nav class="settabs">${T.map(([k,t])=>`<button class="${k===RET.tab?"on":""}" data-rt="${k}">${t}${k==="unm"&&RET.unm&&RET.unm.length?" ("+RET.unm.length+")":""}${k==="claim"&&RET.recon&&RET.recon.claims&&RET.recon.claims.filter(c=>c.claim).length?" ("+RET.recon.claims.filter(c=>c.claim).length+")":""}</button>`).join("")}</nav>`;
-  /* Ô thời gian trên cùng chỉ hiện ở tab có ngày để lọc (Phiếu đã nhập, Khiếu nại); tab Quét dùng ô Ngày nhận riêng. */
-  if(RET.tab==="docs"||RET.tab==="claim")NO_PP.delete("kho_hoan");else NO_PP.add("kho_hoan");
+  /* Ô thời gian trên cùng hiện ở tab có ngày để lọc: Quét (bảng hàng hoàn trong kỳ), Khiếu nại, Phiếu đã nhập. */
+  if(RET.tab==="docs"||RET.tab==="claim"||RET.tab==="scan")NO_PP.delete("kho_hoan");else NO_PP.add("kho_hoan");
   if(RET.tab==="docs"){pKhoDocs(m,"TL");const s=m.querySelector("nav.kgsub")||m.querySelector("nav.kgtabs")||m.querySelector("nav.settabs");if(s)s.insertAdjacentHTML("afterend",nav);retBind(m);return}
   if(RET.tab==="scan"&&!RET.scans&&!RET.busy)retLoadScans();
   if(RET.tab!=="scan"&&!RET.recon)retLoadRecon();
@@ -168,6 +178,7 @@ function retBindBulk(m){
 function retBind(m){
   retBindBulk(m);
   if($("#rt-print"))$("#rt-print").onclick=retPrint;
+  m.querySelectorAll("[data-rday]").forEach(r=>r.onclick=()=>{RET.day=r.dataset.rday;RET.scans=null;renderMain();const el=$("#rt-daylist");if(el)el.scrollIntoView({behavior:"smooth"})});
   if($("#kho-all"))$("#kho-all").onclick=()=>{KHO.docAll=!KHO.docAll;renderMain()};
   if($("#rt-sheet"))$("#rt-sheet").onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const day=RET.day||retToday();let ok=0;
     for(const f0 of fs){const f=await retShrink(f0);try{const fd=new FormData();fd.set("day",day);fd.set("file",f,f.name);const r=await fetch("/api/hub/kho/ret/files",{method:"POST",body:fd,credentials:"same-origin"});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"Lỗi "+r.status);ok++}catch(err){toast(f.name+": "+err.message)}}
@@ -208,7 +219,7 @@ function retBind(m){
   m.querySelectorAll(".un-ref").forEach(x=>x.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();unmSave(x.dataset.s)}});
   m.querySelectorAll(".rt-o").forEach(b=>b.onclick=()=>{RET.open.add(+b.dataset.s);renderMain()});
   m.querySelectorAll(".rt-act").forEach(x=>x.onchange=()=>{RET.act[x.dataset.i]=Math.max(0,+x.value||0);renderMain()});
-  if($("#rt-recv"))$("#rt-recv").onclick=async()=>{const day=RET.day||retToday();
+  if($("#rt-recv"))$("#rt-recv").onclick=async()=>{const day=RET.day||retToday();RET.daysK="";
     const T=retTicket((RET.scans&&RET.scans.scans)||[]);
     const val=x=>RET.act[x.code]!==undefined?RET.act[x.code]:x.ok;
     const actual=T.map(x=>({item:x.code,qty:val(x)}));

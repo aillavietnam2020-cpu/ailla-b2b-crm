@@ -269,6 +269,22 @@ khoReturnRoutes.get('/scans', async (c) => {
   return ok(c, { day: d, scans: await scanView(c.env.DB, rows), batches });
 });
 
+/** Tổng hợp hàng hoàn theo ngày trong một kỳ (from..to): số gói từng kênh, số phiếu quét, còn chờ nhập kho / đã nhập (chị Hoa 14/12: chị Huệ xem theo tháng). */
+khoReturnRoutes.get('/days', async (c) => {
+  const from = c.req.query('from'), to = c.req.query('to');
+  if (!isDate(from) || !isDate(to)) throw badRequest('PERIOD', 'Thiếu kỳ (from, to)');
+  const rows = (
+    await c.env.DB.prepare(
+      `SELECT s.scan_day AS day, COUNT(*) AS n,
+         SUM(s.channel = 'TIKTOK') AS tiktok, SUM(s.channel = 'SHOPEE') AS shopee, SUM(s.channel = 'FACEBOOK') AS facebook,
+         SUM(s.channel IS NULL) AS unknown, SUM(s.state = 'CHO') AS cho, SUM(s.state = 'NHAP') AS nhap,
+         (SELECT COUNT(*) FROM ret_batches b WHERE b.day = s.scan_day) AS batches
+       FROM ret_scans s WHERE s.scan_day BETWEEN ? AND ? AND s.state <> 'HUY' GROUP BY s.scan_day ORDER BY s.scan_day DESC`,
+    ).bind(from, to).all()
+  ).results ?? [];
+  return ok(c, rows);
+});
+
 /** Mở phiếu nhận mới: SCAN = chốt phiếu quét đang mở rồi mở phiếu mới (shipper khác tới); MANUAL = phiếu gõ tay. */
 khoReturnRoutes.post('/batches', async (c) => {
   const auth = c.get('auth');
