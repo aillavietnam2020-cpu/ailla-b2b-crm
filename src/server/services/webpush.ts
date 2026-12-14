@@ -93,7 +93,7 @@ export async function sendPush(jwk: string, sub: PushSub, msg: PushMsg, urgent =
         'Content-Type': 'application/octet-stream',
         TTL: '86400',
         Urgency: urgent ? 'high' : 'normal',
-        ...(msg.tag ? { Topic: msg.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'ailla' } : {}),
+        // Không gửi Topic: máy chủ Apple trả 400 BadWebPushTopic (14/12, mọi iPhone không nhận). Thông báo cùng tag vẫn thay nhau trên máy nhờ tag.
       },
       body: bs(body),
     });
