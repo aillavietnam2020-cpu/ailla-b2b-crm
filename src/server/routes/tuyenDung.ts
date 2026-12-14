@@ -256,6 +256,43 @@ tuyenDungRoutes.post('/me/:id/xac-nhan', async (c) => {
   return ok(c, { ok: true });
 });
 
+/* ---------- Duyệt CV: HCNS gửi CV cho một người duyệt (CEO, lead…), người đó xem và chọn Duyệt / Loại ----------
+   Lưu trong diem_ct.rv = {to:{id,name}, by:{id,name}, at, kq?:"duyet"|"loai", nx?, kqAt?}. Người duyệt chỉ thấy CV gửi cho mình. */
+type Rv = { to?: { id?: string; name?: string }; by?: { id?: string; name?: string }; at?: string; kq?: string; nx?: string; kqAt?: string };
+tuyenDungRoutes.get('/review', async (c) => {
+  const auth = c.get('auth');
+  const rows = await c.env.DB.prepare(
+    `SELECT u.id, u.ten, u.nguon, u.nop, u.buoc, u.cv_link, u.diem, u.diem_ct, v.ten AS vitri FROM td_ungvien u JOIN td_vitri v ON v.id = u.vitri_id
+     WHERE (CASE WHEN json_valid(u.diem_ct) THEN json_extract(u.diem_ct, '$.rv.to.id') END) = ? ORDER BY u.nop DESC LIMIT 300`,
+  ).bind(auth.user.id).all<Record<string, unknown>>();
+  return ok(c, { rows: (rows.results ?? []).map((r) => ({ ...r, diem_ct: parse(r.diem_ct) })) });
+});
+tuyenDungRoutes.post('/review/:id', async (c) => {
+  const auth = c.get('auth');
+  const id = c.req.param('id');
+  const body = (await c.req.json().catch(() => ({}))) as { kq?: unknown; nx?: unknown; name?: unknown };
+  const kq = String(body.kq ?? '');
+  const nx = String(body.nx ?? '').trim().slice(0, 2000);
+  if (kq !== 'duyet' && kq !== 'loai') throw badRequest('VALIDATION_FAILED', 'Chọn Duyệt hoặc Loại');
+  if (kq === 'loai' && !nx) throw badRequest('VALIDATION_FAILED', 'Ghi lý do loại để HCNS báo ứng viên');
+  const row = await c.env.DB.prepare('SELECT ten, buoc, diem_ct, lich_su FROM td_ungvien WHERE id = ?').bind(id).first<{ ten: string; buoc: string; diem_ct: string; lich_su: string }>();
+  if (!row) throw notFound('Không tìm thấy hồ sơ');
+  const dc = (parse(row.diem_ct) ?? {}) as Record<string, unknown>;
+  const rv = (dc.rv ?? {}) as Rv;
+  if (rv.to?.id !== auth.user.id) throw forbidden('CV này không gửi cho bạn duyệt');
+  if (rv.kq) throw badRequest('DONE', 'CV này đã có kết quả duyệt');
+  const at = nowIso();
+  dc.rv = { ...rv, kq, nx, kqAt: at };
+  const ls = Array.isArray(parse(row.lich_su)) ? (parse(row.lich_su) as unknown[]) : [];
+  const who = String(body.name ?? rv.to?.name ?? '').slice(0, 80);
+  ls.push({ at, by: who, t: (kq === 'duyet' ? 'Duyệt CV: mời phỏng vấn' : 'Loại CV') + (nx ? ' · ' + nx.slice(0, 120) : '') });
+  const buoc = row.buoc === 'cv' || row.buoc === 'loc' ? (kq === 'duyet' ? 'loc' : 'loai') : row.buoc;
+  await c.env.DB.prepare('UPDATE td_ungvien SET diem_ct = ?, lich_su = ?, buoc = ?, updated_at = ?, updated_by = ? WHERE id = ?')
+    .bind(JSON.stringify(dc), JSON.stringify(ls), buoc, at, auth.user.id, id)
+    .run();
+  return ok(c, { ok: true, buoc, rv: dc.rv });
+});
+
 /* ---------- AI: viết JD, bài đăng, chấm CV, soạn câu hỏi phỏng vấn ---------- */
 const AILLA = 'AILLA Việt Nam (thành lập 2020) sản xuất và phân phối sản phẩm giặt giũ, tẩy rửa, chăm sóc nhà cửa và kiểm soát côn trùng sinh học AiBio. Công ty có 2 nhà máy riêng tại Thanh Oai, Hà Nội, bán qua TikTok Shop, Shopee, Facebook và hệ thống đại lý, nhà phân phối trên toàn quốc.';
 const RULE = 'Viết tiếng Việt đời thường, rõ ràng, không dùng tiếng Anh, không bịa số liệu, không hứa điều công ty chưa có.';
