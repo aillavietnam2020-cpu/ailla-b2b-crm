@@ -13,17 +13,21 @@ async function b2bLoad(){
   B2BR.busy=true;B2BR.key=key;B2BR.err="";
   try{
     if(!B2BR.map){const mp=await kApi("/map").catch(()=>({map:[]}));B2BR.map=new Map((mp.map||[]).map(r=>[String(r.crm_sku).toLowerCase(),r]))}
+    await b2bKhoLoad();
     B2BR.data=await svApi("/api/dashboards/b2b-sku?from="+PERIOD.from+"&to="+PERIOD.to);
   }catch(e){B2BR.err=e.message||"Không tải được doanh thu Kênh phân phối";B2BR.data=null}
   B2BR.busy=false;
   if(["bc_b2b","bc_gc","bc_tong","exec"].includes(PAGE))renderMain();
 }
 /* Giá vốn 1 đơn vị CRM của một mã: lấy giá vốn SKU tháng gần nhất không sau tháng bán (nếu chưa có thì tháng đầu tiên có số). */
+async function b2bKhoLoad(){if(B2BR.kho)return;const c=await kApi("/costs").catch(()=>[]);B2BR.kho=new Map((c||[]).map(r=>[String(r.item).toLowerCase(),r]))}
 function b2bUnitCost(sku,month){
   const d=D(),S=d.skus||[],low=String(sku).toLowerCase(),mp=B2BR.map&&B2BR.map.get(low);
   const code=mp?String(mp.misa_code).toLowerCase():low,f=mp?(+mp.factor||1):1;
-  const s=S.find(x=>String(x.ma).toLowerCase()===code);if(!s||!s.giaVon)return null;
-  const ms=Object.keys(s.giaVon).sort();if(!ms.length)return null;
+  /* CEO 14/12: hàng mua về bán lại (chưa có Giá vốn SKU) lấy giá nhập gần nhất trong kho */
+  const kho=()=>{const k=B2BR.kho&&B2BR.kho.get(code);return k&&+k.last>0?+k.last*f:null};
+  const s=S.find(x=>String(x.ma).toLowerCase()===code);if(!s||!s.giaVon)return kho();
+  const ms=Object.keys(s.giaVon).filter(m=>+s.giaVon[m]>0).sort();if(!ms.length)return kho();
   const pick=ms.filter(m=>m<=month).pop()||ms[0],v=+s.giaVon[pick];
   return v>0?v*f:null;
 }
