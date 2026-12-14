@@ -97,10 +97,12 @@ function retUnmTab(){
 }
 function retClaimTab(){
   const R=RET.recon;if(!R)return `<p class="hint">Đang tải…</p>`;
-  const all=(R.claims||[]),c=all.filter(s=>s.claim),unk=all.filter(s=>!s.claim);
+  const all=(R.claims||[]),cAll=all.filter(s=>s.claim),unk=all.filter(s=>!s.claim);
+  /* Lọc theo ô thời gian trên cùng (ngày quét), như tab Phiếu đã nhập; "Xem tất cả" bỏ lọc (chị Hoa 14/12). */
+  const P=kPer(),c=KHO.docAll?cAll:cAll.filter(s=>String(s.scan_day)>=P.from&&String(s.scan_day)<=P.to);
   const head=["Ngày quét","Kênh","Mã vận đơn","Vấn đề","Link video","Tình trạng","Tiền sàn đền (đ)","Ghi chú"];
   const unkCard="";
-  return `<section class="card flush"><div class="card-h pad"><h2>Gói cần khiếu nại (${c.length})</h2></div>
+  return `<section class="card flush"><div class="card-h pad"><h2>Gói cần khiếu nại ${KHO.docAll?"· tất cả":"trong kỳ "+kPerLabel(P)} (${c.length})</h2><span class="hint">${c.length} / ${cAll.length} gói · <button class="lnk" id="kho-all">${KHO.docAll?"Chỉ xem theo kỳ":"Xem tất cả"}</button></span></div>
    <p class="hint pad">Gói về thiếu, hỏng, sai hàng tự vào đây. Khiếu nại sàn là để lấy lại <b>tiền</b> (hàng thiếu không về nữa): cập nhật tình trạng và ghi tiền sàn đền. Đơn Facebook không khiếu nại được nên ghi “Tự chịu”.</p>
    ${c.length?`<div style="overflow:auto">${tbl(head,c.map(s=>`<tr><td>${kDd(s.scan_day)} ${retTime(s.scanned_at)}</td><td>${retTag(s.channel)}</td><td class="mono">${esc(s.code)}${s.order_id?`<br><span class="hint">Đơn ${esc(s.order_id)}</span>`:""}</td><td>${retIssues(s)}</td>
      <td><input class="rt-v" data-s="${s.id}" value="${esc(s.video_url||"")}" placeholder="https://drive…" style="min-width:200px">${s.video_url?` <a href="${esc(s.video_url)}" target="_blank" rel="noopener">Mở</a>`:""}</td>
@@ -112,6 +114,8 @@ function retClaimTab(){
 function pKhoHoan(m){
   const T=[["scan","Quét hàng hoàn"],["unm","Chưa tra ra đơn"],["recon","Đối soát"],["claim","Khiếu nại"],["docs","Phiếu đã nhập"]];
   let nav=`<nav class="settabs">${T.map(([k,t])=>`<button class="${k===RET.tab?"on":""}" data-rt="${k}">${t}${k==="unm"&&RET.unm&&RET.unm.length?" ("+RET.unm.length+")":""}${k==="claim"&&RET.recon&&RET.recon.claims&&RET.recon.claims.filter(c=>c.claim).length?" ("+RET.recon.claims.filter(c=>c.claim).length+")":""}</button>`).join("")}</nav>`;
+  /* Ô thời gian trên cùng chỉ hiện ở tab có ngày để lọc (Phiếu đã nhập, Khiếu nại); tab Quét dùng ô Ngày nhận riêng. */
+  if(RET.tab==="docs"||RET.tab==="claim")NO_PP.delete("kho_hoan");else NO_PP.add("kho_hoan");
   if(RET.tab==="docs"){pKhoDocs(m,"TL");const s=m.querySelector("nav.kgsub")||m.querySelector("nav.kgtabs")||m.querySelector("nav.settabs");if(s)s.insertAdjacentHTML("afterend",nav);retBind(m);return}
   if(RET.tab==="scan"&&!RET.scans&&!RET.busy)retLoadScans();
   if(RET.tab!=="scan"&&!RET.recon)retLoadRecon();
@@ -164,6 +168,7 @@ function retBindBulk(m){
 function retBind(m){
   retBindBulk(m);
   if($("#rt-print"))$("#rt-print").onclick=retPrint;
+  if($("#kho-all"))$("#kho-all").onclick=()=>{KHO.docAll=!KHO.docAll;renderMain()};
   if($("#rt-sheet"))$("#rt-sheet").onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const day=RET.day||retToday();let ok=0;
     for(const f0 of fs){const f=await retShrink(f0);try{const fd=new FormData();fd.set("day",day);fd.set("file",f,f.name);const r=await fetch("/api/hub/kho/ret/files",{method:"POST",body:fd,credentials:"same-origin"});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||"Lỗi "+r.status);ok++}catch(err){toast(f.name+": "+err.message)}}
     if(ok)toast("Đã tải "+ok+" ảnh phiếu kiểm. Giờ nhập số thực nhận / hỏng của từng gói ở bảng dưới.");RET.scans=null;renderMain()};
