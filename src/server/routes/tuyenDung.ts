@@ -348,21 +348,26 @@ Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điể
 
 /** Đọc chữ trong file CV trên Drive (Google Docs xuất thẳng; PDF/ảnh/Word chép tạm thành Docs để Drive đọc chữ rồi bỏ bản tạm vào thùng rác).
  *  Đọc được thì lưu vào cv_text để lần sau khỏi đọc lại. */
+/** Chữ trong một file Drive: Google Doc đọc thẳng; file khác (PDF, Word, ảnh) chép tạm sang Doc rồi đọc, đọc xong bỏ bản tạm. */
+async function driveText(key: SaKey, fid: string, tmpName: string): Promise<string | null> {
+  const f = await fileInfo(key, fid);
+  if (!f) return null;
+  let text: string | null = null;
+  if (f.mimeType === 'application/vnd.google-apps.document') text = await exportDocText(key, fid);
+  else {
+    const tmp = await copyAsDoc(key, fid, CV_ROOT, tmpName);
+    if (!tmp) return null;
+    try { text = await exportDocText(key, tmp); } finally { await trashFile(key, tmp); }
+  }
+  text = (text ?? '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+  return text || null;
+}
 async function cvFileText(env: AppEnv['Bindings'], uv: Record<string, string>): Promise<string | null> {
   const fid = driveFileId(uv.cv_link);
   const key = fid ? saKey(env.GDRIVE_SA_JSON) : null;
   if (!fid || !key) return null;
   try {
-    const f = await fileInfo(key, fid);
-    if (!f) return null;
-    let text: string | null = null;
-    if (f.mimeType === 'application/vnd.google-apps.document') text = await exportDocText(key, fid);
-    else {
-      const tmp = await copyAsDoc(key, fid, CV_ROOT, `_tam_doc_cv_${uv.id}`);
-      if (!tmp) return null;
-      try { text = await exportDocText(key, tmp); } finally { await trashFile(key, tmp); }
-    }
-    text = (text ?? '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+    const text = await driveText(key, fid, `_tam_doc_cv_${uv.id}`);
     if (!text) return null;
     await env.DB.prepare('UPDATE td_ungvien SET cv_text = ? WHERE id = ?').bind(text, uv.id).run();
     return text;
@@ -404,6 +409,33 @@ async function subFolder(key: SaKey, parent: string, name: string): Promise<stri
   FOLDERS.set(k, id);
   return id;
 }
+/* ---------- JD: tải file từ máy (lưu vào thư mục CV › JD) hoặc đọc từ link Drive, trả lại chữ để điền vào JD (CEO 14/12) ---------- */
+const JD_ERR = 'Web chưa đọc được file này. File trên Drive cần chia sẻ cho web, hoặc tải file JD từ máy lên.';
+tuyenDungRoutes.post('/jd-upload', async (c) => {
+  await mustHr(c);
+  const name = (c.req.query('name') ?? '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 180);
+  const size = Number(c.req.header('content-length') ?? 0);
+  const body = c.req.raw.body;
+  if (!name || !size || !body) throw badRequest('INVALID', 'File rỗng');
+  if (size > MAX_CV) throw badRequest('TOO_BIG', 'File JD lớn hơn 25 MB');
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const r = await uploadFile(key, name, await subFolder(key, CV_ROOT, 'JD'), c.req.header('content-type') || 'application/octet-stream', size, body);
+  if (!r.ok || !r.file) throw badRequest('DRIVE_FAILED', 'Chưa tải được file lên Drive, thử lại sau.');
+  const text = await driveText(key, r.file.id, `_tam_doc_jd_${r.file.id}`).catch(() => null);
+  return ok(c, { link: r.file.webViewLink ?? `https://drive.google.com/open?id=${r.file.id}`, text: text ?? '' });
+});
+tuyenDungRoutes.post('/jd-read', async (c) => {
+  await mustHr(c);
+  const { link } = await c.req.json<{ link?: string }>().catch(() => ({ link: '' }));
+  const fid = driveFileId(link);
+  if (!fid) throw badRequest('INVALID', 'Link Drive không đúng, mở file rồi chép link trên thanh địa chỉ');
+  const key = saKey(c.env.GDRIVE_SA_JSON);
+  if (!key) throw badRequest('DRIVE_NOT_CONNECTED', 'Web chưa được nối với Google Drive');
+  const text = await driveText(key, fid, `_tam_doc_jd_${fid}`).catch(() => null);
+  if (!text) throw badRequest('NO_TEXT', JD_ERR);
+  return ok(c, { text });
+});
 tuyenDungRoutes.post('/cv-upload', async (c) => {
   await mustHr(c);
   const vitriId = c.req.query('vitri_id') ?? '';

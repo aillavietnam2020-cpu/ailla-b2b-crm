@@ -62,6 +62,9 @@ function tdLog(c,t){return (c.lich_su||[]).concat([{at:nowISO(),by:ME.name,t}]).
 async function tdCvUp(f,vitri_id,nop,ten){if(!vitri_id)throw new Error("Chọn vị trí trước");if(f.size>25*1024*1024)throw new Error("File CV lớn hơn 25 MB");
   const ext=(/\.[a-z0-9]{1,5}$/i.exec(f.name)||[""])[0],name=ten?`${ten} - CV${ext}`:f.name;
   return svApi("/api/hub/tuyendung/cv-upload?"+new URLSearchParams({vitri_id,thang:String(nop||tdToday()).slice(0,7),name}),{method:"POST",body:f,headers:{"Content-Type":f.type||"application/octet-stream"}})}
+/* JD: điền chữ đọc từ file vào ô JD rồi lưu nháp luôn (CEO 14/12: tải JD từ Drive hoặc từ máy). */
+async function tdJdFill(p,text,link){$("#td-jdl").value=link;if(text)$("#td-jd").value=text;
+  await tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_link:link,jd_tt:p.jd_tt==="Chưa có"&&$("#td-jd").value.trim()?"Nháp":p.jd_tt},text?"Đã lấy JD vào ô nội dung và lưu nháp. Xem lại rồi Gửi CEO duyệt":"Đã lưu file JD lên Drive nhưng chưa đọc được chữ trong file, dán nội dung JD vào ô");renderMain()}
 async function tdAi(kind,vitri_id,uv_id){return svApi("/api/hub/tuyendung/ai",{method:"POST",body:JSON.stringify({kind,vitri_id,uv_id})})}
 function tdBusy(b,fn){if(!b||b.disabled)return;const t=b.textContent;b.disabled=true;b.textContent="Đang làm…";Promise.resolve().then(fn).catch(e=>toast(e.message||"Chưa làm được")).finally(()=>{b.disabled=false;b.textContent=t})}
 const tdChip=(t,col)=>`<span class="td-chip" style="color:${col};background:${col}1a">${esc(t)}</span>`;
@@ -256,7 +259,8 @@ function tdJdHtml(t){return `<div class="td-jd">${esc(t).replace(/^(#+\s*)?([A-Z
 function tdPosJd(p){const ceo=ME.role==="admin";
   return `<div class="td-g2"><section class="card"><div class="card-h"><h2>JD vị trí ${pill(p.jd_tt,p.jd_tt==="Đã duyệt"?"grn":p.jd_tt==="Chờ CEO duyệt"?"amb":"red")}</h2><button class="btn" data-tdact="aijd">${p.jd?"Viết lại bằng AI":"Viết JD bằng AI theo mẫu AILLA"}</button></div>
    <label class="field">Nội dung JD<textarea id="td-jd" rows="16" placeholder="Dán JD hoặc bấm Viết JD bằng AI">${esc(p.jd||"")}</textarea></label>
-   <label class="field">Link file JD trên Drive<input id="td-jdl" value="${esc(p.jd_link||"")}" placeholder="https://docs.google.com/..."></label>
+   <div class="td-row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:240px;margin:0">Link file JD trên Drive<input id="td-jdl" value="${esc(p.jd_link||"")}" placeholder="https://docs.google.com/..."></label><button class="btn" data-tdact="jdread">Lấy JD từ link Drive</button><label class="btn" style="cursor:pointer">Tải file JD từ máy<input type="file" id="td-jdf" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" hidden></label></div>
+   <p class="hint" id="td-jdmsg" style="margin-top:4px">Tải file hoặc dán link Drive: web đọc chữ trong file rồi điền vào ô Nội dung JD.</p>
    <div class="acts"><button class="btn" data-tdact="savejd">Lưu nháp</button>${p.jd_tt!=="Đã duyệt"?`<button class="btn pri" data-tdact="sendjd">Gửi CEO duyệt</button>`:""}${ceo&&p.jd_tt==="Chờ CEO duyệt"?`<button class="btn pri" data-tdact="okjd">Duyệt JD</button><button class="btn" data-tdact="nojd">Trả lại</button>`:""}${p.jd_link?`<a class="btn" href="${esc(p.jd_link)}" target="_blank" rel="noopener">Mở trên Drive ↗</a>`:""}</div>
    <p class="hint">JD đã duyệt thì AI dùng để viết bài đăng, chấm CV và soạn câu hỏi phỏng vấn.</p></section>
    <section class="card"><h2>Bộ hồ sơ vị trí</h2>${tbl(["Tài liệu","Có chưa"],[["JD vị trí",p.jd_tt==="Đã duyệt"],["Câu hỏi phỏng vấn và phiếu chấm (khung chung)",true],["Phiếu đánh giá thử việc (khung chung)",true],["Chỉ tiêu thử việc riêng",(p.kpi||[]).length>0],["Tài liệu onboarding riêng",(p.ob_rieng||[]).length>0]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]?pill("Đã có","grn"):pill("Chưa có","gry")}</td></tr>`))}
@@ -476,6 +480,9 @@ function tdBind(m){
     if(x=q("[data-tdact]")){e.preventDefault();tdAct(x.dataset.tdact,x)}
   };
   m.onchange=e=>{if(PAGE!=="hr_td")return;const t=e.target,r=t.closest("[data-tdrow]");
+    if(t.id==="td-jdf"){const f=t.files[0];t.value="";if(!f)return;if(f.size>25*1024*1024){toast("File JD lớn hơn 25 MB");return}const p=tdPos(TD.vt),msg=$("#td-jdmsg");if(msg)msg.textContent="Đang tải file lên Drive và đọc nội dung…";
+      svApi("/api/hub/tuyendung/jd-upload?"+new URLSearchParams({name:`JD ${p.ten}${(/\.[a-z0-9]{1,5}$/i.exec(f.name)||[""])[0]}`}),{method:"POST",body:f,headers:{"Content-Type":f.type||"application/octet-stream"}})
+        .then(r=>tdJdFill(p,r.text,r.link)).catch(er=>{if(msg)msg.textContent="";toast(er.message||"Chưa tải được file JD")});return}
     if(r&&t.dataset.f){const f=t.dataset.f;let v=t.value;if(["can_sl","ngan_sach","tt"].includes(f))v=+v||0;if(f==="ten"&&!v.trim()){toast("Nhập tên vị trí");return}if(f==="th"&&!/^\d{4}-\d\d$/.test(v))return;
       tdSave("vitri",r.dataset.tdrow,{[f]:v},"Đã lưu").then(ok=>{if(ok&&["can_sl","tt","th"].includes(f))renderMain()});return}
     if(t.dataset.tduf){const c=tdUv(TD.ng),f=t.dataset.tduf;let v=t.value;if(f==="diem")v=v===""?null:Math.max(0,Math.min(100,+v));
@@ -539,6 +546,7 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
     return tdSave("uv",c.id,patch,ck.de==="Qua thử việc"?"Đã duyệt. HCNS làm hợp đồng chính thức ở Nhân sự › Hợp đồng & thử việc":"Đã duyệt").then(()=>renderMain())}
   if(a==="ckredo")return tdSave("uv",c.id,{dg:{...c.dg,ck:null}},"Đã trả lại để chấm lại").then(()=>renderMain());
   if(a==="aijd")return tdBusy(b,async()=>{const r=await tdAi("jd",p.id);$("#td-jd").value=r.text||"";toast("AI đã viết JD nháp. Sửa rồi bấm Lưu nháp hoặc Gửi CEO duyệt")});
+  if(a==="jdread")return tdBusy(b,async()=>{const l=$("#td-jdl").value.trim();if(!l)throw new Error("Dán link file JD trên Drive trước");const r=await svApi("/api/hub/tuyendung/jd-read",{method:"POST",body:JSON.stringify({link:l})});await tdJdFill(p,r.text,l)});
   if(a==="savejd")return tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_link:$("#td-jdl").value.trim(),jd_tt:p.jd_tt==="Chưa có"&&$("#td-jd").value.trim()?"Nháp":p.jd_tt},"Đã lưu JD").then(()=>renderMain());
   if(a==="sendjd"){if(!$("#td-jd").value.trim()){toast("JD đang trống");return}return tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_link:$("#td-jdl").value.trim(),jd_tt:"Chờ CEO duyệt"},"Đã gửi CEO duyệt JD").then(ok=>{if(ok)DB.mutate(ME.name,"gửi duyệt JD "+p.ten,dt=>notifyU(dt,(dt.users||[]).filter(u=>u.role==="admin").map(u=>u.id),`JD ${p.ten} chờ CEO duyệt · Nhân sự › Tuyển dụng`,"td_jd"));renderMain()})}
   if(a==="okjd")return tdSave("vitri",p.id,{jd:$("#td-jd").value,jd_tt:"Đã duyệt"},"Đã duyệt JD").then(()=>renderMain());
