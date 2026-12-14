@@ -133,6 +133,24 @@ async function khoFillFromPsx(type,id,addLine){
 function khoNoEnter(f){if(!f)return;f.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.tagName==="TEXTAREA"||e.target.tagName==="BUTTON")return;e.preventDefault();
   const els=[...f.querySelectorAll("input:not([type=hidden]),select")].filter(x=>!x.disabled&&x.offsetParent),i=els.indexOf(e.target);if(i>=0&&els[i+1])els[i+1].focus()})}
 /* Sửa phiếu nhập: mở lại form với số cũ điền sẵn; ghi xong phiếu mới thì phiếu cũ (và lần nhận hàng của phiếu mua) tự hủy. */
+/* Cửa sổ cảnh báo lệch công thức khi ghi phiếu pha chế (ghi mới và Sửa phiếu). */
+function khoPcLechModal(LL,onOk){
+  const old=document.getElementById("pclech-m");if(old)old.remove();
+  const w=document.createElement("div");w.id="pclech-m";w.style.cssText="position:fixed;inset:0;background:rgba(15,18,30,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px";
+  const rows=LL.map(l=>{const it=KHO.items.get(l.item)||{},q=+l.qty,s=+l.std_qty,d=Math.round((q-s)*1e6)/1e6,p=s>0?d*100/s:0;
+    return `<tr><td>${esc(it.name||l.item)}<small style="display:block;color:#7a8199">${esc(l.item)} · ${esc(it.unit||"")}</small></td><td style="text-align:right">${knum(s)}</td><td style="text-align:right"><b>${knum(q)}</b></td><td style="text-align:right;color:#b42318;white-space:nowrap"><b>${d>0?"+":""}${knum(d)}</b><br><small>${p>0?"+":""}${p.toFixed(1).replace(".",",")}%</small></td></tr>`}).join("");
+  w.innerHTML=`<div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <h2 style="margin:0 0 6px;color:#b42318">⚠ Lệch công thức quá 5%</h2><p style="margin:0 0 10px;color:#555">Kiểm lại số đã nhập. Sai thì bấm <b>Sửa</b>. Đúng như thực tế thì bấm <b>Xác nhận đúng</b> và ghi lý do.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:#7a8199;text-align:left"><th>Nguyên liệu</th><th style="text-align:right">Định mức</th><th style="text-align:right">Đã nhập</th><th style="text-align:right">Lệch</th></tr></thead><tbody>${rows}</tbody></table>
+    <label style="display:block;margin-top:12px">Lý do lệch <b style="color:#b42318">*</b><textarea id="pclech-ly" rows="2" style="width:100%;box-sizing:border-box;margin-top:4px;font:inherit;padding:8px;border:1px solid #cfd5e3;border-radius:8px" placeholder="Ví dụ: SLES đặc, phải thêm"></textarea></label>
+    <div id="pclech-e" style="color:#b42318;font-size:13px;min-height:18px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" id="pclech-sua">Sửa</button><button type="button" class="btn pri" id="pclech-ok">Xác nhận đúng</button></div></div>`;
+  document.body.appendChild(w);const ly=document.getElementById("pclech-ly");ly.value=($("#kf-ly")&&$("#kf-ly").value)||"";
+  document.getElementById("pclech-sua").onclick=()=>{w.remove();const q=document.querySelector("#kf-b tr.lech .kf-q");if(q)q.focus()};
+  document.getElementById("pclech-ok").onclick=()=>{const v=ly.value.trim();if(!v){document.getElementById("pclech-e").textContent="Ghi lý do lệch rồi mới lưu được.";ly.focus();return}
+    if($("#kf-ly"))$("#kf-ly").value=v;w.remove();onOk()};
+  setTimeout(()=>ly.focus(),50);
+}
 /* Sửa phiếu pha chế (chị Hoa 14/12): mở lại form điền sẵn số cũ (ngày, người sản xuất, bán thành phẩm, số lít, mã yêu cầu,
    định lượng, số thực tế, lý do lệch, ghi chú); ghi xong thì phiếu mới thay, phiếu cũ tự hủy (máy chủ: replace_doc_id). */
 function khoEditPC(d,moves,ex){
@@ -252,7 +270,10 @@ function khoForm(type,pre,clsO){
     const mv=L.map(l=>{const it=KHO.items.get(l.item)||{name:"",unit:""};return {item:l.item,name:it.name,unit:it.unit,qty:0,std_qty:l.std_qty!=null?l.std_qty:null,price:null,role:isPC?"USE":"IN",note:""}});
     if(isPC&&$("#kf-btp").dataset.code){const bt=KHO.items.get($("#kf-btp").dataset.code)||{};mv.unshift({item:bt.code,name:bt.name,unit:bt.unit,qty:0,std_qty:null,price:null,role:"PRODUCT",note:""})}
     khoPrintDoc({doc:{no:"(chưa ghi sổ)",type:tp,doc_date:dt,partner:$("#kf-p")?$("#kf-p").value:"",ref_no:$("#kf-r")?$("#kf-r").value:"",ref_qty:isPC&&$("#kf-rq")&&$("#kf-rq").value!==""?kfNum($("#kf-rq").value):null,note:"",status:"OK"},moves:mv},Object.assign({},KHO_TYPES[tp]||T),false,isPC?{liters:kfNum($("#kf-lit").value),nguoi:[...document.querySelectorAll("#kf .sdm-pn")].map(x=>x.value.trim()).filter(Boolean)}:{},true)};
-  $("#kf").onsubmit=async e=>{e.preventDefault();const ok=$("#kf-ok");ok.disabled=true;$("#kf-msg").textContent="Đang ghi…";
+  $("#kf").onsubmit=async e=>{e.preventDefault();
+    /* 14/12 chị Hoa: lệch công thức quá 5% (cao hay thấp) thì hiện cửa sổ cảnh báo trước khi lưu: Sửa = quay lại form, Xác nhận đúng = phải ghi lý do mới lưu. */
+    if(isPC){if(KHO.pcLechOk)KHO.pcLechOk=false;else{const LL=lines().filter(l=>l.item&&l.lech);if(LL.length){khoPcLechModal(LL,()=>{KHO.pcLechOk=true;$("#kf").requestSubmit()});return}}}
+    const ok=$("#kf-ok");ok.disabled=true;$("#kf-msg").textContent="Đang ghi…";
     try{const L=lines().filter(l=>l.item);const body={type:isOut?$("#kf-k").value:type==="TB"?"KK":type,date:$("#kf-d").value,partner:$("#kf-p")?$("#kf-p").value:"",ref_no:$("#kf-r")?$("#kf-r").value:"",note:$("#kf-n").value,
       lines:L.map(l=>({item:l.item,qty:l.qty===""?undefined:+l.qty,ref_qty:l.ref_qty===""?undefined:+l.ref_qty,verdict:l.verdict||undefined,price:l.price===""?undefined:+l.price,std_qty:l.std_qty,note:l.note||undefined}))};
       if($("#kf-po")&&$("#kf-po").value)body.po_id=$("#kf-po").value;
