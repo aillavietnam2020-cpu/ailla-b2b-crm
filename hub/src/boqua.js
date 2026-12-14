@@ -19,10 +19,15 @@ function bqInfo(el){
   const t=bqTx(el.querySelector(".tq3-at b,b"));if(!t)return null;
   const s=bqTx(el.querySelector(".tq3-at small,small,.s")),de=bqTx(el.querySelector(".tq3-dx")).replace(/^Đề xuất:\s*/,"");
   return {w:{k:"bq:"+(PAGE||"")+":"+t.replace(/[\d.,%]+/g,"#"),t,s,de},go:el.dataset.bqGo||PAGE}}
-/* CEO 14/12: "Xem chi tiết" phải mở đúng trang đang có vấn đề, không mở lại chính dashboard. Dòng không ghi trang (data-bq-go) thì dò theo chữ. */
-const BQ_GUESS=[[/chưa có báo cáo/i,"kq_nap"],[/\blive\b/i,"live"],[/koc/i,"bc_koc"],[/video/i,"dg_win"],[/quảng cáo|\bqc\b/i,"fb_ads","bc_fb"],[/quảng cáo|\bqc\b/i,"adshieuqua"],[/hủy/i,"fb_sale","bc_fb"],[/quá hạn gọi|cuộc gọi|khách cần gọi|chưa gọi/i,"cs_today"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hoàn/i,"kho_hoan"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"]];
+/* CEO 14/12: "Xem chi tiết" mặc định mở cửa sổ ngay trên trang đang xem. Chỉ việc phải vào trang khác mới làm được (chủ yếu kế toán: nạp báo cáo, giá thành, sổ chi phí, lương, công nợ, hàng hoàn, nhập giá/mã) mới mở trang đó ở tab mới. */
+const BQ_GUESS=[[/chưa có báo cáo|chờ báo cáo/i,"kq_nap"],[/giá thành|giá vốn/i,"gt_boc"],[/sổ chi phí|chi phí chung|chưa phân bổ/i,"so_cp"],[/lương/i,"hr_bl"],[/phải thu|công nợ|nợ quá|tuổi nợ|nhắc nợ|khách nợ/i,"phai_thu"],[/hàng hoàn|đơn hoàn/i,"kho_hoan"],[/thiếu giá|nhập giá|chưa có giá|thiếu mã|thêm mã|chưa có mã/i,"sp_gia"]];
 function bqGuess(el,info){const g=el.dataset.bqGo;if(g)return g;const tx=(info.w.t||"")+" "+(info.w.s||"");
-  const r=BQ_GUESS.find(([re,pg,on])=>re.test(tx)&&(!on||on===PAGE)&&pg!==PAGE&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:info.go}
+  const r=BQ_GUESS.find(([re,pg])=>re.test(tx)&&pg!==PAGE&&typeof PAGES!=="undefined"&&PAGES[pg]);return r?r[1]:null}
+function bqPop(el,info){const w=info.w;
+  openPop(`<h2 style="margin:0 0 6px">${esc(w.t)}</h2>${w.s?`<p style="margin:0 0 6px">${esc(w.s)}</p>`:""}${w.de?`<p class="hint" style="margin:0 0 6px">Đề xuất: ${esc(w.de)}</p>`:""}
+   <div class="acts" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" id="bq-px">Đóng</button><button type="button" class="btn pri" id="bq-pg">Giao việc</button></div>`);
+  document.getElementById("bq-px").onclick=()=>closePop(true);
+  document.getElementById("bq-pg").onclick=()=>{closePop(true);ccGive(info.go&&!w.go?Object.assign({},w,{go:info.go}):w)}}
 function bqOpen(pg){
   if(!pg)return;if(typeof ccTab==="function")ccTab(pg);else window.open(location.pathname+"#go="+encodeURIComponent(pg),"_blank","noopener")}
 function bqCloseMenu(){const m=document.getElementById("bq-m");if(m)m.remove()}
@@ -37,7 +42,8 @@ function bqMenu(btn,el,info){
     if(k==="x"){const a=info.a;if(a&&!a.go){if(a.fn)a.fn();else if(typeof vcAtGo==="function")vcAtGo(a);return}
       /* dòng có cửa sổ chi tiết riêng (nút .tq3-al của TikTok, Shopee, Facebook, Kênh phân phối, Tổng quan): mở cửa sổ đó, trong có nút mở trang xử lý */
       if(!el.dataset.bqGo&&el.tagName==="BUTTON"&&!el.classList.contains("cqtit")){el.click();return}
-      bqOpen(el.classList.contains("cqtit")?info.go:bqGuess(el,info));return}
+      if(el.classList.contains("cqtit")){bqOpen(info.go);return}
+      const pg=bqGuess(el,info);if(pg)bqOpen(pg);else bqPop(el,info);return}
     const sg=bqSig(info.w),td=D().settings.today;
     DB.mutate(ME.name,"bỏ qua cảnh báo: "+info.w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};
       Object.keys(u).forEach(x=>{if(td-(u[x].at||0)>62)delete u[x]});u[sg]={t:info.w.t,p:PAGE||"",ky:bqKy(),at:td}});
