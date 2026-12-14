@@ -12,7 +12,15 @@
 const CCQ={W:[],A:[]};
 /* 14/12: dò trang đích của nút "Mở trang xử lý" mà không chuyển trang (để việc giao từ cảnh báo nhớ trang xử lý) */
 let CC_CAP=null;
-function ccGoOf(fn){if(typeof fn!=="function"||!/tq2Go\(|ccTab\(|bqOpen\(/.test(String(fn)))return null;CC_CAP={};try{fn()}catch(e){}const r=CC_CAP;CC_CAP=null;return r&&r.pg?r:null}
+function ccGoOf(fn){if(typeof fn!=="function"||/location/.test(String(fn)))return null;
+  /* chạy thử nút mở trang với các hàm vẽ / mở cửa sổ tạm thay bằng hàm rỗng, đọc trang đích rồi trả lại như cũ */
+  const P0=PAGE,M0=MOD,K=typeof SKEY!=="undefined"?SKEY+"_p":"",L0=K?localStorage.getItem(K):null,N=["render","renderMain","scrollTo","openTask","openCard","openPop","open"],O={};
+  N.forEach(k=>{O[k]=window[k];window[k]=()=>null});const V0=window.vcAtGo;
+  window.vcAtGo=a=>{if(a&&a.href)return;if(a&&a.go)CC_CAP.pg=a.go;else if(a&&a.open&&a.open.src==="order")CC_CAP.pg="order"};
+  CC_CAP={};try{fn()}catch(e){}const r=CC_CAP;CC_CAP=null;
+  if(!r.pg&&PAGE!==P0)Object.assign(r,{pg:PAGE,sub:(typeof SUB!=="undefined"&&SUB[PAGE])||""});
+  N.forEach(k=>{window[k]=O[k]});window.vcAtGo=V0;PAGE=P0;MOD=M0;try{if(K){if(L0==null)localStorage.removeItem(K);else localStorage.setItem(K,L0)}}catch(e){}
+  return r.pg?r:null}
 function ccTab(pg){
   if(CC_CAP){CC_CAP.pg=pg;return}
   if(!pg)return;
