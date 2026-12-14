@@ -69,7 +69,11 @@ pushRoutes.put('/prefs', async (c) => {
 });
 
 pushRoutes.post('/test', async (c) => {
-  const uid = c.get('auth').user.id;
-  const n = await sendToUser(c.env, uid, { title: '💬 AILLA · Thông báo thử', body: 'Máy này nhận thông báo tốt.', url: openUrl('page:thongbao'), tag: 'ailla-thu' });
-  return ok(c, { sent: n });
+  const auth = c.get('auth');
+  // CEO gửi thử tới máy người khác (14/12, kiểm sau khi sửa lỗi iPhone): {"to": ["mã người", ...]}; người khác chỉ gửi về máy mình.
+  const b = (await c.req.json().catch(() => null)) as { to?: unknown } | null;
+  const to = auth.user.role === 'CEO' && Array.isArray(b?.to) ? b.to.map(String).slice(0, 50) : [auth.user.id];
+  const out: Record<string, number> = {};
+  for (const uid of to) out[uid] = await sendToUser(c.env, uid, { title: '💬 AILLA · Thông báo thử', body: 'Máy này nhận thông báo tốt.', url: openUrl('page:thongbao'), tag: 'ailla-thu' });
+  return ok(c, { sent: Object.values(out).reduce((x, y) => x + y, 0), each: out });
 });
