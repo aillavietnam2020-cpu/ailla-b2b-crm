@@ -189,7 +189,8 @@ export async function saveFile(env: Bindings, b: Record<string, unknown>, byName
     shop = s.id;
     nhom = s.thumuc;
   }
-  if (!KY.test(ky) || !KENH.test(kenh) || !loai || !nhom || !name || !data) throw badRequest('BAD_BODY', 'Thiếu tháng, kênh, loại file hoặc nội dung file');
+  /* kenh 'gt': file giá thành sản xuất tháng (CEO duyệt 12/12), không có shop */
+  if (!KY.test(ky) || !(KENH.test(kenh) || (kenh === 'gt' && !shop)) || !loai || !nhom || !name || !data) throw badRequest('BAD_BODY', 'Thiếu tháng, kênh, loại file hoặc nội dung file');
   const from = DAY.test(String(b.from ?? '')) ? String(b.from) : undefined;
   const to = DAY.test(String(b.to ?? '')) ? String(b.to) : from;
   if (from && to && from > to) throw badRequest('BAD_RANGE', 'Khoảng ngày không hợp lệ');

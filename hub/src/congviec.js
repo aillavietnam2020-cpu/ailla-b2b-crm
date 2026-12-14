@@ -870,7 +870,7 @@ function cvOpenMk(g){
   const act=c=>{const st=c.step,lk=c.linkFinal||c.linkVideo||"";
     if(["edit","worker"].includes(st)&&canMove(ME,c,"dvd"))return `<input data-vl="${c.id}" placeholder="${chOf(c.kenh).needId?"Dán link video đã edit (Drive)":"Dán link ấn phẩm (Drive)"}" value="${esc(lk)}">${!c.fpId&&chOf(c.kenh).needId?`<input data-vcap="${c.id}" placeholder="Caption đăng" value="${esc(c.caption||"")}">`:""}<button type="button" class="btn sm pri" data-vsend="${c.id}">Nộp, gửi lead duyệt</button>`;
     if(st==="dkb"&&canMove(ME,c,"quay"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="quay">✓ Duyệt kịch bản</button>${fb(c)}`;
-    if(st==="dvd"&&canMove(ME,c,"dceo"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="${chOf(c.kenh).needId?"dceo":"dang"}">✓ Duyệt</button>${fb(c)}`;
+    if(st==="dvd"&&canMove(ME,c,"dceo"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="dceo">✓ Duyệt</button>${fb(c)}`;
     if(st==="dceo"&&canMove(ME,c,"dang"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="dang">✓ Duyệt</button>${fb(c)}`;
     return ""};
   const row=c=>{const lk=c.linkFinal||c.linkVideo||"",gy=(c.gopy||[]).slice(-3),old=[...(c.gopy||[])].reverse().map(x=>x.link).find(Boolean)||c.linkCu||"",a=act(c);

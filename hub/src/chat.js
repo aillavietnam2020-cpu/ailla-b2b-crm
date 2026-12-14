@@ -37,6 +37,7 @@ moveCard=function(u,id,to,inp){const c=D().cards.find(x=>x.id===id),from=c&&c.st
     if(to==="dkb"||to==="dvd"){x.duyet="Chưa duyệt";x.ceo="CẦN KIỂM TRA"}else if(to==="dceo"){x.ceo="CẦN KIỂM TRA"}
     if(to==="dkb")notifyU(dt,approvers(),`${who} gửi ${x.oneShot?"hook":"kịch bản"} chờ duyệt: ${L}`,id);
     else if(to==="dvd"&&!(typeof isApprover==="function"&&isApprover(u)))notifyU(dt,approvers(),`Video mới ${who} vừa làm xong, cần duyệt: ${L}`,id);
+    else if(to==="dceo"&&!chOf(x.kenh).needId)notifyU(dt,admins(),`Bài Fanpage Lead đã duyệt, chờ CEO duyệt: ${esc(x.hookText||x.yTuong||"")} (${id})`,id);
     else if(to==="dang"){const o=((dt.kenhPT||{})[x.kenh]||{}).chinh;notifyU(dt,[o],`Video đã duyệt xong, chờ bạn đăng: ${L}`,id)}
     else if(from==="dkb"&&to==="quay")notifyU(dt,[x.nguoiKB||x.nguoi],`${x.oneShot?"Hook":"Kịch bản"} đã được duyệt: ${L}`,id);
     if(x.tre&&x.tre.st==="cho"&&x.tre.by===who)notifyU(dt,approvers(),`${who} nộp trễ hạn (${x.tre.buoc}): ${x.tre.lyDo} · ${L}`,id)})}
@@ -71,10 +72,21 @@ function bellBadge(){const b=document.querySelector(".bell");if(!b)return;const 
 /* Bấm một thông báo: đánh dấu đã đọc, mở đúng chỗ (thẻ video, phòng chat, trang) */
 function ntGo(n){if(!n)return;if(n.id)DB.mutate(ME.name,"đọc thông báo",dt=>{const x=(dt.notifs||[]).find(y=>y.id===n.id);if(x)x.read=true});bellBadge();
   if(n.ref&&D().cards.some(c=>c.id===n.ref))openCard(n.ref);else if(n.ref&&n.ref.startsWith("room:"))openChat(n.ref.slice(5));
-  else if(n.ref&&n.ref.startsWith("task:")&&typeof openTask==="function")openTask(n.ref.slice(5));
+  else if(n.ref&&n.ref.startsWith("task:")&&typeof openTask==="function"){const t=(D().tasks||[]).find(x=>x.id===n.ref.slice(5));if(t&&t.go){ntGoPage(t.go,t.goSub);toast("Việc: "+t.ten);return}openTask(n.ref.slice(5))}
   else if(n.ref&&n.ref.startsWith("hen:")&&typeof cwMeetOpen==="function")cwMeetOpen(n.ref.slice(4));
   else if(n.ref&&/^KHO-/.test(n.ref)&&typeof ktModal==="function"&&(D().kho||[]).some(k=>k.ma===n.ref)){const ma=n.ref;MOD="mkt";PAGE="kehoach";STEP=7;XV.tab="kho";XV.ks="can";XV.khoSt="";XV.ktK="";XV.q="";render();setTimeout(()=>{try{ktModal(ma)}catch(e){console.error(e)}},200)}
-  else if(n.ref&&n.ref.startsWith("page:")){let p=n.ref.slice(5);if(p==="bc_koc"&&/video KOC ra số/.test(n.text||""))p="win#koc";/* thông báo video KOC ra số → kho video win (chị Hoa 07/12) */const sb=p.split("#");PAGE=sb[0];if(sb[1]&&typeof SUB!=="undefined")SUB[PAGE]=sb[1];if(APP_MODE==="admin"&&typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i[0]===PAGE)))MOD="";render()}}
+  else if(n.ref&&n.ref.startsWith("page:")){let p=n.ref.slice(5);if(p==="bc_koc"&&/video KOC ra số/.test(n.text||""))p="win#koc";/* thông báo video KOC ra số → kho video win (chị Hoa 07/12) */const sb=p.split("#");ntGoPage(sb[0],sb[1])}}
+/* Bấm thông báo → mở đúng trang làm việc (14/12): trang ở phân hệ có tab riêng (CRM, Kho – Sản xuất, Nhân sự) mở bằng tab đó như menu;
+   trang không nằm trong menu của web này (vd. trang vận hành khi đang ở quản trị) vẫn mở được, không bị đẩy về Tổng quan. */
+function ntGoPage(pg,sub){if(!pg)return;
+  if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
+  let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
+  if(mo&&mo.tabLink&&!location.search.includes("tab=")&&typeof ccTab==="function"){if(sub&&typeof SUB!=="undefined")SUB[pg]=sub;ccTab(pg);return}
+  if(!mo&&typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add(pg);
+  PAGE=pg;if(sub&&typeof SUB!=="undefined")SUB[pg]=sub;
+  if(mo&&mo.k)MOD=mo.k;else if(APP_MODE==="admin"&&typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i&&i[0]===PAGE)))MOD="";
+  try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}
+  render();scrollTo(0,0)}
 /* Thông báo bật lên ở góc dưới màn hình (tự ẩn sau 12 giây, bấm vào để mở) */
 function ntPop(n){let w=$("#ntpop");if(!w){w=document.createElement("div");w.id="ntpop";w.className="ntpop";document.body.appendChild(w)}
   const e=document.createElement("div");e.className="ntpc";e.innerHTML=`<button class="ntpx" aria-label="Đóng">✕</button><b>🔔 Thông báo</b><span>${esc(n.text)}</span><small>bấm để mở</small>`;

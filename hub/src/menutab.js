@@ -28,7 +28,8 @@
     const link=(k,extra)=>{const mo=get(k);if(!mo)return null;const q=Object.keys(TABK).find(t=>TABK[t]===k);
       return Object.assign({},mo,{n:TABN[k],zone:""},extra||{},NARROW?{}:{tabLink:location.pathname+"?tab="+q})};
     const rest=MODULES.filter(m=>m.adm||!["exec","cv","agt","kd","mkt","sx","hr"].includes(m.k));
-    if(TAB&&TABK[TAB]){
+    /* 13/12: điện thoại mở link có ?tab=sx… (từ máy tính, thông báo) thì vẫn đủ menu: điện thoại không dùng tab riêng */
+    if(TAB&&TABK[TAB]&&!NARROW){
       /* Tab riêng: chỉ phân hệ đó (+ mục ẩn như Của tôi, Trợ lý AI; mục quản trị tự ẩn ở web vận hành) */
       const k=TABK[TAB],mo=get(k);
       if(mo){const one=Object.assign({},mo,{n:TABN[k],zone:""},k==="kd"?{ic:"users",groups:crmG}:{});

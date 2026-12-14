@@ -43,7 +43,7 @@
         ["Báo cáo dòng tiền",[["tien_lich","Dòng tiền"],["cp_thu","Sổ thu"],["so_cp","Sổ chi phí"],["mh_po","Mua hàng"],["cr_bill","Kho bill giao dịch"],["cr_s_bill","Kho bill giao dịch"],["doisoat","Đối soát tiền về"]]],
         ["Công nợ",[["phai_thu","Công nợ khách hàng"],["mh_no","Công nợ nhà cung cấp"],["tcn_dc","Đối chiếu công nợ & tiền"]]],
         /* chị Hoa 03/12: Sản phẩm & combo (giá vốn món, giá vốn combo làm cơ sở P&L) chuyển từ Cấu hình về Giá thành */
-        ["Giá thành",[["sku","Giá vốn SKU"],["spcombo","Sản phẩm & combo"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
+        ["Giá thành",[["gt_boc","Giá thành sản xuất"],["sku","Giá vốn SKU"],["spcombo","Sản phẩm & combo"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
         /* Quy đổi mã các sàn đã chuyển sang Cấu hình › Sản phẩm & combo (28/10). Đồng bộ mã Kênh phân phối: bảng xếp vào Kho › Danh mục bên vận hành, nhưng web vận hành đang che hai trang này (opsview.js) nên tạm giữ ở đây. */
         /* Tài sản & CCDC (taisan.js, chị Hoa duyệt 28/10): khấu hao, phân bổ theo ngày, đổ vào Sổ chi phí và giá thành. */
         ["Tài sản & CCDC",[["ts_so","Tài sản cố định"],["ts_cc","Công cụ dụng cụ"],["ts_kh","Khấu hao & phân bổ tháng"]]],

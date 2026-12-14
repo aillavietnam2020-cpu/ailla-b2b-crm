@@ -78,7 +78,11 @@ function dtFbCungRo(f){if(!f||f.dk==null||f.chot==="chot"||!(f.dt>0)||!(f.dk>f.d
   f.src=`quảng cáo tạm tính phần của đơn đã giao ${tr(ad)} (cả tháng ${tr(f.adsCa)} gồm đơn đang giao, doanh thu dự kiến ${tr(f.dk)}) · `+(f.src||"")}
 {const _t=tqRevB2C;tqRevB2C=function(N,from,to){const out=_t.apply(this,arguments);if(DTS.live||!dtOk())return out;dtEnsure();
   try{if(out.fb&&out.fb.dt!=null){const d=dtFbDang(from,to);out.fb.dang=d.n;out.fb.dangDt=d.v}
-    ["tts","fb","spe"].forEach(k=>{const f=dtFrozen(k,from,to);if(f)out[k]={...out[k],...f,src:f.src,tam:false,dang:0,dangDt:0};dtLabel(out[k],k,from,to)});
+    ["tts","fb","spe"].forEach(k=>{let f=dtFrozen(k,from,to);
+      /* CEO 13/12: số chốt giữ doanh thu, phí, quảng cáo; giá vốn luôn theo giá thành hiện tại (tỷ lệ giá vốn/doanh thu đang tính × doanh thu chốt) */
+      /* chỉ từ T10/2026 (tháng đầu có giá thành web); tháng trước giữ nguyên số chốt */
+      const lv=out[k]||{};if(f&&from>="2026-10-01"&&lv.gv!=null&&lv.dt>0&&f.dt!=null){const gv=f.dt*lv.gv/lv.dt;f={...f,gv,lai:f.lai==null?null:f.lai+(+f.gv||0)-gv}}
+      if(f)out[k]={...out[k],...f,src:f.src,tam:false,dang:0,dangDt:0};dtLabel(out[k],k,from,to)});
     dtFbCungRo(out.fb)}catch(e){}
   return out}}
 if(typeof b2bChannel==="function"){const _b=b2bChannel;b2bChannel=function(ch){const X=_b.apply(this,arguments);if(!X||DTS.live||!dtOk())return X;
