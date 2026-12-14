@@ -321,7 +321,11 @@ tuyenDungRoutes.post('/ai', async (c) => {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
     if (!uv.cv_text) uv.cv_text = (await cvFileText(c.env, uv)) ?? '';
     if (!uv.cv_text) throw badRequest('NO_CV_TEXT', uv.cv_link ? 'Chưa đọc được chữ trong file CV (file mờ hoặc không phải file Drive), mở CV rồi ghi điểm tay' : 'Tải CV lên trước khi chấm');
-    prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nChấm CV so với vị trí theo 4 tiêu chí, mỗi tiêu chí 0–100: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại". Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điểm], ...], "nhan_xet": "1–2 câu tiếng Việt"}.`;
+    prompt = `${pos}\n${jd}\nCV ứng viên:\n${uv.cv_text.slice(0, 8000)}\nBạn là chuyên viên tuyển dụng kỹ tính. Đọc kỹ từng mốc thời gian, chức danh, công ty, số liệu trong CV; so với vị trí và JD.
+Chấm theo 4 tiêu chí, mỗi tiêu chí 0–100, kèm lý do cụ thể dẫn chứng từ CV: "Kinh nghiệm đúng việc", "Kỹ năng theo JD", "Ổn định, gắn bó", "Khu vực, đi lại".
+Rồi liệt kê: điểm mạnh; điểm yếu hoặc thiếu so với vị trí; nghi vấn cần làm rõ (khoảng trống thời gian, nhảy việc nhanh, chức danh hoặc số liệu khó tin, thông tin mâu thuẫn, kinh nghiệm không khớp ngành, thiếu thông tin quan trọng như nơi ở, mức lương mong muốn); câu hỏi phỏng vấn cụ thể để làm rõ từng nghi vấn; lưu ý cho HCNS (ví dụ cần gọi xác minh nơi làm cũ, khả năng đòi lương cao, đi lại xa).
+Chỉ ghi điều có căn cứ trong CV, không bịa. Mỗi ý một câu ngắn, ghi rõ mốc hoặc chi tiết trong CV. CV không có thông tin thì ghi là chưa có thông tin.
+Chỉ trả JSON dạng {"diem": số 0–100, "ct": [["tên tiêu chí", điểm, "lý do"], ...], "nhan_xet": "2–3 câu tổng quan", "manh": ["..."], "yeu": ["..."], "nghi_van": ["..."], "can_hoi": ["..."], "luu_y": ["..."]}.`;
   } else if (body.kind === 'pv') {
     if (!uv) throw badRequest('VALIDATION_FAILED', 'Thiếu ứng viên');
     if (!uv.cv_text) uv.cv_text = (await cvFileText(c.env, uv)) ?? '';

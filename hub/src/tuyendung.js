@@ -336,8 +336,8 @@ function tdNgHs(c,p){const ct=Array.isArray(c.diem_ct)?c.diem_ct:(c.diem_ct&&c.d
    <label class="field">Ghi chú<textarea data-tduf="ghi" rows="3" placeholder="Ghi chú cho người phỏng vấn">${esc(c.ghi||"")}</textarea></label></div>
    ${c.cv_link?`<a class="btn" href="${esc(c.cv_link)}" target="_blank" rel="noopener">Mở CV ↗</a>`:""}</section>
    <section class="card"><div class="card-h"><h2>Điểm sàng lọc CV ${tdSc(c.diem)}</h2><button class="btn sm" data-tdact="aione">${c.diem==null?"Chấm CV bằng AI":"Chấm lại bằng AI"}</button></div>
-   ${ct.length?ct.map(x=>`<div class="td-cr"><span>${esc(x[0])}</span><span class="td-pb"><i style="width:${x[1]}%;background:${x[1]>=80?"#17915f":x[1]>=65?"#f5a04a":"#c0262d"}"></i></span><span class="n">${x[1]}</span></div>`).join(""):`<p class="hint">Chưa chấm. Bấm Chấm CV bằng AI: AI tự đọc file CV đã tải lên Drive. Cũng có thể ghi điểm tay:</p>`}
-   ${c.diem_ct&&c.diem_ct.nx?`<p class="hint"><b>AI nhận xét:</b> ${esc(c.diem_ct.nx)}</p>`:""}<label class="field">Điểm (0–100)<input data-tduf="diem" type="number" min="0" max="100" value="${c.diem??""}" style="width:110px"></label>
+   ${ct.length?ct.map(x=>`<div class="td-cr"><span>${esc(x[0])}</span><span class="td-pb"><i style="width:${x[1]}%;background:${x[1]>=80?"#17915f":x[1]>=65?"#f5a04a":"#c0262d"}"></i></span><span class="n">${x[1]}</span></div>${x[2]?`<div class="hint" style="margin:-2px 0 6px;font-size:12.5px">${esc(x[2])}</div>`:""}`).join(""):`<p class="hint">Chưa chấm. Bấm Chấm CV bằng AI: AI tự đọc file CV đã tải lên Drive. Cũng có thể ghi điểm tay:</p>`}
+   ${c.diem_ct&&c.diem_ct.nx?`<p class="hint"><b>AI nhận xét:</b> ${esc(c.diem_ct.nx)}</p>`:""}${tdAiLists(c.diem_ct)}<label class="field">Điểm (0–100)<input data-tduf="diem" type="number" min="0" max="100" value="${c.diem??""}" style="width:110px"></label>
    ${tdHrBox(c)}${tdRvBox(c)}
    <h3>Lịch sử</h3><div class="td-tl">${(c.lich_su||[]).slice().reverse().map(x=>`<div>${esc(x.t)} <span class="hint">· ${esc(x.by||"")} ${tdDm(x.at)}</span></div>`).join("")||`<div class="hint">Nộp CV ${tdDmy(c.nop)}</div>`}</div></section></div>`}
 function tdNgPv(c,p){const qs=Array.isArray(c.cau_hoi)?c.cau_hoi:[],pc=c.pv_cham||null;
@@ -516,8 +516,8 @@ async function tdAct(a,b){const c=TD.ng?tdUv(TD.ng):null,p=TD.vt?tdPos(TD.vt):c?
   if(a==="hire")return tdHire(c);
   if(a==="loai"){const why=prompt("Lý do loại (ghi vào hồ sơ):","");if(why===null)return;return tdSave("uv",c.id,{buoc:"loai",lich_su:tdLog(c,"Loại"+(why?": "+why:""))},c.ten+" → Loại").then(()=>renderMain())}
   if(a==="aione")return tdBusy(b,async()=>{if(!c.cv_text&&!c.cv_link){toast("Tải CV lên trước");return}if(!c.cv_text)toast("AI đang đọc file CV trên Drive…");const r=await tdAi("cv",c.vitri_id,c.id),j=r.data||{};if(r.cv_text&&!c.cv_text)c.cv_text=r.cv_text;const d=Math.max(0,Math.min(100,+j.diem||0));
-    await tdSave("uv",c.id,{diem:d,diem_ct:{...(c.diem_ct||{}),ct:(j.ct||[]).slice(0,6),nx:j.nhan_xet||""},lich_su:tdLog(c,"AI chấm CV "+d+" điểm")},"AI đã chấm CV: "+d+" điểm");renderMain()});
-  if(a==="aiscore")return tdBusy(b,async()=>{const L=TD.u.filter(x=>x.vitri_id===p.id&&x.diem==null&&(x.cv_text||x.cv_link));let n=0;for(const x of L){try{const r=await tdAi("cv",p.id,x.id),j=r.data||{};const d=Math.max(0,Math.min(100,+j.diem||0));await tdSave("uv",x.id,{diem:d,diem_ct:{...(x.diem_ct||{}),ct:(j.ct||[]).slice(0,6),nx:j.nhan_xet||""}});n++}catch(e){}}
+    await tdSave("uv",c.id,{diem:d,diem_ct:{...(c.diem_ct||{}),...tdAiOut(j)},lich_su:tdLog(c,"AI chấm CV "+d+" điểm")},"AI đã chấm CV: "+d+" điểm");renderMain()});
+  if(a==="aiscore")return tdBusy(b,async()=>{const L=TD.u.filter(x=>x.vitri_id===p.id&&x.diem==null&&(x.cv_text||x.cv_link));let n=0;for(const x of L){try{const r=await tdAi("cv",p.id,x.id),j=r.data||{};const d=Math.max(0,Math.min(100,+j.diem||0));await tdSave("uv",x.id,{diem:d,diem_ct:{...(x.diem_ct||{}),...tdAiOut(j)}});n++}catch(e){}}
     toast(L.length?`AI đã chấm ${n}/${L.length} CV theo JD`:"Không có CV nào có nội dung để chấm");renderMain()});
   if(a==="aiqs")return tdBusy(b,async()=>{const r=await tdAi("pv",c.vitri_id,c.id),Q=(Array.isArray(r.data)?r.data:[]).filter(x=>Array.isArray(x)&&x[1]).map(x=>[String(x[0]),String(x[1])]);
     if(!Q.length){toast("AI trả lời sai dạng, thử lại");return}await tdSave("uv",c.id,{cau_hoi:Q,lich_su:tdLog(c,"AI soạn câu hỏi phỏng vấn")},"Đã soạn câu hỏi theo JD và CV");renderMain()});
@@ -610,7 +610,7 @@ function pTdRv(m){
   const card=r=>{const dc=r.diem_ct||{},rv=dc.rv||{},hr=dc.hr||{};
     return `<section class="card"><div class="card-h"><h2>${esc(r.ten)}</h2>${r.cv_link?`<a class="btn" href="${esc(r.cv_link)}" target="_blank" rel="noopener">Mở CV ↗</a>`:""}</div>
      <p class="hint" style="margin:0 0 6px">${esc(r.vitri)} · nguồn ${esc(r.nguon||"—")} · nộp ${tdDm(r.nop)} · HCNS ${esc(rv.by&&rv.by.name||"")} gửi ${tdDm(rv.at)}${rv.gc?" · "+esc(rv.gc):""}</p>
-     <p style="margin:0 0 4px"><b>Điểm CV (AI):</b> ${tdSc(r.diem)}${dc.nx?` · ${esc(dc.nx)}`:""}</p>
+     <p style="margin:0 0 4px"><b>Điểm CV (AI):</b> ${tdSc(r.diem)}${dc.nx?` · ${esc(dc.nx)}`:""}</p>${tdAiLists(dc)}
      <p style="margin:0 0 8px"><b>Đánh giá HCNS:</b> ${hr.kq?esc(hr.kq):"chưa có"}${hr.nx?` · ${esc(hr.nx)}`:""}</p>
      <label class="field">Nhận xét (bắt buộc khi loại)<textarea id="td-rn-${r.id}" rows="2"></textarea></label>
      <div class="td-row" style="gap:8px"><button class="btn pri" data-tdrv="duyet" data-id="${r.id}">Duyệt, mời phỏng vấn</button><button class="btn" data-tdrv="loai" data-id="${r.id}" style="color:var(--red)">Loại</button></div></section>`};
@@ -634,13 +634,18 @@ function tdHrBox(c){const h=(c.diem_ct||{}).hr||{};
    <div class="row4" style="margin-top:6px"><label class="field">Kết luận<select id="td-hrk"><option value="">— Chọn —</option>${TD_HRK.map(x=>`<option ${h.kq===x?"selected":""}>${x}</option>`).join("")}</select></label></div>
    <label class="field">Nhận xét<textarea id="td-hrn" rows="3" placeholder="VD: 2 năm sale đại lý, nhà Hà Đông, mong lương 10 triệu">${esc(h.nx||"")}</textarea></label>
    <button class="btn sm pri" data-tdact="hrsave">Lưu đánh giá</button></div>`}
-function tdSnap(c){const d=c.diem_ct||{},h=d.hr||{};return {id:c.id,ten:c.ten,vt:tdPos(c.vitri_id).ten,cv:c.cv_link||"",diem:c.diem??null,ai:d.nx||"",hrk:h.kq||"",hrn:h.nx||"",hrby:h.by||""}}
+/* AI chấm CV chi tiết (CEO 14/12): lý do từng tiêu chí, điểm mạnh, yếu, nghi vấn, câu cần hỏi, lưu ý. */
+const tdArr=a=>(Array.isArray(a)?a:[]).map(x=>String(x||"").trim()).filter(Boolean).slice(0,8);
+function tdAiOut(j){return {ct:(Array.isArray(j.ct)?j.ct:[]).slice(0,6).map(x=>[String(x[0]||""),Math.max(0,Math.min(100,+x[1]||0)),String(x[2]||"")]),nx:j.nhan_xet||"",manh:tdArr(j.manh),yeu:tdArr(j.yeu),nv:tdArr(j.nghi_van),hoi:tdArr(j.can_hoi),luu:tdArr(j.luu_y)}}
+function tdAiLists(d){d=d&&!Array.isArray(d)?d:{};const S=[["manh","Điểm mạnh","#17915f"],["yeu","Điểm yếu, còn thiếu","#c0262d"],["nv","Nghi vấn cần làm rõ","#b35c00"],["hoi","Câu cần hỏi khi phỏng vấn","#4b54d1"],["luu","Lưu ý cho HCNS","#6b7090"]].filter(x=>(d[x[0]]||[]).length);
+  return S.length?`<div style="display:grid;gap:8px;margin:8px 0">${S.map(x=>`<div style="border-left:3px solid ${x[2]};padding:2px 0 2px 10px"><b style="color:${x[2]}">${x[1]}</b><ul style="margin:4px 0 0;padding-left:18px">${d[x[0]].map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`).join("")}</div>`:""}
+function tdSnap(c){const d=c.diem_ct||{},h=d.hr||{};return {id:c.id,ten:c.ten,vt:tdPos(c.vitri_id).ten,cv:c.cv_link||"",diem:c.diem??null,ai:d.nx||"",nv:d.nv||[],hoi:d.hoi||[],hrk:h.kq||"",hrn:h.nx||"",hrby:h.by||""}}
 function tdMeetSnap(c){const pv=c.pv||{};if(!pv.hen)return;DB.mutate(ME.name,"cập nhật hồ sơ trong cuộc hẹn "+c.ten,dt=>{const z=(dt.meetings||[]).find(q=>q.id===pv.hen);if(z)z.td=tdSnap(c)})}
 function tdMeetHtml(t){const tone=t.hrk==="Phù hợp"?"grn":t.hrk==="Không phù hợp"?"red":"amb";
   return `<div class="td-mtc" style="background:#f6f7fc;border-radius:12px;padding:12px 14px;margin-top:12px"><div style="font-weight:600;margin-bottom:6px">Hồ sơ ứng viên</div>
    ${t.cv?`<div><a href="${esc(t.cv)}" target="_blank" rel="noopener" style="color:#4b54d1;font-weight:600">Mở CV ↗</a></div>`:`<div class="hint">Chưa có CV đính kèm</div>`}
    <div style="margin-top:6px">Điểm CV: <b>${t.diem==null?"chưa chấm":t.diem+"/100"}</b></div>
-   ${t.ai?`<div class="hint" style="margin-top:4px">AI: ${esc(t.ai)}</div>`:""}
+   ${t.ai?`<div class="hint" style="margin-top:4px">AI: ${esc(t.ai)}</div>`:""}${(t.nv||[]).length?`<div style="margin-top:6px"><b style="color:#b35c00">Nghi vấn cần làm rõ</b><ul style="margin:2px 0 0;padding-left:18px">${t.nv.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}${(t.hoi||[]).length?`<div style="margin-top:6px"><b style="color:#4b54d1">Câu cần hỏi</b><ul style="margin:2px 0 0;padding-left:18px">${t.hoi.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
    <div style="margin-top:6px">Đánh giá HR: ${t.hrk?pill(t.hrk,tone):`<span class="hint">chưa có</span>`}${t.hrby?` <span class="hint">· ${esc(t.hrby)}</span>`:""}</div>
    ${t.hrn?`<div style="margin-top:4px;white-space:pre-wrap">${esc(t.hrn)}</div>`:""}
    ${tdOk()?`<div style="margin-top:8px"><a href="#" data-tdmt="${esc(t.id)}" style="color:#4b54d1;font-weight:600">Mở hồ sơ ở Tuyển dụng</a></div>`:""}</div>`}
