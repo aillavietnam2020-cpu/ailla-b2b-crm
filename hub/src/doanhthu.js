@@ -110,7 +110,7 @@ function dtVcRows(nkc,from,to){if(typeof scVcKenh!=="function"||typeof svApi!=="
   if(typeof gcLoad==="function"&&typeof GC!=="undefined"&&!GC.orders&&!GC.busy&&!DT_VCT.gc){DT_VCT.gc=1;gcLoad().then(()=>{DT_PBC_CLR();dtRe()})}
   if((nkc||[]).some(y=>y.g==="G09"&&y.src!=="phieu"&&String(y.d||"").slice(0,10)>=from&&String(y.d||"").slice(0,10)<=to))return [];
   const R=[];for(let ym=from.slice(0,7);ym<=to.slice(0,7);ym=plYmAdd(ym,1))(dtShipMonth(ym)||[]).forEach(v=>{if(v.status!=="OK")return;const d=String(v.voucher_date||"").slice(0,10);if(d<from||d>to)return;
-    let r;try{r=scVcKenh({or:v.order_refs||""})}catch(e){return}if(!r||r.skip)return;R.push({d,g:r.g,k:r.k,t:+v.amount||0,src:"vc"})});
+    let r;try{r=scVcKenh({id:v.id,or:v.order_refs||""})}catch(e){return}if(!r||r.skip)return;R.push({d,g:r.g,k:r.k,t:+v.amount||0,src:"vc"})});
   return R}
 function dtTruSoCp(rows,from,to){const S=dtSoCp(from,to);if(!S)return;rows.forEach(r=>{const k=DT_NKC_ROW[r.k],v=k?S.v[k]:0;if(!v||r._cpk||r.dt==null)return;r._cpk=1;r.cpk=(r.cpk||0)+v;r.khac=(r.khac||0)+v;if(r.lai!=null)r.lai-=v;
   r.src=(r.src?r.src+" · ":"")+`đã trừ ${tr(v)} chi phí Sổ chi phí bổ về kênh (${S.n[k]} dòng)`})}

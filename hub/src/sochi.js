@@ -44,7 +44,10 @@ const scCho=()=>(D().pcCho||[]);
 /* Phiếu chi vận chuyển tính vào đâu theo đơn được gắn (chị Hoa 29/10; chở gộp chỉ gộp đơn cùng kênh):
    đơn mua (PM…) → cước mua hàng, vào giá thành (G17, không phải chi phí bán hàng); đơn bán của khách gia công → Kênh OEM;
    đơn bán khác → Kênh phân phối (G09); chỉ ghi chữ / trống / có chữ tự do kèm mã / lẫn đơn mua với đơn bán → Chờ xác định để chị Huệ chọn hoặc tách. */
-function scVcKenh(e){const A=typeof gdMaDon==="function"?gdMaDon(e.or):[],T=A.filter(t=>typeof gdLaMa==="function"&&gdLaMa(t));
+function scVcKenh(e){
+  /* CEO 14/12: kênh người ghi chọn ở phiếu chi vận chuyển (lưu theo mã phiếu); phiếu cũ không có thì tính như trước */
+  const kc=e&&e.id&&((D().fin||{}).vcKenh||{})[e.id];if(kc&&kc.k)return {g:kc.k==="Sản xuất"?"G17":"G09",k:kc.k};
+  const A=typeof gdMaDon==="function"?gdMaDon(e.or):[],T=A.filter(t=>typeof gdLaMa==="function"&&gdLaMa(t));
   /* có cả mã đơn lẫn chữ tự do (chở thêm hàng khác) thì chưa chắc của ai: để chị Huệ bổ hoặc tách */
   /* chị Hoa 14/12: phiếu không gắn mã đơn nào (chỉ ghi chữ hoặc để trống) là cước của Kênh phân phối, tính cả cục */
   if(!T.length)return {g:"G09",k:"NPP"};
