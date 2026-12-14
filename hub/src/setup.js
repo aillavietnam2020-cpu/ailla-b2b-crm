@@ -151,7 +151,8 @@ const MODULES=[
 let MOD="";
 /* Hai địa chỉ: quản trị (chỉ Cài đặt + Tài chính) và vận hành (mọi thứ còn lại; Cài đặt chỉ còn Quy chuẩn). Chưa cấu hình địa chỉ quản trị thì giữ như cũ. */
 const modGroups=mo=>{
-  const G=mo.groups().map(([g,items])=>[g,items.filter(i=>i[2](ME))]).filter(g=>g[1].length);
+  let G=mo.groups().map(([g,items])=>[g,items.filter(i=>i[2](ME))]).filter(g=>g[1].length);
+  if(mo.k==="hr"&&typeof hrOrder==="function")G=hrOrder(G); /* menubang.js: Nhân sự xếp theo luồng */
   if(HOST_MODE==="admin")return mo.adm?G:[];
   if(mo.adm)return [];
   /* Chị Hoa 02/11: tài khoản Content/Digital vẫn thấy "Kho – Sản xuất" (trang Combo soạn hàng không gắn quyền). Phân hệ Kho – Sản xuất
