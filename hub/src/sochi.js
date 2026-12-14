@@ -46,7 +46,9 @@ const scCho=()=>(D().pcCho||[]);
    đơn bán khác → Kênh phân phối (G09); chỉ ghi chữ / trống / có chữ tự do kèm mã / lẫn đơn mua với đơn bán → Chờ xác định để chị Huệ chọn hoặc tách. */
 function scVcKenh(e){const A=typeof gdMaDon==="function"?gdMaDon(e.or):[],T=A.filter(t=>typeof gdLaMa==="function"&&gdLaMa(t));
   /* có cả mã đơn lẫn chữ tự do (chở thêm hàng khác) thì chưa chắc của ai: để chị Huệ bổ hoặc tách */
-  if(!T.length||T.length<A.length)return {g:"G09",k:"Chờ xác định"};
+  /* chị Hoa 14/12: phiếu không gắn mã đơn nào (chỉ ghi chữ hoặc để trống) là cước của Kênh phân phối, tính cả cục */
+  if(!T.length)return {g:"G09",k:"NPP"};
+  if(T.length<A.length)return {g:"G09",k:"Chờ xác định"};
   const P=(typeof MH!=="undefined"&&MH.orders)||[],mua=T.filter(t=>P.some(o=>o.no===t)||/^PM\d/i.test(t)),ban=T.filter(t=>!mua.includes(t));
   if(mua.length&&ban.length)return {g:"G09",k:"Chờ xác định"};
   /* quy ước chat Đấu nối (docs/DAU-NOI-SO-CHI-TAI-SAN-KHO.md mục 10): đơn tài sản → cộng nguyên giá; chứng từ đơn mua đã có cước bằng số này → trùng */
