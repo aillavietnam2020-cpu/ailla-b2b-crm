@@ -335,34 +335,55 @@ function kqStores(){if(KQ.stores||KQ.stBusy||!kqCeo())return;KQ.stBusy=1;svApi("
 const kqStoreN=id=>((KQ.stores||[]).find(x=>x.store===id)||{}).name||("cửa hàng "+id);
 function kqPosCell(s){kqStores();if(!s.pos)return `<span title="Kho chưa trừ đơn của shop này">${pill("Chưa nối","red")}</span>`;
   return `<span title="${esc(s.pos.acc?"Mã shop trên Pancake: "+s.pos.acc:"Cả cửa hàng")}">${pill("Pancake: "+kqStoreN(s.pos.store),"grn")}</span>`}
-function kqPos(id){const s=(BCS.list||[]).find(x=>x.id===id);if(!s)return;const ch=KQ_CH[s.kenh],L=(KQ.stores||[]).filter(x=>x.channel===ch),P=s.pos||{};
-  openDrawerHTML(`<h2>Nguồn đơn · ${esc(s.ten)}</h2><p class="hint">Mỗi sáng web đọc đơn đã gửi của shop này trên Pancake để trừ tồn kho, xuất bán lẻ và nhận hàng hoàn. Web chỉ đọc, không sửa gì trên Pancake.</p>
-    <div class="frm"><label class="field">Cửa hàng Pancake chứa đơn của shop này<select id="kp-st"><option value="">Chọn…</option>${L.map(x=>`<option value="${esc(x.store)}"${P.store===x.store?" selected":""}>${esc(x.name)} (${esc(x.store)})</option>`).join("")}<option value="new">＋ Cửa hàng Pancake mới…</option></select></label>
-    <div id="kp-new" style="display:none"><label class="field">Link trang cửa hàng trên Pancake (hoặc mã số)<input id="kp-id" name="kp-pos-link" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="Dán nguyên đường link, ví dụ https://pos.pancake.vn/shop/1635334048/…"><small class="hint" id="kp-idn"></small></label>
-      <label class="field">Mã API<input id="kp-key" type="text" name="kp-pos-token" autocomplete="off" data-lpignore="true" data-1p-ignore spellcheck="false" style="-webkit-text-security:disc" placeholder="Dán mã API của cửa hàng"><small class="hint">Web cất kín, không hiện lại. Lấy trong cửa hàng trên Pancake: Cấu hình › Nâng cao › Tích hợp bên thứ 3 › Webhook/API.</small></label>
-      <button class="btn sm" id="kp-chk">Kiểm tra</button></div>
-    </div><div id="kp-acc" style="margin:4px 0 8px"></div>
-    <div class="acts">${s.pos?`<button class="btn" id="kp-off" style="color:#b42318;margin-right:auto">Gỡ nối</button>`:""}<button class="btn" id="kp-no">Hủy</button><button class="btn pri" id="kp-ok">Lưu</button></div>`);
-  const w=$("#drawerIn"),q=x=>w.querySelector(x);let st=P.store||"",acc=P.acc,busy=0;
-  const accs=(A,sto)=>{const taken=a=>(BCS.list||[]).find(x=>x.id!==id&&x.pos&&x.pos.store===sto&&(x.pos.acc===a||!x.pos.acc||!a));
-    if(acc==null)acc=(A.find(a=>!taken(a.acc))||{}).acc;
-    q("#kp-acc").innerHTML=!A.length?`<p class="hint">7 ngày qua cửa hàng này chưa có đơn đã gửi nào. Kiểm lại đã nối đúng shop trên Pancake chưa.</p>`
-      :`<div class="hint" style="margin-bottom:4px">7 ngày qua cửa hàng có các shop sau. Chọn shop đúng:</div>${A.map(a=>{const t=taken(a.acc);return `<label style="display:flex;gap:8px;align-items:center;padding:6px 4px;white-space:nowrap"><input type="radio" style="width:auto;margin:0" name="kp-a" value="${esc(a.acc)}"${a.acc===acc?" checked":""}${t?" disabled":""}> <b>${esc(a.name||"Shop "+a.acc)}</b> <span class="hint">· ${nf(a.orders)} đơn${t?" · đang nối cho "+esc(t.ten):P.store===sto&&P.acc===a.acc?" · đang nối cho shop này":""}</span></label>`}).join("")}${A.length>1?`<label style="display:flex;gap:8px;align-items:center;padding:6px 4px;white-space:nowrap"><input type="radio" style="width:auto;margin:0" name="kp-a" value=""${acc===""?" checked":""}${taken("")?" disabled":""}> <span>Cả cửa hàng (mọi shop trong cửa hàng)</span></label>`:""}`;
-    w.querySelectorAll('[name="kp-a"]').forEach(r=>r.onchange=()=>{acc=r.value})};
-  const load=sto=>{q("#kp-acc").innerHTML=`<p class="hint">Đang đọc đơn trên Pancake…</p>`;svApi("/api/hub/kho/online/store-accounts?store="+encodeURIComponent(sto)).then(A=>{if(st===sto)accs(A||[],sto)}).catch(e=>{q("#kp-acc").innerHTML=`<p class="t-red">${esc(e.message)}</p>`})};
-  q("#kp-st").onchange=()=>{const v=q("#kp-st").value;q("#kp-new").style.display=v==="new"?"block":"none";st=v==="new"?"":v;acc=null;q("#kp-acc").innerHTML="";if(st)load(st)};
-  /* 14/12: dán nguyên link Pancake, web tự lấy mã cửa hàng (số sau /shop/, không có thì dãy số dài nhất) */
-  const sidOf=v=>{v=String(v||"").trim();const m=v.match(/shop\/(\d{3,20})/i);if(m)return m[1];const L=v.match(/\d{3,20}/g)||[];return L.sort((a,b)=>b.length-a.length)[0]||""};
-  q("#kp-id").oninput=()=>{const v=q("#kp-id").value.trim(),d=sidOf(v);q("#kp-idn").textContent=v&&!/^\d+$/.test(v)?(d?"Mã cửa hàng: "+d:"Chưa thấy mã cửa hàng trong link này"):""};
-  q("#kp-chk").onclick=async()=>{if(busy)return;const sid=sidOf(q("#kp-id").value),key=q("#kp-key").value.trim();if(!/^\d{3,20}$/.test(sid)){toast("Dán link trang cửa hàng trên Pancake (có dãy số sau /shop/)");return}if(!key){toast("Dán mã API của cửa hàng");return}
-    busy=1;q("#kp-acc").innerHTML=`<p class="hint">Đang kiểm trên Pancake…</p>`;
-    try{const r=await svApi("/api/hub/kho/online/stores",{method:"PUT",body:JSON.stringify({channel:ch,store:sid,api_key:key})});q("#kp-key").value="";KQ.stores=null;kqStores();st=sid;acc=null;accs(r.accounts||[],sid);toast("Đã lưu cửa hàng "+(r.name||sid))}
-    catch(e){q("#kp-acc").innerHTML=`<p class="t-red">${esc(e.message)}</p>`}busy=0};
-  const put=async b=>{if(busy)return;busy=1;try{await svApi("/api/hub/bc-file/shops/"+encodeURIComponent(id)+"/pos",{method:"PUT",body:JSON.stringify(b)});toast(b.store?"Đã nối nguồn đơn cho "+s.ten:"Đã gỡ nguồn đơn của "+s.ten);closeDrawer();BCS.list=null;bcShopsLoad(true)}catch(e){toast(e.message)}busy=0};
+/* Nối nguồn đơn 3 bước (chị Hoa duyệt demo 14/12): 1 chọn cửa hàng (kèm số đơn 7 ngày, 0 đơn = có thể nhầm),
+   2 cửa hàng mới: link + mã API theo từng bước (có OTP), 3 một nút "Kiểm tra và nối"; xong hiện "Đã nối xong". */
+function kqPos(id){const s=(BCS.list||[]).find(x=>x.id===id);if(!s)return;if(!KQ.stores){svApi("/api/hub/kho/online/stores").then(L=>{KQ.stores=Array.isArray(L)?L:[];kqPos(id)}).catch(e=>toast(e.message));return}const ch=KQ_CH[s.kenh],L=(KQ.stores||[]).filter(x=>x.channel===ch),P=s.pos||{};
+  const n=k=>`<span style="flex:none;width:24px;height:24px;border-radius:50%;background:#f4ebff;color:#6941c6;font-weight:700;display:inline-grid;place-items:center;font-size:12.5px">${k}</span>`;
+  const row=(v,t,extra)=>`<label class="kp-r" style="display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #e4e7ec;border-radius:8px;padding:7px 10px;margin-top:6px;white-space:nowrap;cursor:pointer"><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="kp-s" value="${esc(v)}" style="width:auto;margin:0"${P.store===v?" checked":""}> ${t}</span><span data-kpn="${esc(v)}">${extra||""}</span></label>`;
+  openDrawerHTML(`<h2>Nối nguồn đơn · ${esc(s.ten)}</h2><p class="hint">Làm lần lượt 3 bước. Mỗi sáng web đọc đơn đã gửi của shop này trên Pancake để trừ tồn kho, xuất bán lẻ và nhận hàng hoàn. Web chỉ đọc, không sửa gì trên Pancake.</p>
+    <div style="display:flex;gap:10px;margin-top:10px">${n(1)}<div style="flex:1;min-width:0"><b>Chọn cửa hàng Pancake có đơn của shop này</b><div class="hint">Mỗi cửa hàng ghi số đơn 7 ngày qua. Cửa hàng không có đơn nào là chọn nhầm.</div>
+      ${L.map(x=>row(x.store,`<b>${esc(x.name)}</b>`,'<span class="hint">đang đếm đơn…</span>')).join("")}${row("new","＋ Cửa hàng chưa có trong danh sách…")}</div></div>
+    <div id="kp-new" style="display:none;gap:10px;margin-top:14px">${n(2)}<div style="flex:1;min-width:0"><b>Lấy link và mã API trên Pancake</b>
+      <div style="background:#f9f5ff;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:13px">
+       <div>1. Bấm <a class="btn sm" href="https://pos.pancake.vn/" target="_blank" rel="noopener">Mở Pancake ↗</a>. Pancake mở ở thẻ mới; mở đúng cửa hàng có đơn của shop.</div>
+       <div style="margin-top:6px">2. Sao chép đường link trên thanh địa chỉ, dán vào đây:</div>
+       <input id="kp-id" name="kp-pos-link" autocomplete="off" data-lpignore="true" data-1p-ignore style="margin-top:4px" placeholder="https://pos.pancake.vn/shop/…"><div class="hint" id="kp-idn"></div>
+       <div style="margin-top:8px">3. Trên Pancake vào <b>Cấu hình › Nâng cao › Tích hợp bên thứ 3 › Webhook/API</b>.</div>
+       <div style="background:#fffaeb;border:1px solid #fedf89;border-radius:8px;padding:6px 10px;margin-top:6px">4. Pancake gửi <b>mã OTP</b> về điện thoại hoặc email của chủ cửa hàng. Nhập mã đó trên Pancake rồi mới bấm được "Sao chép" mã API. Chưa có OTP thì nhờ chủ cửa hàng.</div>
+       <div style="margin-top:8px">5. Dán mã API vào đây:</div>
+       <input id="kp-key" type="text" name="kp-pos-token" autocomplete="off" data-lpignore="true" data-1p-ignore spellcheck="false" style="-webkit-text-security:disc;margin-top:4px" placeholder="Dán mã API (web cất kín, không hiện lại)">
+      </div></div></div>
+    <div style="display:flex;gap:10px;margin-top:14px">${n(3)}<div style="flex:1;min-width:0"><b>Bấm một nút để kiểm tra và nối</b><div class="hint">Web đọc thử đơn 7 ngày qua. Cửa hàng chỉ có một shop thì nối luôn; có nhiều shop thì chọn shop rồi bấm lại.</div>
+      <div id="kp-acc" style="margin:6px 0"></div><button class="btn pri" id="kp-go">Kiểm tra và nối</button><div id="kp-done"></div></div></div>
+    <div class="acts" style="margin-top:16px">${s.pos?`<button class="btn" id="kp-off" style="color:#b42318;margin-right:auto">Gỡ nối</button>`:""}<button class="btn" id="kp-no">Đóng</button></div>`);
+  const w=$("#drawerIn"),q=x=>w.querySelector(x);let st=P.store||"",acc=null,A=null,busy=0;
+  const isNew=()=>((w.querySelector('[name="kp-s"]:checked')||{}).value)==="new";
+  const tk=a=>(BCS.list||[]).find(x=>x.id!==id&&x.pos&&x.pos.store===st&&(x.pos.acc===a||!x.pos.acc||!a));
+  /* số đơn 7 ngày từng cửa hàng */
+  L.forEach(x=>svApi("/api/hub/kho/online/store-accounts?store="+encodeURIComponent(x.store)).then(R=>{const t=(R||[]).reduce((a,y)=>a+(+y.orders||0),0),e=w.querySelector(`[data-kpn="${CSS.escape(x.store)}"]`);if(e)e.innerHTML=t?pill(nf(t)+" đơn · 7 ngày","grn"):pill("0 đơn · có thể nhầm","amb")}).catch(()=>{const e=w.querySelector(`[data-kpn="${CSS.escape(x.store)}"]`);if(e)e.innerHTML='<span class="hint">chưa đọc được</span>'}));
+  w.querySelectorAll('[name="kp-s"]').forEach(r=>r.onchange=()=>{q("#kp-new").style.display=isNew()?"flex":"none";st=isNew()?"":r.value;A=null;acc=null;q("#kp-acc").innerHTML="";q("#kp-done").innerHTML="";q("#kp-go").textContent="Kiểm tra và nối"});
+  const sidOf=v=>{v=String(v||"").trim();const m=v.match(/shop\/(\d{3,20})/i);if(m)return m[1];const M=v.match(/\d{3,20}/g)||[];return M.sort((a,b)=>b.length-a.length)[0]||""};
+  q("#kp-id").oninput=()=>{const v=q("#kp-id").value.trim(),d=sidOf(v);q("#kp-idn").textContent=!v?"":d?"✓ Mã cửa hàng: "+d:"Chưa thấy mã cửa hàng trong link này"};
+  const pick=()=>{const C=A.filter(a=>!tk(a.acc));
+    q("#kp-acc").innerHTML=`<div class="hint">Cửa hàng này có nhiều shop. Chọn shop đúng rồi bấm "Nối shop đã chọn":</div>${A.map(a=>{const t=tk(a.acc);return `<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;white-space:nowrap"><input type="radio" style="width:auto;margin:0" name="kp-a" value="${esc(a.acc)}"${t?" disabled":""}> <b>${esc(a.name||"Shop "+a.acc)}</b> <span class="hint">· ${nf(a.orders)} đơn${t?" · đang nối cho "+esc(t.ten):""}</span></label>`}).join("")}<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;white-space:nowrap"><input type="radio" style="width:auto;margin:0" name="kp-a" value=""${tk("")?" disabled":""}> <span>Cả cửa hàng (mọi shop trong cửa hàng)</span></label>`;
+    w.querySelectorAll('[name="kp-a"]').forEach(r=>r.onchange=()=>{acc=r.value});q("#kp-go").textContent="Nối shop đã chọn";return C};
+  const noi=async(a,ten,don)=>{await svApi("/api/hub/bc-file/shops/"+encodeURIComponent(id)+"/pos",{method:"PUT",body:JSON.stringify({store:st,acc:a})});BCS.list=null;bcShopsLoad(true);
+    q("#kp-acc").innerHTML="";q("#kp-go").style.display="none";q("#kp-done").innerHTML=`<div style="background:#ecfdf3;border:1px solid #abefc6;border-radius:8px;padding:10px;margin-top:6px">✓ <b>Đã nối xong.</b> Từ sáng mai web đọc đơn của "${esc(s.ten)}" ở ${esc(ten)}${don!=null?" ("+nf(don)+" đơn 7 ngày qua)":""}. Chị có thể đóng cửa sổ.</div>`};
+  q("#kp-go").onclick=async()=>{if(busy)return;busy=1;q("#kp-done").innerHTML="";
+    try{
+      if(A&&st){/* đang chọn shop trong cửa hàng nhiều shop */if(acc==null){toast("Chọn shop trong cửa hàng");return}const a=A.find(x=>x.acc===acc);await noi(acc,kqStoreN(st)+(a?" · "+(a.name||"shop "+a.acc):""),a?a.orders:A.reduce((t,x)=>t+(+x.orders||0),0));return}
+      if(isNew()){const sid=sidOf(q("#kp-id").value),key=q("#kp-key").value.trim();if(!sid){toast("Dán link trang cửa hàng trên Pancake (bước 2.2)");return}if(!key){toast("Dán mã API (bước 2.5)");return}
+        q("#kp-acc").innerHTML=`<p class="hint">Đang kiểm trên Pancake…</p>`;const r=await svApi("/api/hub/kho/online/stores",{method:"PUT",body:JSON.stringify({channel:ch,store:sid,api_key:key})});q("#kp-key").value="";KQ.stores=null;kqStores();st=sid;A=r.accounts||[]}
+      else{if(!st){toast("Chọn cửa hàng ở bước 1");return}q("#kp-acc").innerHTML=`<p class="hint">Đang đọc đơn trên Pancake…</p>`;A=await svApi("/api/hub/kho/online/store-accounts?store="+encodeURIComponent(st))||[]}
+      if(!A.length){q("#kp-acc").innerHTML=`<p class="t-red">7 ngày qua cửa hàng này không có đơn đã gửi nào, có thể chọn nhầm cửa hàng. Chọn cửa hàng khác ở bước 1.</p>`;A=null;return}
+      const C=A.filter(a=>!tk(a.acc));
+      if(A.length===1&&C.length===1){q("#kp-acc").innerHTML="";await noi(A[0].acc,kqStoreN(st),A[0].orders);return}
+      if(!C.length&&tk("")){q("#kp-acc").innerHTML=`<p class="t-red">Cửa hàng này đã nối cho ${esc(tk("").ten)}.</p>`;A=null;return}
+      pick()}
+    catch(e){q("#kp-acc").innerHTML=`<p class="t-red">${esc(e.message)}</p>`}
+    finally{busy=0}};
   q("#kp-no").onclick=()=>closeDrawer();
-  if(q("#kp-off"))q("#kp-off").onclick=()=>{if(confirm("Gỡ nguồn đơn của "+s.ten+"? Web sẽ thôi đọc đơn shop này."))put({store:""})};
-  q("#kp-ok").onclick=()=>{if(!st){toast("Chọn cửa hàng Pancake");return}if(acc==null){toast("Chọn shop trong cửa hàng");return}put({store:st,acc})};
-  if(st)load(st)}
+  if(q("#kp-off"))q("#kp-off").onclick=async()=>{if(!confirm("Gỡ nguồn đơn của "+s.ten+"? Web sẽ thôi đọc đơn shop này."))return;try{await svApi("/api/hub/bc-file/shops/"+encodeURIComponent(id)+"/pos",{method:"PUT",body:JSON.stringify({store:""})});toast("Đã gỡ nguồn đơn của "+s.ten);closeDrawer();BCS.list=null;bcShopsLoad(true)}catch(e){toast(e.message)}}}
 
 /* ---------- Người quản lý + lọc sàn (CEO duyệt demo 08/12): shop, kênh nội dung (gồm page), TKQC là 3 thứ riêng, thứ nào cũng có người quản lý.
    Người đang giữ kênh nằm ở d.kenhPT (chung với "Người giữ kênh" bên Content); ngày tiếp nhận, ngày dừng từng đợt của mọi thứ nằm ở d.adsPT (xem adsday.js). ---------- */
