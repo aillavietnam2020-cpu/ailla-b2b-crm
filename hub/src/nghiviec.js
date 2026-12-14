@@ -24,8 +24,8 @@ function nvStaff(u){return u&&u.maNS?(D().staff||[]).find(s=>s.ma===u.maNS)||nul
 function nvHdOf(u){const s=nvStaff(u);if(!s)return "";if(/thử việc/i.test(s.tt||""))return "Thử việc";if(/không.*thời hạn/i.test(s.hd||""))return "Hợp đồng không thời hạn";return "Hợp đồng có thời hạn"}
 const nvBt=hd=>(NV_HD.find(x=>x[0]===hd)||[0,30])[1];
 const nvDays=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
-function nvSt(x){return x.st==="cho"?pill("Chờ "+(x.dvTen||"Lead")+" duyệt","amb"):x.st==="tuchoi"?pill("Chưa đồng ý"+(x.nx?": "+x.nx:""),"red"):x.st==="tt"?pill("Đã duyệt · HCNS làm thủ tục","vio"):x.st==="xong"?pill("Đã nghỉ từ "+nvDm(x.ngayChot),"grn"):pill("Đã rút đơn","gry")}
-function nvSteps(x){const L=["Gửi đơn",(x.dvTen||"Lead")+" duyệt","HCNS làm thủ tục","Đã nghỉ"],i={cho:1,tuchoi:1,tt:2,xong:3}[x.st]??0;
+function nvSt(x){return x.st==="cho"?pill("Chờ "+(x.dvTen||"Lead")+" duyệt","amb"):x.st==="tuchoi"?pill("Chưa đồng ý"+(x.nx?": "+x.nx:""),"red"):x.st==="tt"?pill("Đang làm thủ tục","vio"):x.st==="xong"?pill("Đã nghỉ từ "+nvDm(x.ngayChot),"grn"):pill("Đã rút đơn","gry")}
+function nvSteps(x){const g=x.dvTen==="HCNS ghi",L=g?["HCNS ghi nhận","Làm thủ tục","Đã nghỉ"]:["Gửi đơn",(x.dvTen||"Lead")+" duyệt","HCNS làm thủ tục","Đã nghỉ"],i=(g?{tt:1,xong:2}:{cho:1,tuchoi:1,tt:2,xong:3})[x.st]??0;
   return `<div class="nv-steps">${L.map((t,k)=>`<span class="${k<i?"d":k===i?"c":""}">${esc(t)}</span>`).join("")}</div>`}
 const NV_CSS=`<style>.nv-steps{display:flex;gap:4px;margin:8px 0;overflow-x:auto}.nv-steps span{flex:1;min-width:90px;text-align:center;font-size:12.5px;padding:6px;border-radius:8px;background:#eceef6;color:var(--muted,#6b7090)}.nv-steps .d{background:#dcd9fb;color:#4b54d1}.nv-steps .c{background:linear-gradient(120deg,#4b54d1,#7253e0);color:#fff;font-weight:600}
 .nv-ck{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line,#e7e9f5)}.nv-ck:first-child{border-top:0}.nv-ck input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;margin-top:2px}.nv-ck b{display:block}
@@ -84,7 +84,7 @@ function nvTtCard(x){const ck=x.ck||{},T=(D().tasks||[]).filter(t=>t.nguoi===x.u
     tb:`Xem máy, đồ dùng ${esc(x.ten)} đang giữ ở Thiết bị và Đồ dùng; thu đủ rồi tích.`,quyen:"Tài khoản web tự khóa khi chốt nghỉ việc. Drive, Zalo, quảng cáo, sàn: HCNS gỡ tay.",
     luong:`Tính đến ${nvDm(x.ngayChot)}, cộng phép năm còn lại, trừ tạm ứng chưa trả.`,bh:"Báo giảm bảo hiểm, chốt sổ, trả sổ cho nhân viên.",qd:"Làm quyết định thôi việc, ký, lưu vào hồ sơ nhân sự."};
   return `<section class="card"><div class="card-h"><h2>Thủ tục nghỉ việc · ${esc(x.ten)}</h2>${nvSt(x)}</div>${nvSteps(x)}
-   <p>Nghỉ từ <b>${nvDm(x.ngayChot)}</b> · ${esc(x.dvTen||"")} duyệt${x.nx?": "+esc(x.nx):""} · Lý do: ${esc(x.ly)}</p>
+   <p>Nghỉ từ <b>${nvDm(x.ngayChot)}</b> · ${x.dvTen==="HCNS ghi"?"HCNS ghi"+(x.by?" ("+esc(x.by)+")":""):esc(x.dvTen||"")+" duyệt"}${x.nx?": "+esc(x.nx):""} · Lý do: ${esc(x.ly)}${x.gc?" · "+esc(x.gc):""}${x.nnTen?" · Bàn giao cho "+esc(x.nnTen):""}</p>
    <p><b>${n}/${NV_CK.length}</b> mục xong</p>${NV_CK.map(c=>`<div class="nv-ck"><input type="checkbox" data-nvck="${c[0]}" data-id="${x.id}" ${ck[c[0]]?"checked":""} ${x.st==="xong"?"disabled":""}><div><b>${c[1]}</b><span class="hint">${sub[c[0]]}</span>
      ${c[0]==="viec"&&T.length&&x.st==="tt"?`<div class="td-row" style="gap:6px;margin-top:6px"><select id="nv-tn-${x.id}">${NN.map(u=>`<option value="${u.id}" ${u.id===x.nn?"selected":""}>${esc(u.name)}</option>`).join("")}</select><button class="btn sm" data-nv="chuyen" data-id="${x.id}">Chuyển ${T.length} việc</button></div>`:""}
      ${c[0]==="luong"&&x.st==="tt"&&!x.baoKt?`<div style="margin-top:6px"><button class="btn sm" data-nv="kt" data-id="${x.id}">Báo Kế toán tính lương tháng cuối</button></div>`:c[0]==="luong"&&x.baoKt?`<div class="hint">Đã báo Kế toán ${nvDm(new Date(x.baoKt+7*36e5).toISOString())}</div>`:""}</div></div>`).join("")}
@@ -102,22 +102,35 @@ function nvHrDo(a,id){const x=nvL().find(r=>r.id===id);if(!x||!nvHr(ME))return;
     toast(ma?(typeof nsdbToast==="function"?nsdbToast(sy):"Đã chốt nghỉ việc"):"Đã chốt. Người này chưa nối hồ sơ nhân sự: vào Hồ sơ bấm Nghỉ việc để khóa tài khoản");return renderMain()}}
 
 /* ---------- Trang ---------- */
+/* CEO 14/12: nhân viên xin nghỉ ngoài web, HCNS ghi lên đây rồi làm thủ tục. */
+function nvGhi(){const S=(D().users||[]).filter(u=>u.active!==false&&u.role!=="admin"&&!nvL().some(x=>x.uid===u.id&&["cho","tt"].includes(x.st))).sort((a,b)=>a.name.localeCompare(b.name,"vi"));
+  crmModal("Ghi nhân sự nghỉ việc",`<form class="frm" id="nvg"><label class="field">Nhân sự<input id="nvg-u" list="nvg-ul" required placeholder="Gõ tên"><datalist id="nvg-ul">${S.map(u=>`<option value="${esc(u.name)}">`).join("")}</datalist></label>
+   <div class="row4"><label class="field">Ngày nghỉ chính thức<input id="nvg-ng" type="date" required></label><label class="field">Lý do<select id="nvg-ly">${opt(NV_LY,NV_LY[0])}</select></label></div>
+   <label class="field">Người nhận bàn giao việc<input id="nvg-nn" list="nvg-ul" placeholder="Không bắt buộc"></label>
+   <label class="field">Ghi chú<input id="nvg-gc" placeholder="VD: đã báo Lead phòng, đồng ý"></label>
+   <div class="acts"><button type="button" class="btn" id="nvg-huy">Hủy</button><button class="btn pri">Ghi và làm thủ tục</button></div></form>`);
+  $("#nvg-huy").onclick=closeCM;
+  $("#nvg").onsubmit=e=>{e.preventDefault();const u=S.find(x=>x.name===$("#nvg-u").value.trim());if(!u){toast("Chọn đúng tên nhân sự trong danh sách");return}
+    const ng=$("#nvg-ng").value,nnU=(D().users||[]).find(x=>x.name===$("#nvg-nn").value.trim()&&x.id!==u.id),hd=nvHdOf(u)||"Hợp đồng có thời hạn";
+    const x={id:uid("nv"),uid:u.id,ten:u.name,ma:u.maNS||"",pb:u.phongBan||"",ngay:ng,ngayChot:ng,ly:$("#nvg-ly").value,gc:$("#nvg-gc").value.trim(),hd,bt:nvBt(hd),bao:nvDays(nvToday(),ng),st:"tt",dv:[],dvTen:"HCNS ghi",by:ME.name,byAt:Date.now(),nn:nnU?nnU.id:"",nnTen:nnU?nnU.name:"",ck:{},at:Date.now()};
+    DB.mutate(ME.name,"ghi nghỉ việc "+u.name,dt=>{(dt.nghiViec=dt.nghiViec||[]).push(x)});closeCM();toast("Đã ghi, làm thủ tục bên dưới");renderMain()}}
 function pNghiViec(m){const hr=nvHr(ME)&&PAGE==="hr_nghiviec";
   const cho=nvChoToi(),L=nvL(),tt=L.filter(x=>x.st==="tt").sort((a,b)=>String(a.ngayChot).localeCompare(String(b.ngayChot)));
-  let h=NV_CSS+H(hr?"Nghỉ việc":"Thủ tục thôi việc",hr?"Đơn xin nghỉ việc, thủ tục bàn giao và thu hồi trước ngày nghỉ.":"");
+  let h=NV_CSS+H(hr?"Nghỉ việc":"Thủ tục thôi việc",hr?"Nhân sự xin nghỉ thì HCNS ghi vào đây, rồi làm thủ tục bàn giao, thu hồi trước ngày nghỉ.":"");
   if(!hr)h+=nvMine();
   if(cho.length)h+=`<h2 style="margin:14px 0 8px">Đơn chờ bạn duyệt · ${cho.length}</h2>`+cho.map(nvDuyetCard).join("");
+  if(hr)h+=`<div class="filters"><button class="btn pri" data-nv="ghi">+ Ghi nhân sự nghỉ việc</button></div>`;
   if(hr){const P=L.filter(x=>x.st==="xong"&&typeof inP==="function"&&inP(x.ngayChot)),dangCho=L.filter(x=>x.st==="cho");
     const ly={};P.forEach(x=>ly[x.ly]=(ly[x.ly]||0)+1);const top=Object.entries(ly).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(", ");
     const tn=P.map(x=>{const s=nvStaff(nvU(x.uid));return s&&s.ngayVao?nvDays(s.ngayVao,x.ngayChot)/30.4:null}).filter(v=>v!=null);
-    h+=`<div class="grid kpis">${kpi("Đơn chờ duyệt",dangCho.length)}${kpi("Đang làm thủ tục",tt.length,"",tt.some(x=>x.ngayChot<=nvToday())?"var(--red)":"")}${kpi("Nghỉ trong kỳ",P.length,top?"lý do nhiều nhất: "+top:"")}${kpi("Làm trung bình trước khi nghỉ",tn.length?Math.round(tn.reduce((a,b)=>a+b,0)/tn.length)+" tháng":"—")}</div>`;
+    h+=`<div class="grid kpis">${kpi("Đang làm thủ tục",tt.length,"",tt.some(x=>x.ngayChot<=nvToday())?"var(--red)":"")}${kpi("Nghỉ trong kỳ",P.length,top?"lý do nhiều nhất: "+top:"")}${kpi("Làm trung bình trước khi nghỉ",tn.length?Math.round(tn.reduce((a,b)=>a+b,0)/tn.length)+" tháng":"—")}</div>`;
     h+=tt.length?tt.map(nvTtCard).join(""):`<section class="card"><p class="hint">Không có ai đang làm thủ tục nghỉ việc.</p></section>`;
     const D2=L.filter(x=>x.st==="cho"||x.st==="tuchoi"||inP(x.ngayChot||x.ngay)).sort((a,b)=>b.at-a.at);
-    h+=`<section class="card"><h2>Tất cả đơn</h2>${tbl(["Nhân viên","Phòng","Ngày nghỉ","Lý do","Báo trước","Người duyệt","Trạng thái"],D2.map(x=>`<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.pb)}</td><td>${nvDm(x.ngayChot||x.ngay)}</td><td>${esc(x.ly)}</td><td>${x.bao} / ${x.bt} ngày</td><td>${esc(x.dvTen||"")}</td><td>${nvSt(x)}</td></tr>`))}
+    h+=`<section class="card"><h2>Tất cả đơn</h2>${tbl(["Nhân viên","Phòng","Ngày nghỉ","Lý do","Ghi chú","Trạng thái"],D2.map(x=>`<tr><td><b>${esc(x.ten)}</b></td><td>${esc(x.pb)}</td><td>${nvDm(x.ngayChot||x.ngay)}</td><td>${esc(x.ly)}</td><td>${esc(x.gc||"")}</td><td>${nvSt(x)}</td></tr>`))}
      <p class="hint">Công ty cho nghỉ hoặc không đạt thử việc: dùng nút Nghỉ việc trong Hồ sơ nhân sự.</p></section>`}
   m.innerHTML=h;nvWireForm();
   m.onclick=e=>{if(PAGE!=="nv_nghi"&&PAGE!=="hr_nghiviec")return;const b=e.target.closest("[data-nv]");if(!b)return;const a=b.dataset.nv,id=b.dataset.id;
-    if(["chuyen","kt","chot"].includes(a))return nvHrDo(a,id);nvDo(a,id)};
+    if(a==="ghi")return nvGhi();if(["chuyen","kt","chot"].includes(a))return nvHrDo(a,id);nvDo(a,id)};
   m.onchange=e=>{const c=e.target.closest("[data-nvck]");if(!c||!nvHr(ME))return;const k=c.dataset.nvck,id=c.dataset.id,v=c.checked;
     DB.mutate(ME.name,"thủ tục nghỉ việc",dt=>{const r=dt.nghiViec.find(z=>z.id===id);if(!r)return;r.ck=r.ck||{};if(v)r.ck[k]=Date.now();else delete r.ck[k]});renderMain()};
 }
