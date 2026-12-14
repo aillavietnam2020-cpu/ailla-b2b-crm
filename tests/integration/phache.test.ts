@@ -163,3 +163,28 @@ describe('tiếp nhận yêu cầu pha chế, xin dời hạn, trao đổi', () 
     expect(row).toMatchObject({ han: '2026-11-22', tiep_nhan: 'NHAN' });
   });
 });
+
+describe('sửa phiếu pha chế (14/12)', () => {
+  it('ghi phiếu mới thì phiếu cũ tự hủy, tồn không trừ đôi, yêu cầu vẫn đã pha', async () => {
+    await ctx.request('/api/hub/kho/docs', { as: USERS.ceo, body: { type: 'PN', date: '2026-11-01', lines: [{ item: 'SLES', qty: 500 }] } });
+    expect((await req('/ct', USERS.ceo, { btp: 'BTP1', lines: [{ item: 'SLES', qty: 0.1 }], ly_do: 'đầu' })).status).toBe(200);
+    const yc = (await req('/yc', USERS.ceo, { ngay: '2026-11-10', items: [{ btp: 'BTP1', lit_bon: 100 }] })).body.data[0].id as string;
+    const pc = (b: Record<string, unknown>) => ctx.request('/api/hub/kho/docs', { as: USERS.ceo, body: { type: 'PC', date: '2026-11-10', btp: 'BTP1', liters: 100, ref_no: yc, ...b } });
+    const a = await pc({ lines: [{ item: 'SLES', qty: 212, std_qty: 10, note: 'gõ nhầm' }] });
+    expect(a.status).toBe(200);
+    const ton = async (c: string) => (await ctx.db.prepare('SELECT ROUND(SUM(qty), 6) AS q FROM kho_ledger WHERE item = ?').bind(c).first<{ q: number }>())!.q;
+    expect(await ton('SLES')).toBe(288);
+    const b = await pc({ replace_doc_id: a.body.data.id, lines: [{ item: 'SLES', qty: 21.2, std_qty: 10, note: 'đặc' }] });
+    expect(b.status).toBe(200);
+    expect(b.body.data.warnings.join(' ')).toContain('đã tự hủy');
+    const st = await ctx.db.prepare('SELECT id, status FROM kho_docs WHERE type = ? ORDER BY id').bind('PC').all<{ id: number; status: string }>();
+    expect(st.results.map((x) => x.status)).toEqual(['HUY', 'OK']);
+    expect(await ton('SLES')).toBe(478.8); // 500 − 21,2, không trừ 212 nữa
+    expect(await ton('BTP1')).toBe(100); // bán thành phẩm cộng một lần
+    const y = (await req('/yc', USERS.ceo)).body.data.find((x: { id: string }) => x.id === yc);
+    expect(y.doc_id).toBe(b.body.data.id);
+    expect((await pc({ replace_doc_id: a.body.data.id, lines: [{ item: 'SLES', qty: 20, std_qty: 10, note: 'x' }] })).body.error.code).toBe('ALREADY');
+    const pn = await ctx.db.prepare("SELECT id FROM kho_docs WHERE type = 'PN'").first<{ id: number }>();
+    expect((await pc({ replace_doc_id: pn!.id, lines: [{ item: 'SLES', qty: 10, std_qty: 10 }] })).body.error.code).toBe('BAD_REPLACE');
+  });
+});

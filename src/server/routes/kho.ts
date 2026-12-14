@@ -1864,6 +1864,20 @@ khoRoutes.post('/docs', async (c) => {
     }
   }
 
+  // Sửa phiếu pha chế (chị Hoa 14/12: gõ nhầm số thực tế, phiếu PC chỉ có Hủy): ghi phiếu mới, phiếu cũ tự hủy cùng lúc.
+  // Kiểm âm kho bỏ qua phiếu cũ (không trừ đôi); sổ đã khóa đến ngày phiếu cũ thì không sửa được, như Hủy.
+  if (type === 'PC' && b.replace_doc_id != null) {
+    const old = await c.env.DB.prepare('SELECT id, no, type, status, doc_date FROM kho_docs WHERE id = ?')
+      .bind(Number(b.replace_doc_id))
+      .first<{ id: number; no: string; type: string; status: string; doc_date: string }>();
+    if (!old || old.type !== 'PC') throw badRequest('BAD_REPLACE', 'Không tìm thấy phiếu pha chế cần sửa');
+    if (old.status !== 'OK') throw conflict('ALREADY', `Phiếu ${old.no} đã hủy, không sửa được`);
+    const lk = (await loadAccRules(c.env.DB)).lock_date;
+    if (lk && old.doc_date <= lk) throw conflict('SO_DA_KHOA', `Sổ kho đã khóa đến hết ngày ${ddmm(lk)}, không sửa được phiếu ngày ${ddmm(old.doc_date)}.`);
+    replaced.push({ id: old.id, no: old.no });
+    if (!b.reason) b.reason = `sửa phiếu ${old.no}`;
+  }
+
   // Cảnh báo tồn âm sau khi ghi (vẫn cho ghi: kho thực tế có thể về hàng sau, nhưng báo để kiểm tra).
   const outItems = [...new Set(moves.filter((m) => m.qty < 0).map((m) => m.item))];
   // Lệnh MISA trước mốc tồn: sổ kho không tính phiếu trước mốc nên không làm âm tồn, bỏ qua kiểm âm.
@@ -2004,7 +2018,7 @@ khoRoutes.post('/docs', async (c) => {
     warnings.push(`Đã ghi nhận hàng về cho phiếu mua ${poRow.no}.`);
   }
   for (const po of new Set(replacedReceipts.map((r) => r.po_id))) if (po !== poRow?.id) await poStatus(c.env.DB, po);
-  if (replaced.length && type === 'PN') warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
+  if (replaced.length && (type === 'PN' || type === 'PC')) warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
   if (type === 'PC' && String(b.ref_no ?? '').trim()) {
     await c.env.DB.prepare("UPDATE tasks SET status = 'DONE', completed_at = ?, updated_at = ? WHERE status = 'OPEN' AND title LIKE ?")
       .bind(nowIso(), nowIso(), `Pha chế theo yêu cầu ${String(b.ref_no).trim()}:%`)

@@ -133,6 +133,26 @@ async function khoFillFromPsx(type,id,addLine){
 function khoNoEnter(f){if(!f)return;f.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.tagName==="TEXTAREA"||e.target.tagName==="BUTTON")return;e.preventDefault();
   const els=[...f.querySelectorAll("input:not([type=hidden]),select")].filter(x=>!x.disabled&&x.offsetParent),i=els.indexOf(e.target);if(i>=0&&els[i+1])els[i+1].focus()})}
 /* Sửa phiếu nhập: mở lại form với số cũ điền sẵn; ghi xong phiếu mới thì phiếu cũ (và lần nhận hàng của phiếu mua) tự hủy. */
+/* Sửa phiếu pha chế (chị Hoa 14/12): mở lại form điền sẵn số cũ (ngày, người sản xuất, bán thành phẩm, số lít, mã yêu cầu,
+   định lượng, số thực tế, lý do lệch, ghi chú); ghi xong thì phiếu mới thay, phiếu cũ tự hủy (máy chủ: replace_doc_id). */
+function khoEditPC(d,moves,ex){
+  KHO.editNext={id:d.id,no:d.no};
+  const prod=moves.find(m=>m.role==="PRODUCT"),use=moves.filter(m=>m.role==="USE"),lit=+ex.lit_bon||+ex.liters||(prod?+prod.qty:0);
+  khoForm("PC",()=>{
+    $("#kf-d").value=d.doc_date;if($("#kf-r"))$("#kf-r").value=d.ref_no||"";if($("#kf-rq")&&d.ref_qty!=null)$("#kf-rq").value=d.ref_qty;if($("#kf-n"))$("#kf-n").value=d.note||"";
+    const nguoi=ex.nguoi||[];let p=document.querySelector("#kf .sdm-pn");nguoi.forEach((n,i)=>{if(i>0){const b=[...document.querySelectorAll("#kf .sdm-padd")].pop();if(b)b.click();p=[...document.querySelectorAll("#kf .sdm-pn")].pop()}if(p)p.value=n});
+    const b=$("#kf-btp"),bt=ex.btp||(prod&&prod.item)||"";b.value=bt;b.dataset.code=bt;$("#kf-lit").value=String(lit);$("#kf-lit").dispatchEvent(new Event("input"));
+    const h=document.querySelector("#drawer h2");if(h)h.insertAdjacentHTML("afterend",`<div class="note amb">Đang sửa phiếu <b>${esc(d.no)}</b>. Bấm Ghi phiếu thì web lập phiếu mới theo số dưới đây và tự hủy ${esc(d.no)} (cùng hai phiếu nhập / xuất đi kèm).</div>`);
+    /* Form tự dựng dòng theo công thức (bất đồng bộ): đặt lại định lượng và số thực tế cũ vào từng dòng; nguyên liệu cũ không có trong công thức thì thêm dòng. */
+    const ly=(use.find(m=>m.note)||{}).note||"";let n=0;
+    const put=()=>{const rows=[...document.querySelectorAll("#kf-b tr")];if(!rows.length&&++n<25){setTimeout(put,200);return}if(!$("#kf"))return;
+      use.forEach(m=>{let tr=rows.find(t=>t.querySelector(".kf-i").dataset.code===m.item);
+        if(!tr){$("#kf-add").click();tr=[...document.querySelectorAll("#kf-b tr")].pop();const i=tr.querySelector(".kf-i");i.value=m.item;i.dataset.code=m.item;const it=KHO.items.get(m.item);if(it&&tr.querySelector(".kf-nm"))tr.querySelector(".kf-nm").textContent=it.name}
+        if(m.std_qty!=null){tr.dataset.std=m.std_qty;const sc=tr.querySelector(".kf-std");if(sc)sc.innerHTML="<b>"+knum(m.std_qty)+"</b>"}
+        const q=tr.querySelector(".kf-q");q.value=String(Math.round(-m.qty*1e6)/1e6);q.dispatchEvent(new Event("input"))});
+      if(ly&&$("#kf-ly"))$("#kf-ly").value=ly};
+    setTimeout(put,400)});
+}
 function khoEditPN(d,moves){
   const po=typeof MH!=="undefined"?((MH.orders||[]).find(p=>(p.receipts||[]).some(x=>x.kho_doc_id===d.id&&x.status==="OK"))||{}).id:"";
   KHO.editNext={id:d.id,no:d.no,po:po||""};
@@ -170,7 +190,7 @@ function khoForm(type,pre,clsO){
    ${isKS?`<div id="kf-prev"></div>`:""}${isPC?`<div id="kf-lyw" class="note amb" hidden><label class="field">Lý do lệch so với công thức <small class="hint">(ghi chung cho cả phiếu · lệch quá 5%: <span id="kf-lyn"></span>)</small><input id="kf-ly" placeholder="Ví dụ: SLES đặc, phải thêm nước"></label></div>`:""}<div id="kf-warn"></div>
    <div class="row7"><button class="btn pri" id="kf-ok">Ghi phiếu</button><button type="button" class="btn" id="kf-print">In bản điền tay</button><span class="hint" id="kf-msg"></span></div></form>`);
   const body=$("#kf-b"),cls=clsO||KHO_LINE_CLS[type];
-  if(isPC&&$("#kf-ppl")){const ppl=$("#kf-ppl"),dl=typeof SX==="function"&&SX().people?SX().people.filter(p=>!p.an).map(p=>p.ten):[];
+  if(isPC&&$("#kf-ppl")){const ppl=$("#kf-ppl"),dl=typeof SX==="function"&&SX()&&SX().people?SX().people.filter(p=>!p.an).map(p=>p.ten):[];
     const addP=(after,val)=>{const w=document.createElement("span");w.className="sdmp";w.innerHTML=`<input class="sdm-pn" list="kf-dl" placeholder="Tên người sản xuất" autocomplete="off" value="${esc(val||"")}"><button type="button" class="btn sm sdm-padd" title="Thêm người">+</button><button type="button" class="lnk sdm-px" title="Bỏ">✕</button>`;
       if(after)after.after(w);else ppl.appendChild(w);
       w.querySelector(".sdm-padd").onclick=()=>addP(w);w.querySelector(".sdm-px").onclick=()=>{if(ppl.children.length>1)ppl.removeChild(w)};
@@ -237,7 +257,7 @@ function khoForm(type,pre,clsO){
       lines:L.map(l=>({item:l.item,qty:l.qty===""?undefined:+l.qty,ref_qty:l.ref_qty===""?undefined:+l.ref_qty,verdict:l.verdict||undefined,price:l.price===""?undefined:+l.price,std_qty:l.std_qty,note:l.note||undefined}))};
       if($("#kf-po")&&$("#kf-po").value)body.po_id=$("#kf-po").value;
       if(type==="TD"&&$("#kf-moc")&&$("#kf-moc").checked)body.moc=true;
-      if(KHO.edit&&type==="PN")body.replace_doc_id=KHO.edit.id;
+      if(KHO.edit&&(type==="PN"||type==="PC"))body.replace_doc_id=KHO.edit.id;
       if(isPC){body.nguoi=[...new Set([...document.querySelectorAll("#kf .sdm-pn")].map(x=>x.value.trim()).filter(Boolean))];body.btp=$("#kf-btp").dataset.code;body.liters=kfNum($("#kf-lit").value)*(kfNum($("#kf-bon")&&$("#kf-bon").value||"1")||1);body.bon=kfNum($("#kf-bon")&&$("#kf-bon").value||"1")||1;body.lit_bon=kfNum($("#kf-lit").value);body.ref_qty=$("#kf-rq").value.trim()===""?undefined:kfNum($("#kf-rq").value)}
       if(L.some(l=>l.qty===""))throw new Error("Còn dòng chưa ghi số lượng");if(isPC){const nl=L.filter(l=>l.lech&&!l.note);if(nl.length){if($("#kf-ly"))$("#kf-ly").focus();throw new Error("Có nguyên liệu lệch quá 5% so với công thức ("+nl.map(l=>(KHO.items.get(l.item)||{}).name||l.item).join(", ")+"). Ghi lý do lệch ở cuối phiếu.")}}if(L.some(l=>l.qty==="x"))throw new Error("Có số lượng gõ chưa đúng (ví dụ đúng: 0,5 · 12,67 · 0.03)");
       const r=await kApi("/docs",{method:"POST",body:JSON.stringify(body)});closeDrawer();KHO.at=0;KHO.list={};KHO.nxt=null;KHO.cl=null;KHO.mp=null;await khoLoad(true);renderMain();KHO.edit=null;if(typeof MH!=="undefined"&&typeof mhReload==="function")mhReload().catch(()=>{});toast("Đã ghi phiếu "+r.no);if(isPC&&typeof pchAfterPc==="function")pchAfterPc(body,r);khoOpenDoc(r.id,r.warnings)}
@@ -262,8 +282,8 @@ async function khoOpenDoc(id,warnings){
      return `<h3 style="margin:10px 0 4px">${esc(sp.inName)} <span class="mono">${nIn}</span></h3><div class="card flush">${tbl(["Mã","Tên","ĐVT","Số lượng"],[mk(sp.inRole)])}</div>
       <h3 style="margin:14px 0 4px">${esc(sp.outName)} <span class="mono">${nOut}</span></h3><div class="card flush">${tbl(["Mã","Tên","ĐVT","Số lượng"].concat(d.type==="PC"?["Định mức"]:[]),[mk(sp.outRole)])}</div>
       <p class="hint">Hai phiếu này sinh ra cùng lúc từ ${esc(T.name.toLowerCase())} ${esc(d.no)}. Hủy hoặc sửa ${esc(d.no)} thì cả hai cùng đổi.</p>`})():`<div id="kdoc">${tbl(head,[rows])}</div>`}
-   <div class="row7">${KHO_SPLIT[d.type]?`<button class="btn" id="kd-pa">In ${khoSubNos(d)[0]}</button><button class="btn" id="kd-pb">In ${khoSubNos(d)[1]}</button>`:`<button class="btn" id="kd-print">In phiếu</button><button class="btn" id="kd-blank">In bản điền tay</button>`}${!cancelled&&(d.type==="TD"?ME.role==="admin":(kCan(d.type)||ME.role==="admin"))?`<button class="btn" id="kd-cancel">Hủy phiếu</button>`:""}${!cancelled&&d.type==="PN"&&(kCan(d.type)||ME.role==="admin")?`<button class="btn pri" id="kd-edit">Sửa phiếu</button>`:""}</div>`);
-  if($("#kd-edit"))$("#kd-edit").onclick=()=>khoEditPN(d,r.moves);
+   <div class="row7">${KHO_SPLIT[d.type]?`<button class="btn" id="kd-pa">In ${khoSubNos(d)[0]}</button><button class="btn" id="kd-pb">In ${khoSubNos(d)[1]}</button>`:`<button class="btn" id="kd-print">In phiếu</button><button class="btn" id="kd-blank">In bản điền tay</button>`}${!cancelled&&(d.type==="TD"?ME.role==="admin":(kCan(d.type)||ME.role==="admin"))?`<button class="btn" id="kd-cancel">Hủy phiếu</button>`:""}${!cancelled&&(d.type==="PN"||d.type==="PC")&&(kCan(d.type)||ME.role==="admin")?`<button class="btn pri" id="kd-edit">Sửa phiếu</button>`:""}</div>`);
+  if($("#kd-edit"))$("#kd-edit").onclick=()=>d.type==="PC"?khoEditPC(d,r.moves,ex):khoEditPN(d,r.moves);
   if(KHO_SPLIT[d.type]){const sp=KHO_SPLIT[d.type],nos=khoSubNos(d),sub=(role,no,typ,nm,neg)=>({doc:Object.assign({},d,{no,type:typ}),moves:r.moves.filter(m=>m.role===role).map(m=>Object.assign({},m,{qty:Math.abs(m.qty),role:neg?"OUT":"IN"}))});
     /* 14/12 Kế toán trưởng: bản in hai phiếu phải giống khung trên màn hình (Mã, Tên, ĐVT, Số lượng; phiếu xuất NVL pha chế thêm Định mức), không cột đơn giá. */
     $("#kd-pa").onclick=()=>khoPrintDoc(sub(sp.inRole,nos[0],"PN",sp.inName,false),Object.assign({},KHO_TYPES.PN,{name:sp.inName}),false,ex);
