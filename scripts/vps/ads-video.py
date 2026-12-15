@@ -172,6 +172,7 @@ def main():
     if dry:
         print(f"{SINCE}..{UNTIL} | tài khoản {len(accounts)} | quảng cáo có chi phí {sum(1 for v in spend.values() if v > 0)} | đơn {total} (có mã quảng cáo {sum(orders.values())})")
         print(f"video ra đơn {len(vorders) and sum(1 for v in vorders.values() if v > 0)} | dòng gửi {len(keep)} | ảnh {sum(1 for v in thumbs.values() if v)} | chi phí video chưa ra đơn {no_order_spend:,}")
+        print(f"tổng chi phí mọi quảng cáo (trước thuế): {round(sum(spend.values())):,} | chi phí các dòng gửi: {sum(a['spend'] for a in keep):,}")
         print("ok:", ok, "| lỗi:", errors or "không")
         return
     req = urllib.request.Request(WEB, data=json.dumps(body, ensure_ascii=False).encode(), method="POST", headers={
