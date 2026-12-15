@@ -674,7 +674,7 @@ function openCard(id,o={}){
   /* 14/12: thẻ đang Cần sửa hoặc đã gửi lại sau góp ý thì bỏ ô kịch bản, thêm ô dán link bản đã sửa */
   const vk=cardLinkKey(c),fixing=["edit","dvd","dceo"].includes(c.step)&&(c.gopy||[]).length>0&&!!c[vk],oldLink=((c.gopy||[]).slice(-1)[0]||{}).link||"",fixed=oldLink&&c[vk]!==oldLink?c[vk]:"";
   const tuyenOpts=[["","— chọn tuyến"]].concat(D().tuyen.filter(t=>t.kenh===c.kenh&&(t.sku===c.sku||t.ma===c.maTuyen)).map(t=>[t.ma,t.tuyen+(t.vaiTro?" · "+t.vaiTro:"")])),tuyenEd=all||ed&&["cg","kb","dkb","quay","worker","edit"].includes(c.step);
-  $("#drawerIn").innerHTML=`<div class="dh"><div><span class="mono">${c.id}</span> ${stepPill(c)} ${pill(sheetDuyet(c),sheetDuyet(c)==="Đã duyệt"?"grn":"gry")} ${pill(sheetDang(c),sheetDang(c)==="Đã đăng"?"grn":"gry")}</div><button class="btn sm" id="dx">Đóng</button></div>
+  $("#drawerIn").innerHTML=`<div class="dh"><div><span class="mono">${c.id}</span> ${stepPill(c)} ${["dvd","dceo"].includes(c.step)&&(c.gopy||[]).length?pill("Đã sửa, chờ duyệt lại","blu"):pill(sheetDuyet(c),sheetDuyet(c)==="Đã duyệt"?"grn":"gry")} ${pill(sheetDang(c),sheetDang(c)==="Đã đăng"?"grn":"gry")}</div><button class="btn sm" id="dx">Đóng</button></div>
    <h2 class="dtitle">${esc(cardName(c))}</h2>
    ${o.err?`<div class="err box">${esc(o.err)}</div>`:""}${(c.gopy||[]).length?`<div class="warn">${c.gopy.map(g=>`<div><b>${esc(g.who)}</b> (${esc(g.t)}): ${esc(g.note).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}</div>`).join("")}</div>`:""}
    ${sk(c.sku).claim?`<div class="note">Lưu ý claim ${esc(sk(c.sku).n)}: ${esc(sk(c.sku).claim)}</div>`:""}

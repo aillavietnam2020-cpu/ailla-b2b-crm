@@ -36,6 +36,7 @@ moveCard=function(u,id,to,inp){const c=D().cards.find(x=>x.id===id),from=c&&c.st
   if(!e&&c&&from!==to){const L=cardLbl(c),who=u.name;DB.mutate(who,"thông báo "+id,dt=>{const x=dt.cards.find(y=>y.id===id)||c;
     if(to==="dkb"||to==="dvd"){x.duyet="Chưa duyệt";x.ceo="CẦN KIỂM TRA"}else if(to==="dceo"){x.ceo="CẦN KIỂM TRA"}
     if(to==="dkb")notifyU(dt,approvers(),`${who} gửi ${x.oneShot?"hook":"kịch bản"} chờ duyệt: ${L}`,id);
+    else if(to==="dvd"&&(x.gopy||[]).length&&!(typeof isApprover==="function"&&isApprover(u)))notifyU(dt,approvers(),`${who} đã sửa theo góp ý, gửi lại: ${esc(cardName(x))} (${id})`,id);
     else if(to==="dvd"&&!(typeof isApprover==="function"&&isApprover(u)))notifyU(dt,approvers(),`Video mới ${who} vừa làm xong, cần duyệt: ${L}`,id);
     else if(to==="dceo"&&!chOf(x.kenh).needId)notifyU(dt,admins(),`Bài Fanpage Lead đã duyệt, chờ CEO duyệt: ${esc(x.hookText||x.yTuong||"")} (${id})`,id);
     else if(to==="dang"){const o=((dt.kenhPT||{})[x.kenh]||{}).chinh;notifyU(dt,[o],`Video đã duyệt xong, chờ bạn đăng: ${L}`,id)}

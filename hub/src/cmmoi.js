@@ -355,7 +355,7 @@ const cmInKy=v=>[v.nop,v.duyet,v.lich,v.dang].some(cmIn)||(!v.arch&&v.st!=="dang
 const CM_SO=[["moi","Mới nộp trước"],["lich","Lịch lên kênh gần nhất"],["gmv","GMV cao nhất"],["don","Nhiều đơn nhất"]];
 PAGES.cm_kho=cmPage(()=>{const all=cmVids().filter(cmInKy),base=all.filter(v=>cmFfOK(v,1)),stf=CMS.ff.st&&CMS.ff.st.v.length===1&&!CMS.ff.st.ex?CMS.ff.st.v[0]:"";
  let L=all.filter(v=>cmFfOK(v));const so=CMS.so;L=L.slice().sort((a,b)=>so==="gmv"?b.gmv-a.gmv:so==="don"?b.don-a.don:so==="lich"?String(a.lich||"9999").localeCompare(String(b.lich||"9999")):String(b.nop||b.duyet||"").localeCompare(String(a.nop||a.duyet||"")));
- const chips=Object.entries(CMS.ff).flatMap(([k,f])=>f.v.map(x=>`<span class="cm-fchip">${f.ex?"Không: ":""}${esc((cmFfO(k).find(o=>o[0]===x)||[x,x])[1]||"Chưa có kênh")}<b data-fx="${k}|${esc(x)}">×</b></span>`)).join("");
+ const chips=Object.entries(CMS.ff).filter(([k])=>!(k==="st"&&stf)).flatMap(([k,f])=>f.v.map(x=>`<span class="cm-fchip">${f.ex?"Không: ":""}${esc((cmFfO(k).find(o=>o[0]===x)||[x,x])[1]||"Chưa có kênh")}<b data-fx="${k}|${esc(x)}">×</b></span>`)).join("");
  const fk=CMS.fmk,ff=CMS.ff[fk]||{v:[],ex:0,multi:1},fq=(CMS.fq||"").toLowerCase();
  const menu=CMS.fm?`<div class="cm-fmenu" data-stop="1"><div class="fl">${CM_FF.map(([k,t])=>`<div data-fk="${k}" class="${k===fk?"on":""}">${t}${CMS.ff[k]&&CMS.ff[k].v.length?` <i>${CMS.ff[k].v.length}</i>`:""}<span>›</span></div>`).join("")}</div>
   <div class="fr"><label><input type="checkbox" data-fo="ex" ${ff.ex?"checked":""}> Lọc loại trừ</label><label><input type="checkbox" data-fo="multi" ${ff.multi!==0?"checked":""}> Lọc nhiều</label><input id="cmfq" placeholder="🔍 Tìm ${CM_FF.find(x=>x[0]===fk)[1].toLowerCase()}" value="${esc(CMS.fq||"")}">
