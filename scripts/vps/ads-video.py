@@ -212,9 +212,9 @@ def main():
     accounts = [a for a in m.ACCOUNTS + m.ACCOUNTS_OPT if a not in SKIP_ACC]
     if back:
         end = today - timedelta(days=1)
-        # từ đoạn cũ nhất đến mới nhất, mỗi đoạn tối đa 7 ngày
+        # mỗi đoạn tối đa 7 ngày
         starts = [end - timedelta(days=d) for d in range(back - 1, -1, -7)]
-        for st in starts:
+        for st in reversed(starts):  # đoạn mới nhất trước, để trang có số gần nhất sớm nhất
             en = min(st + timedelta(days=6), end)
             run(m, fb, str(st), str(en), accounts, dry)
     else:
