@@ -1,9 +1,11 @@
-/* ================= VIDEO ĐANG RA ĐƠN (Digital Marketing; chị Hoa duyệt bản mẫu 14/12, đưa lên web 15/12) =================
-   Mỗi video quảng cáo: bao nhiêu đơn, chạy ở mấy chiến dịch, tiền quảng cáo (đã chạy x1,1 = gồm thuế 10%) và tiền / đơn, 7 ngày gần nhất.
-   Số do VPS (ads-video.py) đọc từ Facebook + Pancake mỗi sáng, chỉ đọc; lưu ở blob ads_video.
+/* ================= VIDEO ĐANG RA ĐƠN (Digital Marketing; chị Hoa duyệt bản mẫu 14/12, sửa gọn + xem theo ngày 15/12) =================
+   Mỗi video quảng cáo: đơn, doanh thu, chạy ở mấy chiến dịch, tiền quảng cáo (đã chạy x1,1 = gồm thuế 10%), tiền / đơn, ROAS, theo từng ngày.
+   Số do VPS (ads-video.py) đọc từ Facebook + Pancake mỗi sáng, chỉ đọc; lưu ở blob ads_video (days: ngày -> [mã QC, chi phí, đơn, doanh thu]).
    Lần lấy lỗi thì giữ số tốt gần nhất và báo rõ ở đầu trang, không để trống, không hiện số sai. Tên toàn cục bắt đầu bằng "av". */
-const AV={tab:"lib",raw:null,at:0,busy:false,who:"",open:"",err:""};
+const AV={tab:"lib",raw:null,at:0,busy:false,who:"",open:"",err:"",rg:"7",from:"",to:""};
 const AV_THUE=1.1;
+const AV_TEN={VA:"Việt Anh","TĐ":"Ngọc Thảo",TD:"Ngọc Thảo",DUAN:"Duẩn"};
+const avGr=c=>{const g=String(c||"").normalize("NFC").split("-")[0].trim().split(/\s+/)[0].toUpperCase()||"?";return AV_TEN[g]||g};
 async function avLoad(force){
   if(typeof svApi!=="function"||AV.busy||(!force&&Date.now()-AV.at<600000))return;AV.busy=true;
   try{const r=await svApi("/api/hub/blob/ads_video");const ch=JSON.stringify(r)!==JSON.stringify(AV.raw);AV.raw=r;AV.at=Date.now();AV.err="";if(ch&&PAGE==="dg_lib"&&!svTyping())renderMain()}
@@ -12,40 +14,68 @@ async function avLoad(force){
 const avN=x=>Math.round(x).toLocaleString("vi-VN");
 const avDM=s=>s?s.slice(8,10)+"/"+s.slice(5,7):"";
 const avWhen=iso=>{const t=new Date(iso);if(isNaN(t))return "";const v=new Date(t.getTime()+7*36e5),p=n=>String(n).padStart(2,"0");return p(v.getUTCHours())+":"+p(v.getUTCMinutes())+" ngày "+p(v.getUTCDate())+"/"+p(v.getUTCMonth()+1)};
-function avGroup(R,who){
-  const by=new Map();
-  (R.ads||[]).forEach(a=>{const g=String(a.camp||"").split("-")[0].trim().split(/\s+/)[0]||"?";if(who&&g!==who)return;
-    let v=by.get(a.video_id);if(!v){v={id:a.video_id,rows:[],name:"",img:"",url:"",top:-1};by.set(a.video_id,v)}
-    v.rows.push({c:a.camp,a:a.ad,d:a.orders,t:a.spend*AV_THUE,g});
-    if(a.orders>v.top){v.top=a.orders;v.name=a.camp;if(a.thumb)v.img=a.thumb;v.url=a.story?"https://www.facebook.com/"+a.story:""}
-    if(!v.img&&a.thumb)v.img=a.thumb});
-  return [...by.values()].map(v=>{v.rows.sort((x,y)=>y.d-x.d||y.t-x.t);v.don=v.rows.reduce((s,x)=>s+x.d,0);v.tien=v.rows.reduce((s,x)=>s+x.t,0);v.camp=new Set(v.rows.filter(x=>x.d||x.t).map(x=>x.c)).size;v.who=[...new Set(v.rows.map(x=>x.g))];return v}).filter(v=>v.don>0).sort((a,b)=>b.don-a.don)}
+const avAdd=(d,k)=>new Date(new Date(d+"T00:00:00Z").getTime()+k*864e5).toISOString().slice(0,10);
+/* khoảng ngày đang chọn, trong phạm vi có số */
+function avRange(R){
+  const ds=Object.keys(R.days||{}).sort();if(!ds.length)return null;const end=ds[ds.length-1],first=ds[0];
+  let a=end,b=end;
+  if(AV.rg==="7")a=avAdd(end,-6);else if(AV.rg==="30")a=avAdd(end,-29);
+  else if(AV.rg==="c"){a=AV.from||avAdd(end,-6);b=AV.to||end}
+  if(a<first)a=first;if(b>end)b=end;if(a>b)a=b;return {a,b,first,end}
+}
+/* gom theo video trong khoảng ngày; mỗi video giữ từng quảng cáo và từng ngày */
+function avGroup(R,rg,who){
+  const meta=new Map((R.ads||[]).map(x=>[x.ad_id,x])),by=new Map(),day=new Map(),noOrder=[];
+  Object.keys(R.days||{}).sort().forEach(d=>{if(d<rg.a||d>rg.b)return;
+    (R.days[d]||[]).forEach(([id,sp,od,rv])=>{const m=meta.get(id);if(!m)return;const g=avGr(m.camp);if(who&&g!==who)return;
+      let v=by.get(m.video_id);if(!v){v={id:m.video_id,ads:new Map(),days:new Map(),name:"",img:"",url:"",top:-1,don:0,tien:0,dt:0};by.set(m.video_id,v)}
+      let r=v.ads.get(id);if(!r){r={c:m.camp,a:m.ad,g,d:0,t:0,v:0};v.ads.set(id,r)}
+      r.d+=od;r.t+=sp*AV_THUE;r.v+=rv;v.don+=od;v.tien+=sp*AV_THUE;v.dt+=rv;
+      let x=v.days.get(d);if(!x){x={d,o:0,t:0};v.days.set(d,x)}x.o+=od;x.t+=sp*AV_THUE;
+      let y=day.get(d);if(!y){y={d,o:0,t:0};day.set(d,y)}y.o+=od;y.t+=sp*AV_THUE})});
+  const L=[...by.values()].map(v=>{v.rows=[...v.ads.values()].sort((x,y)=>y.d-x.d||y.t-x.t);v.dl=[...v.days.values()].sort((x,y)=>x.d<y.d?-1:1);
+    const best=(R.ads||[]).filter(a=>a.video_id===v.id).map(a=>({a,o:(v.ads.get(a.ad_id)||{d:-1}).d})).sort((p,q)=>q.o-p.o)[0];
+    if(best){v.name=best.a.camp;v.url=best.a.story?"https://www.facebook.com/"+best.a.story:""}
+    v.img=((R.ads||[]).find(a=>a.video_id===v.id&&a.thumb)||{}).thumb||"";
+    v.camp=new Set(v.rows.filter(x=>x.d||x.t).map(x=>x.c)).size;v.who=[...new Set(v.rows.map(x=>x.g))];return v});
+  const ok=L.filter(v=>v.don>0).sort((a,b)=>b.don-a.don);
+  return {L:ok,noOrder:L.filter(v=>!v.don).reduce((s,v)=>s+v.tien,0),days:[...day.values()].sort((x,y)=>x.d<y.d?-1:1)}}
 function avStatus(R){
   const st=R&&R.status,old=R&&R.at&&(Date.now()-new Date(R.at).getTime())>36*36e5;
   if(AV.err&&!R)return `<div class="note" style="border-left:4px solid #dc2626">⚠ ${esc(AV.err)}. Thử tải lại trang sau ít phút.</div>`;
-  if(!R||!R.ads||!R.ads.length)return `<div class="note" style="border-left:4px solid #dc2626">⚠ Chưa có số quảng cáo theo video. ${st&&!st.ok?"Lần lấy gần nhất lúc "+avWhen(st.at)+" bị lỗi: "+esc((st.errors||[]).join("; ")):"Máy chủ lấy số mỗi sáng sau 9h15."}</div>`;
-  const bad=st&&!st.ok;
-  return `<div class="note" style="${bad||old?"border-left:4px solid #dc2626":""}">${bad?`⚠ Lần lấy số lúc <b>${avWhen(st.at)}</b> bị lỗi, đang hiện số của lần lấy tốt gần nhất. ${esc((st.errors||[]).join("; "))}<br>`:old?`⚠ Đã hơn một ngày chưa có số mới, đang hiện số cũ.<br>`:""}Số liệu ${avDM(R.since)} – ${avDM(R.until)} · <b>Cập nhật lúc ${avWhen(R.at)}</b></div>`}
-const avUp=()=>ME&&ME.role==="admin"?`<div style="margin:8px 0"><label class="btn sm" style="cursor:pointer" title="Nạp file số quảng cáo theo video (cùng dạng máy chủ gửi mỗi sáng)">⬆ Nạp số liệu bằng file<input type="file" accept=".json,application/json" data-avf="1" hidden></label></div>`:"";
+  if(!R||!R.days||!Object.keys(R.days).length)return `<div class="note" style="border-left:4px solid #dc2626">⚠ Chưa có số quảng cáo theo video. ${st&&!st.ok?"Lần lấy gần nhất lúc "+avWhen(st.at)+" bị lỗi: "+esc((st.errors||[]).join("; ")):"Máy chủ lấy số mỗi sáng sau 9h15."}</div>`;
+  if(st&&!st.ok)return `<div class="note" style="border-left:4px solid #dc2626">⚠ Lần lấy số lúc <b>${avWhen(st.at)}</b> bị lỗi, đang hiện số của lần lấy tốt gần nhất. ${esc((st.errors||[]).join("; "))}</div>`;
+  if(old)return `<div class="note" style="border-left:4px solid #dc2626">⚠ Đã hơn một ngày chưa có số mới, đang hiện số cũ.</div>`;
+  return ""}
+/* bên phải hàng tab: cập nhật lúc + nạp file (chỉ CEO) */
+const avRight=R=>`<span class="sp" style="flex:1"></span>${R&&R.at?`<span class="hint" style="margin:0">Cập nhật lúc ${avWhen(R.at)}</span>`:""}${ME&&ME.role==="admin"?`<label class="btn sm" style="cursor:pointer" title="Nạp file số quảng cáo theo video (cùng dạng máy chủ gửi mỗi sáng)">⬆ Nạp file<input type="file" accept=".json,application/json" data-avf="1" hidden></label>`:""}`;
 function pAdsVideo(m){
-  avLoad();const R=AV.raw,d=R&&R.ads?R:null,who=AV.who;
-  const all=d?avGroup(d,""):[],L=d?avGroup(d,who):[],gs=[...new Set(all.flatMap(v=>v.who))].sort();
-  const box=(l,v)=>`<div class="kpi"><div class="kb"><div class="l">${l}</div><div class="v">${v}</div></div></div>`,don=L.reduce((s,v)=>s+v.don,0),tien=L.reduce((s,v)=>s+v.tien,0);
-  m.innerHTML=H("Video đang ra đơn",d?`${avDM(d.since)} – ${avDM(d.until)}/${(d.until||"").slice(0,4)} · chỉ tính video có đơn`:"")+avStatus(R)+avUp()+(d?`
-  <div class="filters" style="margin:10px 0"><button class="btn sm${who?"":" pri"}" data-avw="">Tất cả</button>${gs.map(g=>`<button class="btn sm${who===g?" pri":""}" data-avw="${esc(g)}">${esc(g)}</button>`).join(" ")}</div>
-  <div class="grid kpis">${box("Video ra đơn",L.length)}${box("Đơn",avN(don))}${box("Tiền quảng cáo (gồm thuế)",avN(tien))}${box("Tiền / đơn",avN(tien/(don||1)))}${box("Video chạy từ 2 chiến dịch",L.filter(v=>v.camp>1).length)}</div>
-  <section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Video (chiến dịch nhiều đơn nhất)</th><th>Người chạy</th><th class="n">Đơn</th><th class="n">Chiến dịch</th><th class="n">Tiền quảng cáo</th><th class="n">Tiền / đơn</th><th></th></tr></thead><tbody>
-  ${L.map(v=>`<tr class="clk" data-avo="${esc(v.id)}"><td>${v.img?`<img src="${esc(v.img)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;display:block">`:""}</td><td>${esc(v.name)}</td><td>${esc(v.who.join(", "))}</td><td class="n"><b>${v.don}</b></td><td class="n">${v.camp}</td><td class="n">${avN(v.tien)}</td><td class="n"><b>${avN(v.tien/v.don)}</b></td><td>${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener">Xem video</a>`:""}</td></tr>`+(AV.open===v.id?v.rows.map(r=>`<tr style="background:#f6f4ff;font-size:13px"><td></td><td>${esc(r.c)} · ${esc(r.a)}</td><td>${esc(r.g)}</td><td class="n">${r.d}</td><td></td><td class="n">${avN(r.t)}</td><td class="n">${r.d?avN(r.t/r.d):""}</td><td></td></tr>`).join(""):"")).join("")||`<tr><td colspan="8" class="empty">Không có video nào theo bộ lọc này.</td></tr>`}</tbody></table></div>
-  <p class="hint pad">Bấm một dòng để xem từng chiến dịch của video. Tiền quảng cáo = đã chạy x1,1 (gồm thuế 10%). Video có chi phí nhưng chưa ra đơn không tính${d.no_order_spend?` (khoảng ${avN(d.no_order_spend)} trước thuế)`:""}. Đơn đếm theo mã quảng cáo ghi trên đơn Pancake.</p></section>`:"");
-  const fi=m.querySelector("[data-avf]");if(fi)fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const r=await svApi("/api/hub/ads-video-upload",{method:"POST",body:await f.text()});toast(r.good?"Đã nạp "+r.ads+" dòng quảng cáo":"File chưa đủ số liệu, trang vẫn giữ số cũ");AV.at=0;avLoad(true)}catch(e){toast("Không nạp được: "+(e.message||"file sai dạng"))}fi.value=""};
+  avLoad();const R=AV.raw,hasD=R&&R.days&&Object.keys(R.days).length,rg=hasD?avRange(R):null,who=AV.who;
+  const all=hasD?avGroup(R,rg,""):null,G=hasD?avGroup(R,rg,who):null,L=G?G.L:[],gs=all?[...new Set(all.L.flatMap(v=>v.who))].sort():[];
+  const box=(l,v,c)=>`<div class="kpi"><div class="kb"><div class="l">${l}</div><div class="v"${c?` style="color:${c}"`:""}>${v}</div></div></div>`,don=L.reduce((s,v)=>s+v.don,0),tien=L.reduce((s,v)=>s+v.tien,0),dt=L.reduce((s,v)=>s+v.dt,0),roas=tien?dt/tien:0;
+  const RG=[["1","Hôm qua"],["7","7 ngày"],["30","30 ngày"],["c","Chọn ngày"]];
+  const mx=G?Math.max(1,...G.days.map(x=>x.o)):1,mt=G?Math.max(1,...G.days.map(x=>x.t)):1;
+  const roasC=r=>r&&r<4?"#c0392b":"#18864b";
+  m.innerHTML=avStatus(R)+(hasD?`
+  <div class="filters" style="margin:6px 0 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm${who?"":" pri"}" data-avw="">Tất cả</button>${gs.map(g=>`<button class="btn sm${who===g?" pri":""}" data-avw="${esc(g)}">${esc(g)}</button>`).join(" ")}<span style="flex:1"></span>
+   ${RG.map(([k,t])=>`<button class="btn sm${AV.rg===k?" pri":""}" data-avr="${k}">${t}</button>`).join("")}${AV.rg==="c"?` <input type="date" data-avd="from" value="${rg.a}" min="${rg.first}" max="${rg.end}"> – <input type="date" data-avd="to" value="${rg.b}" min="${rg.first}" max="${rg.end}">`:""}</div>
+  <div class="grid kpis">${box("Video ra đơn",L.length)}${box("Đơn",avN(don))}${box("Tiền quảng cáo (gồm thuế)",avN(tien))}${box("Tiền / đơn",avN(tien/(don||1)))}${box("Doanh thu",avN(dt))}${box("ROAS",roas?roas.toFixed(1).replace(".",","):"—",roas?roasC(roas):"")}</div>
+  <section class="card"><div class="pad"><b>Đơn theo ngày (cột tím) và tiền quảng cáo (cột hồng)</b>
+   <div style="display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:8px">${G.days.map(x=>`<div style="flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:#6b6f8c" title="${avDM(x.d)}: ${x.o} đơn, ${avN(x.t)}đ"><div style="display:flex;align-items:flex-end;gap:2px;width:70%;max-width:46px;height:calc(100% - 16px)"><i style="flex:1;background:#8b7cf0;border-radius:4px 4px 0 0;height:${Math.max(2,x.o/mx*100)}%"></i><i style="flex:1;background:#ffb3d1;border-radius:4px 4px 0 0;height:${Math.max(2,x.t/mt*100)}%"></i></div>${avDM(x.d)}</div>`).join("")}</div></div></section>
+  <section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Video (chiến dịch nhiều đơn nhất)</th><th>Người chạy</th><th class="n">Đơn</th><th class="n">Chiến dịch</th><th class="n">Tiền quảng cáo</th><th class="n">Tiền / đơn</th><th class="n">Doanh thu</th><th class="n">ROAS</th><th></th></tr></thead><tbody>
+  ${L.map(v=>{const ro=v.tien?v.dt/v.tien:0;return `<tr class="clk" data-avo="${esc(v.id)}"><td>${v.img?`<img src="${esc(v.img)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;display:block">`:""}</td><td>${esc(v.name)}</td><td>${esc(v.who.join(", "))}</td><td class="n"><b>${v.don}</b></td><td class="n">${v.camp}</td><td class="n">${avN(v.tien)}</td><td class="n"><b>${avN(v.tien/v.don)}</b></td><td class="n">${avN(v.dt)}</td><td class="n" style="color:${roasC(ro)};font-weight:700">${ro?ro.toFixed(1).replace(".",","):"—"}</td><td>${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener">Xem video</a>`:""}</td></tr>`+(AV.open===v.id?`<tr style="background:#f6f4ff"><td colspan="10"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:6px 4px;font-size:13px"><div><b>Theo ngày của video này</b><table class="tbl"><thead><tr><th>Ngày</th><th class="n">Đơn</th><th class="n">Tiền</th><th class="n">Tiền / đơn</th></tr></thead><tbody>${v.dl.map(x=>`<tr><td>${avDM(x.d)}</td><td class="n">${x.o}</td><td class="n">${avN(x.t)}</td><td class="n">${x.o?avN(x.t/x.o):""}</td></tr>`).join("")}</tbody></table></div><div><b>Theo chiến dịch</b><table class="tbl"><thead><tr><th>Chiến dịch · quảng cáo</th><th>Người</th><th class="n">Đơn</th><th class="n">Tiền</th></tr></thead><tbody>${v.rows.map(r=>`<tr><td>${esc(r.c)} · ${esc(r.a)}</td><td>${esc(r.g)}</td><td class="n">${r.d}</td><td class="n">${avN(r.t)}</td></tr>`).join("")}</tbody></table></div></div></td></tr>`:"")}).join("")||`<tr><td colspan="10" class="empty">Không có video nào theo bộ lọc này.</td></tr>`}</tbody></table></div>
+  <p class="hint pad">Bấm một dòng để xem từng ngày và từng chiến dịch của video. Tiền quảng cáo = đã chạy x1,1 (gồm thuế 10%); ROAS = doanh thu ÷ tiền quảng cáo, dưới 4 tô đỏ. Doanh thu tính đơn chưa hủy, đơn đếm theo mã quảng cáo ghi trên đơn Pancake. Video có chi phí nhưng chưa ra đơn không tính${G.noOrder?` (khoảng ${avN(G.noOrder)} gồm thuế)`:""}.</p></section>`:"");
   m.querySelectorAll("[data-avw]").forEach(b=>b.onclick=()=>{AV.who=b.dataset.avw;AV.open="";renderMain()});
+  m.querySelectorAll("[data-avr]").forEach(b=>b.onclick=()=>{AV.rg=b.dataset.avr;AV.open="";renderMain()});
+  m.querySelectorAll("[data-avd]").forEach(i=>i.onchange=()=>{AV[i.dataset.avd]=i.value;renderMain()});
   m.querySelectorAll("[data-avo]").forEach(r=>r.onclick=e=>{if(e.target.closest("a"))return;AV.open=AV.open===r.dataset.avo?"":r.dataset.avo;renderMain()});
 }
 /* Gộp 15/12 (chị Hoa duyệt): một mục "Video quảng cáo" trong menu Digital, hai tab: Thư viện (trang cũ, giữ nguyên) và Đang ra đơn trên Facebook. */
 const avLib=PAGES.dg_lib;
 PAGES.dg_lib=m=>{
   const t=AV.tab==="fb"?"fb":"lib";
-  m.innerHTML=`<div class="filters" style="margin:0 0 12px"><button class="btn sm${t==="lib"?" pri":""}" data-avt="lib">Thư viện video</button> <button class="btn sm${t==="fb"?" pri":""}" data-avt="fb">Đang ra đơn trên Facebook</button></div><div id="avbody"></div>`;
+  m.innerHTML=`<div class="filters" style="margin:0 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sm${t==="lib"?" pri":""}" data-avt="lib">Thư viện video</button> <button class="btn sm${t==="fb"?" pri":""}" data-avt="fb">Đang ra đơn trên Facebook</button>${t==="fb"?avRight(AV.raw):""}</div><div id="avbody"></div>`;
+  const fi=m.querySelector("[data-avf]");if(fi)fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const r=await svApi("/api/hub/ads-video-upload",{method:"POST",body:await f.text()});toast(r.good?"Đã nạp "+r.ads+" dòng quảng cáo":"File chưa đủ số liệu, trang vẫn giữ số cũ");AV.at=0;avLoad(true)}catch(e){toast("Không nạp được: "+(e.message||"file sai dạng"))}fi.value=""};
   m.querySelectorAll("[data-avt]").forEach(b=>b.onclick=()=>{AV.tab=b.dataset.avt;renderMain()});
   (t==="fb"?pAdsVideo:avLib)(m.querySelector("#avbody"));
 };
