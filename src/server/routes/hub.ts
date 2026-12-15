@@ -1,3 +1,4 @@
+import { saveAdsVideo } from '../lib/adsVideo';
 import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
@@ -411,6 +412,22 @@ hubRoutes.get('/blob/:key', async (c) => {
     requestId: c.get('requestId'),
   }).run();
   return ok(c, JSON.parse(await unpack(row.data)));
+});
+
+/** CEO nạp file số quảng cáo theo video (cùng dạng VPS gửi). Đi qua cùng luật "giữ số tốt gần nhất". */
+hubRoutes.post('/ads-video-upload', async (c) => {
+  const auth = c.get('auth');
+  if (!isHubAdmin(auth.user.role)) throw forbidden();
+  const raw = await c.req.text();
+  if (raw.length > 8_000_000) throw badRequest('TOO_LARGE', 'File quá lớn');
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw badRequest('BAD_DATA', 'File không đọc được');
+  }
+  const data = await saveAdsVideo(c.env.DB, body);
+  return ok(c, { ok: true, good: data.status.ok, ads: data.ads.length });
 });
 
 hubRoutes.put('/blob/:key', async (c) => {

@@ -3,7 +3,7 @@ import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { adsCaps, adsPlans } from '../lib/adsCap';
-import { mergeAdsVideo, type AdsVideoBlob } from '../lib/adsVideo';
+import { saveAdsVideo } from '../lib/adsVideo';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -85,20 +85,7 @@ ingestRoutes.post('/ads-video', async (c) => {
   } catch {
     throw badRequest('BAD_DATA', 'Dữ liệu không đọc được');
   }
-  const row = await c.env.DB.prepare("SELECT data FROM hub_blobs WHERE key = 'ads_video'").first<{ data: string }>();
-  let prev: AdsVideoBlob | null = null;
-  try {
-    prev = row ? (JSON.parse(await unpack(row.data)) as AdsVideoBlob) : null;
-  } catch {
-    prev = null;
-  }
-  const data = mergeAdsVideo(prev, body, nowIso());
-  await c.env.DB.prepare(
-    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('ads_video', ?, 0, ?, NULL)
-     ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
-  )
-    .bind(await pack(JSON.stringify(data)), data.status.at)
-    .run();
+  const data = await saveAdsVideo(c.env.DB, body);
   return ok(c, { ok: true, good: data.status.ok, at: data.at, ads: data.ads.length });
 });
 

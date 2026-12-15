@@ -3,6 +3,9 @@
  * VPS đẩy mỗi sáng. Lần nào đọc Facebook thiếu hoặc lỗi thì GIỮ lần tốt gần nhất, chỉ ghi lại trạng thái lỗi
  * để trang báo rõ "đang dùng số cũ", không để trống và không hiện số sai.
  */
+import { nowIso } from '@shared/datetime';
+import { pack, unpack } from './pack';
+
 export interface AdsVideoAd {
   ad_id: string;
   ad: string;
@@ -74,4 +77,24 @@ export function mergeAdsVideo(prev: AdsVideoBlob | null, body: AdsVideoBody, now
   }
   const base: AdsVideoBlob = prev ?? { at: '', since: '', until: '', ads: [], orders_total: 0, no_order_spend: 0, status: { at: now, ok: false, errors: [] } };
   return { ...base, status: { at: now, ok: false, errors: errors.length ? errors : ['Lần lấy này không đủ số liệu, đang dùng số lần trước'] } };
+}
+
+/** Ghi vào hub_blobs: dùng chung cho VPS đẩy mỗi sáng và CEO nạp file. */
+export async function saveAdsVideo(db: D1Database, body: AdsVideoBody) {
+  const row = await db.prepare("SELECT data FROM hub_blobs WHERE key = 'ads_video'").first<{ data: string }>();
+  let prev: AdsVideoBlob | null = null;
+  try {
+    prev = row ? (JSON.parse(await unpack(row.data)) as AdsVideoBlob) : null;
+  } catch {
+    prev = null;
+  }
+  const data = mergeAdsVideo(prev, body, nowIso());
+  await db
+    .prepare(
+      `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('ads_video', ?, 0, ?, NULL)
+       ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
+    )
+    .bind(await pack(JSON.stringify(data)), data.status.at)
+    .run();
+  return data;
 }
