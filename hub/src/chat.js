@@ -72,7 +72,7 @@ function bellBadge(){const b=document.querySelector(".bell");if(!b)return;const 
 
 /* Bấm một thông báo: đánh dấu đã đọc, mở đúng chỗ (thẻ video, phòng chat, trang) */
 function ntGo(n){if(!n)return;if(n.id)DB.mutate(ME.name,"đọc thông báo",dt=>{const x=(dt.notifs||[]).find(y=>y.id===n.id);if(x)x.read=true});bellBadge();
-  if(n.ref&&D().cards.some(c=>c.id===n.ref))openCard(n.ref);else if(n.ref&&n.ref.startsWith("room:"))openChat(n.ref.slice(5));
+  if(n.ref&&D().cards.some(c=>c.id===n.ref)){const c=D().cards.find(x=>x.id===n.ref);/* video bị góp ý cần sửa, người làm bấm: mở khung sửa gọn (link bản đã sửa, không ô kịch bản) như ở Công việc */if(typeof cwVidFix==="function"&&["edit","worker"].includes(c.step)&&(c.gopy||[]).length&&[c.nguoiEdit,c.nguoiKB,c.nguoi,c.nguoiLam].includes(ME.id))cwVidFix(n.ref);else openCard(n.ref)}else if(n.ref&&n.ref.startsWith("room:"))openChat(n.ref.slice(5));
   else if(n.ref&&n.ref.startsWith("task:")&&typeof openTask==="function"){const t=(D().tasks||[]).find(x=>x.id===n.ref.slice(5));if(t&&t.go){ntGoPage(t.go,t.goSub);toast("Việc: "+t.ten);return}openTask(n.ref.slice(5))}
   else if(n.ref&&n.ref.startsWith("hen:")&&typeof cwMeetOpen==="function")cwMeetOpen(n.ref.slice(4));
   else if(n.ref&&/^KHO-/.test(n.ref)&&typeof ktModal==="function"&&(D().kho||[]).some(k=>k.ma===n.ref)){const ma=n.ref;MOD="mkt";PAGE="kehoach";STEP=7;XV.tab="kho";XV.ks="can";XV.khoSt="";XV.ktK="";XV.q="";render();setTimeout(()=>{try{ktModal(ma)}catch(e){console.error(e)}},200)}
