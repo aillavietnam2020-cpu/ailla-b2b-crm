@@ -3,6 +3,7 @@ import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { adsCaps, adsPlans } from '../lib/adsCap';
+import { mergeAdsVideo, type AdsVideoBlob } from '../lib/adsVideo';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -69,6 +70,36 @@ ingestRoutes.post('/ads-fb', async (c) => {
     adsPlan = undefined;
   }
   return ok(c, { ok: true, at: data.at, adsCap, adsPlan });
+});
+
+/**
+ * Số quảng cáo theo từng video (chi phí + đơn theo mã quảng cáo, kèm video và ảnh đại diện), 7 ngày gần nhất.
+ * VPS (ads-video.py) đẩy mỗi sáng. Lần lỗi thì giữ số tốt gần nhất và ghi trạng thái lỗi (xem lib/adsVideo.ts).
+ */
+ingestRoutes.post('/ads-video', async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > 8_000_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw badRequest('BAD_DATA', 'Dữ liệu không đọc được');
+  }
+  const row = await c.env.DB.prepare("SELECT data FROM hub_blobs WHERE key = 'ads_video'").first<{ data: string }>();
+  let prev: AdsVideoBlob | null = null;
+  try {
+    prev = row ? (JSON.parse(await unpack(row.data)) as AdsVideoBlob) : null;
+  } catch {
+    prev = null;
+  }
+  const data = mergeAdsVideo(prev, body, nowIso());
+  await c.env.DB.prepare(
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('ads_video', ?, 0, ?, NULL)
+     ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
+  )
+    .bind(await pack(JSON.stringify(data)), data.status.at)
+    .run();
+  return ok(c, { ok: true, good: data.status.ok, at: data.at, ads: data.ads.length });
 });
 
 /**
