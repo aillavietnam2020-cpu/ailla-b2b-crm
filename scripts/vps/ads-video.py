@@ -16,6 +16,7 @@ WEB = "https://ailla-b2b-crm.aillavietnam2020.workers.dev/api/ingest/ads-video"
 KEY_FILE = "/root/.config/ailla/ingest.key"
 SKIP_ACC = {"1056409566271847"}  # BI 3 PAGE: không phải tiền công ty từ 01/12
 THUMB_MAX = 40_000
+ACC_OF = {}
 
 
 def clean(e):
@@ -25,6 +26,7 @@ def clean(e):
 def spend_by_ad(fb, accounts, errors):
     """Chi phí từng quảng cáo. Trang nhỏ (50), nghỉ giữa các lần, gặp 'quá nhiều lệnh' thì chờ rồi thử lại."""
     out, since, until = {}, SINCE, UNTIL
+    ACC_OF.clear()
     for acc in accounts:
         rows, after, tries = [], None, 0
         while True:
@@ -51,6 +53,7 @@ def spend_by_ad(fb, accounts, errors):
         if rows is not None:
             for x in rows:
                 out[x["ad_id"]] = out.get(x["ad_id"], 0.0) + float(x.get("spend") or 0)
+                ACC_OF[x["ad_id"]] = acc
         time.sleep(4)
     return out
 
@@ -81,21 +84,28 @@ def orders_by_ad(m, errors):
 
 
 def ad_details(fb, ids, errors):
-    out = {}
-    ids = list(ids)
-    for i in range(0, len(ids), 40):
-        for attempt in range(3):
-            try:
-                res = fb.call("GET", "", {"ids": ",".join(ids[i:i + 40]), "fields":
-                    "name,account_id,campaign{id,name},creative{video_id,thumbnail_url,effective_object_story_id,object_story_spec,asset_feed_spec{videos}}"})
-                out.update(res)
-                break
-            except BaseException as e:
-                if attempt < 2:
-                    time.sleep(30)
-                    continue
-                errors.append(f"Chi tiết quảng cáo {i}: {clean(e)}")
-        time.sleep(2)
+    """Tên, chiến dịch, video, ảnh của quảng cáo. Facebook bản mới bỏ tham số ids nên hỏi theo từng tài khoản, lọc theo mã quảng cáo."""
+    out, by_acc = {}, {}
+    for i in ids:
+        if i in ACC_OF:
+            by_acc.setdefault(ACC_OF[i], []).append(i)
+    fields = "name,account_id,campaign{id,name},creative{video_id,thumbnail_url,effective_object_story_id,object_story_spec,asset_feed_spec{videos}}"
+    for acc, lst in by_acc.items():
+        for i in range(0, len(lst), 50):
+            part = lst[i:i + 50]
+            for attempt in range(3):
+                try:
+                    res = fb.call("GET", f"act_{acc}/ads", {"fields": fields, "limit": 50,
+                                  "filtering": json.dumps([{"field": "id", "operator": "IN", "value": part}])})
+                    for d in res.get("data", []):
+                        out[d["id"]] = d
+                    break
+                except BaseException as e:
+                    if attempt < 2:
+                        time.sleep(30)
+                        continue
+                    errors.append(f"Chi tiết quảng cáo {acc}: {clean(e)}")
+            time.sleep(3)
     return out
 
 
