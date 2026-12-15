@@ -2,12 +2,12 @@
    Mỗi video quảng cáo: bao nhiêu đơn, chạy ở mấy chiến dịch, tiền quảng cáo (đã chạy x1,1 = gồm thuế 10%) và tiền / đơn, 7 ngày gần nhất.
    Số do VPS (ads-video.py) đọc từ Facebook + Pancake mỗi sáng, chỉ đọc; lưu ở blob ads_video.
    Lần lấy lỗi thì giữ số tốt gần nhất và báo rõ ở đầu trang, không để trống, không hiện số sai. Tên toàn cục bắt đầu bằng "av". */
-const AV={raw:null,at:0,busy:false,who:"",open:"",err:""};
+const AV={tab:"lib",raw:null,at:0,busy:false,who:"",open:"",err:""};
 const AV_THUE=1.1;
 async function avLoad(force){
   if(typeof svApi!=="function"||AV.busy||(!force&&Date.now()-AV.at<600000))return;AV.busy=true;
-  try{const r=await svApi("/api/hub/blob/ads_video");const ch=JSON.stringify(r)!==JSON.stringify(AV.raw);AV.raw=r;AV.at=Date.now();AV.err="";if(ch&&PAGE==="dg_vid"&&!svTyping())renderMain()}
-  catch(e){AV.err="Không tải được số từ máy chủ";if(PAGE==="dg_vid"&&!svTyping())renderMain()}finally{AV.busy=false}
+  try{const r=await svApi("/api/hub/blob/ads_video");const ch=JSON.stringify(r)!==JSON.stringify(AV.raw);AV.raw=r;AV.at=Date.now();AV.err="";if(ch&&PAGE==="dg_lib"&&!svTyping())renderMain()}
+  catch(e){AV.err="Không tải được số từ máy chủ";if(PAGE==="dg_lib"&&!svTyping())renderMain()}finally{AV.busy=false}
 }
 const avN=x=>Math.round(x).toLocaleString("vi-VN");
 const avDM=s=>s?s.slice(8,10)+"/"+s.slice(5,7):"";
@@ -41,11 +41,22 @@ function pAdsVideo(m){
   m.querySelectorAll("[data-avw]").forEach(b=>b.onclick=()=>{AV.who=b.dataset.avw;AV.open="";renderMain()});
   m.querySelectorAll("[data-avo]").forEach(r=>r.onclick=e=>{if(e.target.closest("a"))return;AV.open=AV.open===r.dataset.avo?"":r.dataset.avo;renderMain()});
 }
-PAGES.dg_vid=pAdsVideo;
-/* thêm vào menu Digital Marketing ngay sau Thư viện video ads (không sửa file menu chung) */
+/* Gộp 15/12 (chị Hoa duyệt): một mục "Video quảng cáo" trong menu Digital, hai tab: Thư viện (trang cũ, giữ nguyên) và Đang ra đơn trên Facebook. */
+const avLib=PAGES.dg_lib;
+PAGES.dg_lib=m=>{
+  const t=AV.tab==="fb"?"fb":"lib";
+  m.innerHTML=`<div class="filters" style="margin:0 0 12px"><button class="btn sm${t==="lib"?" pri":""}" data-avt="lib">Thư viện video</button> <button class="btn sm${t==="fb"?" pri":""}" data-avt="fb">Đang ra đơn trên Facebook</button></div><div id="avbody"></div>`;
+  m.querySelectorAll("[data-avt]").forEach(b=>b.onclick=()=>{AV.tab=b.dataset.avt;renderMain()});
+  (t==="fb"?pAdsVideo:avLib)(m.querySelector("#avbody"));
+};
+PAGES.dg_vid=m=>{AV.tab="fb";PAGES.dg_lib(m)};
+/* menu Digital: một mục "Video quảng cáo"; Kho video và Video win chỉ ẩn ở đây (vẫn có ở menu Content) */
 (function(){try{
   const st=PAGE_SETS.find(x=>x.n==="Digital Marketing");
-  if(st&&!st.ids.includes("dg_vid")){const i=st.ids.indexOf("dg_lib")+1;st.ids.splice(i,0,"dg_vid");st.labels.splice(i,0,"Video đang ra đơn")}
+  if(st){const k=st.ids.indexOf("dg_lib");if(k>=0)st.labels[k]="Video quảng cáo";
+    ["dg_kho","dg_win"].forEach(id=>{const i=st.ids.indexOf(id);if(i>=0){st.ids.splice(i,1);st.labels.splice(i,1)}})}
   const mk=MODULES.find(x=>x.k==="mkt");
-  if(mk&&!mk._vid){mk._vid=1;const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments);r.forEach(gr=>{const arr=gr[1],j=arr.findIndex(it=>it&&it[0]==="dg_lib");if(j>=0&&!arr.some(it=>it&&it[0]==="dg_vid"))arr.splice(j+1,0,MI("dg_vid","Video đang ra đơn",tm("ads",dgOk)))});return r}}
-}catch(e){console.warn("menu video đang ra đơn",e)}})();
+  if(mk&&!mk._vid){mk._vid=1;const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments);r.forEach(gr=>{const arr=gr[1];
+    arr.forEach(it=>{if(it&&it[0]==="dg_lib")it[1]="Video quảng cáo"});
+    for(let i=arr.length-1;i>=0;i--)if(arr[i]&&(arr[i][0]==="dg_kho"||arr[i][0]==="dg_win"))arr.splice(i,1)});return r}}
+}catch(e){console.warn("menu video quảng cáo",e)}})();
