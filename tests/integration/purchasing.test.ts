@@ -76,6 +76,42 @@ describe('Mua hàng: phiếu mua → nhận hàng → giá, hóa đơn, phiếu 
     expect(stock?.q).toBe(105);
   });
 
+  it('thuế VAT mua vào (chỉ phần thuế) chia đều trên tổng số lượng nhập của nhà cung cấp trong tháng, cộng vào giá vốn; hủy thì về giá cũ', async () => {
+    const sup = await ctx.request(`${BASE}/suppliers`, { as: USERS.ceo, body: { name: 'NCC VAT' } });
+    const sid = sup.body.data.id;
+    const po = await ctx.request(`${BASE}/orders`, { as: USERS.ceo, body: { supplier_id: sid, order_date: '2026-10-05', lines: [{ item: 'NVL1', qty: 100, unit_price: 1000 }] } });
+    const pid = po.body.data.id;
+    await ctx.request(`${BASE}/orders/${pid}/receipts`, { as: KT, body: { receipt_date: '2026-10-07', lines: [{ item: 'NVL1', qty: 60 }] } });
+    const prices = async () => (await ctx.db.prepare("SELECT m.price FROM kho_moves m JOIN kho_docs d ON d.id = m.doc_id WHERE m.item = 'NVL1' AND d.status = 'OK' ORDER BY m.id").all<{ price: number }>()).results.map((r) => r.price);
+    expect(await prices()).toEqual([1000]);
+    const v = await ctx.request(`${BASE}/invoices/vat-only`, { as: USERS.ceo, body: { supplier_id: sid, invoice_date: '2026-10-20', invoice_no: '146', vat_base: 100000, vat_rate: 8 } });
+    expect(v.status).toBe(200);
+    expect(await prices()).toEqual([1133.333333]);
+    // Nhận thêm 40 trong tháng: 8.000đ thuế chia lại trên 100 đơn vị.
+    const r2 = await ctx.request(`${BASE}/orders/${pid}/receipts`, { as: KT, body: { receipt_date: '2026-10-25', lines: [{ item: 'NVL1', qty: 40 }] } });
+    expect(await prices()).toEqual([1080, 1080]);
+    const list = (await ctx.request(`${BASE}/vat-invoices?month=2026-10`, { as: USERS.ceo })).body.data;
+    expect(list[0]).toMatchObject({ chia_qty: 100, chia_per: 80 });
+    // Hủy lần nhận 40: chia lại trên 60.
+    await ctx.request(`${BASE}/receipts/${r2.body.data.id}/cancel`, { as: USERS.ceo, body: { reason: 'nhập nhầm' } });
+    expect(await prices()).toEqual([1133.333333]);
+    // Chuyển hóa đơn sang tháng 11 (tháng 11 chưa nhập): tháng 10 về giá cũ.
+    await ctx.request(`${BASE}/invoices/${v.body.data.id}/vat-edit`, { as: USERS.ceo, body: { invoice_date: '2026-11-02', invoice_no: '146', vat_base: 100000, vat_rate: 8 } });
+    expect(await prices()).toEqual([1000]);
+    // Tháng 11 không nhập hàng của nhà cung cấp: thuế tính vào chi phí của tháng.
+    const pl = (await ctx.request('/api/dashboards/b2b-sku?from=2026-11-01&to=2026-11-30', { as: USERS.ceo })).body.data;
+    expect(pl.vat_chi).toMatchObject([{ no: '146', amount: 8000 }]);
+    expect((await ctx.request('/api/dashboards/b2b-sku?from=2026-10-01&to=2026-10-31', { as: USERS.ceo })).body.data.vat_chi).toHaveLength(0);
+    await ctx.request(`${BASE}/invoices/${v.body.data.id}/vat-edit`, { as: USERS.ceo, body: { invoice_date: '2026-10-02', invoice_no: '146', vat_base: 100000, vat_rate: 8 } });
+    expect(await prices()).toEqual([1133.333333]);
+    // Hóa đơn ghi trước khi có cách tính: giá chưa cộng thuế, bấm tính lại tháng thì cộng đúng.
+    await ctx.db.prepare("UPDATE kho_moves SET price = 1000 WHERE item = 'NVL1'").run();
+    expect((await ctx.request(`${BASE}/vat-reprice?month=2026-10`, { as: USERS.ceo, body: {} })).body.data.suppliers).toBe(1);
+    expect(await prices()).toEqual([1133.333333]);
+    await ctx.request(`${BASE}/invoices/${v.body.data.id}/cancel`, { as: USERS.ceo, body: {} });
+    expect(await prices()).toEqual([1000]);
+  });
+
   it('kỹ thuật không thấy giá và không gọi được hóa đơn, phiếu chi, công nợ', async () => {
     const { poId } = await setup();
     await ctx.request(`${BASE}/orders/${poId}/receipts`, { as: KT, body: { receipt_date: '2026-10-07', lines: [{ item: 'NVL1', qty: 10 }] } });

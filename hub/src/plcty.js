@@ -30,9 +30,10 @@ function plcChungPhieu(ym,A){const L=[],d=D(),add=(g,x)=>{if(+x.t)L.push({g,d:x.
     const r=typeof scTsThang==="function"?scTsThang(ym):null;if(r&&r.chay)(r.dong||[]).filter(z=>ok({d:z.d,g:z.g,k:z.k,st:"Ổn"})).forEach(z=>add(z.g,z));
     const cat=k=>(d.costCats||[]).find(c=>c.k===k)||{nhom:"Khác"};(d.costs||[]).filter(c=>(c.ngay?c.ngay.slice(0,7):c.thang)===ym&&!c.kenh&&cat(c.cat).nhom!=="Marketing").forEach(c=>add("tay",{d:c.ngay||"",dg:c.note||cat(c.cat).n||"",t:c.tien}))}catch(e){}
   if(A.pb&&+A.pb.luongChung)add("luong",{dg:"Lương chưa gắn kênh (bảng lương đã chốt)",t:A.pb.luongChung});
+  if(A.chung!=null)(A.vatChi||[]).forEach(x=>add("vatmv",{d:x.d,ct:x.no,dg:"Thuế VAT mua vào · "+x.supplier+" (tháng này không nhập hàng của nhà cung cấp)",t:x.amount}));
   const diff=(A.chung||0)-L.reduce((a,x)=>a+x.t,0);if(Math.abs(diff)>=1000)add("khac",{dg:"Phần còn lại chưa tách được phiếu",t:diff});return L}
 function plcChungNhom(ym,A){const o={};plcChungPhieu(ym,A).forEach(x=>o[x.g]=(o[x.g]||0)+x.t);return o}
-const plcGTen=g=>({tay:"Chi phí nhập tay",luong:"Lương - thưởng",khac:"Khoản khác chưa tách phiếu"})[g]||(typeof scG==="function"?scG(g).n:g)||g;
+const plcGTen=g=>({tay:"Chi phí nhập tay",luong:"Lương - thưởng",vatmv:"Thuế VAT mua vào chưa vào giá vốn",khac:"Khoản khác chưa tách phiếu"})[g]||(typeof scG==="function"?scG(g).n:g)||g;
 function plcSoCp(A){try{return typeof dtSoCp==="function"?dtSoCp(A.R.from,A.R.to):null}catch(e){return null}}
 /* Lương của tháng: bảng lương đã chốt (dtPB) hoặc dòng Sổ chi phí ghi từ bảng lương (G07/G08, nguồn "bangluong"). */
 function plcLuong(ym,A){const L=A.pb,o=x=>Object.values(x||{}).reduce((a,b)=>a+(+b||0),0),bang=L?o(L.luong)+(+L.luongChung||0):0;
@@ -55,6 +56,7 @@ function plcMon(ym,R0){const A=plMonth(ym,R0),T=plcTot(A,"");if(!T)return {ym,A,
     add("kh",nm,v,ck)};
   PLC_K.forEach(([k,n])=>{const c=A.cols[k];if(!c)return;const by=A.by[k]||{},sh=(by.shops||[]).length>1?by.shops:[];
     add("dt",n,c.dt,"dt:"+k);sh.forEach(x=>{const q=plCol(x);if(q)add("dt",x.n,q.dt,"dt:"+k,n)});
+    if(by.vat)add("dt","trong đó thuế VAT bán ra (khách lấy hóa đơn)",by.vat,"",n);
     if(c.gv==null){if(c.dt)noGv.push(k)}else add("gv",n,c.gv,"gv:"+k);
     add("bh","Phí sàn, vận chuyển, thuế · "+PLC_NOI[k],c.phi,"phi:"+k);
     add("mk","Quảng cáo · "+PLC_NOI[k],c.ads,"ads:"+k);
@@ -129,7 +131,7 @@ function pPLCty(m){
     const pars=[...new Set(rows.filter(r=>r.par).map(r=>r.par))],top=rows.filter(r=>!r.par);pars.filter(p=>!top.some(t=>t.row===p)).forEach(p=>top.push({row:p,isPar:1}));let h="";
     top.forEach(r=>{const kids=rows.filter(x=>x.par===r.row);
       if(r.isPar)h+=tr(esc(r.row),o=>sumL(o,l=>l.sec===sec&&l.par===r.row),"plc-it",{neg,miss:sec==="ns"&&r.row==="Lương - thưởng"?o=>o.luong?null:"chưa có lương":null});
-      else if(sec==="dt"&&kids.length)h+=tr(`<span class="plc-ar">▶</span>${esc(r.row)} <span class="hint">· ${kids.length} shop</span>`,o=>sumL(o,l=>l.sec===sec&&l.row===r.row&&!l.par),"plc-it plc-tg"+(PLC.open[r.row]?" open":""),{neg,ck:r.ck,nm:r.row,attr:`data-plcg="${esc(r.row)}"`});
+      else if(sec==="dt"&&kids.length)h+=tr(`<span class="plc-ar">▶</span>${esc(r.row)} <span class="hint">${kids.some(x=>!/^trong đó/.test(x.row))?"· "+kids.filter(x=>!/^trong đó/.test(x.row)).length+" shop":""}</span>`,o=>sumL(o,l=>l.sec===sec&&l.row===r.row&&!l.par),"plc-it plc-tg"+(PLC.open[r.row]?" open":""),{neg,ck:r.ck,nm:r.row,attr:`data-plcg="${esc(r.row)}"`});
       else h+=tr(esc(r.row),o=>sumL(o,l=>l.sec===sec&&l.row===r.row&&!l.par),"plc-it",{neg,ck:r.ck});
       kids.forEach(k=>h+=tr(esc(k.row),o=>sumL(o,l=>l.sec===sec&&l.row===k.row&&l.par===r.row),"plc-it2",{neg,ck:k.ck,attr:sec==="dt"&&!PLC.open[r.row]?"hidden":""}))});
     if(sec==="ns"&&!pars.includes("Lương - thưởng"))h=tr("Lương - thưởng",()=>null,"plc-it",{miss:o=>o.luong?null:"chưa có lương"})+h;

@@ -114,5 +114,8 @@ describe('Hóa đơn VAT bán ra (18/12/2026): chỉ ghi phần thuế', () => {
     const after2 = (await ctx.request('/api/customers/cus-thao-1', { as: USERS.ceo })).body.data;
     expect(after2.debt.official_debt - before.debt.official_debt).toBe(800000);
     expect((await ctx.request('/api/customers/vat/list?month=2026-10', { as: USERS.ceo })).body.data[0]).toMatchObject({ doc_no: '0000216', amount: 800000 });
+    // Thuế VAT bán ra vào doanh thu kênh theo tháng hóa đơn (chị Hoa 18/12/2026).
+    const pl = (await ctx.request('/api/dashboards/b2b-sku?from=2026-10-01&to=2026-10-31', { as: USERS.ceo })).body.data;
+    expect(pl.vat.reduce((t: number, x: { amount: number }) => t + x.amount, 0)).toBe(800000);
   });
 });

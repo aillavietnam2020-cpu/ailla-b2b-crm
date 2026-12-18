@@ -7,7 +7,7 @@ import { auditStatement } from '../lib/audit';
 import { requirePermission } from '../middleware/rbac';
 import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { khoReturnRoutes } from './khoReturns';
-import { purchasingRoutes, poStatus, autoPoForReceipt } from './purchasing';
+import { purchasingRoutes, poStatus, autoPoForReceipt, repriceVatForReceipts } from './purchasing';
 import { newId } from '../lib/ids';
 import { probeSaleSplit, probeSaleExtra, syncFbSaleDays } from '../services/fbSales';
 import {
@@ -2027,9 +2027,11 @@ khoRoutes.post('/docs', async (c) => {
         .run();
     }
     await poStatus(c.env.DB, poRow.id);
+    await repriceVatForReceipts(c.env.DB, [rid]);
     warnings.push(`Đã ghi nhận hàng về cho phiếu mua ${poRow.no}.`);
   }
   for (const po of new Set(replacedReceipts.map((r) => r.po_id))) if (po !== poRow?.id) await poStatus(c.env.DB, po);
+  await repriceVatForReceipts(c.env.DB, replacedReceipts.map((r) => r.id));
   if (pcOld) warnings.push(`Đã sửa phiếu ${no}. Bản cũ vẫn lưu, tên ${tenHuy} (đã hủy).`);
   else if (replaced.length && type === 'PN') warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
   if (type === 'PC' && String(b.ref_no ?? '').trim()) {
@@ -2352,6 +2354,7 @@ khoRoutes.post('/docs/:id/cancel', async (c) => {
     }),
   ]);
   for (const po of new Set(linked.map((r) => r.po_id))) await poStatus(c.env.DB, po);
+  await repriceVatForReceipts(c.env.DB, linked.map((r) => r.id));
   return ok(c, { id, no: doc.no });
 });
 

@@ -48,8 +48,10 @@ function b2cNet(){try{return execNums(PERIOD.from,PERIOD.to).tong||0}catch(e){re
 function b2bChannel(ch){
   const R=B2BR.data;if(!R||B2BR.key!==PERIOD.from+"|"+PERIOD.to)return null;
   const lines=R.lines.filter(l=>l.channel===ch),ms=R.months.filter(x=>x.channel===ch);
-  const netAll=sum(R.months,x=>+x.revenue||0)+b2cNet();
-  const months=[...new Set(ms.map(x=>x.month))],net=sum(ms,x=>+x.revenue||0),orders=sum(ms,x=>+x.orders||0),adj=sum(ms,x=>+x.order_adjust||0),bonus=sum(ms,x=>+x.bonus||0);
+  /* Thuế VAT bán ra (chị Hoa 18/12/2026): cộng vào doanh thu và lãi của kênh, theo tháng ghi trên hóa đơn. */
+  const vat=sum((R.vat||[]).filter(x=>x.channel===ch),x=>+x.amount||0);
+  const netAll=sum(R.months,x=>+x.revenue||0)+sum(R.vat||[],x=>+x.amount||0)+b2cNet();
+  const months=[...new Set(ms.map(x=>x.month))],net=sum(ms,x=>+x.revenue||0)+vat,orders=sum(ms,x=>+x.orders||0),adj=sum(ms,x=>+x.order_adjust||0),bonus=sum(ms,x=>+x.bonus||0);
   const revLines=sum(lines,l=>+l.revenue||0);
   let cost=0,covRev=0;const miss=new Map(),grp=new Map(),byMonth=new Map();
   lines.forEach(l=>{
@@ -59,8 +61,8 @@ function b2bChannel(ch){
     const mo=byMonth.get(l.month)||{m:l.month,rev:0,cost:0,cov:0};mo.rev+=rv;if(c!=null){mo.cost+=c;mo.cov+=rv}byMonth.set(l.month,mo)});
   /* Không ước giá vốn (chị Hoa chốt 28/10): lãi gộp chỉ tính trên hàng đã có giá vốn, hàng chưa có giá vốn để riêng (uncovRev). */
   const uncovRev=revLines-covRev,estCost=0,costAll=cost;
-  const share=netAll?net/netAll:1,CP=b2bCosts(months,share),gross=covRev-cost;
-  return {ch,net,orders,adj,bonus,revLines,cost,covRev,uncovRev,estCost,costAll,cover:revLines?covRev/revLines:0,gross,cp:CP.total,cpRows:CP.rows,share,lai:gross-bonus-CP.total,miss,grp,byMonth,months,has:lines.length>0};
+  const share=netAll?net/netAll:1,CP=b2bCosts(months,share),gross=covRev-cost+vat;
+  return {ch,vat,net,orders,adj,bonus,revLines,cost,covRev,uncovRev,estCost,costAll,cover:revLines?covRev/revLines:0,gross,cp:CP.total,cpRows:CP.rows,share,lai:gross-bonus-CP.total,miss,grp,byMonth,months,has:lines.length>0};
 }
 function b2bChannelPage(m,ch){
   b2bLoad();
