@@ -84,7 +84,9 @@ function zlCss(){if(document.getElementById("zlcss"))return;const s=document.cre
 .zl-tplrow{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:6px}
 .zl-tplrow input,.zl-tplrow textarea{font:inherit;font-size:13px;border:1px solid var(--line,#e6e8f0);border-radius:8px;padding:6px 8px}
 #zlinfo{display:none}
-@media(max-width:1100px){#zlinfo{display:inline-flex}.zl-ib{grid-template-columns:260px minmax(0,1fr)}.zl-rp{display:none}.zl-ib.rp .zl-rp{display:block;grid-column:1/-1;border-left:0;border-top:1px solid var(--line,#e6e8f0)}}
+/* CEO 18/12: khung tin cố định chiều cao, tự cuộn xuống tin mới nhất ở dưới cùng (trước đây khung dài theo số tin nên trang mở ở tin cũ nhất) */
+@media(min-width:1101px){.zl-ib{height:calc(100vh - 170px);grid-template-rows:minmax(0,1fr)}.zl-cl{min-height:0}}
+@media(max-width:1100px){.zl-msgs{max-height:calc(100vh - 330px)}#zlinfo{display:inline-flex}.zl-ib{grid-template-columns:260px minmax(0,1fr)}.zl-rp{display:none}.zl-ib.rp .zl-rp{display:block;grid-column:1/-1;border-left:0;border-top:1px solid var(--line,#e6e8f0)}}
 @media(max-width:760px){.zl-ib{grid-template-columns:1fr;min-height:0}.zl-ib.has .zl-cl{display:none}.zl-ib:not(.has) .zl-ch{display:none}.zl-cl{border-right:0;max-height:none}.zl-msgs{min-height:50vh;max-height:60vh}.zl-back{display:inline-flex}.zl-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.zl-m{max-width:88%}.zl-tplrow{grid-template-columns:1fr}}
 `;document.head.appendChild(s)}
 
