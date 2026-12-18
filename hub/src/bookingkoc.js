@@ -22,13 +22,17 @@ const bkDay=()=>iso(new Date());
 const bkVd=s=>s?vnd(s):"";
 const bkVideo=r=>(+r.sv||0)>0||(+r.sl||0)>0||r.bs==="Đã lên video"||r.bs==="Đã live";
 const bkDue=r=>r.gui==="Đã nhận"&&!!r.nn&&iso(addD(pdate(r.nn),BK_HAN))<=bkDay();
+/* đơn và doanh số: lấy theo báo cáo nhà sáng tạo TikTok đã nạp trong kỳ, ghép theo tên kênh (@) của KOC */
+let BK_SALES={};
+function bkSalesLoad(){BK_SALES={};try{if(typeof ttsEnsure==="function")ttsEnsure();const X=typeof ttsKoc==="function"?ttsKoc(PERIOD.from,PERIOD.to):null;if(X)(X.top||[]).forEach(x=>{BK_SALES[String(x.u).replace(/^@/,"").toLowerCase()]={don:+x.don||0,ds:+x.gmv||0}})}catch(e){}}
+const bkSale=r=>BK_SALES[String(r.h||"").replace(/^@/,"").toLowerCase()]||{don:0,ds:0};
 const bkKn=k=>{try{return cmKn(k)}catch(e){return k}};
 
 function bkStat(L){
   const gui=L.filter(r=>["Đã gửi","Đang vận chuyển","Đã nhận"].includes(r.gui)),nhan=L.filter(r=>r.gui==="Đã nhận"),vd=L.filter(bkVideo),due=L.filter(bkDue),dv=due.filter(bkVideo),
     qh=L.filter(r=>!bkVideo(r)&&(bkDue(r)||r.bs==="Quá hạn chưa đăng video"));
   return {book:L.length,gui:gui.length,nhan:nhan.length,vd:vd.length,due:due.length,dv:dv.length,rate:due.length?Math.round(dv.length/due.length*100):null,qh:qh.length,
-    don:L.reduce((a,r)=>a+(+r.don||0),0),ds:L.reduce((a,r)=>a+(+r.ds||0),0)};
+    don:L.reduce((a,r)=>a+bkSale(r).don,0),ds:L.reduce((a,r)=>a+bkSale(r).ds,0)};
 }
 function bkStrip(L){
   const s=bkStat(L);
@@ -37,8 +41,8 @@ function bkStrip(L){
     {l:"Đã gửi mẫu",v:nf(s.gui),s:nf(s.nhan)+" đã nhận"},
     {l:"Lên video",v:nf(s.vd),ch:s.rate==null?"chưa có KOC đến hạn":`<b>${s.rate}%</b> KOC đã đến hạn có video`,s:"mục tiêu "+BK_MT+"%"+(s.rate==null?"":s.rate>=BK_MT?" · Đạt":" · Chưa đạt"),st:s.rate==null?"":s.rate>=BK_MT?"grn":"red"},
     {l:"Quá hạn chưa đăng",v:nf(s.qh),s:"hạn "+BK_HAN+" ngày sau khi nhận mẫu",st:s.qh?"red":""},
-    {l:"Số đơn",v:nf(s.don),s:"sẽ tự về từ báo cáo, chưa nối"},
-    {l:"Doanh số",v:tr(s.ds),s:"sẽ tự về từ báo cáo, chưa nối"}
+    {l:"Số đơn",v:nf(s.don),s:"theo báo cáo TikTok đã nạp"},
+    {l:"Doanh số",v:tr(s.ds),s:"theo báo cáo TikTok đã nạp"}
   ]);
 }
 function bkScope(){
@@ -46,6 +50,8 @@ function bkScope(){
   if(BKS.tab==="nhap")L=L.filter(bkOwn);
   return L;
 }
+const bkBar=()=>`<div class="cm-row" style="margin:0 0 10px"><label style="font-size:13px">Kênh <select id="bk-kenh"><option value="all">Tất cả kênh</option>${cmTT().map(k=>`<option value="${esc(k)}" ${BKS.kenh===k?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select></label><span class="hint">KOC book trong kỳ: ${esc(pLabel())}</span></div>`;
+const bkBindBar=m=>{const e=m.querySelector("#bk-kenh");if(e)e.onchange=()=>{BKS.kenh=e.value;renderMain()}};
 function bkStripRefresh(){const e=document.getElementById("bk-strip");if(e)e.innerHTML=bkStrip(bkScope())}
 
 /* ghi một ô: dùng chung cho bảng và hồ sơ */
@@ -93,7 +99,7 @@ function bkCols(ed){
     dt("ng","Ngày gửi",130,"Gửi hàng"),dt("nn","Ngày nhận",130,"Gửi hàng"),
     {k:"sv",t:"Số video đã lên",type:"step",w:130,grp:"Kết quả video"},{k:"sl",t:"Số phiên live đã lên",type:"step",w:130,grp:"Kết quả video"},
     tx("lv","Link video nghiệm thu",180,"Kết quả video"),tx("idv","ID video",120,"Kết quả video"),tx("mqb","Mã quảng bá",110,"Kết quả video"),
-    {k:"don",t:"Số đơn",w:80,grp:"Tự về từ báo cáo",auto:r=>nf(+r.don||0)},{k:"ds",t:"Doanh số",w:110,grp:"Tự về từ báo cáo",auto:r=>tr(+r.ds||0)}
+    {k:"don",t:"Số đơn",w:80,grp:"Tự về từ báo cáo",auto:r=>nf(bkSale(r).don)},{k:"ds",t:"Doanh số",w:110,grp:"Tự về từ báo cáo",auto:r=>tr(bkSale(r).ds)}
   ];
 }
 
@@ -107,7 +113,7 @@ function bkOpen(id){
   const get=()=>bkList().find(x=>x.id===id);if(!get())return;
   cmOpenM(()=>"Hồ sơ KOC "+esc((get()||{}).h||""),()=>{
     const r=get();if(!r)return "";const ed=bkSee(r);
-    const st=[["Tìm được",1],["Duyệt",r.bs!=="Tìm được"&&r.bs!=="Đã liên hệ"&&r.bs!=="Không duyệt"],["Duyệt mẫu",["Duyệt mẫu","Đã gửi","Đang vận chuyển","Đã nhận"].includes(r.gui)],["Đã gửi"+(r.ng?" "+bkVd(r.ng):""),["Đã gửi","Đang vận chuyển","Đã nhận"].includes(r.gui)],["Đang vận chuyển",["Đang vận chuyển","Đã nhận"].includes(r.gui)],["Đã nhận"+(r.nn?" "+bkVd(r.nn):""),r.gui==="Đã nhận"],["Đã lên video",bkVideo(r)],["Có đơn",(+r.don||0)>0]];
+    const st=[["Tìm được",1],["Duyệt",r.bs!=="Tìm được"&&r.bs!=="Đã liên hệ"&&r.bs!=="Không duyệt"],["Duyệt mẫu",["Duyệt mẫu","Đã gửi","Đang vận chuyển","Đã nhận"].includes(r.gui)],["Đã gửi"+(r.ng?" "+bkVd(r.ng):""),["Đã gửi","Đang vận chuyển","Đã nhận"].includes(r.gui)],["Đang vận chuyển",["Đang vận chuyển","Đã nhận"].includes(r.gui)],["Đã nhận"+(r.nn?" "+bkVd(r.nn):""),r.gui==="Đã nhận"],["Đã lên video",bkVideo(r)],["Có đơn",bkSale(r).don>0]];
     const fld=([k,t,ty,o])=>{
       if(ty==="x"&&!ed)return `<div class="cm-pf"><span>${t}</span><span class="hint">🔒 chỉ người book và lead xem được</span></div>`;
       const v=r[k]??"",a=`data-bkf="${k}"`,dis=ed?"":" disabled";
@@ -119,7 +125,7 @@ function bkOpen(id){
       return `<label class="cm-pf"><span>${t}</span>${inp}</label>`};
     return `<div class="cm-row" style="margin-bottom:8px">${st.map(s=>`<span class="cm-chip${s[1]?" ok":""}">${s[1]?"✓ ":""}${esc(s[0])}</span>`).join("")}</div>`
       +BK_KF.map(g=>`<h4 style="margin:12px 0 6px">${g[0]}</h4><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${g[1].map(fld).join("")}</div>`).join("")
-      +`<h4 style="margin:12px 0 6px">Đơn và doanh số</h4><p class="hint">Số đơn: <b>${nf(+r.don||0)}</b> · Doanh số: <b>${tr(+r.ds||0)}</b>. Sẽ tự về từ báo cáo, không nhập tay.</p>`
+      +`<h4 style="margin:12px 0 6px">Đơn và doanh số</h4><p class="hint">Số đơn: <b>${nf(bkSale(r).don)}</b> · Doanh số: <b>${tr(bkSale(r).ds)}</b>. Tự lấy từ báo cáo TikTok đã nạp trong kỳ, không nhập tay.</p>`
       +`<p class="hint">Kênh: ${esc(bkKn(r.kenh))} · Người book: ${esc(r.nguoi||"")} · Ngày book: ${esc(bkVd(r.ngay))}</p>${ed?"":`<p class="hint">Chỉ người book hoặc lead sửa được hồ sơ này.</p>`}`;
   },md=>{
     md.querySelectorAll("[data-bkf]").forEach(e=>e.onchange=()=>{
@@ -130,14 +136,17 @@ function bkOpen(id){
 }
 
 /* ---------- trang ---------- */
-const bkTabs=()=>`<div class="tabs">${[["tong","Tổng quan"],["nhap","Nhập hàng ngày"],["ds","Danh sách KOC"]].map(([k,t])=>`<button type="button" data-bktab="${k}" class="${BKS.tab===k?"on":""}">${t}</button>`).join("")}</div>`;
+const bkTabs=()=>`<div class="tabs">${[["tong","Tổng quan"],["nhap","Nhập hàng ngày"],["ds","Danh sách KOC"],["doi","Đội booking"],["sp","Sản phẩm và dự án"],["mau","KOC và mẫu"],["kenh","Kênh và bàn giao"]].map(([k,t])=>`<button type="button" data-bktab="${k}" class="${BKS.tab===k?"on":""}">${t}</button>`).join("")}</div>`;
 function bkBindTabs(m){m.querySelectorAll("[data-bktab]").forEach(b=>b.onclick=()=>{BKS.tab=b.dataset.bktab;renderMain()})}
 const _pBcKocBk=PAGES.bc_koc;
 PAGES.bc_koc=function(m){
+  bkSalesLoad();
   if(BKS.tab==="tong"){
-    const r=_pBcKocBk.apply(this,arguments),h=m.querySelector(".ph");
-    if(h)h.insertAdjacentHTML("afterend",bkTabs());else m.insertAdjacentHTML("afterbegin",bkTabs());
-    bkBindTabs(m);return r}
+    const r=_pBcKocBk.apply(this,arguments),h=m.querySelector(".ph"),tb=bkTabs()+(typeof bkOverview==="function"?bkBar()+bkOverview():"");
+    if(h)h.insertAdjacentHTML("afterend",tb);else m.insertAdjacentHTML("afterbegin",tb);
+    bkBindTabs(m);bkBindBar(m);if(typeof bkOverviewBind==="function")bkOverviewBind(m);return r}
+  if(["doi","sp","mau","kenh"].includes(BKS.tab)&&typeof bkExtraTab==="function"){
+    m.innerHTML=H("KOC / Affiliate","Marketing › Booking KOC")+bkTabs()+bkBar()+bkExtraTab(BKS.tab);bkBindTabs(m);bkBindBar(m);bkExtraBind(m);return}
   const nhap=BKS.tab==="nhap",ed=nhap||bkLead(),L=bkScope().slice().sort((a,b)=>String(b.ngay||"").localeCompare(String(a.ngay||""))),KN=cmTT();
   const bar=`<div class="cm-row" style="margin:0 0 10px"><label style="font-size:13px">Kênh <select id="bk-kenh"><option value="all">Tất cả kênh</option>${KN.map(k=>`<option value="${esc(k)}" ${BKS.kenh===k?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select></label><span class="hint">KOC book trong kỳ: ${esc(pLabel())}</span></div>`;
   const form=nhap?`<section class="card" style="margin-bottom:10px"><h2>Thêm KOC tìm được</h2><div class="cm-row"><input id="bk-nh" placeholder="Tên kênh TikTok (@)" style="width:200px"><input id="bk-nsp" placeholder="Sản phẩm booking" style="width:200px"><select id="bk-nk" style="width:240px">${KN.map(k=>`<option value="${esc(k)}" ${(BKS.kenh===k)?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select><button type="button" class="btn pri" id="bk-add">＋ Thêm KOC</button></div><p class="hint" style="margin:6px 0 0">Người book và ngày book tự ghi theo tài khoản đăng nhập. Sau khi thêm, nhập tiếp các cột ngay trong bảng.</p></section>`:"";
