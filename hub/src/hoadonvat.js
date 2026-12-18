@@ -1,0 +1,66 @@
+/* Hóa đơn VAT (chị Hoa + Kế toán trưởng duyệt bản mẫu 18/12/2026).
+   Hóa đơn không gắn với đơn hàng / phiếu nhập nào, có khi cho hàng từ lâu. Web chỉ ghi phần thuế:
+   - Bán ra: tiền thuế = tiền hàng trên hóa đơn × thuế suất (mặc định 8%), cộng công nợ khách. Không cộng doanh thu, không trừ kho.
+   - Mua vào: tiền thuế cộng công nợ phải trả nhà cung cấp, để kế toán khấu trừ. Không đổi tiền hàng mua vào, tồn kho, giá vốn. */
+const HDV={m:"",br:null,mv:null,cust:null};
+const hdvMonth=()=>HDV.m||(HDV.m=new Date(Date.now()+7*36e5).toISOString().slice(0,7));
+const hdvToday=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
+const hdvCanBr=()=>typeof SV!=="undefined"&&SV.perms&&SV.perms.includes("order.accounting.confirm");
+const hdvBar=id=>`<div class="filters"><label class="inl">Tháng <input type="month" id="hdv-m" value="${hdvMonth()}"></label><span class="sp"></span>${id?`<button class="btn pri" id="${id}">+ Ghi hóa đơn VAT</button>`:""}</div>`;
+const hdvMisaBtn=(k,on)=>`<button class="btn sm${on?" pri":""}" data-hdvm="${esc(k)}" data-on="${on?1:0}">${on?"Đã khớp":"Chưa đối chiếu"}</button>`;
+const hdvNum=v=>Math.round(+String(v||"").replace(/[^\d]/g,"")||0);
+const hdvMonthHook=()=>{const x=$("#hdv-m");if(x)x.onchange=()=>{HDV.m=x.value;HDV.br=HDV.mv=null;renderMain()}};
+
+/* ---------- Bán ra ---------- */
+async function hdvLoadBr(){try{const [r,d]=await Promise.all([svApi("/api/customers/vat/list?month="+hdvMonth()),HDV.cust?null:svApi("/api/debts").catch(()=>[])]);HDV.br=r||[];if(d)HDV.cust=d}catch(e){HDV.br=[];toast(e.message)}if(PAGE==="kt_hdbr")renderMain()}
+function pHdBr(m){
+  const T="Hóa đơn bán ra",S="Hóa đơn VAT xuất cho khách. Chỉ ghi phần thuế, cộng vào công nợ khách, không tính doanh thu";
+  if(!HDV.br){m.innerHTML=H(T,S)+hdvBar()+`<p class="hint pad">Đang tải…</p>`;hdvLoadBr();return}
+  const L=HDV.br,can=hdvCanBr(),tb=L.reduce((a,x)=>a+(+x.vat_base||0),0),tv=L.reduce((a,x)=>a+(+x.amount||0),0);
+  m.innerHTML=H(T,S)+hdvBar(can?"hdv-new":"")+`<div class="grid kpis">${kpi("Số hóa đơn bán ra",L.length,"")}${kpi("Tiền hàng trên hóa đơn",nf(tb)+"đ","chỉ để tính thuế")}${kpi("Thuế bán ra phải nộp",nf(tv)+"đ","đã cộng vào công nợ khách")}${kpi("Chưa đối chiếu MISA",L.filter(x=>!x.misa_ok).length,"")}</div>
+  <section class="card flush">${tbl(["Ngày","Số hóa đơn","Khách","Kênh","Tiền hàng trên hóa đơn","Thuế suất","Tiền thuế (cộng công nợ)","Đối chiếu MISA"],L.map(x=>`<tr><td>${esc(kDd(x.charge_date))}</td><td>${esc(x.doc_no||"")}</td><td><b>${esc(x.customer_name)}</b><br><small class="hint">${esc(x.description||"")}</small></td><td>${x.is_oem?"Kênh OEM":"Kênh phân phối"}</td><td class="n">${nf(x.vat_base)}</td><td class="n">${+x.vat_rate||0}%</td><td class="n"><b>${nf(x.amount)}</b></td><td>${can?hdvMisaBtn(x.customer_id+"|"+x.id,x.misa_ok):(x.misa_ok?"Đã khớp":"Chưa")}</td></tr>`))}</section>
+  <p class="hint">Hóa đơn không gắn với đơn hàng nào. Hàng đã ghi trên đơn giữ nguyên; web chỉ cộng tiền thuế vào công nợ khách. Ghi nhầm thì xóa ở phiếu phải thu của khách (Công nợ khách hàng).</p>`;
+  hdvMonthHook();const b=$("#hdv-new");if(b)b.onclick=hdvBrForm;
+  m.querySelectorAll("[data-hdvm]").forEach(x=>x.onclick=async()=>{const [cid,id]=x.dataset.hdvm.split("|");try{await svApi("/api/customers/"+cid+"/other-charges/"+id+"/misa",{method:"POST",body:JSON.stringify({ok:x.dataset.on!=="1"})});HDV.br=null;renderMain()}catch(e){toast(e.message)}});
+}
+function hdvBrForm(){
+  const C=(HDV.cust||[]).slice().sort((a,b)=>String(a.customer_name).localeCompare(String(b.customer_name)));
+  openDrawerHTML(`<h2>Ghi hóa đơn VAT cho khách</h2><p class="hint">Không chọn đơn hàng, không đụng doanh thu, tồn kho. Web tính tiền thuế và cộng vào công nợ khách.</p>
+   <label class="field">Khách hàng<select id="hb-c"><option value="">Chọn khách</option>${C.map(c=>`<option value="${esc(c.customer_id)}">${esc(c.customer_name)} · ${c.is_oem?"Kênh OEM":"Kênh phân phối"}</option>`).join("")}</select></label>
+   <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hb-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hb-no" style="width:140px"></label></div>
+   <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hb-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hb-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label></div>
+   <label class="field">Ghi chú (không bắt buộc)<input id="hb-n" placeholder="VD: 100 chai nước lau sàn, khách xin hóa đơn"></label>
+   <p id="hb-s" class="note"></p><div class="acts"><button class="btn pri" id="hb-ok">Ghi hóa đơn, cộng thuế vào công nợ</button></div>`);
+  const sum=()=>{const b=hdvNum($("#hb-b").value),r=+$("#hb-r").value||0;$("#hb-s").innerHTML=`Tiền thuế ${r}%: <b>${nf(b*r/100)}đ</b> cộng vào công nợ khách. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
+  ["#hb-b","#hb-r"].forEach(i=>$(i).oninput=sum);sum();
+  $("#hb-ok").onclick=async()=>{const id=$("#hb-c").value;if(!id){toast("Chọn khách");return}
+    try{const r=await svApi("/api/customers/"+id+"/other-charges",{method:"POST",body:JSON.stringify({kind:"VAT",charge_date:$("#hb-d").value,doc_no:$("#hb-no").value.trim(),vat_base:hdvNum($("#hb-b").value),vat_rate:$("#hb-r").value,description:$("#hb-n").value.trim()})});
+      toast("Đã ghi hóa đơn, phiếu "+(r&&r.voucher_no||""));closeDrawer();HDV.m=$("#hb-d").value.slice(0,7);HDV.br=null;if(typeof GC!=="undefined"&&GC)GC.at=0;renderMain()}catch(e){toast(e.message)}}}
+
+/* ---------- Mua vào ---------- */
+async function hdvLoadMv(){try{await mhLoad();HDV.mv=await kApi("/mh/vat-invoices?month="+hdvMonth())}catch(e){HDV.mv=[];toast(e.message)}if(PAGE==="kt_hdmv")renderMain()}
+function pHdMv(m){
+  const T="Hóa đơn VAT mua vào",S="Hóa đơn đỏ nhà cung cấp gửi. Chỉ ghi phần thuế, cộng vào công nợ phải trả nhà cung cấp";
+  if(!mhManage()){m.innerHTML=H(T,S)+`<p class="hint pad">Trang này dành cho kế toán, quản lý.</p>`;return}
+  if(!HDV.mv){m.innerHTML=H(T,S)+hdvBar()+`<p class="hint pad">Đang tải…</p>`;hdvLoadMv();return}
+  const L=HDV.mv,tb=L.reduce((a,x)=>a+(+x.vat_base||0),0),tv=L.reduce((a,x)=>a+(+x.vat_amount||0),0);
+  m.innerHTML=H(T,S)+hdvBar("hdv-new")+`<div class="grid kpis">${kpi("Hóa đơn đỏ nhận trong tháng",L.length,"")}${kpi("Tiền hàng trên hóa đơn",nf(tb)+"đ","chỉ để tính thuế")}${kpi("Thuế mua vào được khấu trừ",nf(tv)+"đ","đã cộng công nợ phải trả nhà cung cấp")}${kpi("Chưa đối chiếu MISA",L.filter(x=>!x.misa_ok).length,"")}</div>
+  <section class="card flush">${tbl(["Ngày","Số hóa đơn","Nhà cung cấp","Hàng trên hóa đơn","Tiền hàng trên hóa đơn","Thuế suất","Tiền thuế (cộng công nợ)","Đã trả","Đối chiếu MISA"],L.map(x=>`<tr><td>${esc(kDd(x.invoice_date))}</td><td>${esc(x.invoice_no||"")}</td><td><b>${esc(x.supplier_name)}</b></td><td>${esc(x.note||"")}</td><td class="n">${nf(x.vat_base)}</td><td class="n">${+x.vat_rate||0}%</td><td class="n"><b>${nf(x.vat_amount)}</b></td><td class="n">${nf(x.paid)}</td><td>${hdvMisaBtn(x.id,x.misa_ok)}</td></tr>`))}</section>
+  <p class="hint">Hóa đơn không gắn với phiếu nhập nào. Giá vốn vẫn tính theo phiếu nhập (tổng tiền thật đã trả ÷ tổng số thật nhận). Trả tiền thuế cho nhà cung cấp bằng phiếu chi như thường; ghi nhầm thì hủy ở Chứng từ nhà cung cấp.</p>`;
+  hdvMonthHook();$("#hdv-new").onclick=hdvMvForm;
+  m.querySelectorAll("[data-hdvm]").forEach(x=>x.onclick=async()=>{try{await kApi("/mh/invoices/"+x.dataset.hdvm+"/misa",{method:"POST",body:JSON.stringify({ok:x.dataset.on!=="1"})});HDV.mv=null;renderMain()}catch(e){toast(e.message)}});
+}
+function hdvMvForm(){
+  openDrawerHTML(`<h2>Ghi hóa đơn VAT mua vào</h2><p class="hint">Không chọn phiếu nhập, không đổi tồn kho, giá vốn. Web tính tiền thuế và cộng vào công nợ phải trả nhà cung cấp.</p>
+   <label class="field">Nhà cung cấp<select id="hm-s">${mhSupOpts("")}</select></label>
+   <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hm-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hm-no" style="width:140px"></label></div>
+   <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hm-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hm-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label></div>
+   <label class="field">Hàng trên hóa đơn (không bắt buộc)<input id="hm-n" placeholder="VD: 2.000 tem toilet 1 lít, hàng tháng 11"></label>
+   <p id="hm-sum" class="note"></p><div class="acts"><button class="btn pri" id="hm-ok">Ghi hóa đơn, cộng thuế vào công nợ</button></div>`);
+  if(typeof mhSupPick==="function")try{mhSupPick("#hm-s")}catch(e){}
+  const sum=()=>{const b=hdvNum($("#hm-b").value),r=+$("#hm-r").value||0;$("#hm-sum").innerHTML=`Tiền thuế ${r}%: <b>${nf(b*r/100)}đ</b> cộng vào công nợ phải trả nhà cung cấp. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
+  ["#hm-b","#hm-r"].forEach(i=>$(i).oninput=sum);sum();
+  $("#hm-ok").onclick=async()=>{const s=$("#hm-s").value;if(!s){toast("Chọn nhà cung cấp");return}
+    try{const r=await kApi("/mh/invoices/vat-only",{method:"POST",body:JSON.stringify({supplier_id:s,invoice_date:$("#hm-d").value,invoice_no:$("#hm-no").value.trim(),vat_base:hdvNum($("#hm-b").value),vat_rate:$("#hm-r").value,note:$("#hm-n").value.trim()})});
+      toast("Đã ghi, cộng "+nf(r&&r.vat)+"đ vào công nợ nhà cung cấp");closeDrawer();HDV.m=$("#hm-d").value.slice(0,7);HDV.mv=null;if(typeof MH!=="undefined")MH.inv=null;renderMain()}catch(e){toast(e.message)}}}
+Object.assign(PAGES,{kt_hdbr:pHdBr,kt_hdmv:pHdMv});

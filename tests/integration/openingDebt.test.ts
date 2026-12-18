@@ -90,3 +90,24 @@ describe('Thu nhập khác của khách (VAT khách lấy hóa đơn...)', () =>
     expect(end.debt.official_debt).toBe(before.debt.official_debt);
   });
 });
+
+describe('Hóa đơn VAT bán ra (18/12/2026): chỉ ghi phần thuế', () => {
+  it('tính thuế 8% trên tiền hàng ghi trên hóa đơn, cộng công nợ, không tính doanh thu, có trong danh sách tháng', async () => {
+    const before = (await ctx.request('/api/customers/cus-thao-1', { as: USERS.ceo })).body.data;
+    const noNo = await ctx.request('/api/customers/cus-thao-1/other-charges', { as: USERS.ceo, body: { kind: 'VAT', charge_date: '2026-11-05', vat_base: 5000000 } });
+    expect(noNo.status).toBe(400);
+    const add = await ctx.request('/api/customers/cus-thao-1/other-charges', {
+      as: USERS.ceo,
+      body: { kind: 'VAT', charge_date: '2026-11-05', doc_no: '0000215', vat_base: 5000000, amount: 999 },
+    });
+    expect(add.status).toBe(200);
+    const after = (await ctx.request('/api/customers/cus-thao-1', { as: USERS.ceo })).body.data;
+    expect(after.debt.official_debt - before.debt.official_debt).toBe(400000);
+    const list = (await ctx.request('/api/customers/vat/list?month=2026-11', { as: USERS.ceo })).body.data;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ doc_no: '0000215', vat_base: 5000000, vat_rate: 8, amount: 400000, misa_ok: 0 });
+    const m = await ctx.request(`/api/customers/cus-thao-1/other-charges/${add.body.data.id}/misa`, { as: USERS.ceo, body: { ok: true } });
+    expect(m.status).toBe(200);
+    expect((await ctx.request('/api/customers/vat/list?month=2026-11', { as: USERS.ceo })).body.data[0].misa_ok).toBe(1);
+  });
+});

@@ -16,6 +16,9 @@
     L.forEach(m=>{try{m.groups().forEach(([,its])=>its.forEach(i=>{if(!i)return;if(!o[i[0]])o[i[0]]=i;(src[m.k]=src[m.k]||[]).push(i[0])}))}catch(e){}});
     if(!o.nhaplieu&&typeof PAGES!=="undefined"&&PAGES.nhaplieu)o.nhaplieu=MI("nhaplieu","Nhập dữ liệu MKT",u=>u.role==="admin"||can(u,"baocao.tiktok")||can(u,"baocao.ads")||u.role==="lead");
     if(!o.qt_kt&&typeof PAGES!=="undefined"&&PAGES.qt_kt)o.qt_kt=MI("qt_kt","Quy tắc kế toán",u=>u.role==="admin"||can(u,"chiphi.xem")||(typeof mhManage==="function"&&mhManage()));
+    /* Hóa đơn VAT (chị Hoa duyệt 18/12/2026): chỉ ghi phần thuế, hoadonvat.js */
+    if(!o.kt_hdbr&&typeof PAGES!=="undefined"&&PAGES.kt_hdbr)o.kt_hdbr=MI("kt_hdbr","Hóa đơn bán ra",u=>u.role==="admin"||(typeof mhManage==="function"&&mhManage()));
+    if(!o.kt_hdmv&&typeof PAGES!=="undefined"&&PAGES.kt_hdmv)o.kt_hdmv=MI("kt_hdmv","Hóa đơn VAT mua vào",u=>u.role==="admin"||(typeof mhManage==="function"&&mhManage()));
     if(!o.quytac&&typeof PAGES!=="undefined"&&PAGES.quytac)o.quytac=MI("quytac","Quy tắc vận hành & luồng việc",()=>typeof mhManage==="function"&&mhManage());
     C={o,src};Promise.resolve().then(()=>{C=null});return C};
   /* sx_mh (Đơn mua hàng bản kho, không giá) chỉ cho người KHÔNG quản lý mua hàng; người quản lý (Thảo, kế toán, CEO) dùng mh_po. Tránh hiện hai dòng "Đơn mua hàng" (05/11). */
@@ -42,6 +45,7 @@
         /* Chị Hoa 18/11: nhóm "Báo cáo dòng tiền" gồm hai dòng: Dòng tiền và Thu chi (Thu chi có tab bên trong). */
         ["Báo cáo dòng tiền",[["tien_lich","Dòng tiền"],["cp_thu","Sổ thu"],["so_cp","Sổ chi phí"],["mh_po","Mua hàng"],["cr_bill","Kho bill giao dịch"],["cr_s_bill","Kho bill giao dịch"],["doisoat","Đối soát tiền về"]]],
         ["Công nợ",[["phai_thu","Công nợ khách hàng"],["mh_no","Công nợ nhà cung cấp"],["tcn_dc","Đối chiếu công nợ & tiền"]]],
+        ["Hóa đơn VAT",[["kt_hdbr","Hóa đơn bán ra"],["kt_hdmv","Hóa đơn VAT mua vào"]]],
         /* chị Hoa 03/12: Sản phẩm & combo (giá vốn món, giá vốn combo làm cơ sở P&L) chuyển từ Cấu hình về Giá thành */
         ["Giá thành",[["gt_boc","Giá thành sản xuất"],["sku","Giá vốn SKU"],["spcombo","Sản phẩm & combo"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
         /* Quy đổi mã các sàn đã chuyển sang Cấu hình › Sản phẩm & combo (28/10). Đồng bộ mã Kênh phân phối: bảng xếp vào Kho › Danh mục bên vận hành, nhưng web vận hành đang che hai trang này (opsview.js) nên tạm giữ ở đây. */

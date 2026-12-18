@@ -830,6 +830,57 @@ purchasingRoutes.post('/invoices', async (c) => {
   return ok(c, { id, total, warnings });
 });
 
+/* Hóa đơn VAT mua vào (chị Hoa + Kế toán trưởng duyệt bản mẫu 18/12/2026): hóa đơn đỏ không gắn phiếu nhập nào,
+   có khi cho hàng tháng trước. Chỉ ghi phần thuế: cộng công nợ phải trả nhà cung cấp, để kế toán khấu trừ.
+   Không đổi tiền hàng mua vào, tồn kho, giá vốn (goods_amount = 0, không gắn lần nhận hàng). */
+purchasingRoutes.post('/invoices/vat-only', async (c) => {
+  const auth = c.get('auth');
+  needManage(auth);
+  const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!isDate(b.invoice_date)) throw badRequest('BAD_DATE', 'Chọn ngày hóa đơn');
+  const sup = await c.env.DB.prepare('SELECT id FROM suppliers WHERE id = ?').bind(String(b.supplier_id ?? '')).first();
+  if (!sup) throw badRequest('BAD_SUPPLIER', 'Chọn nhà cung cấp');
+  const no = String(b.invoice_no ?? '').trim().slice(0, 60);
+  if (!no) throw badRequest('MISSING_NO', 'Nhập số hóa đơn');
+  const base = int(b.vat_base);
+  if (base <= 0 || base > 1e12) throw badRequest('BAD_BASE', 'Nhập tiền hàng ghi trên hóa đơn (trước thuế)');
+  const rate = b.vat_rate === undefined || b.vat_rate === '' ? 8 : Number(b.vat_rate);
+  if (!Number.isFinite(rate) || rate <= 0 || rate > 20) throw badRequest('BAD_RATE', 'Thuế suất không hợp lệ');
+  const vat = Math.round((base * rate) / 100);
+  const id = newId();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO po_invoices (id, supplier_id, invoice_no, invoice_date, goods_amount, vat_amount, freight, handling, other, vat_in_cost, total, receipt_ids, note, status, created_by, created_at, doc_type, vat_base, vat_rate)
+       VALUES (?, ?, ?, ?, 0, ?, 0, 0, 0, 0, ?, '[]', ?, 'OK', ?, ?, 'VAT', ?, ?)`,
+    ).bind(id, String(b.supplier_id), no, b.invoice_date, vat, vat, String(b.note ?? '').trim().slice(0, 300), auth.user.id, nowIso(), base, rate),
+    auditStatement(c.env.DB, { actorId: auth.user.id, action: 'PO_VAT_INVOICE_CREATED', entityType: 'PO_INVOICE', entityId: id, after: { invoice_no: no, vat_base: base, vat_rate: rate, vat }, requestId: c.get('requestId'), ip: ipOf(c) }),
+  ]);
+  return ok(c, { id, vat });
+});
+
+purchasingRoutes.get('/vat-invoices', async (c) => {
+  needManage(c.get('auth'));
+  const month = String(c.req.query('month') ?? '');
+  if (!/^\d{4}-\d{2}$/.test(month)) throw badRequest('BAD_MONTH', 'Chọn tháng');
+  const rows = (
+    await c.env.DB.prepare(
+      `SELECT v.id, v.supplier_id, s.name AS supplier_name, v.invoice_no, v.invoice_date, v.vat_base, v.vat_rate, v.vat_amount, v.note, v.misa_ok,
+              COALESCE((SELECT SUM(p.amount) FROM po_payments p WHERE p.invoice_id = v.id AND p.status = 'OK'), 0) AS paid
+       FROM po_invoices v JOIN suppliers s ON s.id = v.supplier_id
+       WHERE v.doc_type = 'VAT' AND v.status = 'OK' AND substr(v.invoice_date, 1, 7) = ? ORDER BY v.invoice_date, v.created_at`,
+    ).bind(month).all()
+  ).results;
+  return ok(c, rows ?? []);
+});
+
+purchasingRoutes.post('/invoices/:id/misa', async (c) => {
+  needManage(c.get('auth'));
+  const b = (await c.req.json().catch(() => ({}))) as { ok?: unknown };
+  const r = await c.env.DB.prepare("UPDATE po_invoices SET misa_ok = ? WHERE id = ? AND doc_type = 'VAT'").bind(b.ok ? 1 : 0, c.req.param('id')).run();
+  if (!r.meta.changes) throw notFound('Không thấy hóa đơn này');
+  return ok(c, { ok: !!b.ok });
+});
+
 purchasingRoutes.post('/invoices/:id/cancel', async (c) => {
   const auth = c.get('auth');
   needManage(auth);

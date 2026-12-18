@@ -14,6 +14,7 @@ import {
   taskCompleteSchema,
 } from '@shared/schemas';
 import { customerScopeClause, requirePermission } from '../middleware/rbac';
+import { OEM_CUSTOMER } from '../services/channel';
 import {
   addActivity,
   completeTask,
@@ -118,6 +119,31 @@ customerRoutes.get('/receivables/list', requirePermission('customer.read.own'), 
   return ok(c, rows.results ?? []);
 });
 
+/** Hóa đơn bán ra (18/12/2026): các hóa đơn VAT đã ghi cho khách trong tháng, để đối chiếu MISA. */
+customerRoutes.get('/vat/list', requirePermission('customer.read.own'), async (c) => {
+  const scope = customerScopeClause(c.get('auth'));
+  const month = String(c.req.query('month') ?? '');
+  if (!/^\d{4}-\d{2}$/.test(month)) throw badRequest('BAD_MONTH', 'Chọn tháng');
+  const rows = await c.env.DB.prepare(
+    `SELECT x.id, x.voucher_no, x.customer_id, c.name AS customer_name, ${OEM_CUSTOMER} AS is_oem, x.charge_date, x.amount, x.description, x.doc_no, x.vat_base, x.vat_rate, x.misa_ok
+     FROM customer_other_charges x JOIN customers c ON c.id = x.customer_id
+     WHERE x.kind = 'VAT' AND x.deleted_at IS NULL AND c.deleted_at IS NULL AND substr(x.charge_date, 1, 7) = ? AND ${scope.sql}
+     ORDER BY x.charge_date, x.voucher_no`,
+  )
+    .bind(month, ...scope.params)
+    .all();
+  return ok(c, rows.results ?? []);
+});
+
+customerRoutes.post('/:id/other-charges/:cid/misa', requirePermission('order.accounting.confirm'), async (c) => {
+  const b = (await c.req.json().catch(() => null)) as { ok?: unknown } | null;
+  const r = await c.env.DB.prepare('UPDATE customer_other_charges SET misa_ok = ? WHERE id = ? AND customer_id = ? AND deleted_at IS NULL')
+    .bind(b?.ok ? 1 : 0, c.req.param('cid'), c.req.param('id'))
+    .run();
+  if (!r.meta.changes) throw notFound('Không thấy hóa đơn này');
+  return ok(c, { ok: !!b?.ok });
+});
+
 customerRoutes.get('/:id/other-charges', async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT x.id, x.voucher_no, x.charge_date, x.amount, x.description, x.doc_no, x.created_at, u.display_name AS created_by_name
@@ -132,10 +158,18 @@ customerRoutes.get('/:id/other-charges', async (c) => {
 customerRoutes.post('/:id/other-charges', requirePermission('order.accounting.confirm'), async (c) => {
   const auth = c.get('auth');
   const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-  const amount = Number(b?.amount);
+  // Hóa đơn VAT cho khách (18/12/2026): chỉ ghi phần thuế = tiền hàng trên hóa đơn × thuế suất, không gắn đơn hàng.
+  const isVat = b?.kind === 'VAT';
+  const vatBase = isVat ? Math.round(Number(b?.vat_base)) : null;
+  const vatRate = isVat ? (b?.vat_rate === undefined || b?.vat_rate === '' ? 8 : Number(b?.vat_rate)) : null;
+  if (isVat && (!Number.isFinite(vatBase) || (vatBase as number) <= 0 || (vatBase as number) > 1e12)) throw badRequest('BAD_BASE', 'Nhập tiền hàng ghi trên hóa đơn (trước thuế)');
+  if (isVat && (!Number.isFinite(vatRate) || (vatRate as number) <= 0 || (vatRate as number) > 20)) throw badRequest('BAD_RATE', 'Thuế suất không hợp lệ');
+  const amount = isVat ? Math.round(((vatBase as number) * (vatRate as number)) / 100) : Number(b?.amount);
   const day = String(b?.charge_date ?? '').trim();
-  const description = String(b?.description ?? '').trim().slice(0, 300);
   const docNo = String(b?.doc_no ?? '').trim().slice(0, 60) || null;
+  if (isVat && !docNo) throw badRequest('MISSING_NO', 'Nhập số hóa đơn');
+  const note = String(b?.description ?? '').trim();
+  const description = (isVat ? `Thuế VAT ${vatRate}% hóa đơn số ${docNo}` + (note ? ' · ' + note : '') : note).slice(0, 300);
   if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1e12) throw badRequest('BAD_AMOUNT', 'Số tiền phải là số nguyên đồng, khác 0');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > vnDate()) throw badRequest('BAD_DATE', 'Ngày chứng từ không hợp lệ (không sau hôm nay)');
   if (description.length < 5) throw badRequest('MISSING_DESC', 'Ghi rõ đây là khoản gì (ví dụ: Tiền thuế VAT hóa đơn số 94 ngày 18/10)');
@@ -154,14 +188,14 @@ customerRoutes.post('/:id/other-charges', requirePermission('order.accounting.co
   const voucherNo = prefix + String((last?.n ?? 0) + 1).padStart(3, '0');
   await c.env.DB.batch([
     c.env.DB.prepare(
-      'INSERT INTO customer_other_charges (id, customer_id, charge_date, amount, description, doc_no, voucher_no, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(cid, id, day, amount, description, docNo, voucherNo, auth.user.id, now),
+      'INSERT INTO customer_other_charges (id, customer_id, charge_date, amount, description, doc_no, voucher_no, created_by, created_at, kind, vat_base, vat_rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(cid, id, day, amount, description, docNo, voucherNo, auth.user.id, now, isVat ? 'VAT' : 'KHAC', vatBase, vatRate),
     auditStatement(c.env.DB, {
       actorId: auth.user.id,
       action: 'CUSTOMER_OTHER_CHARGE_ADD',
       entityType: 'CUSTOMER',
       entityId: id,
-      after: { id: cid, voucher_no: voucherNo, charge_date: day, amount, description, doc_no: docNo },
+      after: { id: cid, voucher_no: voucherNo, charge_date: day, amount, description, doc_no: docNo, kind: isVat ? 'VAT' : 'KHAC', vat_base: vatBase, vat_rate: vatRate },
       requestId: c.get('requestId'),
       ip: clientIp(c.req.raw.headers),
     }),
