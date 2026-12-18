@@ -98,6 +98,10 @@ describe('Mua hàng: phiếu mua → nhận hàng → giá, hóa đơn, phiếu 
     // Chuyển hóa đơn sang tháng 11 (tháng 11 chưa nhập): tháng 10 về giá cũ.
     await ctx.request(`${BASE}/invoices/${v.body.data.id}/vat-edit`, { as: USERS.ceo, body: { invoice_date: '2026-11-02', invoice_no: '146', vat_base: 100000, vat_rate: 8 } });
     expect(await prices()).toEqual([1000]);
+    // Tháng 11 không nhập hàng của nhà cung cấp: thuế tính vào chi phí của tháng.
+    const pl = (await ctx.request('/api/dashboards/b2b-sku?from=2026-11-01&to=2026-11-30', { as: USERS.ceo })).body.data;
+    expect(pl.vat_chi).toMatchObject([{ no: '146', amount: 8000 }]);
+    expect((await ctx.request('/api/dashboards/b2b-sku?from=2026-10-01&to=2026-10-31', { as: USERS.ceo })).body.data.vat_chi).toHaveLength(0);
     await ctx.request(`${BASE}/invoices/${v.body.data.id}/vat-edit`, { as: USERS.ceo, body: { invoice_date: '2026-10-02', invoice_no: '146', vat_base: 100000, vat_rate: 8 } });
     expect(await prices()).toEqual([1133.333333]);
     await ctx.request(`${BASE}/invoices/${v.body.data.id}/cancel`, { as: USERS.ceo, body: {} });

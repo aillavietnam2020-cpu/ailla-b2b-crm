@@ -30,9 +30,10 @@ function plcChungPhieu(ym,A){const L=[],d=D(),add=(g,x)=>{if(+x.t)L.push({g,d:x.
     const r=typeof scTsThang==="function"?scTsThang(ym):null;if(r&&r.chay)(r.dong||[]).filter(z=>ok({d:z.d,g:z.g,k:z.k,st:"Ổn"})).forEach(z=>add(z.g,z));
     const cat=k=>(d.costCats||[]).find(c=>c.k===k)||{nhom:"Khác"};(d.costs||[]).filter(c=>(c.ngay?c.ngay.slice(0,7):c.thang)===ym&&!c.kenh&&cat(c.cat).nhom!=="Marketing").forEach(c=>add("tay",{d:c.ngay||"",dg:c.note||cat(c.cat).n||"",t:c.tien}))}catch(e){}
   if(A.pb&&+A.pb.luongChung)add("luong",{dg:"Lương chưa gắn kênh (bảng lương đã chốt)",t:A.pb.luongChung});
+  if(A.chung!=null)(A.vatChi||[]).forEach(x=>add("vatmv",{d:x.d,ct:x.no,dg:"Thuế VAT mua vào · "+x.supplier+" (tháng này không nhập hàng của nhà cung cấp)",t:x.amount}));
   const diff=(A.chung||0)-L.reduce((a,x)=>a+x.t,0);if(Math.abs(diff)>=1000)add("khac",{dg:"Phần còn lại chưa tách được phiếu",t:diff});return L}
 function plcChungNhom(ym,A){const o={};plcChungPhieu(ym,A).forEach(x=>o[x.g]=(o[x.g]||0)+x.t);return o}
-const plcGTen=g=>({tay:"Chi phí nhập tay",luong:"Lương - thưởng",khac:"Khoản khác chưa tách phiếu"})[g]||(typeof scG==="function"?scG(g).n:g)||g;
+const plcGTen=g=>({tay:"Chi phí nhập tay",luong:"Lương - thưởng",vatmv:"Thuế VAT mua vào chưa vào giá vốn",khac:"Khoản khác chưa tách phiếu"})[g]||(typeof scG==="function"?scG(g).n:g)||g;
 function plcSoCp(A){try{return typeof dtSoCp==="function"?dtSoCp(A.R.from,A.R.to):null}catch(e){return null}}
 /* Lương của tháng: bảng lương đã chốt (dtPB) hoặc dòng Sổ chi phí ghi từ bảng lương (G07/G08, nguồn "bangluong"). */
 function plcLuong(ym,A){const L=A.pb,o=x=>Object.values(x||{}).reduce((a,b)=>a+(+b||0),0),bang=L?o(L.luong)+(+L.luongChung||0):0;

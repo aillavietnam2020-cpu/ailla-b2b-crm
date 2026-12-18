@@ -144,9 +144,11 @@ function plMonth(ym,R0){const R=R0||plRange(ym),rows=plRowsFor(R.from,R.to),by={
   const cols={};PLK.forEach(([k])=>cols[k]=plCol(by[k]));const tot=plSum(PLK.map(([k])=>cols[k]),PLK.map(x=>x[1])),chung=plChung(ym);
   let sx=0;try{const S=typeof dtSoCp==="function"?dtSoCp(R.from,R.to):null;sx=S?S.v.sx:0}catch(e){}
   /* Lương chưa gắn kênh trong bảng lương đã chốt (scPLKenh) không có trong spChungTheoThang nên cộng vào chi chung. Cột công ty: lãi sau phân bổ = tổng lãi đóng góp − tổng chi chung được chia, dòng chi chung chỉ còn phần chưa chia, nên Lợi nhuận hoạt động không đổi theo cách chia. */
-  const L=typeof dtPB==="function"?dtPB(ym):null,lc=L?+L.luongChung||0:0,cAll=chung==null&&!lc?null:(chung||0)+lc;
+  /* Thuế VAT mua vào không chia được vào giá vốn (nhà cung cấp không nhập hàng trong tháng hóa đơn) tính vào chi chung (chị Hoa 18/12/2026). */
+  const vb=plB2b(R.from,R.to),vatChi=((vb&&vb.vat_chi)||[]).reduce((a,x)=>a+(+x.amount||0),0);
+  const L=typeof dtPB==="function"?dtPB(ym):null,lc=L?+L.luongChung||0:0,cAll=chung==null&&!lc?null:(chung||0)+lc+vatChi;
   if(tot){tot.lsp=tot.lai-tot.chia;tot.chung=cAll==null?null:cAll-tot.chia}
-  return {ym,R,by,cols,tot,chung:cAll,sx,pb:L,ln:tot&&cAll!=null?tot.lai-cAll-sx:null,thieu:PLK.filter(([k])=>!cols[k]).map(x=>x[1]),loading:rows.some(r=>r.src==="đang tải…")}}
+  return {ym,R,by,cols,tot,chung:cAll,sx,pb:L,vatChi:(vb&&vb.vat_chi)||[],ln:tot&&cAll!=null?tot.lai-cAll-sx:null,thieu:PLK.filter(([k])=>!cols[k]).map(x=>x[1]),loading:rows.some(r=>r.src==="đang tải…")}}
 /* Giao diện trang P&L công ty (pPLCty) chuyển sang plcty.js (chị Hoa duyệt 29/10). */
 PAGES.pl=m=>{if(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin")return pPLCty(m);return pPL(m)};
 
