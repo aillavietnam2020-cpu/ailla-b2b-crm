@@ -29,12 +29,16 @@ function pHdBr(m){
 function hdvBrForm(E){
   const C=(HDV.cust||[]).slice().sort((a,b)=>String(a.customer_name).localeCompare(String(b.customer_name)));
   openDrawerHTML(`<h2>${E?"Sửa hóa đơn VAT "+esc(E.doc_no||""):"Ghi hóa đơn VAT cho khách"}</h2><p class="hint">Không chọn đơn hàng, không đụng doanh thu, tồn kho. Web tính tiền thuế và cộng vào công nợ khách.</p>
-   <label class="field">Khách hàng<select id="hb-c"><option value="">Chọn khách</option>${C.map(c=>`<option value="${esc(c.customer_id)}">${esc(c.customer_name)} · ${c.is_oem?"Kênh OEM":"Kênh phân phối"}</option>`).join("")}</select></label>
+   <label class="field">Khách hàng<input id="hb-q" placeholder="Gõ tên khách để tìm" autocomplete="off" style="margin-bottom:4px"><select id="hb-c"></select></label>
    <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hb-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hb-no" style="width:140px"></label></div>
    <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hb-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hb-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label><label class="inl">Tiền thuế (đ) <input id="hb-v" inputmode="numeric" style="width:150px;font-weight:700"></label></div>
    <label class="field">Ghi chú (không bắt buộc)<input id="hb-n" placeholder="VD: 100 chai nước lau sàn, khách xin hóa đơn"></label>
    <p id="hb-s" class="note"></p><div class="acts"><button class="btn pri" id="hb-ok">${E?"Lưu sửa, công nợ tự tính lại":"Ghi hóa đơn, cộng thuế vào công nợ"}</button></div>`);
-  if(E){$("#hb-c").value=E.customer_id;$("#hb-c").disabled=true;$("#hb-d").value=E.charge_date;$("#hb-no").value=E.doc_no||"";$("#hb-b").value=nf(E.vat_base);$("#hb-r").value=+E.vat_rate||8;$("#hb-n").value=String(E.description||"").split(" · ").slice(1).join(" · ")}
+  /* Chị Huệ 18/12: gõ tên để lọc khách, không phải cuộn cả danh sách. */
+  const fold=t=>(typeof kfold==="function"?kfold(t):String(t||"").toLowerCase()),fillC=()=>{const k=fold($("#hb-q").value.trim()),L=C.filter(c=>!k||fold(c.customer_name).includes(k));
+    $("#hb-c").innerHTML=(k?"":`<option value="">Chọn khách</option>`)+L.map(c=>`<option value="${esc(c.customer_id)}">${esc(c.customer_name)} · ${c.is_oem?"Kênh OEM":"Kênh phân phối"}</option>`).join("")+(k&&!L.length?`<option value="">Không thấy khách nào</option>`:"")};
+  $("#hb-q").oninput=fillC;fillC();
+  if(E){$("#hb-q").hidden=true;$("#hb-c").innerHTML=`<option value="${esc(E.customer_id)}">${esc(E.customer_name)}</option>`;$("#hb-c").value=E.customer_id;$("#hb-c").disabled=true;$("#hb-d").value=E.charge_date;$("#hb-no").value=E.doc_no||"";$("#hb-b").value=nf(E.vat_base);$("#hb-r").value=+E.vat_rate||8;$("#hb-n").value=String(E.description||"").split(" · ").slice(1).join(" · ")}
   const sum=e=>{const b=hdvNum($("#hb-b").value),r=+$("#hb-r").value||0;if(!e||e.target.id!=="hb-v")$("#hb-v").value=nf(b*r/100);$("#hb-s").innerHTML=`Tiền thuế <b>${nf(hdvNum($("#hb-v").value))}đ</b> cộng vào công nợ khách. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
   ["#hb-b","#hb-r","#hb-v"].forEach(i=>$(i).oninput=sum);sum();if(E){$("#hb-v").value=nf(E.amount);sum({target:$("#hb-v")})}
   $("#hb-ok").onclick=async()=>{const id=$("#hb-c").value;if(!id){toast("Chọn khách");return}
