@@ -9,13 +9,23 @@ const FDS={m:null,busy:0,at:0,ky:"",run:null,err:""};
 function fdsLoad(force){if(FDS.busy||typeof svApi!=="function"||(FDS.m&&!force&&Date.now()-FDS.at<600000))return;FDS.busy=1;
   svApi("/api/hub/bc-file/fb").then(r=>{FDS.m=r||{};FDS.at=Date.now();if(typeof dtRe==="function")dtRe();else if(typeof renderMain==="function")renderMain()})
     .catch(()=>{FDS.m=FDS.m||{}}).finally(()=>{FDS.busy=0})}
+/* CEO 18/12: giá vốn Facebook tháng đã đối soát = tổng (số lượng × giá thành tháng đó) của đúng các đơn đã về tiền trong file đối soát (s.ids),
+   lấy dòng sản phẩm đơn web (FBM.lines). Chưa tải xong dòng đơn thì dùng số đã lưu lúc nạp (s.gv). Tháng lưu trước 18/12 chưa có ids: giữ cách cũ. */
+const FDSG={};
+function fdsGv(s){if(!s||!s.ids||typeof FBM==="undefined")return null;fbmLoad();if(!FBM.lines||!FBM.cost)return null;
+  const key=s.ky+"|"+s.at+"|"+FBM.ver+"|"+((D().skus||[]).length);if(FDSG[s.ky]&&FDSG[s.ky].key===key)return FDSG[s.ky].v;
+  const by={};FBM.lines.forEach(l=>{(by[l.order_id]=by[l.order_id]||[]).push(l)});
+  const cf=ttMakeCostOf({ky:s.ky,mapRows:FBM.cost.map,skus:D().skus||[],khoCost:FBM.cost.kho,isPack:FBM.cost.isPack,alias:FBM.cost.alias});
+  let a=0,gv=0,n=0,noLine=0;String(s.ids).split(",").forEach(x=>{a+=+x;const ls=by[String(a)];if(!ls||!ls.length){noLine++;return}n++;
+    ls.forEach(l=>{const c=cf(l.sku,null,l.variant);if(c.u!=null)gv+=c.u*(+l.qty||0)})});
+  const v={gv:Math.round(gv),n,noLine};FDSG[s.ky]={key,v};return v}
 /* Doanh thu Facebook một tháng đủ ngày: thay bằng số đối soát tiền về nếu tháng đó đã nạp. */
 {const _t=tqRevB2C;tqRevB2C=function(N,from,to){const out=_t.apply(this,arguments);
   try{fdsLoad();const ms=tqMonths(from,to);if(ms.length!==1||!fullMonth(ms[0],from,to))return out;
     const s=FDS.m&&FDS.m[ms[0]];if(!s||!(s.dt>0))return out;const f=out.fb||{};
-    const r=f.dt>0&&f.gv!=null?f.gv/f.dt:null,gv=r==null?null:s.dt*r,phi=s.ship+s.dt*0.015,ads=+f.ads||0,khac=+f.khac||0;
+    const G=fdsGv(s),r=f.dt>0&&f.gv!=null?f.gv/f.dt:null,gv=G?G.gv:s.ids&&s.gv!=null?s.gv:r==null?null:s.dt*r,phi=s.ship+s.dt*0.015,ads=+f.ads||0,khac=+f.khac||0;
     out.fb={...f,dt:s.dt,don:s.don,gv,phi,ads,khac,lai:gv==null?null:s.dt-gv-phi-ads-khac,dang:0,dangDt:0,tam:false,fds:s,
-      src:`tiền về SPX/Best (đối soát file, ${nf(s.don)} đơn COD > 0) · phí hãng vận chuyển + thuế 1,5% · giá vốn theo tỷ lệ đơn đã gửi`}}catch(e){}
+      src:`tiền về SPX/Best (đối soát file, ${nf(s.don)} đơn COD > 0) · phí hãng vận chuyển + thuế 1,5% · ${s.ids?"giá vốn theo sản phẩm của đúng các đơn đã về tiền":"giá vốn theo tỷ lệ đơn đã gửi"}`}}catch(e){}
   return out}}
 
 async function fdsAoa(f){const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});return wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}))}
@@ -81,7 +91,8 @@ function fdsBind(m){const q=s=>m.querySelector(s);bcLinkBind(m);if(!q("#fds-go")
     if(!(spx.length+best.length)){toast("Chọn ít nhất một file tiền về SPX hoặc Best");return}
     await fdsRunFiles(q("#fds-ky").value,fb,spx,best)};
   if(q("#fds-save"))q("#fds-save").onclick=async e=>{const R=FDS.run,ky=R.ky;e.target.disabled=true;
-    try{await svApi("/api/hub/bc-file/fb",{method:"PUT",body:JSON.stringify({ky,s:fdsSummary(R,ky,R.files.map(f=>f.name))})});
+    try{const S=fdsSummary(R,ky,R.files.map(f=>f.name)),G=fdsGv({...S,at:"moi"});if(G)S.gv=G.gv;
+      await svApi("/api/hub/bc-file/fb",{method:"PUT",body:JSON.stringify({ky,s:S})});
       toast("Đã lưu số đối soát Facebook tháng "+ky.slice(5)+"/"+ky.slice(0,4));
       const n=await bcSaveSet({ky,kenh:"fb",shop:"fb",rtype:"Tiền về SPX, Best",nap:"ok",nhom:"Facebook",raw:R.files,book:fdsBook(R,ky,R.files.map(f=>f.name))});if(n)toast("Đã lưu "+n+" file lên Drive");
       FDS.run=null;FDS.pick=null;fdsLoad(true);bcAllLoad(true)}catch(x){toast(x.message);e.target.disabled=false}}}

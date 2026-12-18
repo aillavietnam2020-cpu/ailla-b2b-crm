@@ -54,6 +54,9 @@ function fdsBuild(fb,spx,best){const O=fb&&fb.web?fdsFromWeb(fb.web):fdsReadFb(f
     list.push({id:o.id,track:o.track,st:o.st,cod:o.cod,src:x?x.src:"",codvc:x?x.cod:0,fee:x?x.fee:0,k,sp:o.sp})}
   const dt=g.ve[2]+g.lech[2],don=g.ve[0]+g.lech[0];
   return {list,src,sum:{don,dt,ship:fee,tong:list.length,codFb,g}}}
-/* Tóm tắt gọn để lưu theo tháng (không mã đơn, không thông tin khách). */
+/* Tóm tắt gọn để lưu theo tháng (không thông tin khách). CEO 18/12: giữ số mã đơn đã về tiền (ids, phần số cuối mã đơn, ghi dạng
+   khoảng cách giữa hai mã) để giá vốn Facebook tính đúng sản phẩm của các đơn tạo nên doanh thu đối soát (fdsGv, fbds.js). */
+function fdsIds(list){const n=[...new Set(list.filter(o=>o.k==="ve"||o.k==="lech").map(o=>{const m=String(o.id).match(/(\d+)\s*$/);return m?+m[1]:null}).filter(x=>x!=null))].sort((a,b)=>a-b);
+  return n.map((x,i)=>i?x-n[i-1]:x).join(",")}
 function fdsSummary(R,ky,files){const s=R.sum;return {ky,don:s.don,dt:Math.round(s.dt),ship:Math.round(s.ship),tong:s.tong,codFb:Math.round(s.codFb),
-  g:Object.fromEntries(Object.entries(s.g).map(([k,v])=>[k,v.map(Math.round)])),src:R.src.map(x=>({name:x.name,loai:x.loai,n:x.n})),files:files||[]}}
+  g:Object.fromEntries(Object.entries(s.g).map(([k,v])=>[k,v.map(Math.round)])),src:R.src.map(x=>({name:x.name,loai:x.loai,n:x.n})),files:files||[],ids:fdsIds(R.list||[])}}
