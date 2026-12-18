@@ -345,7 +345,7 @@ async function queueSend(
 ) {
   if (nick.disabled || nick.status !== 'ON') throw badRequest('NICK_OFF', `Nick "${nick.name}" chưa nối Zalo. Vào Nick Zalo để quét QR.`);
   const t = String(text ?? '').trim();
-  if (!t && !payload.file && !payload.sticker && !payload.url) throw badRequest('NO_TEXT', 'Chưa có nội dung');
+  if (!t && !payload.file && !payload.files && !payload.sticker && !payload.url) throw badRequest('NO_TEXT', 'Chưa có nội dung');
   if (t.length > ZALO_TEXT_MAX) throw badRequest('TOO_LONG', `Tin dài quá (tối đa ${ZALO_TEXT_MAX} ký tự)`);
   await checkRate(c.env.DB, nick.id);
   const id = newId();
@@ -364,6 +364,8 @@ interface SendPayload {
   file?: { id: string; name: string; mime: string };
   sticker?: { id: number; cateId: number; type: number; url: string };
   url?: { href: string; kind: string; name: string };
+  /** Nhiều ảnh từ Kho mẫu gửi chung một lần. */
+  files?: Array<{ id: string; name: string; mime: string }>;
   /** Video gửi kiểu khung xem được (ảnh đầu do trình duyệt cắt, thời lượng ms). */
   video?: { thumb_id: string; duration: number; width: number; height: number };
 }
@@ -626,6 +628,7 @@ zaloRoutes.post('/convs/:id/send', async (c) => {
     quote_id?: string;
     file_id?: string;
     tpl_img?: string;
+    kho_ids?: string[];
     video?: { thumb_id?: string; duration?: number; width?: number; height?: number };
     sticker?: { id?: number; cateId?: number; type?: number; url?: string };
   };
@@ -646,6 +649,25 @@ zaloRoutes.post('/convs/:id/send', async (c) => {
       const tf = th ? await c.env.DB.prepare('SELECT id FROM zalo_files WHERE id = ? AND created_by = ? AND sent_at IS NULL').bind(th, v.id).first<{ id: string }>() : null;
       const num = (x: unknown) => Math.max(0, Math.round(Number(x) || 0));
       payload.video = { thumb_id: tf?.id ?? '', duration: num(b.video.duration), width: num(b.video.width), height: num(b.video.height) };
+    }
+  } else if (b.kho_ids?.length) {
+    // Kho mẫu (CEO 18/12): một video, hoặc tối đa 10 ảnh gửi chung một lần.
+    const ids = [...new Set(b.kho_ids.map((x) => str(x, 64)).filter(Boolean))].slice(0, 10);
+    const rows =
+      (
+        await c.env.DB.prepare(`SELECT id, name, mime, kind, duration, width, height, thumb IS NOT NULL AS has_thumb FROM zalo_kho WHERE ready = 1 AND id IN (${ids.map(() => '?').join(',')})`)
+          .bind(...ids)
+          .all<{ id: string; name: string; mime: string; kind: string; duration: number; width: number; height: number; has_thumb: number }>()
+      ).results ?? [];
+    if (!rows.length) throw badRequest('NO_FILE', 'Không thấy ảnh / video trong kho');
+    const one = (r: (typeof rows)[number]) => ({ id: 'kho:' + r.id, name: khoFileName(r.name, r.mime), mime: r.mime });
+    if (rows.length === 1) {
+      const r = rows[0]!;
+      payload.file = one(r);
+      if (r.kind === 'video') payload.video = { thumb_id: r.has_thumb ? 'khot:' + r.id : '', duration: r.duration, width: r.width, height: r.height };
+    } else {
+      if (rows.some((r) => r.kind === 'video')) throw badRequest('ONE_VIDEO', 'Video gửi từng cái một; ảnh gửi chung được tối đa 10 ảnh');
+      payload.files = ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is (typeof rows)[number] => !!r).map(one);
     }
   } else if (b.tpl_img) {
     // Tin mẫu kèm ảnh: chép ảnh thành tệp gửi một lần.
@@ -926,6 +948,146 @@ zaloRoutes.get('/tpl-img/:id', async (c) => {
   if (!f) throw notFound();
   const bytes = f.data instanceof Uint8Array ? f.data : Array.isArray(f.data) ? new Uint8Array(f.data) : new Uint8Array(f.data);
   return new Response(bytes as unknown as BodyInit, { headers: { 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=86400' } });
+});
+
+/* ---------------- Kho ảnh, video mẫu (CEO duyệt bản xem thử 18/12) */
+const KHO_PART = 1_900_000;
+const khoExt = (mime: string) => ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm' })[mime] ?? '';
+const khoFileName = (name: string, mime: string) => (name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || 'tep') + khoExt(mime);
+const b64Bytes = (b64: unknown, max: number): Uint8Array => {
+  const s64 = String(b64 ?? '');
+  if (!s64 || !/^[A-Za-z0-9+/=]+$/.test(s64) || s64.length * 0.75 > max + 4) throw badRequest('BAD_FILE', 'Tệp không đọc được hoặc lớn quá');
+  const bin = atob(s64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+zaloRoutes.get('/kho', async (c) => {
+  const v = await viewer(c);
+  const folders = (await c.env.DB.prepare('SELECT id, name FROM zalo_kho_folders ORDER BY sort, name').all()).results ?? [];
+  const items =
+    (
+      await c.env.DB.prepare(
+        `SELECT k.id, k.folder_id, k.name, k.kind, k.size, k.duration, k.created_by, k.created_at, u.display_name AS by_name, (k.thumb IS NOT NULL OR (k.kind = 'image' AND k.parts = 1)) AS has_thumb
+         FROM zalo_kho k LEFT JOIN users u ON u.id = k.created_by WHERE k.ready = 1 ORDER BY k.created_at DESC LIMIT 1000`,
+      ).all<{ created_by: string | null }>()
+    ).results ?? [];
+  return ok(c, { folders, items: items.map((x) => ({ ...x, mine: x.created_by === v.id })), lead: v.lead });
+});
+zaloRoutes.put('/kho/folders', async (c) => {
+  const v = await viewer(c);
+  if (!v.lead) throw forbidden('Chỉ Lead CSKH / CEO sửa thư mục kho');
+  const b = (await c.req.json().catch(() => ({}))) as { items?: Array<{ id?: string; name?: string }> };
+  const now = nowIso();
+  const items = (b.items ?? []).map((x) => ({ id: str(x.id, 40).replace(/[^a-z0-9-]/gi, '') || newId().slice(0, 12), name: str(x.name, 60) })).filter((x) => x.name).slice(0, 40);
+  const st = [c.env.DB.prepare('DELETE FROM zalo_kho_folders')];
+  const seen = new Set<string>();
+  items.forEach((x, i) => {
+    if (seen.has(x.id)) return;
+    seen.add(x.id);
+    st.push(c.env.DB.prepare('INSERT INTO zalo_kho_folders (id, name, sort, updated_at) VALUES (?, ?, ?, ?)').bind(x.id, x.name, i + 1, now));
+  });
+  // Ảnh / video ở thư mục bị bỏ: vẫn giữ, chỉ còn ở "Tất cả".
+  const keep = [...seen];
+  st.push(c.env.DB.prepare(`UPDATE zalo_kho SET folder_id = '' WHERE folder_id <> ''${keep.length ? ` AND folder_id NOT IN (${keep.map(() => '?').join(',')})` : ''}`).bind(...keep));
+  await c.env.DB.batch(st);
+  return ok(c, { n: seen.size });
+});
+/** Tải lên kho: phần 0 + ảnh nhỏ; video lớn gửi tiếp các phần ở /kho/:id/part. */
+zaloRoutes.post('/kho', async (c) => {
+  const v = await viewer(c);
+  const b = (await c.req.json().catch(() => ({}))) as { folder_id?: string; name?: string; mime?: string; size?: number; parts?: number; b64?: string; thumb_b64?: string; duration?: number; width?: number; height?: number };
+  const mime = str(b.mime, 100);
+  const kind = /^image\//.test(mime) ? 'image' : /^video\//.test(mime) ? 'video' : '';
+  if (!kind) throw badRequest('BAD_KIND', 'Kho mẫu chỉ nhận ảnh và video');
+  const parts = Math.max(1, Math.floor(Number(b.parts) || 1));
+  if (parts > PART_MAX || Number(b.size || 0) > ZALO_BIG_MAX) throw badRequest('TOO_BIG', 'Video lớn quá 50 MB');
+  const data = b64Bytes(b.b64, KHO_PART);
+  const thumb = b.thumb_b64 ? b64Bytes(b.thumb_b64, 400_000) : null;
+  const num = (x: unknown) => Math.max(0, Math.round(Number(x) || 0));
+  const id = newId();
+  await c.env.DB.prepare(
+    'INSERT INTO zalo_kho (id, folder_id, name, kind, mime, size, parts, ready, data, thumb, duration, width, height, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+    .bind(id, str(b.folder_id, 40), str(b.name, 120) || (kind === 'video' ? 'Video' : 'Ảnh'), kind, mime, parts > 1 ? num(b.size) : data.length, parts, parts === 1 ? 1 : 0, data, thumb, num(b.duration), num(b.width), num(b.height), v.id, nowIso())
+    .run();
+  return ok(c, { id });
+});
+zaloRoutes.post('/kho/:id/part', async (c) => {
+  const v = await viewer(c);
+  const b = (await c.req.json().catch(() => ({}))) as { idx?: number; b64?: string };
+  const k = await c.env.DB.prepare('SELECT id, parts FROM zalo_kho WHERE id = ? AND created_by = ? AND ready = 0').bind(c.req.param('id'), v.id).first<{ id: string; parts: number }>();
+  if (!k) throw notFound('Không thấy mục đang tải');
+  const idx = Math.floor(Number(b.idx));
+  if (!(idx >= 1 && idx < k.parts)) throw badRequest('BAD_PART', 'Phần tệp không đúng');
+  await c.env.DB.prepare('INSERT OR REPLACE INTO zalo_kho_parts (item_id, idx, data) VALUES (?, ?, ?)').bind(k.id, idx, b64Bytes(b.b64, KHO_PART)).run();
+  const got = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM zalo_kho_parts WHERE item_id = ?').bind(k.id).first<{ n: number }>();
+  const ready = (got?.n ?? 0) >= k.parts - 1;
+  if (ready) await c.env.DB.prepare('UPDATE zalo_kho SET ready = 1 WHERE id = ?').bind(k.id).run();
+  return ok(c, { ready });
+});
+zaloRoutes.post('/kho/:id/edit', async (c) => {
+  const v = await viewer(c);
+  const k = await c.env.DB.prepare('SELECT created_by FROM zalo_kho WHERE id = ?').bind(c.req.param('id')).first<{ created_by: string | null }>();
+  if (!k) throw notFound();
+  if (k.created_by !== v.id && !v.lead) throw forbidden('Chỉ sửa được mục mình tải lên');
+  const b = (await c.req.json().catch(() => ({}))) as { name?: string; folder_id?: string };
+  await c.env.DB.prepare('UPDATE zalo_kho SET name = COALESCE(NULLIF(?, \'\'), name), folder_id = COALESCE(?, folder_id) WHERE id = ?')
+    .bind(str(b.name, 120), b.folder_id === undefined ? null : str(b.folder_id, 40), c.req.param('id'))
+    .run();
+  return ok(c, { ok: true });
+});
+zaloRoutes.delete('/kho/:id', async (c) => {
+  const v = await viewer(c);
+  const k = await c.env.DB.prepare('SELECT created_by FROM zalo_kho WHERE id = ?').bind(c.req.param('id')).first<{ created_by: string | null }>();
+  if (!k) throw notFound();
+  if (k.created_by !== v.id && !v.lead) throw forbidden('Chỉ xóa được mục mình tải lên');
+  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM zalo_kho_parts WHERE item_id = ?').bind(c.req.param('id')), c.env.DB.prepare('DELETE FROM zalo_kho WHERE id = ?').bind(c.req.param('id'))]);
+  return ok(c, { ok: true });
+});
+const u8 = (d: ArrayBuffer | Uint8Array | number[]) => (d instanceof Uint8Array ? d : Array.isArray(d) ? new Uint8Array(d) : new Uint8Array(d));
+/** Ảnh nhỏ để xem trong kho (ảnh một phần thì dùng luôn ảnh gốc). */
+zaloRoutes.get('/kho/:id/thumb', async (c) => {
+  await viewer(c);
+  const k = await c.env.DB.prepare("SELECT thumb, CASE WHEN kind = 'image' AND parts = 1 THEN data END AS img, mime FROM zalo_kho WHERE id = ?")
+    .bind(c.req.param('id'))
+    .first<{ thumb: ArrayBuffer | null; img: ArrayBuffer | null; mime: string }>();
+  const d = k?.thumb ?? k?.img;
+  if (!k || !d) throw notFound();
+  return new Response(u8(d) as unknown as BodyInit, { headers: { 'Content-Type': k.thumb ? 'image/jpeg' : k.mime, 'Cache-Control': 'private, max-age=86400' } });
+});
+/** Lưu ảnh / video trong tin nhắn vào kho (web tải từ Zalo về). */
+zaloRoutes.post('/kho/from-msg', async (c) => {
+  const v = await viewer(c);
+  const b = (await c.req.json().catch(() => ({}))) as { msg_id?: string; name?: string; folder_id?: string };
+  const { m } = await msgFor(c, v, str(b.msg_id, 64));
+  if (!m.url || !['image', 'video'].includes(m.kind)) throw badRequest('BAD_KIND', 'Chỉ lưu được ảnh hoặc video');
+  if (m.recalled_at) throw badRequest('RECALLED', 'Tin đã thu hồi');
+  const r = await fetch(m.url).catch(() => null);
+  if (!r || !r.ok) throw badRequest('FETCH', 'Không tải được ảnh / video từ Zalo (có thể link đã hết hạn)');
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > ZALO_BIG_MAX) throw badRequest('TOO_BIG', 'Video lớn quá 50 MB');
+  const ct = (r.headers.get('content-type') || '').split(';')[0]!.trim();
+  const mime = m.kind === 'image' ? (/^image\//.test(ct) ? ct : 'image/jpeg') : /^video\//.test(ct) ? ct : 'video/mp4';
+  const parts = Math.max(1, Math.ceil(buf.length / KHO_PART));
+  const id = newId();
+  const st = [
+    c.env.DB.prepare('INSERT INTO zalo_kho (id, folder_id, name, kind, mime, size, parts, ready, data, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)').bind(
+      id,
+      str(b.folder_id, 40),
+      str(b.name, 120) || (m.kind === 'video' ? 'Video' : 'Ảnh'),
+      m.kind,
+      mime,
+      buf.length,
+      parts,
+      buf.subarray(0, KHO_PART),
+      v.id,
+      nowIso(),
+    ),
+  ];
+  for (let i = 1; i < parts; i++) st.push(c.env.DB.prepare('INSERT INTO zalo_kho_parts (item_id, idx, data) VALUES (?, ?, ?)').bind(id, i, buf.subarray(i * KHO_PART, (i + 1) * KHO_PART)));
+  await c.env.DB.batch(st);
+  return ok(c, { id });
 });
 
 /* ================================================================== VPS */
@@ -1226,10 +1388,10 @@ zaloNickRelayRoutes.post('/cmd/:id/done', async (c) => {
   } catch {
     /* bỏ */
   }
-  if (pl.file) {
+  if (pl.file && !pl.file.id.startsWith('kho:')) {
     await db.batch([db.prepare('UPDATE zalo_files SET data = NULL, sent_at = ? WHERE id = ?').bind(now, pl.file.id), db.prepare('DELETE FROM zalo_file_parts WHERE file_id = ?').bind(pl.file.id)]);
     const th = (pl as { video?: { thumb_id?: string } }).video?.thumb_id;
-    if (th) await db.prepare('UPDATE zalo_files SET data = NULL, sent_at = ? WHERE id = ?').bind(now, th).run();
+    if (th && !th.startsWith('khot:')) await db.prepare('UPDATE zalo_files SET data = NULL, sent_at = ? WHERE id = ?').bind(now, th).run();
   }
   if (!b.ok) {
     await db.prepare("UPDATE zalo_cmds SET status = 'FAILED', error = ?, done_at = ? WHERE id = ?").bind(str(b.error, 300) || 'Lỗi', now, cmd.id).run();
@@ -1311,6 +1473,25 @@ zaloNickRelayRoutes.get('/agent-ctx/:id', async (c) => {
 
 /** Máy Zalo lấy nội dung tệp sale đã tải lên để gửi. */
 zaloNickRelayRoutes.get('/file/:id', async (c) => {
+  const fid = c.req.param('id');
+  if (fid.startsWith('kho:') || fid.startsWith('khot:')) {
+    // Kho mẫu: tệp gốc (ghép các phần) hoặc ảnh đầu video. Không xóa sau khi gửi.
+    const kid = fid.slice(fid.indexOf(':') + 1);
+    const k = await c.env.DB.prepare('SELECT name, mime, data, thumb FROM zalo_kho WHERE id = ? AND ready = 1').bind(kid).first<{ name: string; mime: string; data: ArrayBuffer; thumb: ArrayBuffer | null }>();
+    if (!k) throw notFound('Không còn trong kho');
+    if (fid.startsWith('khot:')) {
+      if (!k.thumb) throw notFound();
+      return new Response(u8(k.thumb) as unknown as BodyInit, { headers: { 'Content-Type': 'image/jpeg' } });
+    }
+    const all = [u8(k.data), ...(((await c.env.DB.prepare('SELECT data FROM zalo_kho_parts WHERE item_id = ? ORDER BY idx').bind(kid).all<{ data: ArrayBuffer }>()).results ?? []).map((p) => u8(p.data)))];
+    const out = new Uint8Array(all.reduce((a, p) => a + p.length, 0));
+    let o = 0;
+    for (const p of all) {
+      out.set(p, o);
+      o += p.length;
+    }
+    return new Response(out as unknown as BodyInit, { headers: { 'Content-Type': k.mime, 'X-File-Name': encodeURIComponent(khoFileName(k.name, k.mime)) } });
+  }
   const f = await c.env.DB.prepare('SELECT name, mime, data FROM zalo_files WHERE id = ?').bind(c.req.param('id')).first<{ name: string; mime: string; data: ArrayBuffer | Uint8Array | number[] | null }>();
   if (!f || !f.data) throw notFound('Tệp đã gửi hoặc không còn');
   const toU8 = (d: ArrayBuffer | Uint8Array | number[]) => (d instanceof Uint8Array ? d : Array.isArray(d) ? new Uint8Array(d) : new Uint8Array(d));

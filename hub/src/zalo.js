@@ -74,6 +74,24 @@ function zlCss(){if(document.getElementById("zlcss"))return;const s=document.cre
 .zl-labs label{display:flex;gap:8px;align-items:center;padding:3px 2px;cursor:pointer;font-size:13px}.zl-labs label i{width:9px;height:9px;border-radius:50%;display:inline-block}.zl-labs input{width:auto;margin:0}
 .zl-pinbar{display:flex;gap:8px;align-items:center;padding:6px 14px;background:#fffbea;border-bottom:1px solid #f1e3b0;font-size:13px;cursor:pointer}.zl-pinbar .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zl-m.pinned{outline:2px solid #f0c64a}
+.zl-ch{position:relative}
+.zl-kho{position:absolute;left:10px;right:10px;bottom:58px;height:min(470px,calc(100% - 70px));background:#fff;border:1px solid var(--line,#e6e8f0);border-radius:14px;box-shadow:0 16px 40px rgba(16,24,40,.18);display:grid;grid-template-columns:170px minmax(0,1fr);overflow:hidden;z-index:6}
+.zl-kho[hidden]{display:none}
+.zk-fd{border-right:1px solid var(--line,#eef0f5);padding:10px 8px;overflow:auto;background:#fafaff}.zk-fd h5{margin:0 4px 8px;font-size:13px}
+.zk-fd button{display:flex;justify-content:space-between;gap:6px;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.zk-fd button.on{background:#e3e0ff;color:#3b3fb0;font-weight:600}.zk-fd button span{color:var(--muted,#6b7090);font-size:12px}.zk-fd .add{color:#4b54d1;margin-top:6px}
+.zk-b{display:flex;flex-direction:column;min-width:0;min-height:0}
+.zk-t{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line,#eef0f5);flex-wrap:wrap}.zk-t input{flex:1;min-width:140px;border:1px solid var(--line,#e6e8f0);border-radius:8px;padding:6px 9px;font:inherit}
+.zk-tabs{display:flex;gap:4px}.zk-tabs button{border:1px solid var(--line,#e6e8f0);background:#fff;border-radius:99px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}.zk-tabs button.on{background:#4b54d1;color:#fff;border-color:#4b54d1}
+.zk-g{flex:1;overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
+.zk-it{border:2px solid transparent;border-radius:10px;cursor:pointer;background:#f6f6fd;overflow:hidden;position:relative}.zk-it.on{border-color:#4b54d1}
+.zk-it img,.zk-it .ph{width:100%;height:90px;object-fit:cover;display:grid;place-items:center;font-size:28px;background:#eef0f8}
+.zk-it .nm{font-size:12px;padding:4px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zk-it .mt{font-size:11px;color:var(--muted,#6b7090);padding:0 6px 5px;display:flex;align-items:center;gap:4px}
+.zk-it .ck{position:absolute;top:5px;left:5px;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #c9cbe0;display:grid;place-items:center;font-size:12px;color:#fff}.zk-it.on .ck{background:#4b54d1;border-color:#4b54d1}
+.zk-it .dur{position:absolute;right:5px;top:68px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:4px;padding:0 4px}
+.zk-ed{margin-left:auto;border:0;background:none;cursor:pointer;color:#4b54d1;font-size:13px;padding:0 2px}
+.zk-f{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--line,#eef0f5)}
+@media(max-width:760px){.zl-kho{position:fixed;inset:8px;height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);z-index:70}.zk-fd{display:flex;gap:4px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line,#eef0f5);padding:6px}.zk-fd h5{display:none}.zk-fd button{width:auto;white-space:nowrap}.zk-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .zl-tthumb{width:28px;height:28px;border-radius:5px;object-fit:cover;vertical-align:middle}
 .zl-tpl button:hover,.zl-tpl button.on{background:#eceaff}
 .zl-rp{border-left:1px solid var(--line,#e6e8f0);min-width:0;overflow:auto}
@@ -160,7 +178,7 @@ function zlMsgsHtml(L,lead,showNick,pend,menu){let last="",h="";(L||[]).forEach(
 /* ---------- ô nhắn: Enter gửi, Shift+Enter xuống dòng, "/" mở tin mẫu ---------- */
 /* Mã ô kết thúc "-q": phần tự lưu nháp phiếu (nhapdo.js) và cờ "đang gõ" coi như ô tìm, không bắt ô nhắn Zalo. */
 let ZL_CN=0;
-function zlComposer(extra,tools){return `<div class="zl-comp"><div class="zl-tpl" hidden></div>${extra||""}${tools?`<button type="button" class="zl-ib2" data-zlatt title="Gửi ảnh, video, tệp (tối đa 50 MB)" aria-label="Gửi ảnh, video, tệp">📎</button><input type="file" data-zlfile hidden><button type="button" class="zl-ib2" data-zlstk title="Nhãn dán" aria-label="Nhãn dán">🙂</button>`:""}<button type="button" class="zl-ib2" data-zltplb title="Tin mẫu (hoặc gõ / trong ô nhắn)" aria-label="Tin mẫu">⚡</button><span class="zl-timg" hidden></span><textarea id="zlc${++ZL_CN}-q" rows="1" placeholder="Nhắn Zalo… gõ / để chọn tin mẫu" autocomplete="off"></textarea><button type="button" class="btn pri" data-zlsend="1">Gửi</button>${tools?`<button type="button" class="zl-ib2" data-zlpol title="AI sửa câu đang gõ cho gọn, lễ phép" aria-label="AI sửa câu">✦</button><button type="button" class="zl-ib2" data-zlcfg title="Cài AI soạn sẵn: bật/tắt, khung giờ, từ khóa để người thật xử lý, lời dặn, kho kịch bản bán hàng" aria-label="Cài AI soạn sẵn">⚙</button>`:""}</div>`}
+function zlComposer(extra,tools){return `<div class="zl-comp"><div class="zl-tpl" hidden></div>${extra||""}${tools?`<button type="button" class="zl-ib2" data-zlatt title="Gửi ảnh, video, tệp (tối đa 50 MB)" aria-label="Gửi ảnh, video, tệp">📎</button><input type="file" data-zlfile hidden><button type="button" class="zl-ib2" data-zlkho title="Kho ảnh, video mẫu" aria-label="Kho ảnh, video mẫu">📁</button><button type="button" class="zl-ib2" data-zlstk title="Nhãn dán" aria-label="Nhãn dán">🙂</button>`:""}<button type="button" class="zl-ib2" data-zltplb title="Tin mẫu (hoặc gõ / trong ô nhắn)" aria-label="Tin mẫu">⚡</button><span class="zl-timg" hidden></span><textarea id="zlc${++ZL_CN}-q" rows="1" placeholder="Nhắn Zalo… gõ / để chọn tin mẫu" autocomplete="off"></textarea><button type="button" class="btn pri" data-zlsend="1">Gửi</button>${tools?`<button type="button" class="zl-ib2" data-zlpol title="AI sửa câu đang gõ cho gọn, lễ phép" aria-label="AI sửa câu">✦</button><button type="button" class="zl-ib2" data-zlcfg title="Cài AI soạn sẵn: bật/tắt, khung giờ, từ khóa để người thật xử lý, lời dặn, kho kịch bản bán hàng" aria-label="Cài AI soạn sẵn">⚙</button>`:""}</div>`}
 function zlBindComposer(root,onSend){const box=root.querySelector(".zl-comp");if(!box)return;const ta=box.querySelector("textarea"),tp=box.querySelector(".zl-tpl"),btn=box.querySelector("[data-zlsend]");let sel=0,list=[];
   const fit=()=>{ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px"};
   const ti=box.querySelector(".zl-timg");let img="";
@@ -469,6 +487,7 @@ function zlBindTools(root,convId){const ta=root.querySelector(".zl-comp textarea
   const stk=root.querySelector("[data-zlstk]");if(stk)stk.onclick=async()=>{const r=stk.getBoundingClientRect();let L=[];try{L=await zlApi("/stickers")}catch(e){}
     zlPop(r.left,r.top-300,L.length?`<div class="zl-stk">${L.map((x,i)=>`<button type="button" data-si="${i}" title="Gửi nhãn dán">${x.url?`<img src="${esc(x.url)}" alt="Nhãn dán" referrerpolicy="no-referrer" loading="lazy">`:"#"+x.id}</button>`).join("")}</div>`:`<p class="hint" style="max-width:240px;margin:6px">Chưa có nhãn dán. Khi khách hoặc sale gửi nhãn dán trên Zalo, web nhớ lại để chọn gửi ở đây.</p>`,
       p=>p.querySelectorAll("[data-si]").forEach(b=>b.onclick=async()=>{zlPopClose();try{await zlPost("/convs/"+convId+"/send",{sticker:L[+b.dataset.si]});await zlLoadConv(false);zlTick()}catch(e){toast(e.message)}}))};
+  const kb=root.querySelector("[data-zlkho]");if(kb)kb.onclick=()=>zlKhoOpen(root,convId);
   const cfgB=root.querySelector("[data-zlcfg]");if(cfgB)cfgB.onclick=()=>zlGo("zl_aicfg");
   const pol=root.querySelector("[data-zlpol]");if(pol)pol.onclick=async()=>{const t=ta.value.trim();if(!t){toast("Nhập câu trước, rồi bấm ✦ để AI chỉnh sửa");return}pol.disabled=true;
     try{const r=await zlPost("/convs/"+convId+"/ai-polish",{text:t});if(r.text){ZL.polUndo=t;ta.value=r.text;ta.dispatchEvent(new Event("input"));toast("AI đã sửa câu. Đọc lại rồi bấm Gửi (Ctrl+Z để lấy lại câu cũ).")}}catch(e){toast(e.message)}pol.disabled=false};
@@ -488,12 +507,76 @@ async function zlFileUp(f,nickId){let b64="",mime=f.type||"application/octet-str
   return zlPost("/files",{nick_id:nickId,name,mime,b64})}
 const ZL_BIG=50*1024*1024,ZL_PART=1500000;
 /* Video: ảnh đầu (khung giây 0,5), thời lượng, cỡ khung, để Zalo hiện khung xem được. */
-function zlVideoMeta(f,nickId){return new Promise((ok,no)=>{const v=document.createElement("video"),url=URL.createObjectURL(f);let done=false;v.muted=true;v.preload="auto";v.src=url;
+async function zlVideoMeta(f,nickId){const m=await zlVideoThumb(f);const th=await zlPost("/files",{nick_id:nickId,name:"anh-dau.jpg",mime:"image/jpeg",b64:m.b64});return {thumb_id:th.id,duration:m.duration,width:m.width,height:m.height}}
+
+/* ---------- Kho ảnh, video mẫu (CEO duyệt 18/12) ---------- */
+const ZLK={f:"",k:"",q:"",sel:[],D:null,conv:""};
+async function zlKhoLoad(){try{ZLK.D=await zlApi("/kho")}catch(e){toast(e.message);ZLK.D=ZLK.D||{folders:[],items:[],lead:false}}return ZLK.D}
+async function zlKhoOpen(root,convId){const ch=root.closest(".zl-ch")||root;let p=ch.querySelector(".zl-kho");if(p&&!p.hidden&&ZLK.conv===convId){p.hidden=true;return}
+  if(!p){p=document.createElement("div");p.className="zl-kho";ch.appendChild(p)}ZLK.conv=convId;ZLK.sel=[];p.hidden=false;p.innerHTML=`<p class="hint zl-pad">Đang tải kho…</p>`;await zlKhoLoad();zlKhoDraw(p)}
+function zlKhoDraw(p){p=p||document.querySelector(".zl-kho");if(!p||!ZLK.D)return;const D=ZLK.D,F=D.folders,q=ZLK.q.toLowerCase();
+  const L=D.items.filter(x=>(!ZLK.f||x.folder_id===ZLK.f)&&(!ZLK.k||x.kind===ZLK.k)&&(!q||x.name.toLowerCase().includes(q)));
+  const mmss=ms=>{const s=Math.round((ms||0)/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},mb=b=>(b/1048576).toFixed(1).replace(".",",")+" MB";
+  const S=ZLK.sel.map(id=>D.items.find(x=>x.id===id)).filter(Boolean),ni=S.filter(x=>x.kind==="image").length,nv=S.length-ni;
+  p.innerHTML=`<div class="zk-fd"><h5>Kho mẫu</h5>${[{id:"",name:"Tất cả"}].concat(F).map(f=>`<button type="button" class="${ZLK.f===f.id?"on":""}" data-kf="${esc(f.id)}">${esc(f.name)}<span>${D.items.filter(x=>!f.id||x.folder_id===f.id).length}</span></button>`).join("")}${D.lead?`<button type="button" class="add" id="zkfed">⚙ Sửa thư mục</button>`:""}</div>
+   <div class="zk-b"><div class="zk-t"><input id="zkq" placeholder="Tìm tên ảnh, video" value="${esc(ZLK.q)}" autocomplete="off"><span class="zk-tabs">${[["","Tất cả"],["image","Ảnh"],["video","Video"]].map(([k,t])=>`<button type="button" class="${ZLK.k===k?"on":""}" data-kk="${k}">${t}</button>`).join("")}</span><button type="button" class="btn sm" id="zkup">＋ Tải lên kho</button><input type="file" id="zkfile" hidden multiple accept="image/*,video/*"><button type="button" class="btn sm" id="zkx" aria-label="Đóng kho">✕</button></div>
+    <div class="zk-g">${L.map(x=>`<div class="zk-it${ZLK.sel.includes(x.id)?" on":""}" data-ki="${esc(x.id)}" title="${esc(x.name)}"><span class="ck">✓</span>${x.has_thumb?`<img src="/api/zalo/kho/${encodeURIComponent(x.id)}/thumb" alt="" loading="lazy">`:`<div class="ph">${x.kind==="video"?"▶":"🖼"}</div>`}${x.kind==="video"?`<span class="dur">▶ ${mmss(x.duration)}</span>`:""}<div class="nm">${esc(x.name)}</div><div class="mt">${x.kind==="video"?mb(x.size)+" · ":""}${esc(x.by_name||"")}${x.mine||D.lead?` <button type="button" class="zk-ed" data-ke="${esc(x.id)}" title="Đổi tên, chuyển thư mục, xóa" aria-label="Sửa">✎</button>`:""}</div></div>`).join("")||`<p class="hint" style="padding:10px">${D.items.length?"Không có mục phù hợp.":"Kho chưa có gì. Bấm ＋ Tải lên kho."}</p>`}</div>
+    <div class="zk-f"><span class="hint">${S.length?"Đã chọn "+[ni?ni+" ảnh":"",nv?nv+" video":""].filter(Boolean).join(", "):"Chọn ảnh, video để gửi (tối đa 10 ảnh, 3 video một lần)"}</span><button type="button" class="btn pri" id="zksend"${S.length?"":" disabled"}>Gửi cho khách${S.length?" ("+S.length+")":""}</button></div></div>`;
+  p.querySelectorAll("[data-kf]").forEach(b=>b.onclick=()=>{ZLK.f=b.dataset.kf;zlKhoDraw(p)});
+  p.querySelectorAll("[data-kk]").forEach(b=>b.onclick=()=>{ZLK.k=b.dataset.kk;zlKhoDraw(p)});
+  const qi=p.querySelector("#zkq");let t=0;qi.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{ZLK.q=qi.value;zlKhoDraw(p);const n=document.querySelector("#zkq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)};
+  p.querySelector("#zkx").onclick=()=>{p.hidden=true};
+  p.querySelectorAll("[data-ki]").forEach(e=>e.onclick=ev=>{if(ev.target.closest("[data-ke]"))return;const id=e.dataset.ki,x=D.items.find(y=>y.id===id),i=ZLK.sel.indexOf(id);
+    if(i>=0)ZLK.sel.splice(i,1);else{const cur=ZLK.sel.map(z=>D.items.find(y=>y.id===z)).filter(Boolean);if(x.kind==="video"&&cur.filter(y=>y.kind==="video").length>=3){toast("Mỗi lần gửi tối đa 3 video");return}if(x.kind==="image"&&cur.filter(y=>y.kind==="image").length>=10){toast("Mỗi lần gửi tối đa 10 ảnh");return}ZLK.sel.push(id)}zlKhoDraw(p)});
+  p.querySelectorAll("[data-ke]").forEach(b=>b.onclick=e=>{e.stopPropagation();zlKhoEdit(D.items.find(x=>x.id===b.dataset.ke))});
+  const fe=p.querySelector("#zkfed");if(fe)fe.onclick=zlKhoFolders;
+  const fi=p.querySelector("#zkfile");p.querySelector("#zkup").onclick=()=>fi.click();
+  fi.onchange=()=>{const L2=[...fi.files].filter(f=>/^(image|video)\//.test(f.type));fi.value="";if(L2.length)zlKhoSave(L2.map(f=>({file:f,name:f.name.replace(/\.\w+$/,""),kind:/^video/.test(f.type)?"video":"image"})))};
+  p.querySelector("#zksend").onclick=async e=>{const S2=ZLK.sel.map(id=>D.items.find(x=>x.id===id)).filter(Boolean);if(!S2.length)return;e.target.disabled=true;
+    try{const im=S2.filter(x=>x.kind==="image").map(x=>x.id),vd=S2.filter(x=>x.kind==="video");
+      if(im.length)await zlPost("/convs/"+ZLK.conv+"/send",{text:"",kho_ids:im});
+      for(const v of vd)await zlPost("/convs/"+ZLK.conv+"/send",{text:"",kho_ids:[v.id]});
+      toast("Đã gửi "+S2.length+" mục từ Kho mẫu");ZLK.sel=[];p.hidden=true;await zlLoadConv(false);zlTick()}catch(er){toast(er.message);e.target.disabled=false}}}
+/* Lưu vào kho: tệp từ máy hoặc ảnh / video trong tin nhắn. */
+function zlKhoSave(list){const F=(ZLK.D&&ZLK.D.folders)||[];const go=()=>{
+  crmModal("Lưu vào Kho mẫu",list.map((x,i)=>`<label class="cs-fl" style="display:block;margin-bottom:8px"><span>Tên ${list.length>1?"mục "+(i+1)+" ":""}(${x.kind==="video"?"video":"ảnh"})</span><input data-kn="${i}" value="${esc(x.name)}" maxlength="120" style="width:100%"></label>`).join("")
+    +`<label class="cs-fl" style="display:block"><span>Thư mục</span><select id="zks-f" style="width:100%">${opt([["","(Không thư mục)"]].concat(F.map(f=>[f.id,f.name])),ZLK.f||(F[0]&&F[0].id)||"")}</select></label>
+    <p class="hint">Ảnh tự thu nhỏ; video tối đa 50 MB. Cả nhóm dùng Zalo trên web đều thấy và gửi được.</p><div class="acts" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeCM()">Hủy</button><button type="button" class="btn pri" id="zks-ok">Lưu vào kho</button></div>`);
+  $("#zks-ok").onclick=async e=>{e.target.disabled=true;const fd=$("#zks-f").value;
+    try{for(const [i,x] of list.entries()){const name=document.querySelector(`[data-kn="${i}"]`).value.trim()||x.name;
+        if(x.msg)await zlPost("/kho/from-msg",{msg_id:x.msg.id,name,folder_id:fd});else await zlKhoUp(x.file,name,fd,(k)=>{e.target.textContent="Đang tải "+(i+1)+"/"+list.length+(k?" · "+k+"%":"")})}
+      closeCM();toast("Đã lưu vào kho");ZLK.f=fd;await zlKhoLoad();zlKhoDraw()}catch(er){toast(er.message);e.target.disabled=false;e.target.textContent="Lưu vào kho"}}};
+  if(ZLK.D)go();else zlKhoLoad().then(go)}
+async function zlKhoUp(f,name,folder,prog){const mime=f.type,b64Of=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=no;r.readAsDataURL(blob)});
+  const shrink=async(src,max,q)=>{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",q).split(",")[1]};
+  if(/^image\//.test(mime)){const url=URL.createObjectURL(f);try{const big=/gif/.test(mime)&&f.size<1800000?await b64Of(f):await shrink(url,1600,.85);
+      return zlPost("/kho",{folder_id:folder,name,mime:/gif/.test(mime)&&f.size<1800000?mime:"image/jpeg",b64:big,thumb_b64:await shrink(url,360,.75)})}finally{URL.revokeObjectURL(url)}}
+  if(f.size>ZL_BIG)throw new Error(name+": video lớn quá 50 MB");
+  let meta={};try{meta=await zlVideoThumb(f)}catch(e){}
+  const n=Math.max(1,Math.ceil(f.size/ZL_PART));
+  const up=await zlPost("/kho",{folder_id:folder,name,mime,size:f.size,parts:n,b64:await b64Of(f.slice(0,ZL_PART)),thumb_b64:meta.b64,duration:meta.duration,width:meta.width,height:meta.height});
+  for(let i=1;i<n;i++){if(prog)prog(Math.round(i/n*100));await zlPost("/kho/"+up.id+"/part",{idx:i,b64:await b64Of(f.slice(i*ZL_PART,(i+1)*ZL_PART))})}
+  return up}
+/* Ảnh đầu video (để xem trong kho và để Zalo hiện khung xem được). */
+function zlVideoThumb(f){return new Promise((ok,no)=>{const v=document.createElement("video"),url=URL.createObjectURL(f);let done=false;v.muted=true;v.preload="auto";v.src=url;
   const fin=(e,r)=>{if(done)return;done=true;URL.revokeObjectURL(url);e?no(e):ok(r)};setTimeout(()=>fin(new Error("timeout")),15000);
   v.onerror=()=>fin(new Error("video"));v.onloadedmetadata=()=>{v.currentTime=Math.min(0.5,(v.duration||1)/2)};
-  v.onseeked=async()=>{try{const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)),cv=document.createElement("canvas");cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);
-    const th=await zlPost("/files",{nick_id:nickId,name:"anh-dau.jpg",mime:"image/jpeg",b64:cv.toDataURL("image/jpeg",.8).split(",")[1]});
-    fin(null,{thumb_id:th.id,duration:Math.round((v.duration||0)*1000),width:v.videoWidth,height:v.videoHeight})}catch(e){fin(e)}}})}
+  v.onseeked=()=>{try{const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)),cv=document.createElement("canvas");cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);cv.getContext("2d").drawImage(v,0,0,cv.width,cv.height);
+    fin(null,{b64:cv.toDataURL("image/jpeg",.8).split(",")[1],duration:Math.round((v.duration||0)*1000),width:v.videoWidth,height:v.videoHeight})}catch(e){fin(e)}}})}
+function zlKhoEdit(x){if(!x)return;const F=ZLK.D.folders;
+  crmModal("Sửa mục trong kho",`<label class="cs-fl" style="display:block"><span>Tên</span><input id="zke-n" value="${esc(x.name)}" maxlength="120" style="width:100%"></label>
+   <label class="cs-fl" style="display:block;margin-top:8px"><span>Thư mục</span><select id="zke-f" style="width:100%">${opt([["","(Không thư mục)"]].concat(F.map(f=>[f.id,f.name])),x.folder_id||"")}</select></label>
+   <div class="acts" style="justify-content:space-between;margin-top:10px"><button type="button" class="btn" id="zke-d" style="color:#c0352b">Xóa khỏi kho</button><span><button type="button" class="btn" onclick="closeCM()">Hủy</button> <button type="button" class="btn pri" id="zke-ok">Lưu</button></span></div>`);
+  $("#zke-ok").onclick=async()=>{try{await zlPost("/kho/"+x.id+"/edit",{name:$("#zke-n").value,folder_id:$("#zke-f").value});closeCM();await zlKhoLoad();zlKhoDraw()}catch(e){toast(e.message)}};
+  $("#zke-d").onclick=async()=>{if(!confirm("Xóa \""+x.name+"\" khỏi kho? Cả nhóm sẽ không gửi được mục này nữa."))return;try{await zlApi("/kho/"+x.id,{method:"DELETE"});closeCM();ZLK.sel=ZLK.sel.filter(i=>i!==x.id);await zlKhoLoad();zlKhoDraw()}catch(e){toast(e.message)}}}
+function zlKhoFolders(){let rows=ZLK.D.folders.map(x=>({...x}));
+  const draw=()=>{crmModal("Thư mục Kho mẫu",rows.map((x,i)=>`<div style="display:flex;gap:8px;margin-bottom:6px"><input data-fn="${i}" value="${esc(x.name)}" maxlength="60" style="flex:1"><button type="button" class="btn sm" data-fx="${i}" aria-label="Bỏ thư mục">✕</button></div>`).join("")
+    +`<button type="button" class="btn sm" id="zkf-add">＋ Thêm thư mục</button><p class="hint">Bỏ thư mục thì ảnh, video trong đó vẫn còn, chỉ nằm ở "Tất cả".</p><div class="acts" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeCM()">Hủy</button><button type="button" class="btn pri" id="zkf-ok">Lưu</button></div>`);
+    document.querySelectorAll("[data-fn]").forEach(i=>i.oninput=()=>rows[+i.dataset.fn].name=i.value);
+    document.querySelectorAll("[data-fx]").forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.fx,1);draw()});
+    $("#zkf-add").onclick=()=>{rows.push({id:"",name:""});draw()};
+    $("#zkf-ok").onclick=async e=>{e.target.disabled=true;try{await zlPost("/kho/folders",{items:rows},"PUT");closeCM();await zlKhoLoad();if(ZLK.f&&!ZLK.D.folders.some(f=>f.id===ZLK.f))ZLK.f="";zlKhoDraw()}catch(er){toast(er.message);e.target.disabled=false}}};
+  draw()}
 
 /* Hộp nổi nhỏ (menu tin, nhãn dán). */
 function zlPopClose(){const p=$("#zlpop");if(p)p.remove()}
@@ -503,7 +586,7 @@ function zlPop(x,y,html,bind){zlPopClose();const p=document.createElement("div")
 /* Menu một tin: thả cảm xúc, trả lời, chép, chuyển tiếp, thu hồi (tin mình), ẩn phía mình. */
 function zlMsgMenu(id,x,y){const m=ZL.det&&ZL.det.msgs.find(z=>z.id===id);if(!m)return;const mine=!!m.from_me;
   zlPop(x,y,`<div class="emo">${Object.entries(ZL_ICON).map(([k,v])=>`<button type="button" data-ic="${esc(k)}" title="Thả ${v}">${v}</button>`).join("")}</div>
-   <button type="button" class="it" data-a="rep">↩ Trả lời (trích dẫn)</button><button type="button" class="it" data-a="copy">⧉ Chép chữ</button><button type="button" class="it" data-a="fw">↪ Chuyển tiếp…</button>${ZL.det.can_send?`<button type="button" class="it" data-a="pin">📌 ${m.pinned_at?"Bỏ ghim tin":"Ghim tin"}</button>`:""}${m.text&&!m.recalled?`<button type="button" class="it" data-a="tpl">⚡ Lưu thành tin mẫu</button>`:""}
+   <button type="button" class="it" data-a="rep">↩ Trả lời (trích dẫn)</button><button type="button" class="it" data-a="copy">⧉ Chép chữ</button><button type="button" class="it" data-a="fw">↪ Chuyển tiếp…</button>${ZL.det.can_send?`<button type="button" class="it" data-a="pin">📌 ${m.pinned_at?"Bỏ ghim tin":"Ghim tin"}</button>`:""}${m.url&&(m.kind==="image"||m.kind==="video")&&!m.recalled?`<button type="button" class="it" data-a="kho">📁 Lưu vào Kho mẫu</button>`:""}${m.text&&!m.recalled?`<button type="button" class="it" data-a="tpl">⚡ Lưu thành tin mẫu</button>`:""}
    ${mine&&!m.recalled?`<button type="button" class="it red" data-a="undo">⟲ Thu hồi (khách không thấy nữa)</button>`:""}<button type="button" class="it" data-a="hide">🙈 Ẩn phía mình</button>`,
    p=>{p.querySelectorAll("[data-ic]").forEach(b=>b.onclick=async()=>{zlPopClose();try{await zlPost("/msgs/"+id+"/react",{icon:b.dataset.ic});toast("Đã thả "+ZL_ICON[b.dataset.ic]);setTimeout(()=>zlLoadConv(false),3000)}catch(e){toast(e.message)}});
     p.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{zlPopClose();const a=b.dataset.a;
@@ -511,6 +594,7 @@ function zlMsgMenu(id,x,y){const m=ZL.det&&ZL.det.msgs.find(z=>z.id===id);if(!m)
       else if(a==="copy"){try{await navigator.clipboard.writeText(m.text||m.url||"");toast("Đã chép")}catch(e){toast(m.text||"")}}
       else if(a==="fw")zlForward(m);
       else if(a==="pin"){try{await zlPost("/msgs/"+id+"/pin",{on:!m.pinned_at});toast(m.pinned_at?"Đã bỏ ghim":"Đã ghim tin (hiện trên web, khách không thấy)");await zlLoadConv(true)}catch(e){toast(e.message)}}
+      else if(a==="kho")zlKhoSave([{msg:m,name:m.kind==="video"?"Video":"Ảnh",kind:m.kind}]);
       else if(a==="tpl")zlTplForm({code:"",text:m.text,img:""});
       else if(a==="undo"){if(!confirm("Thu hồi tin này trên Zalo? Khách sẽ không thấy nữa."))return;try{await zlPost("/msgs/"+id+"/undo");toast("Đang thu hồi…");setTimeout(()=>zlLoadConv(true),3500)}catch(e){toast(e.message)}}
       else if(a==="hide"){if(!confirm("Ẩn tin này trên web? Khách vẫn thấy trên Zalo; Lead / CEO vẫn xem được."))return;try{await zlPost("/msgs/"+id+"/hide");await zlLoadConv(true)}catch(e){toast(e.message)}}})})}

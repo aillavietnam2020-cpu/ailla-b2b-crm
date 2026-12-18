@@ -10,6 +10,7 @@
 //   KHÔNG có gửi tự động, gửi hàng loạt, tự kết bạn ở đợt này.
 //   Đợt 2 (27/11): gửi ảnh/tệp, trích dẫn, nhãn dán, thu hồi tin mình, thả cảm xúc, gửi / nhận lời mời kết bạn (người bấm),
 //   kéo danh bạ + nhóm + tin cũ (lệnh SYNC, tự chạy một lần sau khi quét QR), báo "đang gõ".
+//   18/12: Kho mẫu — gửi nhiều ảnh một lần (pl.files), tệp kho có mã "kho:..." (web không xóa sau khi gửi).
 //   18/12 (CEO duyệt): gửi video tới 50 MB kiểu khung xem được (uploadAttachment + sendVideo), lỗi thì gửi như tệp.
 //   Lệnh AGENT (27/11, chị Hoa đồng ý): khách kênh phân phối nhắn tới thì nhờ agent OpenClaw CSKH B2B soạn câu trả lời NHÁP
 //   (và đơn nháp nếu khách đặt). Agent không gửi Zalo, không tạo đơn; chương trình chỉ chuyển lời nhờ và trả nháp về web.
@@ -556,7 +557,20 @@ async function sendCmd(c) {
   }
   let tmp = '';
   try {
-    if (pl.file || pl.url) {
+    if (Array.isArray(pl.files) && pl.files.length) {
+      // Nhiều ảnh từ Kho mẫu (CEO 18/12): tải hết về rồi gửi chung một lần.
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-'));
+      msg.attachments = [];
+      for (const [i, f] of pl.files.entries()) {
+        const r = await fetch(URL_BASE + '/api/zalo-nick-relay/file/' + encodeURIComponent(f.id), { headers: { 'X-Relay-Key': RELAY }, signal: AbortSignal.timeout(60_000) });
+        if (!r.ok) throw new Error('Không lấy được ảnh (' + r.status + ')');
+        const name = String(f.name || 'anh.jpg').replace(/[^\p{L}\d._ -]/gu, '_').slice(0, 80) || 'anh.jpg';
+        const p = path.join(dir, i + '-' + name);
+        fs.writeFileSync(p, Buffer.from(await r.arrayBuffer()));
+        msg.attachments.push(p);
+      }
+      tmp = msg.attachments[0];
+    } else if (pl.file || pl.url) {
       // Tệp: lấy từ web (sale tải lên) hoặc từ đường dẫn (chuyển tiếp), lưu tạm rồi gửi.
       const name = String((pl.file || pl.url).name || 'tep').replace(/[^\p{L}\d._ -]/gu, '_').slice(0, 80) || 'tep';
       const r = pl.file
