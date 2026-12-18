@@ -1,3 +1,4 @@
+import { vatPerUnit } from './purchasing';
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { badRequest, forbidden, ok } from '../lib/http';
@@ -100,18 +101,21 @@ dashboardRoutes.get('/b2b-sku', async (c) => {
     .bind(from, to)
     .all();
   // Thuế VAT mua vào của nhà cung cấp không nhập hàng trong tháng hóa đơn (không chia được vào giá vốn): tính vào chi phí (chị Hoa 18/12/2026).
-  const vatChi = await c.env.DB.prepare(
-    `SELECT v.invoice_date AS d, v.invoice_no AS no, s.name AS supplier, v.vat_amount AS amount
-     FROM po_invoices v JOIN suppliers s ON s.id = v.supplier_id
-     WHERE v.doc_type = 'VAT' AND v.status = 'OK' AND v.invoice_date BETWEEN ? AND ?
-       AND NOT EXISTS (SELECT 1 FROM po_receipt_lines l JOIN po_receipts r ON r.id = l.receipt_id JOIN po_orders o ON o.id = r.po_id
-                       WHERE r.status = 'OK' AND l.kho_move_id IS NOT NULL AND o.supplier_id = v.supplier_id
-                         AND substr(r.receipt_date, 1, 7) = substr(v.invoice_date, 1, 7))
-     ORDER BY v.invoice_date`,
-  )
-    .bind(from, to)
-    .all();
-  return ok(c, { from, to, lines: lines.results ?? [], months: months.results ?? [], vat: vat.results ?? [], vat_chi: vatChi.results ?? [] });
+  const vatInv = (
+    await c.env.DB.prepare(
+      `SELECT v.supplier_id AS sid, v.invoice_date AS d, v.invoice_no AS no, s.name AS supplier, v.vat_amount AS amount
+       FROM po_invoices v JOIN suppliers s ON s.id = v.supplier_id
+       WHERE v.doc_type = 'VAT' AND v.status = 'OK' AND v.invoice_date BETWEEN ? AND ? ORDER BY v.invoice_date`,
+    ).bind(from, to).all<{ sid: string; d: string; no: string; supplier: string; amount: number }>()
+  ).results;
+  const qtyOf = new Map<string, number>();
+  const vatChi: Array<Omit<(typeof vatInv)[number], 'sid'>> = [];
+  for (const v of vatInv) {
+    const k = v.sid + '|' + v.d.slice(0, 7);
+    if (!qtyOf.has(k)) qtyOf.set(k, (await vatPerUnit(c.env.DB, v.sid, v.d.slice(0, 7))).qty);
+    if (!qtyOf.get(k)) vatChi.push({ d: v.d, no: v.no, supplier: v.supplier, amount: v.amount });
+  }
+  return ok(c, { from, to, lines: lines.results ?? [], months: months.results ?? [], vat: vat.results ?? [], vat_chi: vatChi });
 });
 
 /**

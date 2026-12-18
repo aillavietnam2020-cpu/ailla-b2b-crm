@@ -696,45 +696,96 @@ purchasingRoutes.post('/receipts/:id/cancel', async (c) => {
 
 /** Tính lại giá vốn nhập của các dòng nhận hàng: giá lúc giao + phí phát sinh trên hóa đơn chia theo giá trị dòng. */
 /* Thuế VAT mua vào (chị Hoa 18/12/2026): hóa đơn VAT (chỉ phần thuế) của một nhà cung cấp trong tháng
-   chia đều cho tổng số lượng hàng nhập kho của nhà cung cấp đó trong cùng tháng, cộng vào giá vốn từng đơn vị. */
-async function vatPerUnit(db: D1Database, supplierId: string, ym: string): Promise<{ vat: number; qty: number; per: number }> {
+   chia đều cho tổng số lượng nhập kho của nhà cung cấp đó trong cùng tháng, cộng vào giá vốn từng đơn vị.
+   Số lượng nhập = mọi phiếu nhập kho (PN) trong tháng ghi tên nhà cung cấp đó hoặc gắn phiếu mua của nhà cung cấp đó
+   (chị Hoa 18/12: Trường Thịnh T10 = 67.505 vỏ, có phiếu nhập không gắn phiếu mua).
+   Phần thuế đã cộng ghi ở kho_docs.extra.vat_unit để tính lại không cộng chồng. */
+const vatName = (s: unknown) => String(s ?? '').normalize('NFC').toLocaleLowerCase('vi').replace(/\s+/g, ' ').trim();
+async function vatDocs(db: D1Database, supplierId: string, ym: string): Promise<Array<{ id: number; extra: string; qty: number }>> {
+  const sup = await db.prepare('SELECT name FROM suppliers WHERE id = ?').bind(supplierId).first<{ name: string }>();
+  const nm = vatName(sup?.name);
+  const linked = new Set(
+    (await db.prepare("SELECT r.kho_doc_id AS id FROM po_receipts r JOIN po_orders o ON o.id = r.po_id WHERE r.status = 'OK' AND o.supplier_id = ? AND r.kho_doc_id IS NOT NULL").bind(supplierId).all<{ id: number }>()).results.map((r) => r.id),
+  );
+  const docs = (
+    await db.prepare(
+      `SELECT d.id, d.partner, d.extra, COALESCE((SELECT SUM(m.qty) FROM kho_moves m WHERE m.doc_id = d.id AND m.qty > 0), 0) AS qty
+       FROM kho_docs d WHERE d.type = 'PN' AND d.status = 'OK' AND substr(d.doc_date, 1, 7) = ?`,
+    ).bind(ym).all<{ id: number; partner: string; extra: string; qty: number }>()
+  ).results;
+  return docs.filter((d) => linked.has(d.id) || (nm && vatName(d.partner) === nm));
+}
+export async function vatPerUnit(db: D1Database, supplierId: string, ym: string): Promise<{ vat: number; qty: number; per: number }> {
   const v = await db.prepare("SELECT COALESCE(SUM(vat_amount), 0) AS t FROM po_invoices WHERE doc_type = 'VAT' AND status = 'OK' AND supplier_id = ? AND substr(invoice_date, 1, 7) = ?").bind(supplierId, ym).first<{ t: number }>();
-  const q = await db.prepare(
-    `SELECT COALESCE(SUM(l.qty), 0) AS q FROM po_receipt_lines l JOIN po_receipts r ON r.id = l.receipt_id JOIN po_orders o ON o.id = r.po_id
-     WHERE r.status = 'OK' AND l.kho_move_id IS NOT NULL AND o.supplier_id = ? AND substr(r.receipt_date, 1, 7) = ?`,
-  ).bind(supplierId, ym).first<{ q: number }>();
-  const vat = v?.t ?? 0, qty = q?.q ?? 0;
+  const vat = v?.t ?? 0;
+  const qty = (await vatDocs(db, supplierId, ym)).reduce((t, d) => t + d.qty, 0);
   return { vat, qty, per: vat > 0 && qty > 0 ? vat / qty : 0 };
 }
-/** Tính lại giá vốn mọi lần nhận hàng của nhà cung cấp trong tháng (khi thuế VAT hoặc số lượng nhập của tháng đổi). */
+const vatOf = (extra: string | null | undefined) => {
+  try {
+    return Number((JSON.parse(extra || '{}') as { vat_unit?: unknown }).vat_unit) || 0;
+  } catch {
+    return 0;
+  }
+};
+/** Chia lại thuế VAT mua vào của nhà cung cấp trong tháng vào giá nhập từng phiếu nhập kho. */
 export async function repriceVatMonth(db: D1Database, supplierId: string, ym: string) {
   if (!supplierId || !/^\d{4}-\d{2}$/.test(ym)) return;
-  const rs = (await db.prepare("SELECT r.id FROM po_receipts r JOIN po_orders o ON o.id = r.po_id WHERE r.status = 'OK' AND o.supplier_id = ? AND substr(r.receipt_date, 1, 7) = ?").bind(supplierId, ym).all<{ id: string }>()).results;
-  if (rs.length) await reprice(db, rs.map((r) => r.id));
+  const docs = await vatDocs(db, supplierId, ym);
+  const vat = await db.prepare("SELECT COALESCE(SUM(vat_amount), 0) AS t FROM po_invoices WHERE doc_type = 'VAT' AND status = 'OK' AND supplier_id = ? AND substr(invoice_date, 1, 7) = ?").bind(supplierId, ym).first<{ t: number }>();
+  const qty = docs.reduce((t, d) => t + d.qty, 0);
+  const per = (vat?.t ?? 0) > 0 && qty > 0 ? round6((vat?.t ?? 0) / qty) : 0;
+  for (const d of docs) {
+    const old = vatOf(d.extra);
+    if (Math.abs(old - per) < 1e-9) continue;
+    let ex: Record<string, unknown> = {};
+    try {
+      ex = JSON.parse(d.extra || '{}');
+    } catch {
+      ex = {};
+    }
+    if (per) ex.vat_unit = per;
+    else delete ex.vat_unit;
+    await db.batch([
+      db.prepare('UPDATE kho_moves SET price = ROUND(price - ? + ?, 6) WHERE doc_id = ? AND qty > 0 AND price IS NOT NULL').bind(old, per, d.id),
+      db.prepare('UPDATE kho_docs SET extra = ? WHERE id = ?').bind(JSON.stringify(ex), d.id),
+    ]);
+  }
 }
-/** Sau khi thêm / hủy lần nhận hàng: tháng đó của nhà cung cấp có hóa đơn VAT thì chia lại thuế cho đúng tổng số lượng mới. */
+/** Các nhà cung cấp có hóa đơn VAT trong tháng mà phiếu nhập kho này thuộc về (theo tên hoặc phiếu mua gắn kèm). */
+export async function repriceVatForDocs(db: D1Database, docIds: number[]) {
+  const ids = docIds.filter((x) => x != null);
+  if (!ids.length) return;
+  const docs = (await db.prepare(`SELECT id, partner, doc_date FROM kho_docs WHERE type = 'PN' AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: number; partner: string; doc_date: string }>()).results;
+  const done = new Set<string>();
+  for (const d of docs) {
+    const ym = d.doc_date.slice(0, 7);
+    const sups = (await db.prepare("SELECT DISTINCT v.supplier_id AS s, s.name FROM po_invoices v JOIN suppliers s ON s.id = v.supplier_id WHERE v.doc_type = 'VAT' AND v.status = 'OK' AND substr(v.invoice_date, 1, 7) = ?").bind(ym).all<{ s: string; name: string }>()).results;
+    const linked = new Set((await db.prepare('SELECT o.supplier_id AS s FROM po_receipts r JOIN po_orders o ON o.id = r.po_id WHERE r.kho_doc_id = ?').bind(d.id).all<{ s: string }>()).results.map((r) => r.s));
+    for (const x of sups) {
+      if (!(linked.has(x.s) || vatName(x.name) === vatName(d.partner)) || done.has(x.s + ym)) continue;
+      done.add(x.s + ym);
+      await repriceVatMonth(db, x.s, ym);
+    }
+  }
+}
+/** Sau khi thêm / hủy lần nhận hàng của phiếu mua. */
 export async function repriceVatForReceipts(db: D1Database, receiptIds: string[]) {
   if (!receiptIds.length) return;
   const ks = (await db.prepare(`SELECT DISTINCT o.supplier_id AS s, substr(r.receipt_date, 1, 7) AS m FROM po_receipts r JOIN po_orders o ON o.id = r.po_id WHERE r.id IN (${receiptIds.map(() => '?').join(',')})`).bind(...receiptIds).all<{ s: string; m: string }>()).results;
-  for (const k of ks) {
-    const has = await db.prepare("SELECT 1 FROM po_invoices WHERE doc_type = 'VAT' AND status = 'OK' AND supplier_id = ? AND substr(invoice_date, 1, 7) = ? LIMIT 1").bind(k.s, k.m).first();
-    if (has) await repriceVatMonth(db, k.s, k.m);
-  }
+  for (const k of ks) await repriceVatMonth(db, k.s, k.m);
 }
 
 async function reprice(db: D1Database, receiptIds: string[]) {
   const adj = await lechBill(db);
-  const vatCache = new Map<string, number>();
   const paidQty = (l: { id: string; qty: number }) => Math.max(0, l.qty - (adj.get(l.id)?.free ?? 0));
   for (const rid of receiptIds) {
     const lines = (await db.prepare('SELECT id, qty, unit_price, kho_move_id FROM po_receipt_lines WHERE receipt_id = ?').bind(rid).all<{ id: string; qty: number; unit_price: number | null; kho_move_id: number | null }>()).results;
     const inv = await db.prepare("SELECT id, receipt_ids, freight, handling, other, vat_amount, vat_in_cost FROM po_invoices WHERE status = 'OK' AND receipt_ids LIKE ?").bind(`%"${rid}"%`).first<{ id: string; receipt_ids: string; freight: number; handling: number; other: number; vat_amount: number; vat_in_cost: number }>();
     let extra = 0;
     let base = 0;
-    const sm = await db.prepare('SELECT o.supplier_id AS s, substr(r.receipt_date, 1, 7) AS m FROM po_receipts r JOIN po_orders o ON o.id = r.po_id WHERE r.id = ?').bind(rid).first<{ s: string; m: string }>();
-    const vk = sm ? sm.s + '|' + sm.m : '';
-    if (sm && !vatCache.has(vk)) vatCache.set(vk, (await vatPerUnit(db, sm.s, sm.m)).per);
-    const vatUnit = vatCache.get(vk) ?? 0;
+    const kd = await db.prepare('SELECT d.extra FROM po_receipts r JOIN kho_docs d ON d.id = r.kho_doc_id WHERE r.id = ?').bind(rid).first<{ extra: string }>();
+    const vatUnit = vatOf(kd?.extra);
     if (inv) {
       extra = inv.freight + inv.handling + inv.other + (inv.vat_in_cost ? inv.vat_amount : 0);
       const ids = (JSON.parse(inv.receipt_ids) as string[]).filter(Boolean);
@@ -927,6 +978,8 @@ purchasingRoutes.post('/vat-reprice', async (c) => {
   const month = String(c.req.query('month') ?? '');
   if (!/^\d{4}-\d{2}$/.test(month)) throw badRequest('BAD_MONTH', 'Cần chọn tháng');
   const ss = (await c.env.DB.prepare("SELECT DISTINCT supplier_id AS s FROM po_invoices WHERE doc_type = 'VAT' AND status = 'OK' AND substr(invoice_date, 1, 7) = ?").bind(month).all<{ s: string }>()).results;
+  const rs = (await c.env.DB.prepare("SELECT r.id FROM po_receipts r WHERE r.status = 'OK' AND substr(r.receipt_date, 1, 7) = ?").bind(month).all<{ id: string }>()).results;
+  if (rs.length) await reprice(c.env.DB, rs.map((r) => r.id));
   for (const x of ss) await repriceVatMonth(c.env.DB, x.s, month);
   await auditStatement(c.env.DB, { actorId: auth.user.id, action: 'PO_VAT_REPRICE', entityType: 'PO_INVOICE', entityId: month, after: { suppliers: ss.length }, requestId: c.get('requestId'), ip: ipOf(c) }).run();
   return ok(c, { month, suppliers: ss.length });
