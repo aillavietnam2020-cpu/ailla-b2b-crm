@@ -294,6 +294,30 @@ zaloRoutes.get('/convs/:id', async (c) => {
   return ok(c, { conv, msgs: msgs.map((m) => ({ ...m, reacts: reacts[m.id] ?? [] })), pending, customer, cskh, lead: v.lead, can_send: v.lead || z.owner_id === v.id });
 });
 
+// CEO 18/12: đánh dấu đọc hết (theo tab đang xem) và bỏ qua hội thoại không cần trả lời, đỡ rối vì tin nhóm.
+zaloRoutes.post('/convs/read-all', async (c) => {
+  const v = await viewer(c);
+  const sc = nickScope(v);
+  const b = (await c.req.json().catch(() => ({}))) as { f?: string; nick?: string };
+  const where = ['z.unread > 0', `z.nick_id IN (SELECT n.id FROM zalo_nicks n WHERE ${sc.sql})`];
+  const params: unknown[] = [...sc.params];
+  if (b.f === 'grp') where.push('z.is_group = 1');
+  if (b.f === 'wait') where.push('z.is_group = 0 AND z.waiting_since IS NOT NULL');
+  if (b.nick) {
+    where.push('z.nick_id = ?');
+    params.push(String(b.nick).slice(0, 64));
+  }
+  const r = await c.env.DB.prepare(`UPDATE zalo_convs AS z SET unread = 0 WHERE ${where.join(' AND ')}`).bind(...params).run();
+  return ok(c, { n: r.meta?.changes ?? 0 });
+});
+
+zaloRoutes.post('/convs/:id/skip', async (c) => {
+  const v = await viewer(c);
+  const z = await convFor(c, v, c.req.param('id'));
+  await c.env.DB.prepare('UPDATE zalo_convs SET unread = 0, waiting_since = NULL WHERE id = ?').bind(z.id).run();
+  return ok(c, { ok: true });
+});
+
 zaloRoutes.post('/convs/:id/read', async (c) => {
   const v = await viewer(c);
   const z = await convFor(c, v, c.req.param('id'));

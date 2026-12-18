@@ -44,6 +44,7 @@ function zlCss(){if(document.getElementById("zlcss"))return;const s=document.cre
 .zl-cn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zl-cp{font-size:12px;color:var(--muted,#6b7090);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zl-sub{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.zl-sub .pill,.zl-hd .pill,.zl-box .pill{display:inline-flex;width:auto;font-size:11px;padding:1px 7px;margin:0;line-height:16px}
+.zl-act{font-size:11px;color:#4b54d1;border:1px solid #d6d9f5;border-radius:6px;padding:0 6px;line-height:18px;white-space:nowrap;background:#fff}.zl-act:hover{background:#eef0ff}
 .zl-un{background:#d23b47;color:#fff;border-radius:99px;font-size:11px;padding:0 6px;align-self:start;line-height:18px}
 .zl-ch{display:flex;flex-direction:column;min-width:0;min-height:0}
 .zl-hd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line,#e6e8f0);font-weight:600;flex-wrap:wrap}
@@ -168,6 +169,7 @@ function pZlInbox(m){zlCss();
      <input id="zl-q" placeholder="Tìm tên, số điện thoại" value="${esc(ZL.q)}" autocomplete="off">
      ${[["all","Tất cả"],["wait","Chờ trả lời"],["unread","Chưa đọc"],["grp","Nhóm"]].map(([k,t])=>`<button type="button" class="zl-tab${ZL.f===k?" on":""}" data-zlf="${k}">${t}</button>`).join("")}
      ${nicks.length>1?`<select id="zlnk">${opt([["","Mọi nick"]].concat(nicks.map(n=>[n.id,n.name])),ZL.nick)}</select>`:""}
+     <button type="button" class="zl-tab" id="zlrdall" title="Đánh dấu đã đọc mọi hội thoại trong mục đang xem">✓ Đọc hết</button>
      <button type="button" class="zl-tab" id="zlbrief" title="Khách chờ lâu, hẹn hôm nay, khách lâu không chăm, khách im 30 ngày">☀ Khách hôm nay</button>
    </div><div class="zl-list" id="zllist"><p class="hint zl-pad">Đang tải…</p></div></div>
    <div class="zl-ch" id="zlch"></div>
@@ -177,6 +179,7 @@ function pZlInbox(m){zlCss();
   m.querySelectorAll("[data-zlf]").forEach(b=>b.onclick=()=>{ZL.f=b.dataset.zlf;ZL.convs=null;m.querySelectorAll("[data-zlf]").forEach(x=>x.classList.toggle("on",x===b));zlLoadConvs(true)});
   const nk=m.querySelector("#zlnk");if(nk)nk.onchange=()=>{ZL.nick=nk.value;zlLoadConvs(true)};
   m.querySelector("#zlbrief").onclick=zlBrief;
+  m.querySelector("#zlrdall").onclick=async()=>{try{await zlPost("/convs/read-all",{f:ZL.f,nick:ZL.nick||""});await zlLoadConvs(true);zlLoadMe()}catch(e){alert(e.message)}};
   let t=0;const q=m.querySelector("#zl-q");q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{ZL.q=q.value.trim();zlLoadConvs(true)},300)};
   zlDrawList();zlLoadConvs(true);zlDrawChat();if(ZL.cur)zlLoadConv(true);zlTick()}
 function zlTick(){clearTimeout(ZL.tm);ZL.tm=setTimeout(async()=>{if(PAGE!=="zl_inbox"||!document.getElementById("zlib"))return;
@@ -189,7 +192,8 @@ function zlDrawList(){const el=$("#zllist");if(!el)return;const L=ZL.convs;if(!L
     return `<button type="button" class="zl-cv${c.id===ZL.cur?" on":""}" data-zlcv="${c.id}"><span class="zl-av">${c.avatar?`<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy">`:c.is_group?"#":zlInit(nm)}</span>
      <span style="min-width:0"><span class="zl-cn" style="display:block">${c.pinned_at?"📌 ":""}${esc(nm)}</span><span class="zl-cp" style="display:block">${zlTyping(c.typing_at)?`<i style="color:#18864f">đang gõ…</i>`:(c.last_from_me?"Bạn: ":"")+esc(c.last_text||"")}</span>
      <span class="zl-sub">${pill(c.nick_name,"vio")}${c.is_group?pill("Nhóm","gry"):""}${c.customer_id?pill("Kênh phân phối","blu"):c.cskh_phone?pill("Khách lẻ","blu"):c.is_group?"":pill("Chưa gắn khách","amb")}${c.waiting_since&&!c.is_group?pill("Chờ "+zlAgo(c.waiting_since),"red"):""}${c.flag?pill("⚑ "+c.flag,"red"):""}</span></span>
-     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><small class="hint">${zlHM(c.last_at)}</small>${c.unread?`<span class="zl-un">${c.unread}</span>`:""}</span></button>`}).join(""):`<p class="hint zl-pad">${ZL.f==="wait"?"Không có khách nào đang chờ trả lời.":"Chưa có hội thoại."}</p>`;
+     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><small class="hint">${zlHM(c.last_at)}</small>${c.unread?`<span class="zl-un">${c.unread}</span>`:""}${c.unread?`<span class="zl-act" data-zlrd="${c.id}" title="Đánh dấu đã đọc">✓ Đã đọc</span>`:""}${c.waiting_since&&!c.is_group?`<span class="zl-act" data-zlsk="${c.id}" title="Không cần trả lời: bỏ khỏi Chờ trả lời">Bỏ qua</span>`:""}</span></button>`}).join(""):`<p class="hint zl-pad">${ZL.f==="wait"?"Không có khách nào đang chờ trả lời.":"Chưa có hội thoại."}</p>`;
+  el.querySelectorAll("[data-zlrd],[data-zlsk]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const sk=!!b.dataset.zlsk;try{await zlPost("/convs/"+(b.dataset.zlrd||b.dataset.zlsk)+(sk?"/skip":"/read"));await zlLoadConvs(true);zlLoadMe()}catch(er){alert(er.message)}});
   el.querySelectorAll("[data-zlcv]").forEach(b=>b.onclick=()=>{ZL.cur=b.dataset.zlcv;ZL.det=null;const ib=$("#zlib");if(ib)ib.classList.add("has");el.querySelectorAll(".zl-cv").forEach(x=>x.classList.toggle("on",x===b));zlDrawChat();zlLoadConv(true)})}
 async function zlLoadConv(force){const id=ZL.cur;if(!id)return;
   try{const r=await zlApi("/convs/"+id);if(ZL.cur!==id)return;const sig=JSON.stringify([r.msgs.length,r.msgs.slice(-1),r.pending,r.conv.customer_id,r.conv.cskh_phone,r.conv.pinned_at,r.conv.is_friend,zlTyping(r.conv.typing_at),r.msgs.filter(x=>x.recalled||x.seen_at||x.hidden_at).length,r.msgs.reduce((a,x)=>a+(x.reacts||[]).length,0)]);

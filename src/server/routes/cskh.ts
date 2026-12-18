@@ -563,6 +563,18 @@ cskhRoutes.get('/orders', async (c) => {
   const rows = r.results ?? [];
   const ids = rows.map((x) => String(x.pos_id ?? '')).filter(Boolean);
   const st = ids.length ? await posStatuses(c.env.DB, c.env.INGEST_KEY, httpFetch, ids) : {};
+  // Tiền ghi nhận = giá bán thực tế trên Poscake (giá lúc tạo trên web thường đẩy cao, sửa lại trên Poscake) — CEO 18/12.
+  const today = vnDate();
+  const mDays: string[] = [];
+  for (let d = m + '-01'; d.startsWith(m) && d <= today; d = addDays(d, 1)) mDays.push(d);
+  const posById = new Map((ids.length ? await chotPosDays(c.env.DB, c.env.INGEST_KEY, httpFetch, mDays, today) : []).map((o) => [o.id, o]));
+  for (const x of rows) {
+    const pc = posById.get(String(x.pos_id ?? ''));
+    if (pc) {
+      x.total = pc.total;
+      x.items = JSON.stringify(pc.items.map((i) => ({ n: i.n, q: i.q, price: i.q ? Math.round(i.p / i.q) : i.p })));
+    }
+  }
   return ok(
     c,
     rows.map((x) => {
@@ -858,7 +870,17 @@ cskhRoutes.get('/kd', async (c) => {
     ).results ?? [];
   // Đơn lên thẳng trên Poscake (nguồn CSKH) xác nhận trong kỳ, trừ đơn đã tạo từ web; gán người như doanh thu thực tế.
   const webPos = new Set((await db.prepare('SELECT pos_id FROM cskh_web_orders WHERE pos_id IS NOT NULL AND day >= ?').bind(addDays(from, -60)).all<{ pos_id: string }>()).results?.map((x) => x.pos_id) ?? []);
-  const posC = (await chotPosDays(db, c.env.INGEST_KEY, httpFetch, (() => { const a: string[] = []; for (let d = from; d <= to && a.length < 62; d = addDays(d, 1)) a.push(d); return a; })(), today)).filter((o) => !webPos.has(o.id));
+  const posAll = await chotPosDays(db, c.env.INGEST_KEY, httpFetch, (() => { const a: string[] = []; for (let d = from; d <= to && a.length < 62; d = addDays(d, 1)) a.push(d); return a; })(), today);
+  // Tiền, sản phẩm của đơn tạo từ web lấy theo Poscake (nhân sự hay sửa giá, giảm giá trên Poscake sau khi tạo) — CEO 18/12.
+  const posById = new Map(posAll.map((o) => [o.id, o]));
+  for (const w of chotRows) {
+    const pc = posById.get(String(w.pos_id ?? ''));
+    if (pc) {
+      w.total = pc.total;
+      w.items = JSON.stringify(pc.items.map((i) => ({ n: i.n, q: i.q })));
+    }
+  }
+  const posC = posAll.filter((o) => !webPos.has(o.id));
   const posBy = attributeOrders(posC.map((o) => ({ id: o.id, phone: o.phone, created_day: o.day, day: o.day, total: o.total })), logs, {});
   const nameOf = new Map(staff.map((s) => [s.id, s.name]));
   for (const o of posC) {
