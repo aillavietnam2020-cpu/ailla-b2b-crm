@@ -852,9 +852,35 @@ cskhRoutes.get('/kd', async (c) => {
     tiers.push({ n: name, khach: r?.khach ?? 0, dt: r?.dt ?? 0 });
   }
   const staff = await cskhStaff(db);
+  // Đơn chốt (CEO 18/12): đơn CSKH tạo trên web trong kỳ, theo ngày tạo, chưa cần chờ giao. Sale chỉ thấy đơn của mình.
+  const chotRows =
+    (
+      await db
+        .prepare(
+          `SELECT w.id, w.pos_id, w.day, w.created_at, w.by_id, w.by_name, w.phone, cu.name AS cus_name, w.items, w.total, w.pos_error,
+             (SELECT o.day FROM cskh_orders o WHERE o.id = w.pos_id) AS delivered_day
+           FROM cskh_web_orders w LEFT JOIN cskh_customers cu ON cu.phone = w.phone
+           WHERE w.day >= ? AND w.day <= ? ${me.lead ? '' : 'AND w.by_id = ?'} ORDER BY w.created_at DESC LIMIT 1000`,
+        )
+        .bind(from, to, ...(me.lead ? [] : [me.id]))
+        .all<Record<string, unknown>>()
+    ).results ?? [];
+  const chotIds = chotRows.map((x) => String(x.pos_id ?? '')).filter(Boolean);
+  const chotSt = chotIds.length ? await posStatuses(db, c.env.INGEST_KEY, httpFetch, chotIds) : {};
+  const chot = chotRows.map((x) => {
+    const p = chotSt[String(x.pos_id ?? '')];
+    let items: unknown = [];
+    try {
+      items = JSON.parse(String(x.items || '[]'));
+    } catch {
+      /* đơn cũ ghi sai thì để trống */
+    }
+    return { ...x, items, pos_status: p ? p.s : null, pos_status_name: p ? (POS_STATUS[p.s] ?? 'Mã ' + p.s) : '' };
+  });
   return ok(c, {
     from,
     to,
+    chot,
     me: { id: me.id, lead: me.lead },
     staff: staff.map((s) => ({ id: s.id, name: s.name })),
     delivered,
