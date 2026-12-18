@@ -162,7 +162,7 @@ function csKdDays(K,days,cost,lg,meId){const o={};days.forEach(k=>o[k]={dt:0,gia
   days.forEach(k=>{const r=o[k];if(cost){r.ship=cost.ship[k]||0;r.gv=r.dt*cost.rate}if(lg)r.luong=lg.day[k]||0});return o}
 /* Bảng theo nhân viên CSKH trong kỳ. */
 function csKdPer(K){const m=new Map(),nm=id=>(K.staff.find(s=>s.id===id)||{}).name||"";
-  const g=id=>{let r=m.get(id);if(!r){r={id,name:id?nm(id)||"(chưa rõ tên)":"Chưa rõ người chốt",dt:0,don:0,goi:0,chot:0,khach:0,qua:0};m.set(id,r)}return r};
+  const g=id=>{let r=m.get(id);if(!r){r={id,name:id?nm(id)||"(chưa rõ tên)":"Khách tự mua lại",dt:0,don:0,goi:0,chot:0,khach:0,qua:0};m.set(id,r)}return r};
   K.staff.forEach(s=>g(s.id));K.delivered.forEach(d=>{const r=g(d.by);r.dt+=d.total;r.don++});
   K.calls.forEach(c=>{const r=g(c.by_id);r.goi+=c.goi;r.chot+=c.chot});K.own.forEach(o=>{const r=g(o.owner_id);if(r.name==="(chưa rõ tên)"&&o.name)r.name=o.name;r.khach=o.n;r.qua=o.qua});
   return [...m.values()].filter(r=>r.id||r.dt).sort((a,b)=>b.dt-a.dt||b.don-a.don||a.name.localeCompare(b.name))}
@@ -287,11 +287,15 @@ function csKd5(K,T,TP,days,A,per,cost,lg,hasL){
   const pc=csKdPct,ch=(a,b,low)=>kc4Chg(a,b,low),qua=K.own.reduce((a,o)=>a+o.qua,0),cham=per.reduce((a,r)=>a+(+r.khach||0),0),nG=K.results.reduce((a,r)=>a+r.n,0);
   const P=csKdProds(K),C=csKdCombos(K),top3=P.slice(0,3),t3=top3.reduce((a,p)=>a+p.v,0),nRes=K.results.slice().sort((a,b)=>b.n-a.n);
   const tbN=(h,rows)=>`<div class="pc-tw"><table class="pc-t"><thead><tr>${h.map(x=>x[0]==="#"||!/^[<]?n:/.test(x)?`<th>${x}</th>`:`<th class="n">${x.slice(2)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`,li=R=>`<div class="cs5-li">${R.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`,tbl=(h,rows)=>csKdTbl(h,rows),trr=csKdTr;
-  const kpT=[{l:"Doanh thu thực",v:tr(T.dt),ch:ch(T.dt,TP.dt),s:nf(T.giao)+" đơn giao thành công"},
-    {l:"Đơn giao thành công",v:nf(T.giao),ch:ch(T.giao,TP.giao),s:nf(T.gui)+" gửi đi · "+nf(T.dang)+" đang giao"},
+  /* CEO 18/12: đơn chốt = đơn CSKH tạo trên web + đơn nguồn CSKH lên thẳng trên Poscake, tính theo ngày chốt, chưa cần giao; đơn hủy không tính.
+     Không có đơn tạo trên web / cuộc gọi "Đã chốt đơn" thì ghi "Khách tự mua lại", không tính cho ai. */
+  const CH=(K.chot||[]).map(o=>({...o,by_id:o.by_id||"_tu"})),cx=o=>o.pos_status===6||o.pos_status===7,CO=CH.filter(o=>!cx(o)),sumC=L=>L.reduce((a,o)=>a+(+o.total||0),0),chD={};CO.forEach(o=>{chD[o.day]=(chD[o.day]||0)+(+o.total||0)});
+  const nHuy=CH.length-CO.length;
+  const kpT=[{l:"Doanh thu dự kiến",v:tr(sumC(CO)),ch:"",s:nf(CO.length)+" đơn chốt, chưa cần giao"},
+    {l:"Doanh thu thực tế",v:tr(T.dt),ch:ch(T.dt,TP.dt),s:"đơn đã giao thành công"},
+    {l:"Số đơn",v:nf(CO.length),ch:"",s:"đơn chốt"+(nHuy?" ("+nf(nHuy)+" hủy không tính)":"")+"<br>"+nf(T.giao)+" đã giao thành công · "+nf(T.dang)+" đang giao"},
     {l:"Tỷ lệ hoàn",v:`<span class="${T.gui&&T.hoan/T.gui>0.09?"tq3-dn":""}">${pc(T.hoan,T.gui)}</span>`,ch:"",s:nf(T.hoan)+" đơn hoàn · giao TC "+pc(T.sGiao,T.gui)},
     {l:"Giá trị TB / đơn",v:T.giao?nf(Math.round(T.dt/T.giao))+"đ":"—",ch:T.giao&&TP.giao?ch(T.dt/T.giao,TP.dt/TP.giao):"",s:nf(T.sl)+" sản phẩm bán ra"},
-    {l:"Cuộc gọi",v:nf(T.goi),ch:ch(T.goi,TP.goi),s:nf(K.cared)+" khách được gọi"},
     {l:"Tỷ lệ chốt sau gọi",v:`<span class="${T.goi&&T.chot/T.goi<0.05?"tq3-dn":""}">${pc(T.chot,T.goi)}</span>`,ch:"",s:nf(T.chot)+" cuộc chốt / "+nf(T.goi)+" cuộc gọi"}];
   const subT=[{l:"Chăm sóc khách",v:`<span class="${qua?"tq3-dn":""}">${nf(qua)}</span>`,s:"khách quá hạn gọi / "+nf(cham)+" đang chăm",o:"ch",
       sp:li([["Khách được gọi",nf(K.cared)],["Khách ngừng chăm",nf(K.stopped)]].concat(per.filter(r=>r.qua).slice(0,2).map(r=>["Quá hạn: "+esc(r.name),`<span class="tq3-dn">${nf(r.qua)}</span>`])))},
@@ -304,10 +308,9 @@ function csKd5(K,T,TP,days,A,per,cost,lg,hasL){
   const co=`<section class="card"><h2>Doanh thu theo hạng khách</h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${tr(T.dt)}</b></div></div>
     <table class="tb2-t"><thead><tr><th>Hạng</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th><th class="n">Khách</th></tr></thead><tbody>${K.tiers.map((t,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(t.n)}</td><td class="n"><b>${tr(t.dt)}</b></td><td class="n">${pc(t.dt,tt)}</td><td class="n">${nf(t.khach)}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Kỳ này chưa có số.</td></tr>`}</tbody></table></div></section>`;
   const al=(c,t,s2)=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",c)}<span class="tq3-at"><b>${esc(t)}</b>${s2?`<small>${esc(s2)}</small>`:""}</span></div>`;
-  const V=[],noOne=per.find(r=>!r.id&&r.dt);
+  const V=[];
   if(qua)V.push(al("red",nf(qua)+" khách quá hạn gọi","chia lại lịch gọi cho nhân viên CSKH"));
   if(T.goi&&T.chot/T.goi<0.05)V.push(al("amb",nf(T.goi)+" cuộc gọi, chỉ chốt "+nf(T.chot)+" đơn ("+pc(T.chot,T.goi)+")",nRes.length?"nhiều nhất: "+(nRes[0].result||"khác")+" "+nf(nRes[0].n)+" cuộc":""));
-  if(noOne)V.push(al("amb",nf(noOne.don)+" đơn chưa rõ người chốt ("+tr(noOne.dt)+")","gán người chốt để tính đúng doanh thu từng người"));
   if(T.gui&&T.hoan/T.gui>0.09)V.push(al("red","Hoàn "+pc(T.hoan,T.gui)+" (ngưỡng 9%)","gọi xác nhận trước giao"));
   if(hasL&&lg.tam)V.push(al("","Lương CSKH là số tạm tính","bảng lương tháng chưa chốt"));if(!hasL)V.push(al("","Chưa trừ lương CSKH","chỉ CEO, kế toán xem lương"));
   const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${V.length?V.join(""):`<p class="hint">Không có việc nào.</p>`}</aside>`;
@@ -321,12 +324,14 @@ function csKd5(K,T,TP,days,A,per,cost,lg,hasL){
         .concat(cost?[trr(["Chi phí vận chuyển",nf(T.ship),nf(TP.ship)])]:[],[trr(["Lương CSKH",hasL?nf(T.luong):"chưa có số",hasL?nf(TP.luong):""])]))}</div><p class="cskd-note">Tỷ lệ hoàn tính riêng với hủy. Đơn đang giao chưa tính vào doanh thu thực.</p>`]};
   const dk=CSKD.det&&DT[CSKD.det]?CSKD.det:"",det=dk?`<section class="card cs5-det"><h2>${DT[dk][0]}<span class="cs5-x" data-cs5d="${dk}">✕</span></h2>${DT[dk][1]}</section>`:"";
   /* biểu đồ theo ngày: một khung, nút đổi Doanh thu / Đơn gửi / Cuộc gọi */
-  const cm=CSKD.ch||"dt",cv=k=>(A[k]||{})[cm]||0,mx=Math.max(1,...days.map(cv)),fm=v=>!v?"":cm==="dt"?tr(v):nf(v);
-  const chart=`<section class="card"><h2>Theo ngày <span class="cs5-seg">${[["dt","Doanh thu"],["gui","Đơn gửi"],["goi","Cuộc gọi"]].map(([k,t])=>`<button type="button" data-cs5c="${k}" class="${cm===k?"on":""}">${t}</button>`).join("")}</span></h2>
-    <div class="cs5-ch">${days.map(k=>`<div title="${fbdVN2(k)}: ${fm(cv(k))||0}"><i style="height:${(cv(k)/mx*100).toFixed(1)}%"><span>${fm(cv(k))}</span></i><small>${days.length>16?(+k.slice(8)%3===1?k.slice(8):""):days.length>8?k.slice(8):k.slice(8)+"/"+k.slice(5,7)}</small></div>`).join("")}</div></section>`;
+  const cm=CSKD.ch||"dt",cv=k=>cm==="chot"?chD[k]||0:(A[k]||{})[cm]||0,mx=Math.max(1,...days.map(cv)),fm=v=>!v?"":cm==="dt"||cm==="chot"?tr(v):nf(v);
+  const chart=`<section class="card"><h2>Theo ngày <span class="cs5-seg">${[["chot","DT dự kiến"],["dt","DT thực tế"],["gui","Đơn gửi"],["goi","Cuộc gọi"]].map(([k,t])=>`<button type="button" data-cs5c="${k}" class="${cm===k?"on":""}">${t}</button>`).join("")}</span></h2>
+    <div class="cs5-ch">${days.map(k=>`<div title="${fbdVN2(k)}: ${fm(cv(k))||0}${cm==="chot"?" · bấm để xem đơn":""}"${cm==="chot"&&cv(k)?` data-cs5day="${k}" style="cursor:pointer"`:""}${CSKD.chDay===k&&cm==="chot"?' class="on"':""}><i style="height:${(cv(k)/mx*100).toFixed(1)}%"><span>${fm(cv(k))}</span></i><small>${days.length>16?(+k.slice(8)%3===1?k.slice(8):""):days.length>8?k.slice(8):k.slice(8)+"/"+k.slice(5,7)}</small></div>`).join("")}</div></section>`;
   const md=i=>i<3?`<span class="cs5-md m${i+1}">${i+1}</span>`:String(i+1);
-  const rank=`<section class="card"><h2>Xếp hạng nhân viên CSKH <span class="hint" style="font-weight:400;font-size:12px">theo doanh thu thực</span></h2>${tbN(["#","Nhân viên","n:Doanh thu","n:Đơn","n:Gọi","n:Chốt","n:Đang chăm","n:Quá hạn"],
-    per.map((r,i)=>`<tr><td>${md(i)}</td><td>${esc(r.name)}</td><td class="n"><b>${nf(r.dt)}</b></td><td class="n">${nf(r.don)}</td><td class="n">${nf(r.goi)}</td><td class="n">${pc(r.chot,r.goi)}</td><td class="n">${nf(r.khach)}</td><td class="n">${r.qua>4?`<b class="tq3-dn">${nf(r.qua)}</b>`:nf(r.qua)}</td></tr>`))}</section>`;
+  const rank=`<section class="card"><h2>Xếp hạng nhân viên CSKH <span class="hint" style="font-weight:400;font-size:12px">bấm tên để xem từng đơn</span></h2>${tbN(["#","Nhân viên","n:DT dự kiến","n:DT thực tế","n:Số đơn","n:Gọi","n:Chốt","n:Đang chăm","n:Quá hạn"],
+    per.concat(CO.some(o=>o.by_id==="_tu")&&!per.some(r=>!r.id)?[{id:"",name:"Khách tự mua lại",dt:0,don:0,goi:0,chot:0,khach:0,qua:0}]:[]).map(r=>({r,M:CO.filter(o=>o.by_id===(r.id||"_tu"))})).sort((a,b)=>!a.r.id-!b.r.id||sumC(b.M)-sumC(a.M)||b.r.dt-a.r.dt).map(({r,M},i)=>{const k=r.id||"_tu";return `<tr data-cs5nv="${esc(k)}" style="cursor:pointer" title="Bấm để xem từng đơn"${CSKD.chNv===k?' class="cs5-on"':""}><td>${r.id?md(i):""}</td><td><span style="color:#2457c5">${esc(r.name)}</span></td><td class="n"><b>${nf(sumC(M))}</b></td><td class="n">${nf(r.dt)}</td><td class="n">${nf(M.length)} <span class="hint">· ${nf(r.don)} TC</span></td><td class="n">${nf(r.goi)}</td><td class="n">${pc(r.chot,r.goi)}</td><td class="n">${nf(r.khach)}</td><td class="n">${r.qua>4?`<b class="tq3-dn">${nf(r.qua)}</b>`:nf(r.qua)}</td></tr>`}))}</section>`;
+  const chL=CSKD.chNv||CSKD.chDay?CH.filter(o=>(!CSKD.chNv||o.by_id===CSKD.chNv)&&(!CSKD.chDay||o.day===CSKD.chDay)):null,chNm=CSKD.chNv==="_tu"?"Khách tự mua lại":CSKD.chNv?((per.find(r=>r.id===CSKD.chNv)||{}).name||""):"Cả nhóm",chH=chL?chL.length-chL.filter(o=>!cx(o)).length:0;
+  const chT=chL?`<section class="card cs5-det"><h2>Đơn chốt · ${esc(chNm)}${CSKD.chDay?" · "+fbdVN2(CSKD.chDay):""} <span class="hint" style="font-weight:400;font-size:12px">${nf(chL.length-chH)} đơn · ${nf(sumC(chL.filter(o=>!cx(o))))}đ${chH?" (không tính "+nf(chH)+" đơn đã hủy)":""}</span><span class="cs5-x" data-cs5chx="1">✕</span></h2>${chL.length?tbN(["Mã đơn","Ngày chốt","Nhân viên","Khách","Sản phẩm","n:Tiền","Trạng thái"],chL.map(o=>{const it=Array.isArray(o.items)?o.items:[],a=it[0];return `<tr${cx(o)?' style="text-decoration:line-through;color:#9aa1ad"':""}><td><b>${esc(o.id)}</b>${o.pos_id?`<div class="hint">#${esc(o.pos_id)}</div>`:""}</td><td>${fbdVN2(o.day)} ${esc(String(o.created_at||"").slice(11,16)?new Date(o.created_at).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}):"")}</td><td>${esc(o.by_id==="_tu"?"Khách tự mua lại":o.by_name||"")}</td><td>${esc(o.cus_name||"")}<div class="hint">${esc(o.phone||"")}</div></td><td title="${esc(it.map(x=>x.n+" ×"+x.q).join(", "))}">${a?esc(a.n)+" ×"+nf(a.q):"—"}${it.length>1?` <span class="hint">+${it.length-1} SP</span>`:""}</td><td class="n"><b>${nf(+o.total||0)}</b></td><td>${o.pos_id?csPosPill(o):`<span class="cs-ps red">Chưa lên Poscake</span>`}</td></tr>`})):`<p class="cskd-note">Không có đơn chốt.</p>`}</section>`:"";
   const spT=`<details class="card cs5-sp" id="cs5-sp"${CSKD.spOpen===false?"":" open"}><summary><b>Sản phẩm &amp; combo</b></summary><div class="cs5-g2">
     ${P.length?tbN(["#","Sản phẩm","n:SL","n:Đơn","n:Doanh thu thực","n:%"],P.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.n)}</td><td class="n">${nf(p.q)}</td><td class="n">${nf(p.don)}</td><td class="n"><b>${nf(p.v)}</b></td><td class="n">${pc(p.v,T.dt)}</td></tr>`)):`<p class="cskd-note">Kỳ này chưa có đơn CSKH giao thành công.</p>`}
     ${C.length?tbN(["#","Combo (đơn từ 2 sản phẩm)","n:Đơn","n:Doanh thu thực"],C.slice(0,10).map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.n)}</td><td class="n">${nf(c.don)}</td><td class="n"><b>${nf(c.v)}</b></td></tr>`)):`<p class="cskd-note">Kỳ này chưa có combo.</p>`}</div></details>`;
@@ -337,13 +342,16 @@ function csKd5(K,T,TP,days,A,per,cost,lg,hasL){
 .cs5-seg{float:right;display:inline-flex;border:1px solid #dfe3ea;border-radius:8px;overflow:hidden}.cs5-seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}.cs5-seg .on{background:#2457c5;color:#fff}
 .cs5-ch{display:flex;align-items:stretch;gap:4px;height:190px;padding-top:16px}.cs5-ch>div{flex:1;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end}.cs5-ch i{display:block;background:#4b6fd6;border-radius:4px 4px 0 0;min-height:2px;position:relative}.cs5-ch i span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:10.5px;color:#6b7280;white-space:nowrap;font-style:normal}.cs5-ch small{text-align:center;font-size:10.5px;color:#6b7280;height:16px;margin-top:3px;white-space:nowrap}
 .cs5-md{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:700;color:#fff}.cs5-md.m1{background:linear-gradient(#f7c948,#d99a00)}.cs5-md.m2{background:linear-gradient(#c8ced8,#98a1b0)}.cs5-md.m3{background:linear-gradient(#e7a172,#b9652f)}
-.cs5-sp>.cs5-g2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.cs5-sp>summary{cursor:pointer;font-size:15px;margin-bottom:10px}
+.cs5-sp>.cs5-g2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}tr.cs5-on td{background:#eef4fe}.cs5-ch>div.on i{background:#1d3f9a}.cs5-sp>summary{cursor:pointer;font-size:15px;margin-bottom:10px}
 @media(max-width:1100px){.cs5 .kc4-r1,.cs5-r2,.cs5-g2{grid-template-columns:minmax(0,1fr)}}</style>`;
-  return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+css+`<div class="tq3x kc4x cs5">`+kc4Lay({kp:kpT,co,sub:subT,side,on:dk,at:"data-cs5o"})+`</div>`+det+`<div class="cs5-r2">${chart}${rank}</div>`+spT}
+  return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+css+`<div class="tq3x kc4x cs5">`+kc4Lay({kp:kpT,co,sub:subT,side,on:dk,at:"data-cs5o"})+`</div>`+det+`<div class="cs5-r2">${chart}${rank}</div>`+chT+spT}
 function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});
   m.querySelectorAll("[data-cs5o]").forEach(t=>t.onclick=()=>{const k=t.dataset.cs5o;if(k==="sp"){const d=m.querySelector("#cs5-sp");if(d){d.open=true;CSKD.spOpen=true;d.scrollIntoView({behavior:"smooth",block:"start"})}return}CSKD.det=CSKD.det===k?"":k;renderMain()});
   m.querySelectorAll("[data-cs5d]").forEach(x=>x.onclick=()=>{CSKD.det="";renderMain()});
-  m.querySelectorAll("[data-cs5c]").forEach(x=>x.onclick=()=>{CSKD.ch=x.dataset.cs5c;renderMain()});
+  m.querySelectorAll("[data-cs5c]").forEach(x=>x.onclick=()=>{CSKD.ch=x.dataset.cs5c;if(CSKD.ch!=="chot")CSKD.chDay="";renderMain()});
+  m.querySelectorAll("[data-cs5nv]").forEach(x=>x.onclick=()=>{CSKD.chNv=CSKD.chNv===x.dataset.cs5nv?"":x.dataset.cs5nv;renderMain();const d=document.querySelector(".cs5-det");if(d)d.scrollIntoView({behavior:"smooth",block:"nearest"})});
+  m.querySelectorAll("[data-cs5day]").forEach(x=>x.onclick=()=>{CSKD.chDay=CSKD.chDay===x.dataset.cs5day?"":x.dataset.cs5day;renderMain();const d=document.querySelector(".cs5-det");if(d)d.scrollIntoView({behavior:"smooth",block:"nearest"})});
+  m.querySelectorAll("[data-cs5chx]").forEach(x=>x.onclick=()=>{CSKD.chNv="";CSKD.chDay="";renderMain()});
   const sp=m.querySelector("#cs5-sp");if(sp)sp.addEventListener("toggle",()=>{CSKD.spOpen=sp.open});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
 
 function pCsTq(m){

@@ -34,6 +34,7 @@ import {
   backfillStep,
   startBackfill,
   stopBackfill,
+  chotPosDays,
   cskhMe,
   cskhStaff,
   getSetting,
@@ -803,18 +804,8 @@ cskhRoutes.get('/kd', async (c) => {
   const web = (await db.prepare('SELECT pos_id, by_id FROM cskh_web_orders WHERE pos_id IS NOT NULL AND day >= ?').bind(addDays(from, -60)).all<{ pos_id: string; by_id: string }>()).results ?? [];
   const webBy: Record<string, string> = {};
   for (const w of web) webBy[w.pos_id] = w.by_id;
+  // Chỉ tính cho CSKH khi có đơn tạo trên web hoặc cuộc gọi "Đã chốt đơn"; còn lại là khách tự mua lại, không tính cho ai (CEO 18/12, thay cách 21/11 tính cho người đang chăm).
   const byOf = attributeOrders(del, logs, webBy);
-  // Không thấy cuộc gọi chốt / đơn tạo trên web: tính cho CSKH đang phụ trách khách (chị Hoa 21/11).
-  const noBy = [...new Set(del.filter((o) => !byOf.get(o.id)).map((o) => o.phone))];
-  if (noBy.length) {
-    const ow: Record<string, string> = {};
-    for (let i = 0; i < noBy.length; i += 90) {
-      const part = noBy.slice(i, i + 90);
-      const r = (await db.prepare(`SELECT phone, owner_id FROM cskh_customers WHERE owner_id IS NOT NULL AND phone IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ phone: string; owner_id: string }>()).results ?? [];
-      for (const x of r) ow[x.phone] = x.owner_id;
-    }
-    for (const o of del) if (!byOf.get(o.id) && ow[o.phone]) byOf.set(o.id, ow[o.phone]);
-  }
   const mineOnly = (by: string) => me.lead || by === me.id;
   const delivered = del.map((o) => ({ id: mineOnly(byOf.get(o.id) ?? '') ? o.id : '', day: o.day, phone: mineOnly(byOf.get(o.id) ?? '') ? o.phone : '', total: o.total ?? 0, by: byOf.get(o.id) ?? '', items: JSON.parse(o.items || '[]') as Array<{ n: string; q: number; p: number }> }));
   // Đơn đã gửi trong kỳ (ngày gửi hàng) và tình trạng hiện tại: giao / hoàn / đang giao.
@@ -852,9 +843,46 @@ cskhRoutes.get('/kd', async (c) => {
     tiers.push({ n: name, khach: r?.khach ?? 0, dt: r?.dt ?? 0 });
   }
   const staff = await cskhStaff(db);
+  // Đơn chốt (CEO 18/12): đơn CSKH tạo trên web trong kỳ, theo ngày tạo, chưa cần chờ giao. Sale chỉ thấy đơn của mình.
+  const chotRows =
+    (
+      await db
+        .prepare(
+          `SELECT w.id, w.pos_id, w.day, w.created_at, w.by_id, w.by_name, w.phone, cu.name AS cus_name, w.items, w.total, w.pos_error,
+             (SELECT o.day FROM cskh_orders o WHERE o.id = w.pos_id) AS delivered_day
+           FROM cskh_web_orders w LEFT JOIN cskh_customers cu ON cu.phone = w.phone
+           WHERE w.day >= ? AND w.day <= ? ${me.lead ? '' : 'AND w.by_id = ?'} ORDER BY w.created_at DESC LIMIT 1000`,
+        )
+        .bind(from, to, ...(me.lead ? [] : [me.id]))
+        .all<Record<string, unknown>>()
+    ).results ?? [];
+  // Đơn lên thẳng trên Poscake (nguồn CSKH) xác nhận trong kỳ, trừ đơn đã tạo từ web; gán người như doanh thu thực tế.
+  const webPos = new Set((await db.prepare('SELECT pos_id FROM cskh_web_orders WHERE pos_id IS NOT NULL AND day >= ?').bind(addDays(from, -60)).all<{ pos_id: string }>()).results?.map((x) => x.pos_id) ?? []);
+  const posC = (await chotPosDays(db, c.env.INGEST_KEY, httpFetch, (() => { const a: string[] = []; for (let d = from; d <= to && a.length < 62; d = addDays(d, 1)) a.push(d); return a; })(), today)).filter((o) => !webPos.has(o.id));
+  const posBy = attributeOrders(posC.map((o) => ({ id: o.id, phone: o.phone, created_day: o.day, day: o.day, total: o.total })), logs, {});
+  const nameOf = new Map(staff.map((s) => [s.id, s.name]));
+  for (const o of posC) {
+    const by = posBy.get(o.id) ?? '';
+    if (!me.lead && by !== me.id) continue;
+    chotRows.push({ id: '#' + o.id, pos_id: o.id, day: o.day, created_at: o.at, by_id: by, by_name: nameOf.get(by) ?? '', phone: o.phone, cus_name: o.cus, items: JSON.stringify(o.items.map((i) => ({ n: i.n, q: i.q }))), total: o.total, pos_error: '', delivered_day: null, src: 'pos', st0: o.st });
+  }
+  const chotIds = chotRows.map((x) => String(x.pos_id ?? '')).filter(Boolean);
+  const chotSt = chotIds.length ? await posStatuses(db, c.env.INGEST_KEY, httpFetch, chotIds) : {};
+  const chot = chotRows.map((x) => {
+    const p = chotSt[String(x.pos_id ?? '')];
+    let items: unknown = [];
+    try {
+      items = JSON.parse(String(x.items || '[]'));
+    } catch {
+      /* đơn cũ ghi sai thì để trống */
+    }
+    const sn = p ? p.s : typeof x.st0 === 'number' ? x.st0 : null;
+    return { ...x, items, pos_status: sn, pos_status_name: sn === null ? '' : (POS_STATUS[sn] ?? 'Mã ' + sn) };
+  });
   return ok(c, {
     from,
     to,
+    chot,
     me: { id: me.id, lead: me.lead },
     staff: staff.map((s) => ({ id: s.id, name: s.name })),
     delivered,

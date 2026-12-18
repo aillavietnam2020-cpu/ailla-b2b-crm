@@ -14,6 +14,7 @@ import {
   mergeSettings,
   parsePosOrder,
   pickOwners,
+  type CskhOrderItem,
   type CskhSettings,
   type ParsedOrder,
 } from '@shared/cskh';
@@ -291,6 +292,96 @@ export async function syncCskhDays(db: D1Database, secret: string | undefined, d
     }
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ đơn chốt lên thẳng trên Poscake */
+/** Đơn nguồn "CSKH" chuyển sang Đã xác nhận trong một ngày (CEO 18/12: doanh thu dự kiến tính cả đơn lên thẳng trên Poscake). */
+export interface ChotPos {
+  id: string;
+  phone: string;
+  cus: string;
+  day: string;
+  at: string;
+  total: number;
+  items: CskhOrderItem[];
+  st: number;
+}
+const POS_CONFIRMED = 1;
+async function fetchConfirmedDay(fetchFn: FetchFn, shop: string, key: string, day: string): Promise<ChotPos[]> {
+  const { start, end } = vnBounds(day);
+  const out = new Map<string, ChotPos>();
+  let page = 1;
+  let total = 1;
+  do {
+    const url =
+      `${API}/shops/${encodeURIComponent(shop)}/orders?api_key=${encodeURIComponent(key)}` +
+      `&updateStatus=${POS_CONFIRMED}&startDateTime=${Math.floor(start / 1000)}&endDateTime=${Math.floor(end / 1000) - 1}&page_size=100&page_number=${page}`;
+    const res = await fetchFn(url);
+    if (!res.ok) throw new Error(`Poscake trả lỗi ${res.status}`);
+    const json = JSON.parse(await res.text()) as { success?: boolean; total_pages?: number; data?: Array<Record<string, unknown>> };
+    if (json.success === false) throw new Error('Poscake báo lỗi, kiểm tra mã API cửa hàng Facebook');
+    total = json.total_pages || 1;
+    for (const raw of json.data ?? []) {
+      if (String(raw.order_sources_name ?? '').trim().toUpperCase() !== 'CSKH') continue;
+      const p = parsePosOrder(raw);
+      if (!p) continue;
+      let at = '';
+      for (const h of Array.isArray(raw.status_history) ? (raw.status_history as Array<Record<string, unknown>>) : []) {
+        if (Number(h.status) === POS_CONFIRMED && h.updated_at) {
+          const t = Date.parse(String(h.updated_at).endsWith('Z') ? String(h.updated_at) : String(h.updated_at) + 'Z');
+          if (t >= start && t < end && (!at || String(h.updated_at) < at)) at = new Date(t).toISOString();
+        }
+      }
+      if (!at) {
+        const t = Date.parse(String(raw.inserted_at ?? '') + (String(raw.inserted_at ?? '').endsWith('Z') ? '' : 'Z'));
+        if (!(t >= start && t < end)) continue;
+        at = new Date(t).toISOString();
+      }
+      out.set(p.id, { id: p.id, phone: p.phone, cus: p.name, day, at, total: p.total, items: p.items, st: Number(raw.status) });
+    }
+    page += 1;
+  } while (page <= total && page <= 20);
+  return [...out.values()];
+}
+/** Đơn chốt trên Poscake theo ngày, lưu lại từng ngày; 3 ngày gần nhất hỏi lại sau 10 phút. */
+export async function chotPosDays(db: D1Database, secret: string | undefined, fetchFn: FetchFn, days: string[], today: string): Promise<ChotPos[]> {
+  if (!days.length) return [];
+  const rows =
+    (await db.prepare("SELECT k, v, updated_at FROM cskh_settings WHERE k >= ? AND k <= ?").bind('chot_pos:' + days[0], 'chot_pos:' + days[days.length - 1]).all<{ k: string; v: string; updated_at: string }>()).results ?? [];
+  const have = new Map<string, { at: string; rows: ChotPos[] }>();
+  for (const r of rows) {
+    try {
+      have.set(r.k.slice(9), { at: r.updated_at, rows: JSON.parse(r.v) as ChotPos[] });
+    } catch {
+      /* hỏng thì kéo lại */
+    }
+  }
+  const recent = addDays(today, -3);
+  const need = days.filter((d) => {
+    const h = have.get(d);
+    return !h || (d >= recent && Date.now() - Date.parse(h.at) > 10 * 60_000);
+  });
+  if (need.length) {
+    try {
+      const { shop, key } = await openFacebook(db, secret);
+      for (let i = 0; i < need.length; i += 6) {
+        await Promise.all(
+          need.slice(i, i + 6).map(async (d) => {
+            try {
+              const got = await fetchConfirmedDay(fetchFn, shop, key, d);
+              await putSetting(db, 'chot_pos:' + d, got);
+              have.set(d, { at: nowIso(), rows: got });
+            } catch {
+              /* ngày này hỏi lỗi thì dùng số cũ nếu có */
+            }
+          }),
+        );
+      }
+    } catch {
+      /* chưa nối Poscake */
+    }
+  }
+  return days.flatMap((d) => have.get(d)?.rows ?? []);
 }
 
 /** Dòng xuất kho Facebook của đơn tạo từ web CSKH: ghi nguồn CSKH (mã đơn Poscake đã lưu khi gửi). */
