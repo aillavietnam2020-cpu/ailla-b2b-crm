@@ -37,19 +37,24 @@ export interface Viewer {
   id: string;
   name: string;
   lead: boolean;
+  /** Nhân sự CSKH khách lẻ (CEO 18/12): tự thấy mục Zalo và tự thêm nick của chính mình. */
+  staff: boolean;
 }
 export async function viewer(c: C): Promise<Viewer> {
   const auth = c.get('auth');
   if (auth.actorType === 'AGENT') throw forbidden('Agent không dùng hộp tin Zalo');
   let lead = auth.user.role === 'CEO' || auth.user.role === 'MANAGER';
+  let staff = false;
   if (!lead) {
     try {
-      lead = (await cskhMe(c.env.DB, auth)).lead;
+      const m = await cskhMe(c.env.DB, auth);
+      lead = m.lead;
+      staff = m.staff;
     } catch {
       /* không đọc được dữ liệu chung thì coi là sale */
     }
   }
-  return { id: auth.user.id, name: auth.user.display_name, lead };
+  return { id: auth.user.id, name: auth.user.display_name, lead, staff };
 }
 /** Điều kiện SQL "nick này người xem thấy được" (bí danh bảng nick là n). */
 export const nickScope = (v: Viewer): { sql: string; params: unknown[] } => (v.lead ? { sql: '1=1', params: [] } : { sql: 'n.owner_id = ?', params: [v.id] });
@@ -117,7 +122,7 @@ zaloRoutes.get('/me', async (c) => {
   )
     .bind(...sc.params)
     .first<{ unread: number; wait: number }>();
-  return ok(c, { id: v.id, lead: v.lead, nicks, unread: cnt?.unread ?? 0, wait: cnt?.wait ?? 0 });
+  return ok(c, { id: v.id, lead: v.lead, staff: v.staff, nicks, unread: cnt?.unread ?? 0, wait: cnt?.wait ?? 0 });
 });
 
 /* ---------------- nick */
@@ -146,11 +151,12 @@ zaloRoutes.get('/nicks', async (c) => {
 
 zaloRoutes.post('/nicks', async (c) => {
   const v = await viewer(c);
-  if (!v.lead) throw forbidden('Chỉ Lead / CEO thêm nick');
+  if (!v.lead && !v.staff) throw forbidden('Chỉ CSKH, Lead / CEO thêm nick');
   const b = (await c.req.json().catch(() => ({}))) as { name?: string; owner_id?: string };
   const name = str(b.name, 80);
   if (!name) throw badRequest('NO_NAME', 'Đặt tên cho nick, ví dụ "Zalo Sale 1"');
-  const owner = str(b.owner_id, 64) || null;
+  // CSKH tự thêm thì nick luôn là của chính mình; Lead / CEO giao được cho người khác.
+  const owner = v.lead ? str(b.owner_id, 64) || null : v.id;
   if (owner && !(await c.env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(owner).first())) throw badRequest('NO_OWNER', 'Không có người phụ trách này');
   const id = newId();
   const now = nowIso();

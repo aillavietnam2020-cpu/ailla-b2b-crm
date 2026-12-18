@@ -13,7 +13,7 @@
 const ZL={me:null,busy:false,f:"all",nick:"",q:"",convs:null,cAt:0,cur:"",det:null,tpl:null,cs:null,csAt:0,csWait:null,nicks:null,tm:0};
 const zlApi=(p,o)=>svApi("/api/zalo"+p,o);
 const zlPost=(p,b,method)=>zlApi(p,{method:method||"POST",body:JSON.stringify(b||{})});
-const zlSee=()=>!!ZL.me&&(ZL.me.lead||ZL.me.nicks.length>0);
+const zlSee=()=>!!ZL.me&&(ZL.me.lead||ZL.me.staff||ZL.me.nicks.length>0);
 const zlLead=()=>!!ZL.me&&ZL.me.lead;
 const zlHM=t=>{if(!t)return "";const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toTimeString().slice(0,5):d.toLocaleDateString("vi-VN",{day:"2-digit",month:"2-digit"})+" "+d.toTimeString().slice(0,5)};
 const zlAgo=t=>{if(!t)return "";const m=Math.max(0,Math.round((Date.now()-Date.parse(t))/60000));return m<60?m+" phút":m<1440?Math.floor(m/60)+" giờ":Math.floor(m/1440)+" ngày"};
@@ -244,7 +244,7 @@ function pZlNick(m){zlCss();const N=ZL.nicks;
   const L=N.nicks,on=L.filter(x=>x.status==="ON"&&!x.disabled).length,act=L.filter(x=>!x.disabled).length,bad=L.filter(x=>!x.disabled&&["OFF","NEED_QR"].includes(x.status)).length;
   const relayOk=N.relay_seen&&Date.now()-Date.parse(N.relay_seen)<120000,me=ZL.me&&ZL.me.id;
   m.innerHTML=H("Nick Zalo","Mỗi sale một nick Zalo công việc do công ty cấp. Quét QR là nối vào ABOS.")+`
-   <div class="acts" style="justify-content:space-between;align-items:center;margin:0"><span class="hint">${relayOk?"🟢 Máy giữ kết nối Zalo đang chạy":"🔴 Máy giữ kết nối Zalo chưa chạy"+(N.relay_seen?" (lần cuối "+esc(zlHM(N.relay_seen))+")":"")+": quét QR sẽ chưa hiện mã."}</span>${N.lead?`<button type="button" class="btn pri" id="zladd">＋ Thêm nick bằng QR</button>`:""}</div>
+   <div class="acts" style="justify-content:space-between;align-items:center;margin:0"><span class="hint">${relayOk?"🟢 Máy giữ kết nối Zalo đang chạy":"🔴 Máy giữ kết nối Zalo chưa chạy"+(N.relay_seen?" (lần cuối "+esc(zlHM(N.relay_seen))+")":"")+": quét QR sẽ chưa hiện mã."}</span>${N.lead||(ZL.me&&ZL.me.staff)?`<button type="button" class="btn pri" id="zladd">＋ Thêm nick bằng QR</button>`:""}</div>
    <div class="zl-tiles"><div class="card"><b>${on}/${act}</b><span class="hint">nick đang chạy</span></div><div class="card"><b>${nf(L.reduce((a,x)=>a+x.in_today,0))}</b><span class="hint">tin nhận hôm nay</span></div><div class="card"><b>${nf(L.reduce((a,x)=>a+x.out_today,0))}</b><span class="hint">tin gửi hôm nay</span></div><div class="card"><b style="color:${bad?"#d23b47":"inherit"}">${bad}</b><span class="hint">nick rớt, cần quét lại</span></div></div>
    <section class="card flush">${tbl(["Nick","Người phụ trách","Trạng thái","Tin nhận / gửi hôm nay","Lần cuối báo",""],L.map(x=>`<tr${x.disabled?' style="opacity:.6"':""}><td><b>${esc(x.name)}</b>${x.zalo_name?`<div class="hint">Zalo: ${esc(x.zalo_name)}</div>`:""}</td><td>${esc(x.owner_name||"—")}</td><td>${zlStP(x.status)}${x.status_note&&x.status!=="ON"?`<div class="hint">${esc(x.status_note)}</div>`:""}</td><td class="n">${nf(x.in_today)} / ${nf(x.out_today)}</td><td>${x.seen_at?esc(zlHM(x.seen_at)):"—"}</td>
      <td style="text-align:right;white-space:nowrap">${x.status!=="ON"&&(N.lead||x.owner_id===me)?`<button type="button" class="btn sm pri" data-zlqr="${x.id}">${x.status==="NEW"?"Quét QR":"Quét lại"}</button> `:""}${N.lead?`<button type="button" class="btn sm" data-zled="${x.id}">Sửa</button> `:""}${x.status==="ON"&&(N.lead||x.owner_id===me)?`<button type="button" class="btn sm" data-zlstop="${x.id}" style="color:#c0352b">Ngừng</button>`:""}</td></tr>`))}
@@ -256,10 +256,10 @@ function pZlNick(m){zlCss();const N=ZL.nicks;
   m.querySelectorAll("[data-zlstop]").forEach(b=>b.onclick=async()=>{const x=L.find(y=>y.id===b.dataset.zlstop);if(!confirm(`Ngừng nick "${x.name}"? Máy sẽ đăng xuất Zalo trên ABOS và xóa phiên đã lưu. Muốn dùng lại thì quét QR.`))return;try{await zlPost("/nicks/"+x.id+"/stop");toast("Đã ngừng nick");zlLoadNicks();zlLoadMe()}catch(e){toast(e.message)}});
   zlTplEditor(m.querySelector("#zltpl"),N.lead)}
 function zlNickForm(x){const N=ZL.nicks;crmModal(x?"Sửa nick Zalo":"Thêm nick Zalo",`<label class="cs-fl" style="display:block"><span>Tên nick trên web</span><input id="zlnn" value="${esc(x?x.name:"")}" placeholder="Ví dụ: Zalo Sale 1" style="width:100%"></label>
-   <label class="cs-fl" style="display:block;margin-top:10px"><span>Người phụ trách (sale thấy hội thoại của nick mình)</span><select id="zlno" style="width:100%">${opt([["","Chưa giao"]].concat((N.users||[]).map(u=>[u.id,u.display_name])),x?x.owner_id||"":"")}</select></label>
+   ${N.lead?`<label class="cs-fl" style="display:block;margin-top:10px"><span>Người phụ trách (sale thấy hội thoại của nick mình)</span><select id="zlno" style="width:100%">${opt([["","Chưa giao"]].concat((N.users||[]).map(u=>[u.id,u.display_name])),x?x.owner_id||"":"")}</select></label>`:`<p class="hint" style="margin-top:10px">Nick này do bạn phụ trách.</p>`}
    <p class="hint">Dùng nick Zalo công việc do công ty cấp, không dùng Zalo cá nhân.</p>
    <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeCM()">Hủy</button><button type="button" class="btn pri" id="zlns">${x?"Lưu":"Lưu và quét QR"}</button></div>`);
-  $("#zlns").onclick=async e=>{e.target.disabled=true;const b={name:$("#zlnn").value.trim(),owner_id:$("#zlno").value};
+  $("#zlns").onclick=async e=>{e.target.disabled=true;const b={name:$("#zlnn").value.trim(),owner_id:$("#zlno")?$("#zlno").value:""};
     try{if(x){await zlPost("/nicks/"+x.id,b,"PATCH");closeCM();zlLoadNicks()}else{const r=await zlPost("/nicks",b);closeCM();await zlLoadNicks();zlQr({id:r.id,name:b.name})}}catch(er){e.target.disabled=false;toast(er.message)}}}
 /* Hộp quét QR: web xin mã, máy VPS tạo mã, hiện ở đây; quét xong tự đóng. */
 async function zlQr(x){try{await zlPost("/nicks/"+x.id+"/qr")}catch(e){toast(e.message);return}
