@@ -42,7 +42,7 @@ const ADQ_CSS=`<style>
 @media(max-width:560px){.adq-kp{grid-template-columns:repeat(2,1fr)}.adq-k{border-left:0}.adq-k:nth-child(even){border-left:1px solid var(--line,#e6e9f2)}.adq-k:nth-child(n+3){border-top:1px solid var(--line,#e6e9f2)}.adq-k .v{font-size:18px}}
 </style>`;
 function adqChart(D,days,prevDays){
-  const MET={rev:["Doanh số",adoMn],spend:["Chi QC",adoMn],orders:["Đơn",v=>nf(Math.round(v))],pct:["% CP sau thuế",v=>Math.round(v*100)+"%"]},k=ADQ.met,[label,f]=MET[k];
+  const MET={rev:["Doanh số",money],spend:["Chi QC",money],orders:["Đơn",v=>nf(Math.round(v))],pct:["% CP sau thuế",v=>Math.round(v*100)+"%"]},k=ADQ.met,[label,f]=MET[k];
   const val=d=>adqSum(adfAgg(D,[d]).C.filter(x=>!ADQ.who||x.owner===ADQ.who))[k],a=days.map(val),b=prevDays.map(val),n=Math.max(a.length,b.length,1),mx=(Math.max(...a,...b)||1)*1.12;
   const narrow=innerWidth<560,W=narrow?420:760,H=narrow?240:280,x=i=>n<2?(50+W)/2:62+i*(W-74)/(n-1),y=v=>H-24-v/mx*(H-36),col=ADQ_COL[ADQ.who]||"#2457c5";
   const line=(v,c,d,w)=>v.length?`<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-dasharray="${d}" points="${v.map((z,i)=>x(i)+","+y(z)).join(" ")}"/>`:"";
@@ -60,9 +60,9 @@ function adfDoiChieu(days,L){
   const S=f=>adfSum(L.filter(x=>x.spend&&f(x))),lead=S(x=>x.typ!=="Tin nhắn"),mess=S(x=>x.typ==="Tin nhắn"),sp=sum(L,x=>x.spend),d=v=>nf(Math.round(v))+"đ";
   const o=(l,v,s)=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   return `<style>.adq-dc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;margin-bottom:12px}.adq-dc .adq-k{padding:10px 14px;border-left:1px solid var(--line,#e6e9f2)}.adq-dc .adq-k:first-child{border:0}.adq-dc .l,.adq-dc .s{font-size:12px;color:var(--muted)}.adq-dc .v{font-size:19px;font-weight:700;white-space:nowrap}</style><section class="card adq-dc">`
-    +o("Chi quảng cáo sau thuế",adoMn(sp*1.1),"trước thuế "+adoMn(sp))
+    +o("Chi quảng cáo sau thuế",money(sp*1.1),"trước thuế "+money(sp))
     +o("Đơn xác nhận trong ngày",du?nf(don):"—",du?"Pancake, cả kênh Facebook":"chưa đủ số Pancake cho kỳ này")
-    +o("Giá trị đơn xác nhận TB",don?d(dt/don):"—",don?"doanh thu "+adoMn(dt):"&nbsp;")
+    +o("Giá trị đơn xác nhận TB",don?d(dt/don):"—",don?"doanh thu "+money(dt):"&nbsp;")
     +o("Giá một data",lead.msgs?d(lead.giaMsg):"—",nf(Math.round(lead.msgs))+" data · quảng cáo chuyển đổi")
     +o("Giá một tin nhắn",mess.msgs?d(mess.giaMsg):"—",nf(Math.round(mess.msgs))+" tin · quảng cáo tin nhắn")
     +`</section>`;
@@ -97,7 +97,7 @@ function adfOverview(){
   const chgOf=(p,k,inv)=>p&&p[0][k]&&p[1][k]?exChg(p[0][k],p[1][k],inv):"";
   /* 1) dải số */
   const TT=two(()=>true);
-  const K=[["Doanh số","rev",adoMn,0],["Chi quảng cáo","spend",adoMn,1],["% CP trước thuế","pre",pc1,1],["% CP sau thuế","pct",pc1,1],["Đơn chốt","orders",v=>nf(Math.round(v)),0],["Giá trị đơn TB","aov",dong,0],["Chi phí mỗi đơn","cpo",dong,1],["ROAS","roas",adlR,0]];/* CEO 07/12: 8 ô */
+  const K=[["Doanh số","rev",money,0],["Chi quảng cáo","spend",money,1],["% CP trước thuế","pre",pc1,1],["% CP sau thuế","pct",pc1,1],["Đơn chốt","orders",v=>nf(Math.round(v)),0],["Giá trị đơn TB","aov",dong,0],["Chi phí mỗi đơn","cpo",dong,1],["ROAS","roas",adlR,0]];/* CEO 07/12: 8 ô */
   const strip=`<section class="card adq-kp">${K.map(([l,k,f,inv])=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${f(T[k])}</div><div class="s">${chgOf(TT,k,inv)||"&nbsp;"}</div><div class="s">${TT&&TT[1][k]?"kỳ trước "+f(TT[1][k]):"&nbsp;"}</div></div>`).join("")}</section>`+adfDoiChieu(days,L);
   /* 2) bảng */
   const cell=(v,p,k,inv)=>`<td class="n">${v}${ADQ.cmp&&p?`<small>${chgOf(p,k,inv)}</small>`:""}</td>`;
@@ -133,8 +133,8 @@ function adfOverview(){
   if(over.length){ND.push({lv:"r",t:over.every(([w])=>capOf(w)===cap0)?over.map(([w,s])=>`${esc(w)} ${pc1(s.pct)}`).join(", ")+` vượt ngưỡng ${capT}`:over.map(([w,s])=>`${esc(w)} ${pc1(s.pct)} (ngưỡng ${adsCapTxt(capOf(w))})`).join(", ")+" vượt ngưỡng",b:over.map(([w,s])=>`<b>${esc(w)}</b>: giá data ${dong(s.giaMsg)}, chi phí mỗi đơn ${dong(s.cpo)}, ROAS ${adlR(s.roas)}.`).join("<br>")});
     over.forEach(([w,s])=>DX.push({lv:"r",who:w,t:"Soát chiến dịch có giá data cao",b:`% CP sau thuế của ${esc(w)} là ${pc1(s.pct)}, giá data ${dong(s.giaMsg)}, chi phí mỗi đơn ${dong(s.cpo)}.`,todo:"Giữ nhóm quảng cáo có giá data thấp, dừng phần chi nhiều mà ít đơn, chuyển ngân sách sang creative đang tốt"}))}
   const pOver=prods.filter(([k,s])=>s.rev&&s.spend&&s.pct>cap0).sort((a,b)=>b[1].pct-a[1].pct);
-  if(pOver.length){ND.push({lv:"r",t:`${pOver.length} sản phẩm vượt ngưỡng ${capT}`,b:pOver.map(([k,s])=>`${esc(pn(k))} <b>${pc1(s.pct)}</b> (doanh số ${adoMn(s.rev)}, ROAS ${adlR(s.roas)})`).join("<br>")});
-    pOver.slice(0,2).forEach(([k,s])=>DX.push({lv:s.pct>cap0*1.3?"r":"a",who:topOwner(k),t:`Xem lại ngân sách và creative ${pn(k)}`,b:`% CP sau thuế ${pc1(s.pct)}, ROAS ${adlR(s.roas)}, chi ${adoMn(s.spend)} cho ${adoMn(s.rev)} doanh số.`,todo:`Giảm ngân sách ${pn(k)} và thử creative mới trước khi tăng lại`}))}
+  if(pOver.length){ND.push({lv:"r",t:`${pOver.length} sản phẩm vượt ngưỡng ${capT}`,b:pOver.map(([k,s])=>`${esc(pn(k))} <b>${pc1(s.pct)}</b> (doanh số ${money(s.rev)}, ROAS ${adlR(s.roas)})`).join("<br>")});
+    pOver.slice(0,2).forEach(([k,s])=>DX.push({lv:s.pct>cap0*1.3?"r":"a",who:topOwner(k),t:`Xem lại ngân sách và creative ${pn(k)}`,b:`% CP sau thuế ${pc1(s.pct)}, ROAS ${adlR(s.roas)}, chi ${money(s.spend)} cho ${money(s.rev)} doanh số.`,todo:`Giảm ngân sách ${pn(k)} và thử creative mới trước khi tăng lại`}))}
   const crAvg=T.msgs?T.orders/T.msgs:0,lowCr=prods.filter(([k,s])=>s.msgs>=50&&s.cr<Math.min(.7,crAvg*.75));
   lowCr.forEach(([k,s])=>{ND.push({lv:"a",t:`${esc(pn(k))} chốt kém`,b:`${nf(Math.round(s.msgs))} data chỉ ra ${nf(Math.round(s.orders))} đơn, tỉ lệ chốt ${pc1(s.cr)} (cả nhóm ${pc1(crAvg)}).`});
     DX.push({lv:"a",who:"",t:`Kiểm tra data ${pn(k)}`,b:`${nf(Math.round(s.msgs))} data chỉ ra ${nf(Math.round(s.orders))} đơn (${pc1(s.cr)}).`,todo:`Xem sale đã gọi hết data ${pn(k)} chưa, data có trùng hay sai số không`})});
@@ -145,7 +145,7 @@ function adfOverview(){
   const tIns=`<div class="adq-two2"><section class="card"><div class="card-h"><h2>Nhận định</h2><span class="hint">bấm từng ý để xem chi tiết</span></div><ul class="adq-ls">${ADQ.nd.map((x,i)=>li(x,i,"nd")).join("")||'<p class="empty">Chưa có nhận định.</p>'}</ul></section>
     <section class="card"><div class="card-h"><h2>Đề xuất việc cần làm</h2><span class="hint">web tự đề xuất từ số liệu</span></div><ul class="adq-ls">${ADQ.dx.map((x,i)=>li(x,i,"dx")).join("")||'<p class="empty">Chưa có đề xuất.</p>'}</ul></section></div>`;
   /* 4) Top sản phẩm bán chạy: 5 dòng, đánh số. Sản phẩm lấy theo mã trong tên chiến dịch: cùng sản phẩm khác mùi đã chung một mã. */
-  const DT=adqDong(D,days),con=(k,tong)=>{const L2=DT[k]||[],t=L2.reduce((a,x)=>a+x.rev,0);return L2.map(x=>`<tr class="adq-con${x.kem?" kem":""}"><td class="adq-rk"></td><td><span class="adq-lo">${x.kem?"Bán kèm":"Dung tích"}</span>${esc(x.ten)}</td><td class="n">${pc1(x.rev/t)}</td><td class="n">${adoMn(x.rev/t*tong)}</td>${"<td></td>".repeat(5)}<td class="n">${nf(Math.round(x.don))}</td>${"<td></td>".repeat(4)}</tr>`).join("")};
+  const DT=adqDong(D,days),con=(k,tong)=>{const L2=DT[k]||[],t=L2.reduce((a,x)=>a+x.rev,0);return L2.map(x=>`<tr class="adq-con${x.kem?" kem":""}"><td class="adq-rk"></td><td><span class="adq-lo">${x.kem?"Bán kèm":"Dung tích"}</span>${esc(x.ten)}</td><td class="n">${pc1(x.rev/t)}</td><td class="n">${money(x.rev/t*tong)}</td>${"<td></td>".repeat(5)}<td class="n">${nf(Math.round(x.don))}</td>${"<td></td>".repeat(4)}</tr>`).join("")};
   const tProd=`<section class="card flush"><div class="card-h pad"><div><h2>Top sản phẩm bán chạy <span class="hint">· 5 sản phẩm doanh số cao nhất</span></h2></div><div class="adq-seg">${cmpBtn}</div></div>
     <div class="tbl"><table><thead><tr><th class="n">#</th><th>Sản phẩm</th><th class="n">Tỷ trọng</th>${HD}</tr></thead><tbody>${prods.slice(0,5).map(([k,s],i)=>{const co=!!DT[k],mo2=co&&ADQ.sp[k];return `<tr${co?` class="clk${mo2?" on":""}" data-adq="sp" data-v="${k}"`:""}><td class="n adq-rk">${i+1}</td><td>${co?`<span class="adq-ar">${mo2?"▾":"▸"}</span>`:""}<b>${esc(pn(k))}</b></td><td class="n">${prT?pc1(s.rev/prT):"—"}</td>${cols(s,two(x=>x.prod===k))}</tr>`+(mo2?con(k,s.rev):"")}).join("")}</tbody></table></div></section>`;
   /* kết luận một dòng */
