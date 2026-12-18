@@ -54,6 +54,12 @@ function adqChart(D,days,prevDays){
 }
 /* Số để đối chiếu với báo cáo của Lead Digital (CEO duyệt mẫu 08/12): chi sau thuế, đơn xác nhận trong ngày theo Pancake và giá trị đơn theo đúng số đó,
    giá một data (quảng cáo chuyển đổi) tách khỏi giá một tin nhắn (quảng cáo tin nhắn). */
+function adfDcVals(days,L){
+  if(typeof fbsLoad==="function")fbsLoad();
+  const X=(typeof FBS!=="undefined"&&FBS.raw&&FBS.raw.xn)||{},du=days.length&&days.every(k=>X[k]),don=du?sum(days,k=>X[k].don):0,dt=du?sum(days,k=>X[k].dt):0;
+  const S=f=>adfSum(L.filter(x=>x.spend&&f(x)));
+  return {du,don,dt,lead:S(x=>x.typ!=="Tin nhắn"),mess:S(x=>x.typ==="Tin nhắn"),sp:sum(L,x=>x.spend)};
+}
 function adfDoiChieu(days,L){
   if(typeof fbsLoad==="function")fbsLoad();
   const X=(typeof FBS!=="undefined"&&FBS.raw&&FBS.raw.xn)||{},du=days.length&&days.every(k=>X[k]),don=du?sum(days,k=>X[k].don):0,dt=du?sum(days,k=>X[k].dt):0;
@@ -97,8 +103,21 @@ function adfOverview(){
   const chgOf=(p,k,inv)=>p&&p[0][k]&&p[1][k]?exChg(p[0][k],p[1][k],inv):"";
   /* 1) dải số */
   const TT=two(()=>true);
-  const K=[["Doanh số","rev",money,0],["Chi quảng cáo","spend",money,1],["% CP trước thuế","pre",pc1,1],["% CP sau thuế","pct",pc1,1],["Đơn chốt","orders",v=>nf(Math.round(v)),0],["Giá trị đơn TB","aov",dong,0],["Chi phí mỗi đơn","cpo",dong,1],["ROAS","roas",adlR,0]];/* CEO 07/12: 8 ô */
-  const strip=`<section class="card adq-kp">${K.map(([l,k,f,inv])=>`<div class="adq-k"><div class="l">${l}</div><div class="v">${f(T[k])}</div><div class="s">${chgOf(TT,k,inv)||"&nbsp;"}</div><div class="s">${TT&&TT[1][k]?"kỳ trước "+f(TT[1][k]):"&nbsp;"}</div></div>`).join("")}</section>`+adfDoiChieu(days,L);
+  /* 18/12 chị Hoa duyệt demo: gom 13 ô số thành 3 nhóm (Kết quả bán hàng · Chi phí quảng cáo · Hiệu quả), mỗi nhóm một số chính, có icon nhỏ. Không bỏ, không đổi số nào; thêm Tỷ lệ hoàn. */
+  const V=adfDcVals(days,L),FA=(typeof fbdAgg==="function"&&typeof DAYD!=="undefined"&&DAYD.fb)?fbdAgg(days):null,hoanR=FA&&(FA.giao+FA.hoan)?FA.hoan/(FA.giao+FA.hoan):null,hoanMax=typeof FBBC_HOAN!=="undefined"?FBBC_HOAN:0.09;
+  const IC={dollar:'<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',cart:'<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',tag:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/>',ok:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',card:'<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>',pct:'<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',up:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',msg:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',db:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',back:'<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>'};
+  const ic=(n,c)=>`<svg class="adq-i" viewBox="0 0 24 24" fill="none" stroke="${c||"currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+  const ln=(i,l,v,c)=>`<div class="adq-ln"><span>${ic(i)}${l}</span><b>${v}${c?" "+c:""}</b></div>`,dg=v=>nf(Math.round(v))+"đ";
+  const grp=(i,col,t,hero,sub,lines)=>`<div class="adq-gp"><h3><span class="adq-hi" style="background:${col}1f;color:${col}">${ic(i,col)}</span>${t}</h3><div class="adq-hero">${hero}</div><div class="adq-hs">${sub}</div><div class="adq-ls">${lines}</div></div>`;
+  const kyT=(k,f)=>TT&&TT[1][k]?` · kỳ trước ${f(TT[1][k])}`:"";
+  const strip=`<style>.adq-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:12px}.adq-gp{background:var(--card,#fff);border:1px solid var(--line,#e6e9f2);border-radius:14px;padding:16px 18px}.adq-gp h3{margin:0;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#4b54d1;display:flex;align-items:center;gap:8px}.adq-hi{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center}.adq-hi .adq-i{width:14px;height:14px}.adq-hero{font-size:30px;font-weight:700;margin-top:8px;white-space:nowrap}.adq-hs{font-size:12px;color:var(--muted)}.adq-ls{margin-top:10px;border-top:1px solid var(--line,#e6e9f2)}.adq-ln{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line,#e6e9f2);font-size:13px}.adq-ln:last-child{border-bottom:0}.adq-ln>span{display:flex;align-items:center;gap:6px;color:var(--muted)}.adq-ln .adq-i{width:13px;height:13px;opacity:.75;flex:none}.adq-ln b{font-weight:600;white-space:nowrap}@media(max-width:900px){.adq-g3{grid-template-columns:1fr}}</style><div class="adq-g3">`
+    +grp("cart","#2e9d57","Kết quả bán hàng",money(T.rev),"Doanh số "+(chgOf(TT,"rev",0)||"")+kyT("rev",money),
+      ln("ok","Đơn chốt",nf(Math.round(T.orders)),chgOf(TT,"orders",0))+ln("tag","Giá trị đơn TB",dong(T.aov),chgOf(TT,"aov",0))+ln("ok","Đơn xác nhận trong ngày",V.du?nf(V.don):"—")+ln("tag","Giá trị đơn xác nhận TB",V.don?dong(V.dt/V.don):"—")+ln("back","Tỷ lệ hoàn (cả kênh Facebook)",hoanR==null?"—":`<span class="${hoanR>hoanMax?"dn":""}">${pc1(hoanR)}</span>`))
+    +grp("card","#f28c1f","Chi phí quảng cáo",money(T.spend),"Chi quảng cáo trước thuế "+(chgOf(TT,"spend",1)||"")+kyT("spend",money),
+      ln("card","Chi quảng cáo sau thuế",money(V.sp*1.1))+ln("pct","% CP trước thuế",pc1(T.pre),chgOf(TT,"pre",1))+ln("pct","% CP sau thuế",pc1(T.pct),chgOf(TT,"pct",1))+ln("dollar","Chi phí mỗi đơn",dong(T.cpo),chgOf(TT,"cpo",1)))
+    +grp("up","#17915f","Hiệu quả",adlR(T.roas),"ROAS "+(chgOf(TT,"roas",0)||"")+kyT("roas",adlR),
+      ln("db","Giá một data",V.lead.msgs?dg(V.lead.giaMsg):"—")+ln("db","Data quảng cáo chuyển đổi",nf(Math.round(V.lead.msgs)))+ln("msg","Giá một tin nhắn",V.mess.msgs?dg(V.mess.giaMsg):"—")+ln("msg","Tin nhắn quảng cáo",nf(Math.round(V.mess.msgs))))
+    +`</div>`;
   /* 2) bảng */
   const cell=(v,p,k,inv)=>`<td class="n">${v}${ADQ.cmp&&p?`<small>${chgOf(p,k,inv)}</small>`:""}</td>`;
     const HD=`<th class="n" title="Doanh số chốt, theo chiến dịch">Doanh số</th><th class="n" title="Đơn đã nhận, không gồm hoàn. Chốt khoảng ngày 10 tháng sau; trước đó là số tạm">Doanh số thực${NG.tam?" (tạm)":""}</th><th class="n">Chi QC</th><th class="n">% CP trước thuế</th><th class="n" title="Chi quảng cáo cộng thuế 10% chia doanh số">% CP sau thuế</th><th class="n">Data</th><th class="n">Giá data</th><th class="n">Đơn</th><th class="n">Tỉ lệ chốt</th><th class="n">TB đơn</th><th class="n">Chi / đơn</th><th class="n">ROAS</th>`;
