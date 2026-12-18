@@ -14,10 +14,10 @@ const BK_ND=["Video TikTok","Video + LIVE daily","LIVE STREAM"],BK_CARD=["Có ca
 const BK_HAN=10; /* hạn đăng video: 10 ngày sau khi nhận mẫu (chị chốt 15/12) */
 const BK_MT=85; /* mục tiêu: từ 85% KOC đến hạn có video là Đạt */
 const BKS={tab:"tong",kenh:"all"};
-const bkList=()=>D().bookKoc||[];
+const bkList=()=>(D().bookKoc||[]).concat(typeof bkAgRows==="function"?bkAgRows():[]);
 const bkLead=()=>!!ME&&(ME.role==="admin"||ME.role==="lead");
 const bkOwn=r=>!!ME&&!!r.uid&&r.uid===ME.id;
-const bkSee=r=>bkLead()||bkOwn(r);
+const bkSee=r=>!r.ag&&(bkLead()||bkOwn(r));
 const bkDay=()=>iso(new Date());
 const bkVd=s=>s?vnd(s):"";
 const bkVideo=r=>(+r.sv||0)>0||(+r.sl||0)>0||r.bs==="Đã lên video"||r.bs==="Đã live";
@@ -50,14 +50,14 @@ function bkScope(){
   if(BKS.tab==="nhap")L=L.filter(bkOwn);
   return L;
 }
-const bkBar=()=>`<div class="cm-row" style="margin:0 0 10px"><label style="font-size:13px">Kênh <select id="bk-kenh"><option value="all">Tất cả kênh</option>${cmTT().map(k=>`<option value="${esc(k)}" ${BKS.kenh===k?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select></label><span class="hint">KOC book trong kỳ: ${esc(pLabel())}</span></div>`;
+const bkBar=()=>`<div class="cm-row" style="margin:0 0 10px"><label style="font-size:13px">Kênh <select id="bk-kenh"><option value="all">Tất cả kênh</option>${cmTT().map(k=>`<option value="${esc(k)}" ${BKS.kenh===k?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select></label><span class="hint">KOC book trong kỳ: ${esc(pLabel())}</span>${typeof bkAgLine==="function"?bkAgLine():""}</div>`;
 const bkBindBar=m=>{const e=m.querySelector("#bk-kenh");if(e)e.onchange=()=>{BKS.kenh=e.value;renderMain()}};
 function bkStripRefresh(){const e=document.getElementById("bk-strip");if(e)e.innerHTML=bkStrip(bkScope())}
 
 /* ghi một ô: dùng chung cho bảng và hồ sơ */
 function bkPut(id,k,v){
   const r=bkList().find(x=>x.id===id);
-  if(!r||!bkSee(r)){toast("Chỉ người book hoặc lead mới sửa được dòng này");return false}
+  if(!r||!bkSee(r)){toast(r&&r.ag?"Dòng này đọc từ file agency, sửa ở file agency":"Chỉ người book hoặc lead mới sửa được dòng này");return false}
   if(String(r[k]??"")===String(v))return true;
   DB.mutate(ME.name,"sửa KOC "+r.h,d=>{const x=(d.bookKoc||[]).find(y=>y.id===id);if(x)x[k]=v});
   toast("Đã lưu");bkStripRefresh();return true;
@@ -82,7 +82,7 @@ function bkCols(ed){
   const sec=(k,t,w)=>({k,t,w,grp:"Thông tin nhận hàng (chỉ người book và lead thấy)",html:(r,i)=>bkSee(r)?(ed?`<input class="cm-ci" data-g="bk|${i}|${k}" value="${esc(r[k]||"")}">`:esc(r[k]||"—")):`<span class="hint" title="Chỉ người book và lead xem được">🔒</span>`});
   const dt=(k,t,w,grp)=>({k,t,w,grp,html:(r,i)=>ed&&bkSee(r)?`<input type="date" data-g="bk|${i}|${k}" value="${esc(r[k]||"")}">`:esc(bkVd(r[k])||"—")});
   const kenhOpts=cmTT().map(k=>[k,bkKn(k)]);
-  return [
+  const C=[
     {k:"stt",t:"#",w:64,grp:"Cột chính",html:(r,i)=>`<span>${i+1}</span> <button type="button" class="btn sm" data-bkopen="${esc(r.id)}" title="Mở hồ sơ KOC" style="padding:0 6px;margin-left:4px">⤢</button>`},
     {k:"h",t:"Tên kênh KOC",w:160,grp:"Cột chính"},
     sel("kenh","Kênh",kenhOpts,150,"Cột chính"),
@@ -101,6 +101,8 @@ function bkCols(ed){
     tx("lv","Link video nghiệm thu",180,"Kết quả video"),tx("idv","ID video",120,"Kết quả video"),tx("mqb","Mã quảng bá",110,"Kết quả video"),
     {k:"don",t:"Số đơn",w:80,grp:"Tự về từ báo cáo",auto:r=>nf(bkSale(r).don)},{k:"ds",t:"Doanh số",w:110,grp:"Tự về từ báo cáo",auto:r=>tr(bkSale(r).ds)}
   ];
+  /* dòng đọc từ file agency chỉ xem: ô nhập thường thì hiện chữ */
+  return ed?C.map(x=>x.html||x.auto?x:Object.assign({},x,{html:(r,i)=>r.ag?esc(r[x.k]==null||r[x.k]===""?"—":r[x.k]):cmCell("bk",i,x,r,CMG.bk.rows,true).replace(/^<td[^>]*>/,"").replace(/<\/td>$/,"")})):C;
 }
 
 /* ---------- hồ sơ KOC ---------- */
@@ -140,7 +142,7 @@ const bkTabs=()=>`<div class="tabs">${[["tong","Tổng quan"],["nhap","Nhập h�
 function bkBindTabs(m){m.querySelectorAll("[data-bktab]").forEach(b=>b.onclick=()=>{BKS.tab=b.dataset.bktab;renderMain()})}
 const _pBcKocBk=PAGES.bc_koc;
 PAGES.bc_koc=function(m){
-  bkSalesLoad();
+  bkSalesLoad();if(typeof bkAgEnsure==="function")bkAgEnsure();
   if(BKS.tab==="tong"){
     const r=_pBcKocBk.apply(this,arguments),h=m.querySelector(".ph"),tb=bkTabs()+(typeof bkOverview==="function"?bkBar()+bkOverview():"");
     if(h)h.insertAdjacentHTML("afterend",tb);else m.insertAdjacentHTML("afterbegin",tb);
@@ -148,7 +150,7 @@ PAGES.bc_koc=function(m){
   if(["doi","sp","mau","kenh"].includes(BKS.tab)&&typeof bkExtraTab==="function"){
     m.innerHTML=H("KOC / Affiliate","Marketing › Booking KOC")+bkTabs()+bkBar()+bkExtraTab(BKS.tab);bkBindTabs(m);bkBindBar(m);bkExtraBind(m);return}
   const nhap=BKS.tab==="nhap",ed=nhap||bkLead(),L=bkScope().slice().sort((a,b)=>String(b.ngay||"").localeCompare(String(a.ngay||""))),KN=cmTT();
-  const bar=`<div class="cm-row" style="margin:0 0 10px"><label style="font-size:13px">Kênh <select id="bk-kenh"><option value="all">Tất cả kênh</option>${KN.map(k=>`<option value="${esc(k)}" ${BKS.kenh===k?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select></label><span class="hint">KOC book trong kỳ: ${esc(pLabel())}</span></div>`;
+  const bar=bkBar();
   const form=nhap?`<section class="card" style="margin-bottom:10px"><h2>Thêm KOC tìm được</h2><div class="cm-row"><input id="bk-nh" placeholder="Tên kênh TikTok (@)" style="width:200px"><input id="bk-nsp" placeholder="Sản phẩm booking" style="width:200px"><select id="bk-nk" style="width:240px">${KN.map(k=>`<option value="${esc(k)}" ${(BKS.kenh===k)?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select><button type="button" class="btn pri" id="bk-add">＋ Thêm KOC</button></div><p class="hint" style="margin:6px 0 0">Người book và ngày book tự ghi theo tài khoản đăng nhập. Sau khi thêm, nhập tiếp các cột ngay trong bảng.</p></section>`:"";
   m.innerHTML=H("KOC / Affiliate","Marketing › Booking KOC")+bkTabs()+bar+`<div id="bk-strip">${bkStrip(L)}</div>`+form
     +cmGrid("bk",bkCols(ed),L,{title:nhap?"KOC của tôi":"Danh sách KOC",hint:nhap?"gõ trực tiếp vào ô, tự lưu · bấm ⤢ mở hồ sơ đầy đủ":(ed?"lead sửa trực tiếp trong bảng, tự lưu":"chỉ xem; thông tin nhận hàng chỉ người book và lead thấy"),

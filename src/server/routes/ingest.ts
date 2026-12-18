@@ -90,6 +90,30 @@ ingestRoutes.post('/ads-video', async (c) => {
 });
 
 /**
+ * Tab "Book KOC" của file agency (VPS book-koc.py đọc mỗi sáng, chỉ đọc). Body: { values: string[][] } (cả tab, cột nhận hàng đã bỏ trống ở VPS).
+ * Web tự đọc từng dòng ra bảng KOC (hub/src/bookingkoc3.js) nên VPS không cần biết cấu trúc cột.
+ */
+ingestRoutes.post('/book-koc', async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > 6_000_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: { values?: unknown };
+  try {
+    body = JSON.parse(raw) as { values?: unknown };
+  } catch {
+    throw badRequest('BAD_DATA', 'Dữ liệu không đọc được');
+  }
+  if (!Array.isArray(body.values) || body.values.length < 3 || body.values.length > 5000) throw badRequest('BAD_DATA', 'Thiếu dòng của tab Book KOC');
+  const data = { at: nowIso(), values: body.values };
+  await c.env.DB.prepare(
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('book_koc', ?, 0, ?, NULL)
+     ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
+  )
+    .bind(await pack(JSON.stringify(data)), data.at)
+    .run();
+  return ok(c, { ok: true, at: data.at, rows: body.values.length });
+});
+
+/**
  * Số liệu Fanpage cho trang Quản lý kênh: lượt xem, tương tác, theo dõi theo ngày + bài gần đây kèm số từng bài,
  * của mọi page đã nối với tài khoản Facebook trên VPS. VPS (kenh-fb.py) đẩy mỗi sáng.
  * Body: { metrics: string[], pages: { [pageId]: { name, days: { "YYYY-MM-DD": number[] }, posts: unknown[] } } }
