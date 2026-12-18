@@ -104,6 +104,10 @@ describe('Mua hàng: phiếu mua → nhận hàng → giá, hóa đơn, phiếu 
     expect((await ctx.request('/api/dashboards/b2b-sku?from=2026-10-01&to=2026-10-31', { as: USERS.ceo })).body.data.vat_chi).toHaveLength(0);
     await ctx.request(`${BASE}/invoices/${v.body.data.id}/vat-edit`, { as: USERS.ceo, body: { invoice_date: '2026-10-02', invoice_no: '146', vat_base: 100000, vat_rate: 8 } });
     expect(await prices()).toEqual([1133.333333]);
+    // Hóa đơn ghi trước khi có cách tính: giá chưa cộng thuế, bấm tính lại tháng thì cộng đúng.
+    await ctx.db.prepare("UPDATE kho_moves SET price = 1000 WHERE item = 'NVL1'").run();
+    expect((await ctx.request(`${BASE}/vat-reprice?month=2026-10`, { as: USERS.ceo, body: {} })).body.data.suppliers).toBe(1);
+    expect(await prices()).toEqual([1133.333333]);
     await ctx.request(`${BASE}/invoices/${v.body.data.id}/cancel`, { as: USERS.ceo, body: {} });
     expect(await prices()).toEqual([1000]);
   });

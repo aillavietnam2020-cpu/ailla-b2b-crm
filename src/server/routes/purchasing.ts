@@ -920,6 +920,18 @@ purchasingRoutes.post('/invoices/:id/vat-edit', async (c) => {
   return ok(c, { id, vat });
 });
 
+/** Tính lại giá vốn một tháng theo thuế VAT mua vào (cho hóa đơn ghi trước khi có cách tính này; chị Hoa duyệt 18/12/2026). */
+purchasingRoutes.post('/vat-reprice', async (c) => {
+  const auth = c.get('auth');
+  needManage(auth);
+  const month = String(c.req.query('month') ?? '');
+  if (!/^\d{4}-\d{2}$/.test(month)) throw badRequest('BAD_MONTH', 'Cần chọn tháng');
+  const ss = (await c.env.DB.prepare("SELECT DISTINCT supplier_id AS s FROM po_invoices WHERE doc_type = 'VAT' AND status = 'OK' AND substr(invoice_date, 1, 7) = ?").bind(month).all<{ s: string }>()).results;
+  for (const x of ss) await repriceVatMonth(c.env.DB, x.s, month);
+  await auditStatement(c.env.DB, { actorId: auth.user.id, action: 'PO_VAT_REPRICE', entityType: 'PO_INVOICE', entityId: month, after: { suppliers: ss.length }, requestId: c.get('requestId'), ip: ipOf(c) }).run();
+  return ok(c, { month, suppliers: ss.length });
+});
+
 purchasingRoutes.get('/vat-invoices', async (c) => {
   needManage(c.get('auth'));
   const month = String(c.req.query('month') ?? '');
