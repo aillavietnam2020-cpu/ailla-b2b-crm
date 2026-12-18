@@ -1031,6 +1031,8 @@ async function buildShippedAdjustment(
   const stmts: D1PreparedStatement[] = [];
   const after: typeof items = [];
   let subtotal = 0;
+  // Giao thiếu thì trừ vào hàng tặng trước, phần bán giữ nguyên tiền; phần tặng chưa giao ghi là nợ hàng tặng (chị Hoa duyệt 18/12).
+  const owedGift: string[] = [];
   for (const r of items) {
     const q = newQty.get(r.id);
     if (q === undefined || q === r.qty) {
@@ -1038,15 +1040,21 @@ async function buildShippedAdjustment(
       subtotal += r.line_total;
       continue;
     }
+    if (r.is_gift && q < r.qty) owedGift.push(`${r.qty - Math.max(0, q)} ${r.name}`);
     if (q <= 0) {
       stmts.push(db.prepare('DELETE FROM order_items WHERE id = ?').bind(r.id));
       continue;
     }
-    const lineTotal = r.is_gift ? 0 : Math.round(Math.max(0, q - (r.gift_qty ?? 0)) * r.applied_price);
-    stmts.push(db.prepare('UPDATE order_items SET qty = ?, line_total = ? WHERE id = ?').bind(q, lineTotal, r.id));
-    after.push({ ...r, qty: q, line_total: lineTotal });
+    const gift0 = r.is_gift ? 0 : (r.gift_qty ?? 0);
+    const gift = q < r.qty ? Math.max(0, gift0 - (r.qty - q)) : gift0;
+    if (gift < gift0) owedGift.push(`${gift0 - gift} ${r.name}`);
+    const lineTotal = r.is_gift ? 0 : Math.round(Math.max(0, q - gift) * r.applied_price);
+    stmts.push(db.prepare('UPDATE order_items SET qty = ?, gift_qty = ?, line_total = ? WHERE id = ?').bind(q, r.is_gift ? r.gift_qty : gift, lineTotal, r.id));
+    after.push({ ...r, qty: q, gift_qty: r.is_gift ? r.gift_qty : gift, line_total: lineTotal });
     subtotal += lineTotal;
   }
+  const owedNote = owedGift.length ? `Nợ hàng tặng (kho giao thiếu): ${owedGift.join('; ')}` : '';
+  const newNote = owedNote ? [head.note, owedNote].filter(Boolean).join('\n') : head.note;
   const newTotal = subtotal - head.discount_amount - head.bonus_deduction + head.shipping_fee;
   const payStatus =
     head.received > 0 ? derivePaymentStatus(newTotal, head.received + head.cod_amount) : head.payment_status;
@@ -1054,12 +1062,12 @@ async function buildShippedAdjustment(
     .prepare('SELECT COALESCE(MAX(revision_no), 0) + 1 AS n FROM order_revisions WHERE order_id = ?')
     .bind(o.id)
     .first<{ n: number }>();
-  const reason = 'Tự áp số thực xuất do kho ghi: ' + changes.map((c) => `${c.sku} ${c.ordered} → ${c.shipped}`).join('; ');
+  const reason = 'Tự áp số thực xuất do kho ghi: ' + changes.map((c) => `${c.sku} ${c.ordered} → ${c.shipped}`).join('; ') + (owedNote ? '. ' + owedNote : '');
 
   stmts.push(
     db
-      .prepare('UPDATE orders SET subtotal = ?, total_amount = ?, payment_status = ?, updated_at = ? WHERE id = ?')
-      .bind(subtotal, newTotal, payStatus, now, o.id),
+      .prepare('UPDATE orders SET subtotal = ?, total_amount = ?, payment_status = ?, note = ?, updated_at = ? WHERE id = ?')
+      .bind(subtotal, newTotal, payStatus, newNote, now, o.id),
     db
       .prepare(
         `INSERT INTO order_revisions (id, order_id, revision_no, edited_by, reason, stage, before_json, after_json, created_at)

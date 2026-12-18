@@ -131,8 +131,10 @@ export function PrintOrderPage() {
   const lineQty = (it: (typeof items)[number]) => {
     if (!useActual || !shipped.has(it.product_id)) return it.qty;
     const total = shipped.get(it.product_id) ?? it.qty;
-    if (it.is_gift) return Math.min(it.qty, total);
-    return Math.max(0, total - (giftOf.get(it.product_id) ?? 0));
+    // Giao thiếu thì trừ vào hàng tặng trước, phần bán giữ nguyên (chị Hoa duyệt 18/12).
+    const sold = (orderedOf.get(it.product_id) ?? 0) - (giftOf.get(it.product_id) ?? 0);
+    if (it.is_gift) return Math.min(it.qty, Math.max(0, total - sold));
+    return Math.max(Math.min(it.qty, total), total - (giftOf.get(it.product_id) ?? 0));
   };
   const lineAmount = (it: (typeof items)[number]) => (it.is_gift ? 0 : Math.round(lineQty(it) * it.applied_price));
   const subtotal = useActual ? items.reduce((s, it) => s + lineAmount(it), 0) : o.subtotal;

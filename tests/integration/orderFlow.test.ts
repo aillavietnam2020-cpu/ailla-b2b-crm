@@ -278,6 +278,34 @@ describe('Luồng đơn B2B qua kho', () => {
     expect(q2.body.data.some((o: { id: string }) => o.id === id)).toBe(false);
   });
 
+  it('giao thiếu mã có hàng tặng: trừ vào hàng tặng trước, tiền đơn giữ nguyên, ghi nợ hàng tặng', async () => {
+    const created = await ctx.request('/api/orders', {
+      as: USERS.thao,
+      body: {
+        customer_id: 'cus-thao-1',
+        order_date: '2026-08-16',
+        items: [
+          { product_id: 'prod-full', qty: 10 },
+          { product_id: 'prod-full', qty: 2, is_gift: true },
+        ],
+      },
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    const t0 = await ctx.db.prepare('SELECT total_amount FROM orders WHERE id = ?').bind(id).first<{ total_amount: number }>();
+    expect((await ctx.request(`/api/orders/${id}/submit`, { as: USERS.thao, body: {} })).status).toBe(200);
+    expect((await post(id, 'approve', USERS.manager, {})).status).toBe(200);
+    const ship = await post(id, 'ship', CHUC, { lines: [{ product_id: 'prod-full', shipped_qty: 10 }], ship_day: '2026-08-14', shipped_by_name: 'Kho A' });
+    expect(ship.status).toBe(200);
+    expect((await post(id, 'accept-shipped', USERS.thao, {})).status).toBe(200);
+    const o = await ctx.db.prepare('SELECT total_amount, note FROM orders WHERE id = ?').bind(id).first<{ total_amount: number; note: string }>();
+    expect(o!.total_amount).toBe(t0!.total_amount);
+    expect(o!.note).toContain('Nợ hàng tặng (kho giao thiếu): 2 ');
+    const rows = await ctx.db.prepare('SELECT qty, gift_qty FROM order_items WHERE order_id = ?').bind(id).all<{ qty: number; gift_qty: number }>();
+    expect(rows.results?.reduce((n, r) => n + r.qty, 0)).toBe(10);
+    expect(rows.results?.reduce((n, r) => n + (r.gift_qty ?? 0), 0)).toBe(0);
+  });
+
   it('xuất đúng đơn: tự chốt tiền và vào công nợ; xuất lệch: chờ sale xử lý, sale đồng ý thì đơn sửa theo số thực xuất', async () => {
     const mk = async (qty: number) => {
       const id = await newOrder(qty);
