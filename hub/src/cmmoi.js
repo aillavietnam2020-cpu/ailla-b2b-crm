@@ -152,12 +152,12 @@ function cmBindGrid(m){
   document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up)}});
  m.querySelectorAll("table.cm-gt input,table.cm-gt select,.cm-stp").forEach(e=>e.addEventListener("click",ev=>ev.stopPropagation()));
 }
-function cmOpenCfg(id){const c=CM_LS[id],g=CMG[id],T={order:c.order.slice(),rules:Object.assign({},c.rules),q:"",rw:0,extra:cmExtra(id).map(x=>({k:x.k,t:x.t,num:x.num}))};
+function cmOpenCfg(id){const c=CM_LS[id],g=CMG[id],T={del:[],order:c.order.slice(),rules:Object.assign({},c.rules),q:"",rw:0,extra:cmExtra(id).map(x=>({k:x.k,t:x.t,num:x.num}))};
  const md=document.createElement("div");md.className="cm-mdl";md.style.zIndex=90;document.body.appendChild(md);const close=()=>md.remove();md.onclick=e=>{if(e.target===md)close()};
  const draw=()=>{const AC=g.cols.concat(g.opt.noAdd?[]:T.extra.map(x=>Object.assign({cus:1,grp:"Cột tự thêm"},x))),grps=[...new Set(AC.map(x=>x.grp||"Cột có sẵn"))];
   md.innerHTML=`<div class="cm-box"><div class="cm-hd">Cấu hình cột<span class="sp"></span><button type="button" class="btn sm" id="cx">✕</button></div><div class="cm-cfg">
   <div class="l"><input id="cq" placeholder="Tìm cột" value="${esc(T.q)}">
-   ${grps.map(gp=>{const L=AC.filter(x=>(x.grp||"Cột có sẵn")===gp&&(!T.q||x.t.toLowerCase().includes(T.q.toLowerCase())));return L.length?`<div class="gh">${esc(gp)}</div>${L.map(x=>`<label><input type="checkbox" data-ck="${esc(x.k)}" ${T.order.includes(x.k)?"checked":""}> ${esc(x.t)}${x.auto?' <small class="hint">(tự tính)</small>':""}</label>`).join("")}`:""}).join("")}
+   ${grps.map(gp=>{const L=AC.filter(x=>(x.grp||"Cột có sẵn")===gp&&(!T.q||x.t.toLowerCase().includes(T.q.toLowerCase())));return L.length?`<div class="gh">${esc(gp)}</div>${L.map(x=>`<label><input type="checkbox" data-ck="${esc(x.k)}" ${T.order.includes(x.k)?"checked":""}> ${esc(x.t)}${x.auto?' <small class="hint">(tự tính)</small>':""}${x.cus&&g.opt.xoaCot?` <a href="#" data-xc="${esc(x.k)}" style="color:#d92d20;font-size:12px;margin-left:6px">xóa cột</a>`:""}</label>`).join("")}`:""}).join("")}
    ${g.opt.noAdd?"":`<div class="gh">Thêm cột mới</div><div class="cm-row"><input id="nc" placeholder="Tên cột, ví dụ: Ngân sách Ads" style="flex:1"><select id="nt"><option value="">Chữ</option><option value="1">Số</option></select><button type="button" class="btn pri sm" id="na">Thêm</button></div><small class="hint">Cột tự thêm dùng chung cho cả team và giữ cho các tháng sau.</small>`}</div>
   <div class="r">${(g.opt.rules||[]).length?`<b>Hiển thị màu cho dòng</b>${g.opt.rules.map(r=>`<div class="cm-tg"><span class="cm-sw ${T.rules[r.k]?"on":""}" data-sw="${r.k}"></span>${esc(r.t)}<span class="cm-sq" style="background:${r.mau}"></span></div>`).join("")}<div style="height:10px"></div>`:""}
    <b>Cột hiển thị</b> <small class="hint">kéo ⠿ để đổi thứ tự</small><div style="margin-top:8px">${T.order.map((k,i)=>{const x=AC.find(y=>y.k===k);return x?`<div class="cm-it" draggable="true" data-i="${i}"><span class="hint">⠿</span>${esc(x.t)}${i===0?"":`<button type="button" class="x" data-rm="${esc(k)}">✕</button>`}</div>`:""}).join("")}</div></div></div>
@@ -165,12 +165,13 @@ function cmOpenCfg(id){const c=CM_LS[id],g=CMG[id],T={order:c.order.slice(),rule
   md.querySelector("#cx").onclick=close;md.querySelector("#chuy").onclick=close;
   const q=md.querySelector("#cq");q.oninput=()=>{T.q=q.value;draw();const n=md.querySelector("#cq");n.focus();n.setSelectionRange(n.value.length,n.value.length)};
   md.querySelectorAll("[data-ck]").forEach(ck=>ck.onchange=()=>{const k=ck.dataset.ck;if(ck.checked)T.order.push(k);else T.order=T.order.filter(x=>x!==k);draw()});
+  md.querySelectorAll("[data-xc]").forEach(b=>b.onclick=e=>{e.preventDefault();const k=b.dataset.xc;T.extra=T.extra.filter(x=>x.k!==k);T.order=T.order.filter(x=>x!==k);T.del.push(k);draw()});
   md.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{T.order=T.order.filter(x=>x!==b.dataset.rm);draw()});
   md.querySelectorAll("[data-sw]").forEach(s=>s.onclick=()=>{T.rules[s.dataset.sw]=!T.rules[s.dataset.sw];draw()});
   const na=md.querySelector("#na");if(na)na.onclick=()=>{const t=md.querySelector("#nc").value.trim();if(!t)return;const k="x_"+Date.now().toString(36);T.extra.push({k,t,num:!!md.querySelector("#nt").value,isNew:1});T.order.push(k);draw()};
   md.querySelector("#cdef").onclick=()=>{T.order=c.def.slice();T.rw=1;(g.opt.rules||[]).forEach(r=>T.rules[r.k]=r.on!==false);draw()};
   md.querySelector("#cok").onclick=()=>{c.order=T.order;c.rules=T.rules;if(T.rw)c.w={};cmLSsave();const nw=T.extra.filter(x=>x.isNew);close();
-   if(nw.length)cmMut("thêm cột "+nw.map(x=>x.t).join(", "),d=>{d.cmCols=d.cmCols||{};d.cmCols[id]=(d.cmCols[id]||[]).concat(nw.map(x=>({k:x.k,t:x.t,num:x.num})))});else cmRe();toast("Đã áp dụng cấu hình cột")};
+   const dl=T.del.slice();if(nw.length||dl.length)cmMut((nw.length?"thêm cột "+nw.map(x=>x.t).join(", "):"")+(nw.length&&dl.length?"; ":"")+(dl.length?"xóa cột tự thêm":""),d=>{d.cmCols=d.cmCols||{};d.cmCols[id]=(d.cmCols[id]||[]).filter(x=>!dl.includes(x.k)).concat(nw.map(x=>({k:x.k,t:x.t,num:x.num})))});else cmRe();toast("Đã áp dụng cấu hình cột")};
   let from=null;md.querySelectorAll(".cm-it").forEach(el=>{el.ondragstart=()=>{from=+el.dataset.i};el.ondragover=e=>e.preventDefault();
    el.ondrop=e=>{e.preventDefault();const to=+el.dataset.i;if(from==null||from===to)return;const [k]=T.order.splice(from,1);T.order.splice(to,0,k);from=null;draw()}})};
  draw()}
