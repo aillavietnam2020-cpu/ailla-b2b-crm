@@ -21,10 +21,18 @@ const bkSee=r=>!r.ag&&(bkLead()||bkOwn(r));
 const bkDay=()=>iso(new Date());
 const bkVd=s=>s?vnd(s):"";
 const bkVideo=r=>(+r.sv||0)>0||(+r.sl||0)>0||r.bs==="Đã lên video"||r.bs==="Đã live";
-const bkDue=r=>r.gui==="Đã nhận"&&!!r.nn&&iso(addD(pdate(r.nn),BK_HAN))<=bkDay();
+/* ngày nhận mẫu: theo cột Ngày nhận; file agency hay bỏ trống thì tạm tính ngày gửi + 3 ngày giao (như demo đã duyệt) */
+const bkRecv=r=>["Đã gửi","Đang vận chuyển","Đã nhận"].includes(r.gui)?(r.nn||(r.ng?iso(addD(pdate(r.ng),3)):"")):"";
+const bkDue=r=>{const d=bkRecv(r);return !!d&&iso(addD(pdate(d),BK_HAN))<=bkDay()};
 /* đơn và doanh số: lấy theo báo cáo nhà sáng tạo TikTok đã nạp trong kỳ, ghép theo tên kênh (@) của KOC */
 let BK_SALES={};
-function bkSalesLoad(){BK_SALES={};try{if(typeof ttsEnsure==="function")ttsEnsure();const X=typeof ttsKoc==="function"?ttsKoc(PERIOD.from,PERIOD.to):null;if(X)(X.top||[]).forEach(x=>{BK_SALES[String(x.u).replace(/^@/,"").toLowerCase()]={don:+x.don||0,ds:+x.gmv||0}})}catch(e){}}
+/* hai nguồn đã có trên web: báo cáo video KOC (Top KOC, d.kocVideos) và báo cáo nhà sáng tạo TikTok; mỗi KOC lấy số lớn hơn, không cộng hai lần.
+   Chỉ tính báo cáo nằm trọn trong khoảng ngày (không mượn số kỳ khác). */
+function bkSalesFor(f,t){const M={},put=(u,don,ds)=>{const k=String(u||"").replace(/^@+/,"").trim().toLowerCase();if(!k)return;const o=M[k]=M[k]||{don:0,ds:0};o.don=Math.max(o.don,don);o.ds=Math.max(o.ds,ds)};
+  try{const A={};(D().kocVideos||[]).forEach(v=>{const x=typeof kocIn==="function"?kocIn(v,f,t):null;if(!x)return;const k=String(v.acc||"").toLowerCase(),o=A[k]=A[k]||{don:0,ds:0};o.don+=+x.don||0;o.ds+=+x.gmv||0});Object.entries(A).forEach(([k,o])=>put(k,o.don,o.ds))}catch(e){}
+  try{if(typeof ttsEnsure==="function")ttsEnsure();const X=typeof ttsKoc==="function"?ttsKoc(f,t):null;if(X&&(X.C||[]).length&&X.C.every(r=>r.from>=f&&r.to<=t))(X.top||[]).forEach(x=>put(x.u,+x.don||0,+x.gmv||0))}catch(e){}
+  return M}
+function bkSalesLoad(){BK_SALES=bkSalesFor(PERIOD.from,PERIOD.to)}
 const bkSale=r=>BK_SALES[String(r.h||"").replace(/^@/,"").toLowerCase()]||{don:0,ds:0};
 const bkKn=k=>{try{return cmKn(k)}catch(e){return k}};
 
@@ -37,7 +45,7 @@ function bkStat(L){
 function bkStrip(L){
   const s=bkStat(L);
   return KC4_CSS+kc4Kp([
-    {l:"KOC đã book",v:nf(s.book),s:s.book?pc(s.gui,s.book)+" đã gửi mẫu":"chưa có KOC trong kỳ"},
+    {l:"KOC đã book",v:nf(s.book),s:s.book?Math.round(s.gui/s.book*100)+"% đã gửi mẫu":"chưa có KOC trong kỳ"},
     {l:"Đã gửi mẫu",v:nf(s.gui),s:nf(s.nhan)+" đã nhận"},
     {l:"Lên video",v:nf(s.vd),ch:s.rate==null?"chưa có KOC đến hạn":`<b>${s.rate}%</b> KOC đã đến hạn có video`,s:"mục tiêu "+BK_MT+"%"+(s.rate==null?"":s.rate>=BK_MT?" · Đạt":" · Chưa đạt"),st:s.rate==null?"":s.rate>=BK_MT?"grn":"red"},
     {l:"Quá hạn chưa đăng",v:nf(s.qh),s:"hạn "+BK_HAN+" ngày sau khi nhận mẫu",st:s.qh?"red":""},
@@ -50,8 +58,14 @@ function bkScope(){
   if(BKS.tab==="nhap")L=L.filter(bkOwn);
   return L;
 }
-const bkBar=()=>`<div class="cm-row" style="margin:0 0 10px"><label style="font-size:13px">Kênh <select id="bk-kenh"><option value="all">Tất cả kênh</option>${cmTT().map(k=>`<option value="${esc(k)}" ${BKS.kenh===k?"selected":""}>${esc(bkKn(k))}</option>`).join("")}</select></label><span class="hint">KOC book trong kỳ: ${esc(pLabel())}</span>${typeof bkAgLine==="function"?bkAgLine():""}</div>`;
-const bkBindBar=m=>{const e=m.querySelector("#bk-kenh");if(e)e.onchange=()=>{BKS.kenh=e.value;renderMain()}};
+const BK_KCOL=["#111827","#0d9488","#ea580c","#7a5af8","#1e5bb8"];
+const bkKic=(k,i)=>`<i class="bk-cic" style="background:${k==="all"?"#6b7280":BK_KCOL[i%BK_KCOL.length]}">${k==="all"?"∗":esc(String(bkKn(k)||"?")[0])}</i>`;
+const bkKsub=k=>{const d=typeof bkDoi==="function"?bkDoi(k):"";return d&&typeof BK_TEAM!=="undefined"?BK_TEAM[d]:"chưa có đội"};
+function bkBar(){
+  const K=cmTT(),i=K.indexOf(BKS.kenh),cur=i<0?`${bkKic("all")}<span><b>Tất cả kênh</b><small>${K.length} kênh trong Quản lý kênh</small></span>`:`${bkKic(BKS.kenh,i)}<span><b>${esc(bkKn(BKS.kenh))}</b><small>${esc(bkKsub(BKS.kenh))}</small></span>`;
+  return `<div class="bk-bar"><div class="bk-cdd"><button type="button" class="bk-cbt" data-bkcdd>${cur}<em>▾</em></button><div class="bk-cmn"><div data-bkch="all" class="${BKS.kenh==="all"?"on":""}">${bkKic("all")}<span><b>Tất cả kênh</b></span></div>${K.map((k,j)=>`<div data-bkch="${esc(k)}" class="${BKS.kenh===k?"on":""}">${bkKic(k,j)}<span><b>${esc(bkKn(k))}</b><small>${esc(bkKsub(k))}</small></span></div>`).join("")}</div></div><span class="bk-pill">${esc(pLabel())}</span>${typeof bkAgLine==="function"?bkAgLine():""}</div>`}
+const bkBindBar=m=>{const b=m.querySelector("[data-bkcdd]");if(b)b.onclick=e=>{e.stopPropagation();b.nextElementSibling.classList.toggle("on")};m.querySelectorAll("[data-bkch]").forEach(x=>x.onclick=()=>{BKS.kenh=x.dataset.bkch;renderMain()})};
+document.addEventListener("click",()=>document.querySelectorAll(".bk-cmn.on,.bk-mn.on").forEach(x=>x.classList.remove("on")));
 function bkStripRefresh(){const e=document.getElementById("bk-strip");if(e)e.innerHTML=bkStrip(bkScope())}
 
 /* ghi một ô: dùng chung cho bảng và hồ sơ */
@@ -144,8 +158,9 @@ const _pBcKocBk=PAGES.bc_koc;
 PAGES.bc_koc=function(m){
   bkSalesLoad();if(typeof bkAgEnsure==="function")bkAgEnsure();
   if(BKS.tab==="tong"){
-    const r=_pBcKocBk.apply(this,arguments),h=m.querySelector(".ph"),tb=bkTabs()+(typeof bkOverview==="function"?bkBar()+bkOverview():"");
-    if(h)h.insertAdjacentHTML("afterend",tb);else m.insertAdjacentHTML("afterbegin",tb);
+    const r=_pBcKocBk.apply(this,arguments),h=m.querySelector(".ph"),old=[...m.children].filter(x=>x!==h);
+    m.insertAdjacentHTML("beforeend",bkTabs()+bkBar()+(typeof bkOverview==="function"?bkOverview():"")+`<details class="bk-old"${BKS.old?" open":""}><summary>Báo cáo KOC TikTok đã có trước (Top KOC, lãi lỗ, số agent nạp)</summary><div class="bk-oldb"></div></details>`);
+    const ob=m.querySelector(".bk-oldb");old.forEach(x=>ob.appendChild(x));m.querySelector(".bk-old").ontoggle=e=>{BKS.old=e.target.open};
     bkBindTabs(m);bkBindBar(m);if(typeof bkOverviewBind==="function")bkOverviewBind(m);return r}
   if(["doi","sp","mau","kenh"].includes(BKS.tab)&&typeof bkExtraTab==="function"){
     m.innerHTML=H("KOC / Affiliate","Marketing › Booking KOC")+bkTabs()+bkBar()+bkExtraTab(BKS.tab);bkBindTabs(m);bkBindBar(m);bkExtraBind(m);return}
@@ -157,9 +172,22 @@ PAGES.bc_koc=function(m){
       ro:!ed,xoaCot:true,tall:true,empty:nhap?"Chưa có KOC nào trong kỳ này. Thêm KOC ở ô phía trên.":"Chưa có KOC nào trong kỳ này.",
       set:(i,k,v)=>{const r=L[i];if(r)bkPut(r.id,k,v)}});
   bkBindTabs(m);cmBindGrid(m);
-  m.querySelector("#bk-kenh").onchange=e=>{BKS.kenh=e.target.value;renderMain()};
+  bkBindBar(m);
   const ad=m.querySelector("#bk-add");if(ad){ad.onclick=bkNew;m.querySelectorAll("#bk-nh,#bk-nsp").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();bkNew()}})}
   m.querySelectorAll("[data-bkopen]").forEach(b=>b.onclick=e=>{e.stopPropagation();bkOpen(b.dataset.bkopen)});
 };
 
-(()=>{const s=document.createElement("style");s.id="bkcss";s.textContent=`.cm-pf{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#475467}.cm-pf input,.cm-pf select,.cm-pf textarea{width:100%;padding:6px 8px;border:1px solid var(--line,#d9dcea);border-radius:8px;font:inherit;color:#1f2433;background:#fff}.cm-pf input:disabled,.cm-pf select:disabled,.cm-pf textarea:disabled{background:#f5f6f8}`;document.head.appendChild(s)})();
+(()=>{const s=document.createElement("style");s.id="bkcss";s.textContent=`.cm-pf{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#475467}.cm-pf input,.cm-pf select,.cm-pf textarea{width:100%;padding:6px 8px;border:1px solid var(--line,#d9dcea);border-radius:8px;font:inherit;color:#1f2433;background:#fff}.cm-pf input:disabled,.cm-pf select:disabled,.cm-pf textarea:disabled{background:#f5f6f8}
+.bk-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.bk-pill{font-size:12px;background:#e7f6ee;color:#17915f;border-radius:20px;padding:3px 10px;font-weight:600;white-space:nowrap}
+.bk-cdd{position:relative}.bk-cbt{display:flex;align-items:center;gap:9px;border:1px solid #d9dcea;background:#fff;border-radius:10px;padding:5px 10px;cursor:pointer;font:inherit;text-align:left}.bk-cbt span,.bk-cmn span{display:flex;flex-direction:column;line-height:1.25}.bk-cbt b,.bk-cmn b{font-size:13px;font-weight:600;white-space:nowrap}.bk-cbt small,.bk-cmn small{font-size:11px;color:#7a8099;white-space:nowrap}.bk-cbt em{font-style:normal;color:#7a8099;font-size:11px}
+.bk-cic{width:26px;height:26px;border-radius:50%;color:#fff;font-style:normal;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.bk-cmn{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:270px;background:#fff;border:1px solid #e3e6f0;border-radius:12px;box-shadow:0 10px 30px rgba(20,24,50,.14);padding:6px;z-index:20}.bk-cmn.on{display:block}.bk-cmn div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}.bk-cmn div:hover{background:#f4f5fb}.bk-cmn div.on{background:#eef0ff}
+.bk-r1{display:grid;grid-template-columns:320px minmax(0,1fr) 270px;gap:10px;margin-bottom:10px;align-items:stretch}.bk-r1>.card{margin:0}.bk-q{grid-auto-rows:minmax(150px,1fr)}
+.bk-r1>.bk-dn{padding:14px}.bk-dn h2{font-size:14px;margin:0 0 10px}.bk-dn h2 small{font-weight:400;color:#6b7280;font-size:12px}.bk-ring{width:130px;height:130px;border-radius:50%;margin:4px auto 12px;display:flex;align-items:center;justify-content:center}.bk-ring>div{width:96px;height:96px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}.bk-ring span{font-size:10px;color:#8a91a5}.bk-ring b{font-size:15px}
+.bk-dn table{width:100%;border-collapse:collapse}.bk-dn th{font-size:11.5px;font-weight:500;color:#6b7280;padding:6px 4px;background:#f6f7fb;text-align:left;white-space:nowrap}.bk-dn td{padding:8px 4px;border-top:1px solid #eef0f5;font-size:13px;white-space:nowrap}.bk-dn .n{text-align:right}
+.bk-sp{width:100%;height:40px;display:block;margin-top:4px;flex:1 1 40px;min-height:40px}
+.bk-side{display:flex;flex-direction:column;max-height:520px;overflow:auto}.bk-side h3{font-size:14px;margin:2px 0 6px}.bk-al{display:flex;gap:9px;padding:9px 2px;border-top:1px solid #eef0f5;align-items:flex-start}.bk-al>i{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px}.bk-al .tx{flex:1;min-width:0}.bk-al b{display:block;font-size:13px}.bk-al small{color:#6b7280;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bk-mw{position:relative;flex:none}.bk-mw button{border:1px solid #d9dcea;background:#fff;border-radius:7px;width:28px;height:26px;cursor:pointer;font-size:15px;line-height:1}.bk-mn{display:none;position:absolute;right:0;top:30px;background:#fff;border:1px solid #d9dcea;border-radius:9px;box-shadow:0 6px 18px rgba(30,40,90,.14);min-width:130px;z-index:6}.bk-mn.on{display:block}.bk-mn div{padding:8px 13px;cursor:pointer;font-size:13px;white-space:nowrap}.bk-mn div:hover{background:#f4f5fb}
+.bk-more{font-size:12.5px;color:#4b54d1;cursor:pointer;padding:8px 2px;border-top:1px solid #eef0f5}
+.bk-old{margin-top:14px}.bk-old>summary{cursor:pointer;font-weight:600;font-size:14px;color:#4b54d1;padding:8px 0}
+@media(max-width:1200px){.bk-r1{grid-template-columns:minmax(0,1fr)}}`;document.head.appendChild(s)})();

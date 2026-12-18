@@ -16,7 +16,7 @@ function bkAgParse(V){
   for(let i=hi+1;i<V.length;i++){const r=V[i]||[],g=k=>r[k]==null?"":r[k],name=String(g(5)).trim().replace(/^@+/,"");
     if(!name||!/^\d+$/.test(String(g(1)).trim()))continue;
     out.push({id:"ag_"+i,ag:true,kenh:"TikTok chính",doi:"ag",h:"@"+name,ngay:bkIso(g(3)),nguoi:bkTxt(g(2)),uid:"",bs:bkBsNorm(g(4)),link:bkTxt(g(6)),fol:bkTxt(g(7)),field:bkTxt(g(8)),nd:bkTxt(g(9)),gmv:bkTxt(g(10)),mon:bkTxt(g(11)),hhA:bkTxt(g(12)),hhN:bkTxt(g(13)),lh:bkTxt(g(14)),
-      sp:bkTxt(g(16)),ghi:bkTxt(g(17)),gui:bkGuiNorm(g(18)),mvd:bkTxt(g(19)),ng:bkIso(g(20)),nn:bkIso(g(21)),sv:bkInt(g(22)),sl:bkInt(g(23)),lv:bkTxt(g(24)),idv:bkTxt(g(25)),mqb:bkTxt(g(26)),don:0,ds:0})}
+      sp:bkTxt(g(16)),ghi:bkTxt(g(17)),gui:bkGuiNorm(g(18)),mvd:bkTxt(g(19)),ng:bkIso(g(20)),nn:bkIso(g(21)),nnLoi:/\/(18|19)\d\d$/.test(String(g(21)).trim()),sv:bkInt(g(22)),sl:bkInt(g(23)),lv:bkTxt(g(24)),idv:bkTxt(g(25)),mqb:bkTxt(g(26)),don:0,ds:0})}
   return out}
 function bkAgEnsure(){
   if(BKAG.busy||(BKAG.loaded&&Date.now()-BKAG.t<600000))return;BKAG.busy=true;
