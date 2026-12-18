@@ -157,7 +157,7 @@ function qlkLib(rows,cols,id,what){const so=QLK.sort[id]||{},q=qlkNz(QLK.q);let 
 function qlkWriter(p,FP){const ov=(D().qlkViet||{})[p.id];if(ov)return ov;const sid=String(p.id).split("_")[1]||"",pf=(String(p.u||"").match(/pfbid\w+/)||[""])[0];
   const hit=FP.find(f=>f.link&&((sid&&f.link.includes(sid))||(pf&&f.link.includes(pf))||f.link===p.u));return hit?hit.nguoi:""}
 function qlkFbLoad(){if(QLK.fbBusy||(QLK.fb&&Date.now()-QLK.fbAt<10*60*1000))return;QLK.fbBusy=true;
-  svApi("/api/hub/blob/kenh_fb").then(r=>{QLK.fb=r||{pages:{}};QLK.fbAt=Date.now()}).catch(()=>{QLK.fb=QLK.fb||{pages:{},loi:1};QLK.fbAt=Date.now()}).finally(()=>{QLK.fbBusy=false;if(PAGE==="cm_qlk"&&!svTyping())qlkDraw();if(PAGE==="kq_kenh"&&!svTyping())renderMain()})}
+  svApi("/api/hub/blob/kenh_fb").then(r=>{QLK.fb=r||{pages:{}};QLK.fbAt=Date.now()}).catch(()=>{QLK.fb=QLK.fb||{pages:{},loi:1};QLK.fbAt=Date.now()}).finally(()=>{QLK.fbBusy=false;if(PAGE==="cm_qlk"&&!svTyping())qlkDraw();if((PAGE==="kq_kenh"||PAGE==="cm_tq")&&!svTyping())renderMain()})}
 function qlkPerfFb(c){if(!QLK.fb)return `<div class="ql-card"><p class="ql-empty">Đang tải số liệu Facebook…</p></div>`;
   const pg=(QLK.fb.pages||{})[c.pid];
   if(!pg||!Object.keys(pg.days||{}).length){const known=Object.keys(QLK.fb.pages||{}).length;
