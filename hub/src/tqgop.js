@@ -70,7 +70,7 @@ function tqKenhRows(){
     const sp=susp(ch),ex=sp.reduce((a,l)=>a+l.cost,0);
     if(!X.cover)return {k:ch,n,go,mang:ch==="GIA_CONG"?"Gia công":"Phân phối",dt:X.net,gv:null,phi:0,ads:0,lai:null,don:X.orders,src:src+" · chưa có giá vốn nên chưa tính lãi"};
     const bo=X.bonus||0,ngv=X.uncovRev>0?X.uncovRev:0;
-    return {k:ch,n,go,mang:ch==="GIA_CONG"?"Gia công":"Phân phối",dt:X.net,gv:X.costAll-ex,ngv,phi:0,ads:0,cpk:bo,khac:bo,lai:X.gross+ex-bo,don:X.orders,src:src+(bo?` · đã trừ ${tr(bo)} thưởng cấp đơn (chi phí kênh)`:"")+(ngv?` · ${tr(ngv)} hàng chưa có giá vốn, không tính lãi phần này`:"")+(ex?` · đã tạm loại ${tr(ex)} giá vốn dòng giá 0đ nghi nhập sai`:""),susp:sp}};
+    return {k:ch,n,go,mang:ch==="GIA_CONG"?"Gia công":"Phân phối",dt:X.net,vat:X.vat||0,gv:X.costAll-ex,ngv,phi:0,ads:0,cpk:bo,khac:bo,lai:X.gross+ex-bo,don:X.orders,src:src+(bo?` · đã trừ ${tr(bo)} thưởng cấp đơn (chi phí kênh)`:"")+(ngv?` · ${tr(ngv)} hàng chưa có giá vốn, không tính lãi phần này`:"")+(ex?` · đã tạm loại ${tr(ex)} giá vốn dòng giá 0đ nghi nhập sai`:""),susp:sp}};
   const ch=(k,n,go)=>({k,n,go,mang:"Bán lẻ",...(R[k]||{dt:null,lai:null,src:"chờ tải báo cáo"})});
   return [ch("tts","TikTok Shop","bc_tiktok"),ch("fb","Facebook","bc_fb"),ch("spe","Shopee","bc_shopee"),b2b(B,"B2B","Kênh phân phối","bc_b2b","đơn đã xuất kho · CRM"),b2b(G,"GIA_CONG","Kênh OEM","bc_gc","đơn đã xuất kho · CRM")];
 }

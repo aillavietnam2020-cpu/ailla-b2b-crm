@@ -55,6 +55,7 @@ function plcMon(ym,R0){const A=plMonth(ym,R0),T=plcTot(A,"");if(!T)return {ym,A,
     add("kh",nm,v,ck)};
   PLC_K.forEach(([k,n])=>{const c=A.cols[k];if(!c)return;const by=A.by[k]||{},sh=(by.shops||[]).length>1?by.shops:[];
     add("dt",n,c.dt,"dt:"+k);sh.forEach(x=>{const q=plCol(x);if(q)add("dt",x.n,q.dt,"dt:"+k,n)});
+    if(by.vat)add("dt","trong đó thuế VAT bán ra (khách lấy hóa đơn)",by.vat,"",n);
     if(c.gv==null){if(c.dt)noGv.push(k)}else add("gv",n,c.gv,"gv:"+k);
     add("bh","Phí sàn, vận chuyển, thuế · "+PLC_NOI[k],c.phi,"phi:"+k);
     add("mk","Quảng cáo · "+PLC_NOI[k],c.ads,"ads:"+k);
@@ -129,7 +130,7 @@ function pPLCty(m){
     const pars=[...new Set(rows.filter(r=>r.par).map(r=>r.par))],top=rows.filter(r=>!r.par);pars.filter(p=>!top.some(t=>t.row===p)).forEach(p=>top.push({row:p,isPar:1}));let h="";
     top.forEach(r=>{const kids=rows.filter(x=>x.par===r.row);
       if(r.isPar)h+=tr(esc(r.row),o=>sumL(o,l=>l.sec===sec&&l.par===r.row),"plc-it",{neg,miss:sec==="ns"&&r.row==="Lương - thưởng"?o=>o.luong?null:"chưa có lương":null});
-      else if(sec==="dt"&&kids.length)h+=tr(`<span class="plc-ar">▶</span>${esc(r.row)} <span class="hint">· ${kids.length} shop</span>`,o=>sumL(o,l=>l.sec===sec&&l.row===r.row&&!l.par),"plc-it plc-tg"+(PLC.open[r.row]?" open":""),{neg,ck:r.ck,nm:r.row,attr:`data-plcg="${esc(r.row)}"`});
+      else if(sec==="dt"&&kids.length)h+=tr(`<span class="plc-ar">▶</span>${esc(r.row)} <span class="hint">${kids.some(x=>!/^trong đó/.test(x.row))?"· "+kids.filter(x=>!/^trong đó/.test(x.row)).length+" shop":""}</span>`,o=>sumL(o,l=>l.sec===sec&&l.row===r.row&&!l.par),"plc-it plc-tg"+(PLC.open[r.row]?" open":""),{neg,ck:r.ck,nm:r.row,attr:`data-plcg="${esc(r.row)}"`});
       else h+=tr(esc(r.row),o=>sumL(o,l=>l.sec===sec&&l.row===r.row&&!l.par),"plc-it",{neg,ck:r.ck});
       kids.forEach(k=>h+=tr(esc(k.row),o=>sumL(o,l=>l.sec===sec&&l.row===k.row&&l.par===r.row),"plc-it2",{neg,ck:k.ck,attr:sec==="dt"&&!PLC.open[r.row]?"hidden":""}))});
     if(sec==="ns"&&!pars.includes("Lương - thưởng"))h=tr("Lương - thưởng",()=>null,"plc-it",{miss:o=>o.luong?null:"chưa có lương"})+h;

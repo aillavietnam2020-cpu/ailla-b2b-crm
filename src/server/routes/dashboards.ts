@@ -90,7 +90,16 @@ dashboardRoutes.get('/b2b-sku', async (c) => {
   )
     .bind(from, to)
     .all();
-  return ok(c, { from, to, lines: lines.results ?? [], months: months.results ?? [] });
+  // Thuế VAT bán ra (chị Hoa 18/12/2026): tính vào doanh thu, lãi lỗ của kênh theo tháng ghi trên hóa đơn.
+  const vat = await c.env.DB.prepare(
+    `SELECT substr(x.charge_date, 1, 7) AS month, ${CHANNEL_EXPR} AS channel, SUM(x.amount) AS amount
+     FROM customer_other_charges x JOIN customers c ON c.id = x.customer_id
+     WHERE x.kind = 'VAT' AND x.deleted_at IS NULL AND x.charge_date BETWEEN ? AND ?
+     GROUP BY month, channel`,
+  )
+    .bind(from, to)
+    .all();
+  return ok(c, { from, to, lines: lines.results ?? [], months: months.results ?? [], vat: vat.results ?? [] });
 });
 
 /**
