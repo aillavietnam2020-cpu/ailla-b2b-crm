@@ -28,5 +28,14 @@ describe('POST /api/hub/kho/mh/invoices/vat-only', () => {
     const inv = await ctx.db.prepare('SELECT goods_amount, total, receipt_ids FROM po_invoices WHERE id = ?').bind(r.body.data.id).first<any>();
     expect(inv).toEqual({ goods_amount: 0, total: 48000, receipt_ids: '[]' });
     expect((await ctx.request(`/api/hub/kho/mh/invoices/${r.body.data.id}/misa`, { as: USERS.ceo, body: { ok: true } })).status).toBe(200);
+    // Sửa ngày sang tháng 10 và tiền thuế: công nợ tính lại, hóa đơn chuyển sang danh sách tháng 10.
+    const e = await ctx.request(`/api/hub/kho/mh/invoices/${r.body.data.id}/vat-edit`, { as: USERS.ceo, body: { invoice_date: '2026-10-02', invoice_no: '146', vat_base: 32368000, vat_rate: 8 } });
+    expect(e.status).toBe(200);
+    expect(e.body.data.vat).toBe(2589440);
+    expect((await ctx.request('/api/hub/kho/mh/debts', { as: USERS.ceo })).body.data.find((d: any) => d.id === sid).balance).toBe(2589440);
+    expect((await ctx.request('/api/hub/kho/mh/vat-invoices?month=2026-11', { as: USERS.ceo })).body.data).toHaveLength(0);
+    expect((await ctx.request('/api/hub/kho/mh/vat-invoices?month=2026-10', { as: USERS.ceo })).body.data[0].invoice_no).toBe('146');
+    expect((await ctx.request(`/api/hub/kho/mh/invoices/${r.body.data.id}/cancel`, { as: USERS.ceo, body: {} })).status).toBe(200);
+    expect((await ctx.request('/api/hub/kho/mh/debts', { as: USERS.ceo })).body.data.find((d: any) => d.id === sid).balance).toBe(0);
   });
 });

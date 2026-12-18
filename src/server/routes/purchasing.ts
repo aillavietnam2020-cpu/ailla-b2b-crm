@@ -859,6 +859,30 @@ purchasingRoutes.post('/invoices/vat-only', async (c) => {
   return ok(c, { id, vat });
 });
 
+/* Sửa hóa đơn VAT mua vào (18/12/2026): đổi ngày, số hóa đơn, tiền hàng, thuế suất, tiền thuế. Công nợ nhà cung cấp tính lại theo tiền thuế mới. */
+purchasingRoutes.post('/invoices/:id/vat-edit', async (c) => {
+  const auth = c.get('auth');
+  needManage(auth);
+  const id = c.req.param('id');
+  const v = await c.env.DB.prepare("SELECT id, invoice_no, invoice_date, vat_base, vat_rate, vat_amount, note FROM po_invoices WHERE id = ? AND doc_type = 'VAT' AND status = 'OK'").bind(id).first();
+  if (!v) throw notFound('Không thấy hóa đơn VAT này');
+  const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!isDate(b.invoice_date)) throw badRequest('BAD_DATE', 'Chọn ngày hóa đơn');
+  const no = String(b.invoice_no ?? '').trim().slice(0, 60);
+  if (!no) throw badRequest('MISSING_NO', 'Nhập số hóa đơn');
+  const base = int(b.vat_base);
+  if (base <= 0 || base > 1e12) throw badRequest('BAD_BASE', 'Nhập tiền hàng ghi trên hóa đơn (trước thuế)');
+  const rate = b.vat_rate === undefined || b.vat_rate === '' ? 8 : Number(b.vat_rate);
+  if (!Number.isFinite(rate) || rate <= 0 || rate > 20) throw badRequest('BAD_RATE', 'Thuế suất không hợp lệ');
+  const vat = int(b.vat_amount) > 0 ? int(b.vat_amount) : Math.round((base * rate) / 100);
+  const note = String(b.note ?? '').trim().slice(0, 300);
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE po_invoices SET invoice_no = ?, invoice_date = ?, vat_base = ?, vat_rate = ?, vat_amount = ?, total = ?, note = ? WHERE id = ?').bind(no, b.invoice_date, base, rate, vat, vat, note, id),
+    auditStatement(c.env.DB, { actorId: auth.user.id, action: 'PO_VAT_INVOICE_EDITED', entityType: 'PO_INVOICE', entityId: id, before: v, after: { invoice_no: no, invoice_date: b.invoice_date, vat_base: base, vat_rate: rate, vat_amount: vat, note }, requestId: c.get('requestId'), ip: ipOf(c) }),
+  ]);
+  return ok(c, { id, vat });
+});
+
 purchasingRoutes.get('/vat-invoices', async (c) => {
   needManage(c.get('auth'));
   const month = String(c.req.query('month') ?? '');

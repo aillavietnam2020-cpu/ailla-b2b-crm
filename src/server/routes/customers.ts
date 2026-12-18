@@ -205,6 +205,46 @@ customerRoutes.post('/:id/other-charges', requirePermission('order.accounting.co
   return ok(c, { id: cid, voucher_no: voucherNo });
 });
 
+/** Sửa hóa đơn VAT cho khách (18/12/2026): đổi ngày, số hóa đơn, tiền hàng, thuế suất, tiền thuế. Công nợ tính lại theo tiền thuế mới. */
+customerRoutes.post('/:id/other-charges/:cid/edit', requirePermission('order.accounting.confirm'), async (c) => {
+  const auth = c.get('auth');
+  const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  const row = await c.env.DB.prepare(
+    "SELECT id, charge_date, amount, description, doc_no, vat_base, vat_rate FROM customer_other_charges WHERE id = ? AND customer_id = ? AND kind = 'VAT' AND deleted_at IS NULL",
+  )
+    .bind(c.req.param('cid'), c.req.param('id'))
+    .first();
+  if (!row) throw notFound('Không thấy hóa đơn VAT này');
+  const vatBase = Math.round(Number(b?.vat_base));
+  const vatRate = b?.vat_rate === undefined || b?.vat_rate === '' ? 8 : Number(b?.vat_rate);
+  if (!Number.isFinite(vatBase) || vatBase <= 0 || vatBase > 1e12) throw badRequest('BAD_BASE', 'Nhập tiền hàng ghi trên hóa đơn (trước thuế)');
+  if (!Number.isFinite(vatRate) || vatRate <= 0 || vatRate > 20) throw badRequest('BAD_RATE', 'Thuế suất không hợp lệ');
+  const typedVat = Math.round(Number(b?.vat_amount));
+  const amount = typedVat > 0 ? typedVat : Math.round((vatBase * vatRate) / 100);
+  const day = String(b?.charge_date ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > vnDate()) throw badRequest('BAD_DATE', 'Ngày hóa đơn không hợp lệ (không sau hôm nay)');
+  const docNo = String(b?.doc_no ?? '').trim().slice(0, 60);
+  if (!docNo) throw badRequest('MISSING_NO', 'Nhập số hóa đơn');
+  const note = String(b?.description ?? '').trim();
+  const description = (`Thuế VAT ${vatRate}% hóa đơn số ${docNo}` + (note ? ' · ' + note : '')).slice(0, 300);
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE customer_other_charges SET charge_date = ?, amount = ?, description = ?, doc_no = ?, vat_base = ?, vat_rate = ? WHERE id = ?').bind(
+      day, amount, description, docNo, vatBase, vatRate, c.req.param('cid'),
+    ),
+    auditStatement(c.env.DB, {
+      actorId: auth.user.id,
+      action: 'CUSTOMER_VAT_INVOICE_EDIT',
+      entityType: 'CUSTOMER',
+      entityId: c.req.param('id'),
+      before: row,
+      after: { charge_date: day, amount, description, doc_no: docNo, vat_base: vatBase, vat_rate: vatRate },
+      requestId: c.get('requestId'),
+      ip: clientIp(c.req.raw.headers),
+    }),
+  ]);
+  return ok(c, { id: c.req.param('cid'), amount });
+});
+
 customerRoutes.post('/:id/other-charges/:cid/delete', requirePermission('order.accounting.confirm'), async (c) => {
   const auth = c.get('auth');
   const b = (await c.req.json().catch(() => null)) as { reason?: unknown } | null;
