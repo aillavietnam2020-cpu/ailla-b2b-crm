@@ -88,7 +88,15 @@ function bkOverview(){
     return `<tr><td><b>${esc(bkKn(k))}</b></td><td>${d?pill(BK_TEAM[d],"blu"):pill("Chưa giao","amb")}</td><td class="n">${st.book}</td><td class="n">${st.rate==null?"chưa đến hạn":st.rate+"%"}</td><td class="n">${nf(st.don)}</td><td class="n">${tr(st.ds)}</td><td>${st.rate==null?pill(st.book?"Đang chạy":"Chưa có số","amb"):st.rate>=BK_MT?pill("Đạt","grn"):pill("Chưa đạt","red")}</td></tr>`});
   const theoKenh=bkCard("Theo kênh","mỗi kênh một đội phụ trách · đổi đội ở tab Kênh và bàn giao",bkTbl(["Kênh","Đội phụ trách",">KOC book",">Có video (đến hạn)",">Số đơn",">Doanh số","Trạng thái"],kRows));
   return `<div id="bk-strip">${bkStrip(L)}</div><div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:10px;margin-bottom:10px;align-items:start"><div class="kc4-q" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tiles}</div>${viec}</div>`
-    +`<div class="kc4-r2">${chiPhi}${flow}</div>${bkKpiHtml()}${bkDuAn(true)}${theoKenh}<h2 style="margin:18px 0 8px;font-size:15px">Số TikTok và lãi lỗ từ KOC (báo cáo đã có)</h2>`;
+    +bkCoCau(L)+`<div class="kc4-r2">${chiPhi}${flow}</div>${bkKpiHtml()}${bkDuAn(true)}${theoKenh}<h2 style="margin:18px 0 8px;font-size:15px">Số TikTok và lãi lỗ từ KOC (báo cáo đã có)</h2>`;
+}
+/* Cơ cấu doanh số từ KOC: KOC mới (chưa có trước kỳ) và KOC cũ, như demo (chị Hoa 18/12) */
+function bkCoCau(L){
+  const before=new Set(bkList().filter(r=>(r.ngay||"")<PERIOD.from).map(r=>String(r.h).toLowerCase())),mo=L.filter(r=>!before.has(String(r.h).toLowerCase())),cu=L.filter(r=>before.has(String(r.h).toLowerCase()));
+  const g=R=>({n:R.length,ds:R.reduce((a,r)=>a+bkSale(r).ds,0)}),A=g(mo),B=g(cu),T=A.ds+B.ds,pa=T?A.ds/T*100:0;
+  const ring=T?`conic-gradient(#4b4fd6 0 ${pa}%,#f58a1f ${pa}% 100%)`:"conic-gradient(#e6e8ef 0 100%)";
+  const row=(n,c,x)=>`<tr><td><i class="kc4-sq" style="background:${c}"></i> ${n}</td><td class="n">${tr(x.ds)}</td><td class="n">${T?Math.round(x.ds/T*100)+"%":"—"}</td><td class="n">${x.n}</td></tr>`;
+  return bkCard("Cơ cấu doanh số từ KOC","KOC mới và KOC cũ trong kỳ",`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="width:130px;height:130px;border-radius:50%;background:${ring};display:flex;align-items:center;justify-content:center"><div style="width:82px;height:82px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="hint" style="font-size:11px">Doanh số KOC</span><b>${T?tr(T):"—"}</b></div></div><div style="flex:1;min-width:260px">${bkTbl(["Nhóm",">Doanh số",">Tỷ trọng",">Số KOC"],[row("KOC mới trong tháng","#4b4fd6",A),row("KOC cũ","#f58a1f",B)])}</div></div>`+bkNote("Doanh số lấy từ báo cáo video TikTok đã nạp, ghép theo tên kênh KOC."));
 }
 function bkOverviewBind(m){
   m.querySelectorAll("[data-bkkpi]").forEach(b=>b.onclick=()=>bkKpiForm(b.dataset.bkkpi));
