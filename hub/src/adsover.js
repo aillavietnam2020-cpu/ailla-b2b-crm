@@ -171,7 +171,7 @@ function adfOverview(){
   const H0=ins&&ins.head,tg0=isMo?tgOf(""):0,head=isMo&&H0&&tg0?`<div class="adq-vd ${H0.lv}"><b>${H0.t}</b><span>Đã được ${tr(T.rev)} / ${tr(tg0)} (${Math.round(T.rev/tg0*100)}%) sau ${done}/${N} ngày${left?` · cần ${tr(Math.max(0,tg0-T.rev)/left)} mỗi ngày còn lại`:""}</span></div>`:"";
   const at=new Date(D.at);
   return ADF_CSS+ADQ_CSS+`<div class="adq">`+adfPartial(D,PERIOD.from,PERIOD.to)+(Date.now()-at>26*36e5?`<div class="adq-vd r"><b>Số chưa cập nhật</b><span>Lần lấy số Facebook và Pancake gần nhất là ${at.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})} ${at.toLocaleDateString("vi-VN")}; bình thường 8h sáng nào cũng lấy, có thể việc lấy số đã bị đứt.</span></div>`:"")+head+strip
-    +`<div class="adq-how">Doanh số = doanh thu Pancake của các đơn đã xác nhận thuộc chiến dịch Facebook, tính theo ngày xác nhận; số đơn đã trừ đơn hủy · % CP sau thuế = chi QC cộng 10% thuế chia doanh số</div>`
+    +`<div class="adq-how">Doanh số = doanh thu Pancake của các đơn đã xác nhận do đội Digital chạy ra (đơn từ chiến dịch quảng cáo và đơn inbox, không gồm đơn chăm sóc khách hàng), tính theo ngày xác nhận; số đơn đã trừ đơn hủy · % CP sau thuế = chi QC cộng 10% thuế chia doanh số</div>`
     +tPeople+(isMo?adpOtherCard(D,mo,days):"")+tIns+tProd
     +adfPlanModal(mo)+`</div>`;
 }
