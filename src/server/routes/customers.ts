@@ -164,7 +164,9 @@ customerRoutes.post('/:id/other-charges', requirePermission('order.accounting.co
   const vatRate = isVat ? (b?.vat_rate === undefined || b?.vat_rate === '' ? 8 : Number(b?.vat_rate)) : null;
   if (isVat && (!Number.isFinite(vatBase) || (vatBase as number) <= 0 || (vatBase as number) > 1e12)) throw badRequest('BAD_BASE', 'Nhập tiền hàng ghi trên hóa đơn (trước thuế)');
   if (isVat && (!Number.isFinite(vatRate) || (vatRate as number) <= 0 || (vatRate as number) > 20)) throw badRequest('BAD_RATE', 'Thuế suất không hợp lệ');
-  const amount = isVat ? Math.round(((vatBase as number) * (vatRate as number)) / 100) : Number(b?.amount);
+  // Tiền thuế lấy theo số kế toán gõ từ hóa đơn (có thể lệch vài đồng do làm tròn); bỏ trống thì web tự tính.
+  const typedVat = Math.round(Number(b?.vat_amount));
+  const amount = isVat ? (typedVat > 0 ? typedVat : Math.round(((vatBase as number) * (vatRate as number)) / 100)) : Number(b?.amount);
   const day = String(b?.charge_date ?? '').trim();
   const docNo = String(b?.doc_no ?? '').trim().slice(0, 60) || null;
   if (isVat && !docNo) throw badRequest('MISSING_NO', 'Nhập số hóa đơn');
