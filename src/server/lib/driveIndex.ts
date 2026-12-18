@@ -120,6 +120,12 @@ export function moveInIdx(src: TeamIdx, dst: TeamIdx, id: string, toSub: string)
 }
 
 /** Thêm thư mục con cấp 1 mới (vừa tạo trên Drive) vào mục lục. */
+/** Thêm một file vừa tải lên vào mục lục để hiện ngay, đếm lại thư mục con. */
+export function addFileToIdx(idx: TeamIdx, file: IdxFile): TeamIdx {
+  const files = [...idx.files, file];
+  return { ...idx, files, subs: countSubs(idx.subs, files) };
+}
+
 export function addSubToIdx(idx: TeamIdx, sub: { id: string; n: string }): TeamIdx {
   return { ...idx, subs: countSubs([...idx.subs, sub], idx.files) };
 }

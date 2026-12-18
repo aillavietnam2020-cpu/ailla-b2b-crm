@@ -130,6 +130,8 @@ body{background:#f6f7fb;color:var(--ink)}
 .tbslot .xhead{margin:0;min-height:0;flex-wrap:nowrap;gap:14px;width:100%}
 .tbslot .xht{flex-wrap:nowrap;white-space:nowrap;gap:10px;overflow:hidden}
 .tbslot .xht h1{font-size:19px}
+/* kỳ đang xem đã hiện ở ô thời gian bên cạnh: bỏ dòng "Tháng này / so với" bị cắt chữ (chị Hoa 08/12 báo lỗi hiển thị) */
+.tbslot .xht>span{display:none}
 .tbslot .xupd{white-space:nowrap;margin-left:auto}
 @media (max-width:860px){.tbslot .ph-sub,.tbslot .xht>span,.tbslot .xupd{display:none}}
 
@@ -313,8 +315,10 @@ table.mhlines td small.mh-nm{display:block;color:#7a8396;font-size:12px;margin-t
 .ttnone{margin:0 0 10px;padding:8px 12px;font-size:13px;color:#5b6475;background:#fff;border:1px dashed #dfe3ee;border-radius:10px}
 
 /* Đơn mua hàng (trang quản trị): một trang, cửa sổ phụ */
-.mhneed{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mhneed .btn{margin-left:auto}
+.mhneed{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:8px 12px;margin:10px 0}
+.mhneed-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mhneed .btn{margin-left:auto;flex-shrink:0;white-space:nowrap}
+@media (max-width:640px){.mhneed{flex-wrap:wrap}.mhneed-t{white-space:normal}.mhneed .btn{margin-left:0}}
 .mhacts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
 .mhsum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 .mhsum>div{background:#f6f7fb;border-radius:10px;padding:8px 10px}
@@ -330,13 +334,14 @@ table.mhlines td small.mh-nm{display:block;color:#7a8396;font-size:12px;margin-t
 .drpl button{border:0;background:none;text-align:left;font:inherit;padding:7px 10px;border-radius:6px;cursor:pointer;color:#1f2433;white-space:nowrap}
 .drpl button:hover{background:#eef1fb}
 .drpl button.on{background:#e3e9ff;color:#1d4fd7;font-weight:600}
+.drpmh{font-size:11px;color:#98a2b3;font-weight:600;margin:8px 10px 2px}.drpmo{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}.drpl .drpmo button{text-align:center;padding:5px 0}
 .drpr{padding:10px 14px 10px}
 .drpi{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.drpi span{flex:1;border:1px solid #dfe3ee;border-radius:6px;padding:5px 10px;color:#1f2433;min-width:110px;font-variant-numeric:tabular-nums}
-.drpi span.f{border-color:#1d4fd7}
+.drpi input{flex:1;width:auto;border:1px solid #dfe3ee;border-radius:6px;padding:5px 10px;color:#1f2433;min-width:110px;font:inherit;font-variant-numeric:tabular-nums;background:#fff}
+.drpi input:focus{outline:0;border-color:#1d4fd7}
 .drpi i{font-style:normal;color:#98a2b3}
-.drpn{display:flex;justify-content:space-between;margin:2px 0 -2px}
-.drpn button{border:0;background:none;font-size:15px;color:#667085;cursor:pointer;padding:0 8px;border-radius:4px}
+.drpn{display:flex;justify-content:flex-start;position:relative;z-index:2;margin:2px 0 -2px}.drpn span{flex:1}
+.drpn button{border:0;background:none;font-size:15px;font-weight:700;color:#667085;cursor:pointer;padding:0 8px;border-radius:4px}
 .drpn button:hover{background:#eef1fb;color:#1d4fd7}
 .drpm{display:flex;gap:22px}
 .dm{width:224px}
@@ -655,7 +660,19 @@ body .dq .dqk>div,body .cwkp.k4>div,body .tqkpis>.tqc,body .plc-kpis>.plc-kpi,bo
 body .dq .dqk small,body .cwkp.k4 small,body .tqkpis .l,body .plc-kpi .plc-kl,body .tq2-skt>span{font-size:13px;font-weight:400;color:#7a8190}
 body .dq .dqk b,body .cwkp.k4 b,body .tqkpis .v,body .plc-kpi .plc-kv,body .tq2-skt b{font-size:20px;font-weight:600;line-height:1.35;margin:2px 0}
 body .dq .dqk i,body .cwkp.k4 i,body .tqkpis .f,body .plc-kpi .plc-km,body .tq2-skt small{font-size:12.5px;color:#7a8190}
-body .cwkp.k4 small svg,body .tqkpis .tqdot,body .plc-kpi .plc-ic{display:none}
+body .cwkp.k4 small svg,body .tqkpis .tqdot{display:none}
+/* 11/12 chị Hoa duyệt: biểu tượng tròn màu đặc kiểu Pancake cạnh tên ô (kpico.js), tên ô đậm */
+.kpic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}html body span.kpic.kpic{display:inline-grid;flex:none}
+body .kpic svg,body .cwkp.k4 small .kpic svg{display:block;width:16px;height:16px;margin:0;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body .dq .dqk .kpic{width:22px;height:22px;margin-right:6px}body .dq .dqk .kpic svg{width:12px;height:12px}
+body .dq .dqk>div>small,body .cwkp.k4>div>small,body .tqkpis .tqc .l,body .plc-kpis .plc-kpi .plc-kl,body .tq2-sk .tq2-skt>span:first-child{display:block;color:#1f2433;font-weight:600;margin-bottom:6px}
+body .tq2-sk .tq2-skt>span:first-child::before{display:none}
+/* ô số tự gắn biểu tượng (kpico.js kpAuto): tên ô đậm như các trang trên; biểu tượng cũ của ô thì ẩn */
+html body .kpl.kpl{display:block;color:#1f2433;font-weight:600;font-size:13px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;letter-spacing:0}
+body .nv-st:has(.kpl) .nv-ic{display:none}
+body .adq-kp .kpic{width:22px;height:22px;margin-right:6px}body .adq-kp .kpic svg{width:12px;height:12px}
+/* đợt 2: 9 trang dùng khung ô riêng — tên ô có biểu tượng thì in đậm như 5 trang trên */
+body .kpi .l:has(>.kpic.kpic),body .kpi .hint:has(>.kpic.kpic),body .sckpi .l:has(>.kpic.kpic),body .sxk small:has(>.kpic.kpic),body .tm-kpi small:has(>.kpic.kpic),body .xkstrip .xk .xkl:has(>.kpic.kpic),body .cqtk>span:has(>.kpic.kpic),body .hs-k>small:has(>.kpic.kpic),body .cwdkk>div>span:has(>.kpic.kpic),body .cwkp>div>small:has(>.kpic.kpic){display:block;color:#1f2433;font-weight:600;font-size:13px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body .plc-kpis>.plc-kpi:hover,body .tq2-sk>.tq2-skt:hover,body .tqkpis>.tqc:hover{background:#fafbfc}
 /* Tổng quan công ty: giữ màu tình trạng bằng chấm nhỏ trước nhãn */
 body .tq2-skt>span:first-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9cfdb;margin-right:6px;vertical-align:middle}
@@ -669,3 +686,5 @@ body .xkenh h2,body .xatt h2,body .xblk h2,body #xal h2{font-size:15px;font-weig
 body .xai .xat b{font-weight:500}body .xdl dd{font-weight:500}body .xdl dt{color:#7a8190}
 body .xblk,body .xatt{box-shadow:none}
 body .xkenh .card-h{margin-bottom:0}body .dt-don.dt-don{padding:0 18px 8px;margin:0;font-size:12.5px;color:#7a8190;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}body .dt-don.open{white-space:normal}
+/* Nhiều shop 10/12: dòng shop thụt vào dưới kênh (Tổng quan › Lãi theo kênh, P&L công ty, Đối chiếu doanh thu) */
+tr.kvs td{font-size:12.5px;color:#475467;background:#fafbfd}tr.kvs td.kvs-n{padding-left:14px;white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none}tr.kvs td.kvs-n::before{content:"└ ";color:#98a2b3}tr.kvs .pill{font-size:10.5px;padding:1px 7px}tr.kvs .kvs-w{color:#b54708;cursor:help}

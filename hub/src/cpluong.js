@@ -24,9 +24,9 @@ function cpLgRows(ym){
   try{const rows=D().staff.filter(x=>x.tt!=="Đã nghỉ"&&h.ns[x.ma]).map(x=>{const r=calcRow(x.ma,ym);return {ma:r.ma,ten:r.ten,pb:r.pb,tong:+r.tong||0}});
     return rows.length?{ok:true,st:"Nháp, tạm tính",chot:false,rows}:{ok:false,why:"Chưa có người nào trong bảng lương."}}catch(e){return {ok:false,why:"Chưa tính được bảng lương: "+(e.message||"")}}
 }
-const cpLgNorm=p=>p&&p.k?{...p,k:Object.fromEntries(Object.entries(p.k).map(([k,v])=>[scKenhChuan(k)||k,v]))}:(p||{});
+const cpLgNorm=p=>{if(!(p&&p.k))return p||{};const o={};Object.entries(p.k).forEach(([k,v])=>{const c=scKenhChuan(k)||k;o[c]=(o[c]||0)+(+v||0)});return {...p,k:o}};/* 10/12: Shopee Mall + Shopee thường cũ cộng vào một kênh Shopee */
 const cpLgPlan=(ma,pb)=>{const d=D();return cpLgNorm((d.cpLuongChia||{})[ma]||(d.cpLuongPhong||{})[pb]||(pb==="SX"?{gv:1}:{}))};
-const CPLG_DTK=["TikTok","Shopee Mall","Shopee thường","Facebook","NPP"];
+const CPLG_DTK=["TikTok","Shopee","Facebook","NPP"];
 /* Tỷ trọng doanh thu thực tháng đang xem của các kênh bán (null nếu còn kênh chưa có số). */
 function cpLgDtW(){try{const DT=scDtThang().DT;if(CPLG_DTK.some(k=>DT[k]==null))return null;const s=CPLG_DTK.reduce((a,k)=>a+DT[k],0);if(!s)return null;const o={};CPLG_DTK.forEach(k=>{if(DT[k]>0)o[k]=DT[k]/s});return o}catch(e){return null}}
 function cpLgTxt(p){p=cpLgNorm(p);if(p.gv)return "Vào giá thành";if(p.dt)return "Theo doanh thu thực các kênh bán";const n=k=>typeof SC_TEN==="function"?SC_TEN(k):k,e=Object.entries(p.k||{}).filter(x=>x[1]>0);if(!e.length)return "Chi chung công ty";return e.length===1&&e[0][1]>=100?"100% "+n(e[0][0]):e.map(x=>x[1]+"% "+n(x[0])).join(" · ")}
@@ -72,7 +72,7 @@ function pCpLuong(m){
     return `<tr><td class="mono">${esc(r.ma)}</td><td><b>${esc(r.ten)}</b></td><td>${esc(pbN(r.pb))}</td><td class="n">${cpLgSo((r.tong))}</td><td>${ed?`<select data-ma="${esc(r.ma)}"><option value="*">Theo phòng ban</option>${opt(presets,own?cur(own):"*")}</select>`:esc(cpLgTxt(p))}</td><td>${esc(cpLgTxt(p))}${own?"":` <span class="hint">(theo phòng ban)</span>`}</td></tr>`}))}</section>
   <section class="card pad"><b>Lương theo kênh</b>${tbl(["Kênh","Lương tính vào kênh"],kenhs.filter(k=>perK[k]).map(k=>`<tr><td>${esc(SC_TEN(k))}</td><td class="n"><b>${cpLgSo((perK[k]))}</b></td></tr>`).concat([`<tr class="tot"><td>Chi chung công ty (chưa gắn kênh)</td><td class="n">${cpLgSo((A.chung))}</td></tr>`]))}
   <p class="hint">Số này hiện trong Sổ chi phí, loại "Lương & thưởng". Lương nhập tay trong sổ (khoản chi "Lương cứng") không cộng thêm khi đang bật ô trên. Thưởng, hoa hồng nhập ở sổ vẫn cộng bình thường.${(()=>{const sx=(d.costs||[]).filter(c=>c.cat==="LUONG"&&(c.ngay?c.ngay.slice(0,7):c.thang)===ym).reduce((t,c)=>t+(+c.tien||0),0);return sx?` Lương đã duyệt trong sổ tháng này: ${cpLgSo((sx))} đ, bảng lương: ${cpLgSo((A.tong))} đ.`:""})()}</p></section>`;
-  if($("#lg-goiy"))$("#lg-goiy").onclick=()=>{const TT="TikTok",SP="Shopee Mall",FB="Facebook";
+  if($("#lg-goiy"))$("#lg-goiy").onclick=()=>{const TT="TikTok",SP="Shopee",FB="Facebook";
     const find=re=>(d.staff||[]).find(x=>re.test(x.ten||""));const kh=find(/khanh/i),ng=find(/nguyệt/i),own={};
     if(kh)own[kh.ma]={k:{[TT]:100}};if(ng)own[ng.ma]={k:{[SP]:100}};
     if(!confirm("Áp gợi ý chia lương? Khanh → TikTok, Nguyệt → Shopee Aillavn, Ads/Digital + Sale bán lẻ → Facebook, Sản xuất → giá thành."))return;

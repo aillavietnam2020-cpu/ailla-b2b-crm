@@ -12,7 +12,11 @@ function presetRange(k,ref){
   const R={today:[t,t,"Hôm nay"],yday:[addD(t,-1),addD(t,-1),"Hôm qua"],d7:[addD(t,-6),t,"7 ngày qua"],d30:[addD(t,-29),t,"30 ngày qua"],wk:[addD(t,-wd),addD(t,6-wd),"Tuần này"],lwk:[addD(t,-wd-7),addD(t,-wd-1),"Tuần trước"],mo:[new Date(y,mo,1),new Date(y,mo+1,0),"Tháng này"],lmo:[new Date(y,mo-1,1),new Date(y,mo,0),"Tháng trước"],q:[new Date(y,q*3,1),new Date(y,q*3+3,0),"Quý này"],lq:[new Date(y,q*3-3,1),new Date(y,q*3,0),"Quý trước"],yr:[new Date(y,0,1),new Date(y,11,31),"Năm nay"]}[k];
   return R?{k,from:iso(R[0]),to:iso(R[1]),label:R[2]}:null;
 }
-let PERIOD=(()=>{try{const s=JSON.parse(sessionStorage.getItem("ailla_period")||"null");if(s&&s.from)return s}catch(e){}return presetRange("mo")})();
+/* 10/12: mở trang ở tab mới (hubTab) mang theo kỳ đang chọn trong đường link (&pp=từ~đến~mã~tên), tab mới không đọc được kỳ của tab cũ */
+let PERIOD=(()=>{try{const m=/[#&]pp=([^&]+)/.exec(location.hash);if(m){const [from,to,k,label]=decodeURIComponent(m[1]).split("~");if(/^\d{4}-\d\d-\d\d$/.test(from)&&/^\d{4}-\d\d-\d\d$/.test(to)){const p={k:k||"custom",from,to,label:label||""};sessionStorage.setItem("ailla_period",JSON.stringify(p));return p}}}catch(e){}
+  try{const s=JSON.parse(sessionStorage.getItem("ailla_period")||"null");if(s&&s.from)return s}catch(e){}return presetRange("mo")})();
+/* Mở một trang của web ở tab mới, giữ đúng kỳ đang chọn (chị Hoa 10/12: bấm là ra tab mới cho dễ). */
+function hubTab(pg,sub){const P=PERIOD||{};window.open(location.pathname+location.search+"#go="+encodeURIComponent(pg)+(sub?"&sub="+encodeURIComponent(sub):"")+"&pp="+encodeURIComponent([P.from,P.to,P.k||"",P.label||""].join("~")),"_blank","noopener")}
 function setPeriod(p){PERIOD=p;try{sessionStorage.setItem("ailla_period",JSON.stringify(p))}catch(e){}render()}
 const inP=s=>s>=PERIOD.from&&s<=PERIOD.to;
 /* Trang chỉ xem được theo một tháng: lấy tháng của ngày cuối kỳ đang chọn ở thanh trên; kỳ kéo tới tương lai (Quý này, Năm nay) thì lấy tháng hiện tại (chị Hoa 07/12: một ô thời gian duy nhất). */
@@ -43,7 +47,7 @@ function bindPeriodPicker(){
   const presets=PP_PRESETS.map(k=>[k,L[k],()=>{const r=presetRange(k);return {from:r.from,to:r.to}}]);
   b.onclick=e=>{e.stopPropagation();drpOpen(b,{from:PERIOD.from,to:PERIOD.to,preset:PERIOD.k},presets,r=>{
     if(r.preset&&PP_PRESETS.includes(r.preset))setPeriod(presetRange(r.preset));
-    else setPeriod({k:"c",from:r.from,to:r.to,label:"Tùy chọn"})})};
+    else setPeriod({k:"c",from:r.from,to:r.to,label:r.label||"Tùy chọn"})})};
 }
 /* ---------- Khối "trong kỳ đã chọn" cho từng trang ---------- */
 function periodBlock(kind){
@@ -61,4 +65,4 @@ function periodBlock(kind){
 
 Object.assign(PAGES,{bc_fb:_pb(pBcFb,"fb"),fb_don:_pb(pFbDon,"fb"),fb_sale:pFbSale,fb_ads:m=>{_pb(pAdsHieuQua,"ads")(m);const ph=m.querySelector(".ph h1");if(ph)ph.textContent="Facebook · Quảng cáo"},bc_tiktok:_pb(pBcTikTok,"tts"),bc_shopee:_pb(pBcShopee,"spe"),adshieuqua:_pb(pAdsHieuQua,"ads")});
 /* Trang không có số theo thời gian (cài đặt, danh mục, hồ sơ, công cụ, kho thư viện, xếp ca, quét hàng hoàn): ẩn ô thời gian ở thanh trên cùng (chị Hoa 07/12: một ô thời gian duy nhất). */
-window.NO_PP=window.NO_PP||new Set();["qt_kt","nguong","nhansu","spcombo","kho_map","dutru","caidat","bots","agents","agentchat","hoithoaiagent","huanluyenagent","ai","soat_sl","cv_pbv","cv_pb","cv_da","cv_nk","thumuc","cm_fppa","cm_fpkenh","xuongvideo","win","dg_win","cm_ord","order","order_c","nhaplieu","nhaplieu_ads","live","vp_tq","cs_chia","cs_cd","hr_tq","hr_tc","hr_cd","hr_hd","hr_xb","hr_cdl","hr_td","hr_nap","cc_caidat","lc_thuong","dt_home","dt_lib","dt_soan","dt_theo","dt_quyen","np_toi","tu_toi","pl_toi","anhdaidien","thongbao","matkhau","vp_toi","dg_kho","kho_luutru","cc_xepca","kho_hoan","kho_gtri"].forEach(k=>NO_PP.add(k));
+window.NO_PP=window.NO_PP||new Set();["qt_kt","nguong","nhansu","spcombo","kho_map","dutru","caidat","bots","agents","agentchat","hoithoaiagent","huanluyenagent","ai","soat_sl","cv_pbv","cv_pb","cv_da","cv_nk","thumuc","cm_fppa","cm_fpkenh","xuongvideo","win","dg_win","cm_ord","order","order_c","nhaplieu","nhaplieu_ads","live","vp_tq","vp_dvp","vp_dnm","cs_chia","cs_cd","hr_tq","hr_tc","hr_cd","hr_hd","hr_xb","hr_cdl","hr_td","hr_nap","cc_caidat","lc_thuong","dt_home","dt_lib","dt_soan","dt_theo","dt_quyen","np_toi","tu_toi","pl_toi","anhdaidien","thongbao","matkhau","vp_toi","dg_kho","kho_luutru","cc_xepca","kho_hoan","kho_gtri"].forEach(k=>NO_PP.add(k));

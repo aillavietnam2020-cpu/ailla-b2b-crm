@@ -15,7 +15,7 @@ const npWhen=x=>x.loai==="lambu"?(x.bu_ngay>x.tu?`Đã làm thêm ${npDm(x.tu)} 
 const npTien=n=>Number(n||0).toLocaleString("vi-VN")+"đ";
 const npNghi=l=>["phep","om","khongluong"].includes(l);
 const npSL=x=>x.loai==="lambu"?(x.bu_kieu==="gio"?`Bù ${x.bu_phut||0} phút · ${x.ghi_chu||""}`:x.bu_ngay>x.tu?(x.ghi_chu||"nghỉ bù"):`Bù ${x.ghi_chu||"cả ngày"}`):npNghi(x.loai)?(x.buoi==="gio"?String(x.gio||0).replace(".",",")+" giờ":String(x.so_ngay).replace(".",",")+" ngày"):x.loai==="ot"?String(x.gio||0).replace(".",",")+" giờ":(x.ghi_chu||"");
-const npSt=x=>x.st==="lead"?pill("Chờ Lead duyệt","amb"):x.st==="hcns"?(x.lead_id?pill("Lead đã duyệt","grn")+" ":"")+pill("Chờ HCNS duyệt","amb"):x.st==="xong"?pill("Đã duyệt","grn"):x.st==="huy"?pill("Đã rút","gry"):pill("Từ chối","red");
+const npSt=x=>x.st==="lead"?pill("Chờ Lead duyệt (chưa có Lead thì CEO)","amb"):x.st==="hcns"?(x.lead_id?pill("Lead đã duyệt","grn")+" ":"")+pill("Chờ HCNS duyệt","amb"):x.st==="xong"?pill("Đã duyệt","grn"):x.st==="huy"?pill("Đã rút","gry"):pill("Từ chối","red");
 const npTuSt=x=>x.st==="kt"?pill("Chờ Kế toán duyệt","amb"):x.st==="xong"?pill("Đã duyệt","grn"):x.st==="huy"?pill("Đã rút","gry"):pill("Từ chối","red");
 const npErr=(m,t,e)=>{m.innerHTML=H(t)+`<section class="card"><p class="empty">${esc(e)}</p></section>`};
 const npLoad=async(k,url,force)=>{if(!force&&NP[k]&&!NP[k].loading)return;NP[k]={loading:true};try{NP[k]=await svApi(url)}catch(e){NP[k]={err:e.message||"Không tải được"}}npRedraw()};

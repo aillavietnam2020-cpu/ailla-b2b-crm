@@ -42,6 +42,10 @@ export async function reminderConfig(db: D1Database): Promise<{ on: boolean; hou
   }
 }
 
+/** Việc CEO tự giao cho mình mà chưa bấm "Đang làm": không nhắc (chị Hoa 07/12). */
+export const ceoSelfIdle = (t: Task, admins: string[]) =>
+  !!t.tao && t.tao === t.nguoi && admins.includes(t.nguoi) && ['cg', 'todo', 'nhan'].includes(t.st || 'todo');
+
 /** Nội dung tin nhắc buổi sáng cho một người (null = không có gì để nhắc). Hàm thuần để kiểm thử. */
 export function buildDigest(d: { users?: HubUser[]; tasks?: Task[] }, uid: string, today: number, monthKey: string): string | null {
   const users = (d.users ?? []).filter((u) => u.active !== false);
@@ -51,7 +55,7 @@ export function buildDigest(d: { users?: HubUser[]; tasks?: Task[] }, uid: strin
   const admins = users.filter((u) => u.role === 'admin').map((u) => u.id);
   const ceo = me.role === 'admin';
   const dd = (n: number) => (n >= 1 && n <= 31 ? `${String(n).padStart(2, '0')}/${monthKey.slice(5)}` : `ngày ${n}`);
-  const open = (d.tasks ?? []).filter((t) => t.st !== 'done');
+  const open = (d.tasks ?? []).filter((t) => t.st !== 'done' && !ceoSelfIdle(t, admins));
   const mine = (t: Task) => t.nguoi === uid || (t.phoi ?? []).includes(uid);
   const late = (t: Task) => t.st !== 'review' && !!t.han && t.han < today;
   const cut = (L: string[], n = 6) => (L.length > n ? L.slice(0, n).concat(`… và ${L.length - n} việc nữa`) : L);
@@ -170,27 +174,36 @@ export async function taskReminders(
       }
     };
 
-    const open = (d.tasks ?? []).filter((t) => t.st !== 'done');
+    const open = (d.tasks ?? []).filter((t) => t.st !== 'done' && !ceoSelfIdle(t, admins));
     const lateBy = new Map<string, number>();
     let lateN = 0;
     let reviewN = 0;
+    // gộp: mỗi người một tin nhắc mỗi sáng thay vì mỗi việc một tin (CEO 12/12: thông báo nhiều quá, bị loãng)
+    const G = new Map<string, string[]>();
+    const add = (to: Iterable<string | undefined>, line: string) => {
+      for (const id of new Set([...to])) if (id && active.has(id)) G.set(id, [...(G.get(id) ?? []), line]);
+    };
     for (const t of open) {
       const mine = [t.nguoi, ...(t.phoi ?? [])];
       const who = nameOf(t.nguoi);
       if (t.st === 'review') {
         reviewN++;
-        push(`v|tk|${t.id}`, [t.tao, ...(t.tao ? [] : admins)], `Việc "${t.ten}" của ${who} đang chờ bạn duyệt`, `task:${t.id}`);
+        add([t.tao, ...(t.tao ? [] : admins)], `Việc "${t.ten}" của ${who} đang chờ bạn duyệt`);
       }
       if (!t.han || t.st === 'review') continue;
       if (t.han < today) {
         lateN++;
         lateBy.set(who, (lateBy.get(who) ?? 0) + 1);
-        push(`l|tk|${t.id}`, [...mine, t.tao, ...leadOf(t.nguoi)], `⚠ Trễ ${today - t.han} ngày: ${t.ten} · ${who}`, `task:${t.id}`);
+        add([...mine, t.tao, ...leadOf(t.nguoi)], `⚠ Trễ ${today - t.han} ngày: ${t.ten} · ${who}`);
       } else if (t.han === today) {
-        push(`d|tk|${t.id}`, [...mine, t.tao, ...leadOf(t.nguoi)], `Đến hạn hôm nay: ${t.ten} · ${who}`, `task:${t.id}`);
+        add([...mine, t.tao, ...leadOf(t.nguoi)], `Đến hạn hôm nay: ${t.ten} · ${who}`);
       } else if (t.han - today <= 2 && (t.st === 'todo' || t.st === 'nhan')) {
-        push(`n|tk|${t.id}`, mine, `Bạn chưa bấm "Đang làm": ${t.ten} · hạn ${dd(t.han)}`, `task:${t.id}`);
+        add(mine, `Chưa bấm "Đang làm": ${t.ten} · hạn ${dd(t.han)}`);
       }
+    }
+    for (const [id, L] of G) {
+      const show = L.slice(0, 6).join('; ') + (L.length > 6 ? `; … và ${L.length - 6} việc nữa` : '');
+      push(`dg|tk|${id}`, [id], `🔔 Nhắc việc sáng nay (${L.length} việc): ${show}. Xem ở Việc của tôi.`);
     }
     if (lateN || reviewN) {
       const top = [...lateBy.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => `${n} ${c}`).join(', ');

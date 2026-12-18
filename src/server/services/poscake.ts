@@ -1,5 +1,6 @@
 import { nowIso } from '@shared/datetime';
 import { POSCAKE_FROM, saveChannelDays, type Channel, type ChannelLine } from './channelOut';
+import { channelSources, hasChannelSource } from './posStores';
 
 export { POSCAKE_FROM };
 
@@ -26,10 +27,6 @@ const OUT_STATUSES: Record<string, number[]> = {
   SHOPEE: [2],
   TIKTOK: [2, 3, 4, 5, 15, 16],
   FACEBOOK: [2],
-};
-
-const DEFAULT_SHOP_NAMES: Record<string, Record<string, string>> = {
-  SHOPEE: { '1026269': 'Ailla Việt Nam', '1229028516': 'Ailla VN' },
 };
 
 export type FetchFn = (url: string) => Promise<{ ok: boolean; status: number; text: () => Promise<string> }>;
@@ -114,6 +111,12 @@ function shippedAt(o: PosOrder, channel: string): number | null {
   return t;
 }
 
+/**
+ * Đơn cũ kéo bù về cửa hàng Pancake: giờ sang trạng thái là giờ kéo về, không phải giờ rời kho, nên không trừ kho theo đơn.
+ * Shop Tẩy lồng Aibio (chị Hoa 14/12/2026): đơn 01/10–14/12 kéo về lúc 9h23–9h26 ngày 14/12, kế toán xuất kho tay theo tháng gửi hàng.
+ */
+const BACKFILLS = [{ store: '860062136', from: Date.parse('2026-12-14T09:00:00+07:00'), to: Date.parse('2026-12-14T09:45:00+07:00') }];
+
 export function splitName(name: string): { sku: string; name: string } {
   const i = name.indexOf(' - ');
   if (i > 0) return { sku: name.slice(0, i).trim(), name: name.slice(i + 3).trim() };
@@ -122,6 +125,8 @@ export function splitName(name: string): { sku: string; name: string } {
 
 export interface FetchedLine {
   order_id: string;
+  /** Mã shop trong cửa hàng Pancake (account của đơn): để biết đơn của shop nào trong Quản lý shop. */
+  acc: string;
   shipped_at: string;
   shop: string;
   sku: string;
@@ -180,6 +185,7 @@ export async function fetchShippedLines(
         if (!oid || seen.has(oid)) continue;
         const t = shippedAt(o, channel);
         if (t === null || t < start || t >= end) continue;
+        if (BACKFILLS.some((b) => b.store === shopId && t >= b.from && t < b.to)) continue;
         seen.add(oid);
         if (onOrder) onOrder(oid, o);
         const acc = String(o.account ?? '');
@@ -202,6 +208,7 @@ export async function fetchShippedLines(
           const sp = channel === 'FACEBOOK' ? { sku: String(v.name ?? '').trim(), name: String(v.name ?? '').trim() } : splitName(v.name ?? '');
           out.push({
             order_id: oid,
+            acc,
             shipped_at: new Date(t).toISOString(),
             shop,
             sku: sp.sku,
@@ -354,18 +361,22 @@ export async function syncChannelDay(
   fetchFn: FetchFn,
   opts: { force?: boolean } = {},
 ): Promise<{ day: string; orders: number; lines: number; pages: number }> {
-  const src = await loadSource(db, channel);
-  if (!src) throw new Error('Chưa nối Poscake cho kênh này');
   const minDay = await poscakeFrom(db, channel);
   if (minDay && day < minDay) throw new Error(`Trước ngày ${minDay} số Poscake của kênh này không tin được (đơn bị đồng bộ lại), không kéo`);
-  const apiKey = await openKey(src.api_key, secret);
-  let names: Record<string, string> = { ...(DEFAULT_SHOP_NAMES[channel] ?? {}) };
-  try {
-    if (src.shop_names) names = { ...names, ...(JSON.parse(src.shop_names) as Record<string, string>) };
-  } catch {
-    /* bỏ qua tên shop hỏng */
+  // Nhiều shop (chị Hoa 10/12): đọc mọi cửa hàng Pancake đã nối cho các shop của kênh, gắn mỗi đơn với shop trong Quản lý shop.
+  const sources = await channelSources(db, secret, channel);
+  if (!sources.length) throw new Error('Chưa nối Poscake cho kênh này');
+  const lines: Array<FetchedLine & { shop_id: string | null }> = [];
+  let pages = 0;
+  for (const src of sources) {
+    const r = await fetchShippedLines(fetchFn, channel, src.store, src.apiKey, day, src.names);
+    pages += r.pages;
+    for (const l of r.lines) {
+      const sh = src.shopOf(l.acc);
+      // Facebook giữ tên nguồn đơn (page / landing / CSKH) để đối soát; TikTok, Shopee ghi tên shop như ở Quản lý shop.
+      lines.push({ ...l, shop: sh && channel !== 'FACEBOOK' ? sh.ten : l.shop, shop_id: sh?.id ?? null });
+    }
   }
-  const { lines, pages } = await fetchShippedLines(fetchFn, channel, src.shop_id, apiKey, day, names);
   const ids = [...new Set(lines.map((l) => l.order_id))];
   if (!opts.force) await guardDay(db, channel, day, ids.length);
   // Đơn đã nằm ở ngày khác (Poscake đổi ngày gửi): bỏ khỏi ngày cũ và tính lại ngày cũ, không để trừ kho hai lần.
@@ -392,12 +403,12 @@ export async function syncChannelDay(
     stmts.push(
       db
         .prepare(
-          `INSERT INTO channel_order_lines (channel, order_id, line_no, day, shipped_at, shop, sku, variant, name, qty)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO channel_order_lines (channel, order_id, line_no, day, shipped_at, shop, shop_id, sku, variant, name, qty)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (channel, order_id, line_no) DO UPDATE SET day = excluded.day, shipped_at = excluded.shipped_at,
-             shop = excluded.shop, sku = excluded.sku, variant = excluded.variant, name = excluded.name, qty = excluded.qty`,
+             shop = excluded.shop, shop_id = excluded.shop_id, sku = excluded.sku, variant = excluded.variant, name = excluded.name, qty = excluded.qty`,
         )
-        .bind(channel, l.order_id, n, day, l.shipped_at, l.shop, l.sku, l.variant, l.name, l.qty),
+        .bind(channel, l.order_id, n, day, l.shipped_at, l.shop, l.shop_id, l.sku, l.variant, l.name, l.qty),
     );
   }
   for (let i = 0; i < stmts.length; i += 80) await db.batch(stmts.slice(i, i + 80));
@@ -419,7 +430,7 @@ export async function syncAllChannels(
 ): Promise<Array<{ channel: string; day: string; ok: boolean; note: string }>> {
   const out: Array<{ channel: string; day: string; ok: boolean; note: string }> = [];
   for (const channel of POSCAKE_CHANNELS) {
-    if (!(await loadSource(db, channel))) continue;
+    if (!(await hasChannelSource(db, channel))) continue;
     for (const day of days) {
       try {
         const r = await syncChannelDay(db, secret, channel, day, fetchFn);

@@ -41,7 +41,7 @@ async function hubPerms(db: D1Database, crm: string): Promise<string[]> {
 }
 
 export type DdViewer = { id: string; name: string; pb: string; ceo: boolean; hr: boolean; lead: boolean; kho: boolean; ql: boolean; kt: boolean; m: Members };
-async function viewer(db: D1Database, auth: AuthContext): Promise<DdViewer> {
+export async function viewer(db: D1Database, auth: AuthContext): Promise<DdViewer> {
   const [m, hp] = await Promise.all([loadMembers(db, auth.user.id), hubPerms(db, auth.user.id)]);
   const me = m.users[auth.user.id];
   const ceo = auth.user.role === 'CEO' || me?.role === 'admin';
@@ -66,7 +66,7 @@ const needHr = (v: DdViewer) => {
 };
 
 /* -------- Người nhận chuông -------- */
-const hrIds = (m: Members) => {
+export const hrIds = (m: Members) => {
   const L = Object.entries(m.users).filter(([, u]) => u.hr && u.role !== 'admin').map(([id]) => id);
   return L.length ? L : Object.entries(m.users).filter(([, u]) => u.role === 'admin').map(([id]) => id);
 };
@@ -80,7 +80,7 @@ async function qlIds(db: D1Database): Promise<string[]> {
   const L = all.filter((x) => !ceo.has(x));
   return L.length ? L : all;
 }
-const bell = (db: D1Database, ids: string[], me: string, text: string, page: string) =>
+export const bell = (db: D1Database, ids: string[], me: string, text: string, page: string) =>
   bellTo(db, ids.filter((x) => x && x !== me), text, 'page:' + page).catch(() => 0);
 
 /* -------- Tồn -------- */
@@ -208,10 +208,17 @@ doDungRoutes.patch('/item/:id', async (c) => {
   if (!it) throw notFound('Không có đồ này');
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const pick = <T>(k: string, f: (x: unknown) => T, d: T) => (k in b ? f(b[k]) : d);
+  /* Đổi loại giữa công cụ và đồ tiêu hao (hàng mẫu gắn mã kho thành phẩm nên không đổi qua lại). */
+  let loai = it.loai;
+  if ('loai' in b && b.loai !== it.loai) {
+    if (!isLoai(b.loai) || b.loai === 'mau' || it.loai === 'mau') throw badRequest('BAD_LOAI', 'Hàng mẫu không đổi loại được');
+    loai = b.loai;
+  }
   await db
-    .prepare('UPDATE dd_item SET ten = ?, dvt = ?, ts_ma = ?, gia = ?, min_vp = ?, min_nm = ?, cho_vp = ?, cho_nm = ?, active = ?, ghi_chu = ?, updated_at = ? WHERE id = ?')
+    .prepare('UPDATE dd_item SET ten = ?, loai = ?, dvt = ?, ts_ma = ?, gia = ?, min_vp = ?, min_nm = ?, cho_vp = ?, cho_nm = ?, active = ?, ghi_chu = ?, updated_at = ? WHERE id = ?')
     .bind(
-      pick('ten', (x) => str(x, 200) || it.ten, it.ten), pick('dvt', (x) => str(x, 20) || it.dvt, it.dvt), pick('ts_ma', (x) => str(x, 40) || null, it.ts_ma),
+      pick('ten', (x) => str(x, 200) || it.ten, it.ten), loai,
+      pick('dvt', (x) => str(x, 20) || it.dvt, it.dvt), pick('ts_ma', (x) => str(x, 40) || null, it.ts_ma),
       pick('gia', (x) => Math.max(0, Math.round(num(x) || 0)), it.gia), pick('min_vp', (x) => Math.max(0, num(x) || 0), it.min_vp), pick('min_nm', (x) => Math.max(0, num(x) || 0), it.min_nm),
       pick('cho_vp', (x) => str(x, 120), it.cho_vp), pick('cho_nm', (x) => str(x, 120), it.cho_nm), pick('active', (x) => (x === false || x === 0 ? 0 : 1), it.active),
       pick('ghi_chu', (x) => str(x), it.ghi_chu), nowIso(), id,

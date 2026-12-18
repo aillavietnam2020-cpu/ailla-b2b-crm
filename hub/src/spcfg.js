@@ -350,6 +350,8 @@ function pSpcfCb(m){
   if(ch==="b2b"){spcfFrame(m,"Combo",sub,{inner:`<div class="note" style="margin:14px">Kênh phân phối bán theo bảng giá 8 cấp, không dùng combo. Khuyến mãi cho NPP đặt ở mục <b>Khuyến mãi</b>.</div>`});return}
   if(ch==="tt"||ch==="sp"){spcfSanView(m,ch==="tt"?"TIKTOK":"SHOPEE",sub);return}
   spcfPkNeed();
+  const ads=SPCF.ch==="ads";
+  if(ads&&!SPCF.cbOld){spcfPkCbPage(m,"Combo lấy từ Pancake · tạo, sửa, tắt trên Pancake thì ở đây đổi theo");return}
   const ed=spcfCatEd(),q=spcfFold(SPCF.q).trim();
   const L=spcCombos().filter(c=>!q||spcfFold([c.nhom,c.combo,c.qua].join(" ")).includes(q)).slice().sort((a,b)=>String(b.tu||"").localeCompare(String(a.tu||"")));
   const live=c=>spcTT(c)==="ok"&&spcSt(c)[0]!=="Đã hết";
@@ -357,9 +359,9 @@ function pSpcfCb(m){
      <td style="text-align:center">${(+c.ship||0)===0?'<span style="color:var(--green)">✓</span>':`<small class="hint">ship ${nf(c.ship)}</small>`}</td><td class="n"><b>${nf(c.gia||0)} đ</b></td><td class="hint" style="white-space:nowrap">${spcfVN(c.tu)}${c.den?"<br>→ "+spcfVN(c.den):""}</td><td>${spcTag(c)}</td>
      <td>${ed?spcfActs([["Sửa",`data-spcfce="${esc(c.id)}"`]].concat(live(c)&&!c.dx?[["Dừng chạy",`data-spc-act="sopen" data-spid="${esc(c.id)}"`]]:[],spcTT(c)!=="ok"?[["Xóa",`data-spcfcdel="${esc(c.id)}"`]]:[])):""}</td></tr>`).join("");
   spcfFrame(m,"Combo",sub,{q:"Tìm combo…",count:nf(L.length)+" combo",
-    tools:`<button class="btn" data-spcfpkcb="1" ${SPCF.pkcbBusy?"disabled":""}>${SPCF.pkcbBusy?"Đang đọc…":SPCF.pkcb?"Ẩn combo Pancake":"Combo trên Pancake"}</button>${ed?`<button class="btn pri" data-spcfce="">+ Tạo combo</button>`:""}`,
+    tools:`${ads?`<button class="btn" data-spcfcbold="0">← Combo Pancake</button>`:`<button class="btn" data-spcfpkcb="1" ${SPCF.pkcbBusy?"disabled":""}>${SPCF.pkcbBusy?"Đang đọc…":SPCF.pkShow?"Ẩn combo Pancake":"Combo trên Pancake"}</button>`}${ed?`<button class="btn pri" data-spcfce="">+ Tạo combo</button>`:""}`,
     inner:tbl(["ID","Tên combo","Loại combo","Miễn phí vận chuyển","Giá trị","Thời gian áp dụng","Trạng thái",""],[rows]),
-    after:spcfPkCbView(ed)+(typeof spcFlow==="function"?spcFlow(ed):"")});
+    after:(ads?"":spcfPkCbView(ed))+(typeof spcFlow==="function"?spcFlow(ed):"")});
   if(typeof spcMdDraw==="function")spcMdDraw();
 }
 /* Tạo / sửa combo kiểu Poscake: thông tin cơ bản, giảm giá / giá trị combo + freeship, phạm vi (sản phẩm + số lượng, có ảnh), quà kèm */
@@ -409,10 +411,25 @@ function spcfComboForm(id,pre,st0){
 /* Combo đang có trên Pancake (chỉ đọc) + đưa một combo về web */
 function spcfPkMa(it,V){const R=((SPCB.pk&&SPCB.pk.rows)||[]).filter(r=>it.pid&&r.pid===it.pid),ids=new Set(R.map(r=>r.id)),cs=new Set(R.map(r=>spcLow(r.code)).filter(c=>c&&!/^\d{1,3}$/.test(c)));
   const v=V.find(y=>y.pkId&&ids.has(y.pkId))||V.find(y=>cs.has(spcLow(y.ma)))||V.find(y=>spcLow(y.ma)===spcLow(it.code))||V.find(y=>it.name&&spcLow(y.ten).startsWith(spcLow(it.name)));return v?v.ma:""}
-async function spcfPkCbLoad(){if(SPCF.pkcb){SPCF.pkcb=null;renderMain();return}SPCF.pkcbBusy=true;renderMain();if(!SPCB.pk&&typeof spbPkLoad==="function")try{await spbPkLoad()}catch(e){}try{SPCF.pkcb=await spcApi("/pancake-combos?channel=FACEBOOK");SPCF.pkcbErr=""}catch(e){SPCF.pkcbErr=e.message}SPCF.pkcbBusy=false;renderMain()}
+/* Tab Ads Facebook: danh sách combo là Pancake (CEO 10/12): đọc khi mở trang, nút Cập nhật đọc lại; combo tạo, sửa, tắt bên Pancake.
+   Món chưa có trong danh sách sản phẩm Ads ghi đỏ để thêm. Combo khai trên web trước đây nằm ở "Combo cũ trên web". */
+function spcfPkCbPage(m,sub){
+  if(!SPCF.pkcb&&!SPCF.pkcbBusy&&!SPCF.pkcbErr)setTimeout(()=>{if(!SPCF.pkcb&&!SPCF.pkcbBusy)spcfPkCbLoad()},0);
+  const P=SPCF.pkcb,V=spcfVars(),q=spcfFold(SPCF.q).trim(),ed=spcfCatEd();
+  const L=((P&&P.rows)||[]).filter(x=>!q||spcfFold(x.name+" "+x.items.map(i=>i.name).join(" ")).includes(q)).slice().sort((a,b)=>b.on-a.on||a.name.localeCompare(b.name,"vi"));
+  const thieu=((P&&P.rows)||[]).filter(x=>x.items.some(it=>!spcfPkMa(it,V))).length;
+  const gt=x=>x.value!=null?nf(x.value)+" đ":"giảm "+(typeof x.discount==="number"?nf(x.discount)+" đ":esc(String(x.discount)));
+  const rows=L.map(x=>`<tr${x.on?"":' style="opacity:.6"'}><td class="mono hint" title="${esc(x.id)}">${esc(x.id)}</td><td style="min-width:250px;max-width:none;overflow:visible"><div style="white-space:normal!important;width:210px;overflow-wrap:anywhere"><b>${esc(x.name)}</b></div></td><td>${x.items.map(it=>`<div style="display:flex;gap:8px;align-items:center;padding:1px 0">${spcfImg(it.img)}<small${spcfPkMa(it,V)?"":' class="t-red" title="chưa có trong danh sách sản phẩm Ads"'}>${esc(it.name||it.code)}${spcfPkMa(it,V)?"":" (thiếu)"}</small><b style="margin-left:auto;white-space:nowrap">× ${nf(it.qty)}</b></div>`).join("")}</td><td>${pill(x.kind,"blu")}</td><td style="text-align:center">${x.free_ship?'<span style="color:var(--green)">✓</span>':""}</td><td class="n"><b>${gt(x)}</b></td><td class="hint" style="white-space:nowrap">${x.start||x.end?`${x.start?spcfVN(String(x.start).slice(0,10)):""}${x.end?"<br>→ "+spcfVN(String(x.end).slice(0,10)):""}`:"—"}</td><td>${x.on?pill("Đang bật","grn"):pill("Đã tắt","gry")}</td></tr>`).join("");
+  spcfFrame(m,"Combo",sub,{q:"Tìm combo…",count:P?nf(L.length)+" combo Pancake"+(thieu?" · "+nf(thieu)+" combo còn thiếu món":""):SPCF.pkcbErr?"Chưa đọc được":"Đang đọc Pancake…",
+    tools:`<button class="btn" data-spcfpkcb="1" ${SPCF.pkcbBusy?"disabled":""}>${SPCF.pkcbBusy?"Đang đọc…":"⟳ Cập nhật từ Pancake"}</button><button class="btn" data-spcfcbold="1">Combo cũ trên web (${nf(spcCombos().length)})</button>`,
+    inner:(SPCF.pkcbErr?`<div class="note red" style="margin:12px 14px">Chưa đọc được combo Pancake: ${esc(SPCF.pkcbErr)}</div>`:"")+(P?tbl(["ID","Tên combo","Gồm","Loại combo","Miễn phí vận chuyển","Giá trị","Thời gian áp dụng","Trạng thái"],[rows]):""),
+    after:typeof spcFlow==="function"?spcFlow(ed):""});
+  if(typeof spcMdDraw==="function")spcMdDraw();
+}
+async function spcfPkCbLoad(){if(SPCF.ch!=="ads"){if(SPCF.pkShow){SPCF.pkShow=false;renderMain();return}SPCF.pkShow=true}if(SPCF.pkcbBusy)return;SPCF.pkcbBusy=true;SPCF.pkcbErr="";renderMain();if(!SPCB.pk&&typeof spbPkLoad==="function")try{await spbPkLoad()}catch(e){}try{SPCF.pkcb=await spcApi("/pancake-combos?channel=FACEBOOK");SPCF.pkcbErr=""}catch(e){SPCF.pkcbErr=e.message}SPCF.pkcbBusy=false;renderMain()}
 function spcfPkCbView(ed){
   if(SPCF.pkcbErr)return `<div class="note red">Chưa đọc được combo Pancake: ${esc(SPCF.pkcbErr)}</div>`;
-  const P=SPCF.pkcb;if(!P)return "";const V=spcfVars(),has=new Set(spcCombos().map(c=>spcLow(c.nhom)));
+  const P=SPCF.pkShow&&SPCF.pkcb;if(!P)return "";const V=spcfVars(),has=new Set(spcCombos().map(c=>spcLow(c.nhom)));
   return `<section class="card flush"><div class="spf-bar"><b>Combo trên Pancake</b><span class="hint">${nf(P.count)} combo · chỉ đọc</span></div>
    ${tbl(["Bật","Tên combo trên Pancake","Gồm","Miễn phí vận chuyển","Giá trị","Trên web",""],P.rows.map((x,i)=>{const miss=x.items.filter(it=>!spcfPkMa(it,V));
      return `<tr${x.on?"":' style="opacity:.6"'}><td><input type="checkbox" class="spf-sw" ${x.on?"checked":""} disabled></td><td><b>${esc(x.name)}</b></td><td><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">${x.items.map(it=>`<span title="${esc(it.name)}" style="display:inline-flex;gap:4px;align-items:center">${spcfImg(it.img)}<small>× ${it.qty}</small></span>`).join("")}</div><small class="hint">${esc(x.items.map(it=>it.qty+" × "+(it.name||it.code)).join(" + "))}</small></td><td style="text-align:center">${x.free_ship?'<span style="color:var(--green)">✓</span>':""}</td><td class="n">${x.value!=null?nf(x.value)+" đ":"giảm "+esc(String(x.discount))}</td>
@@ -427,8 +444,11 @@ function spcfSanView(m,CH,sub){
   const lines=ps=>ps.map(p=>`<div style="display:flex;gap:10px;justify-content:space-between;padding:1px 0"><span>${esc(nm(p))}</span><b style="white-space:nowrap">× ${nf(p.qty)}</b></div>`).join("")||'<span class="hint">—</span>';
   const q=spcfFold(SPCF.q).trim();
   const L=SPCB.rows?spcGroup(SPCB.rows.filter(r=>r.channel===CH),SPCB.sales,spcToday()).filter(c=>c.active&&(!q||spcfFold(c.sku+" "+c.variant+" "+(c.name||"")+" "+c.parts.map(p=>p.label).join(" ")).includes(q))).sort((a,b)=>b.orders-a.orders):null;
+  /* CEO 09/12 (Kế toán trưởng tìm không thấy): mã chưa quy đổi, combo thiếu giá vốn khai ở Quản trị › Giá thành › Sản phẩm & combo; người thấy giá vốn có nút sang thẳng đó. */
+  let kt="";if(typeof spcSeeCost==="function"&&spcSeeCost()&&SPCB.rows){const C=spcCtx(),U=spcUnSum(SPCB.un||[]),ng=C.g?C.combos.filter(c=>c.active&&spcCost(c.parts,C.g).u==null).length:0,ad=typeof HOST_MODE!=="undefined"&&HOST_MODE==="ops"&&typeof ADMIN_URL!=="undefined"&&ADMIN_URL;
+    kt=`<div class="note${U.codes||ng?" warn":""}" style="margin:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>Kế toán:</b> ${nf(U.codes)} mã chưa quy đổi · ${nf(ng)} combo chưa có giá vốn (mọi kênh). Khai ở Sản phẩm &amp; combo.</span>${ad?`<a class="btn sm pri" href="${esc(ADMIN_URL)}#go=spcombo" target="_blank" rel="noopener">Mở Sản phẩm &amp; combo ↗</a>`:`<button class="btn sm pri" data-go="spcombo">Mở Sản phẩm &amp; combo</button>`}</div>`}
   spcfFrame(m,"Combo",sub,{q:"Tìm mã sàn, sản phẩm…",count:L?nf(L.length)+" combo đang dùng":"Đang tải…",tools:ed?`<button class="btn pri" data-spcftt="1">+ Khai combo mới</button>`:"",
-    inner:(P.length?`<div class="note" style="margin:12px 14px"><b>${P.length} combo mới đã khai, chờ kế toán quy đổi:</b> ${P.map(x=>`<span class="spf-tag">${esc(x.sku)}</span>${esc(x.gom)}`).join(" · ")}</div>`:"")+
+    inner:kt+(P.length?`<div class="note" style="margin:12px 14px"><b>${P.length} combo mới đã khai, chờ kế toán quy đổi:</b> ${P.map(x=>`<span class="spf-tag">${esc(x.sku)}</span>${esc(x.gom)}`).join(" · ")}</div>`:"")+
     (L?tbl(["Tên sản phẩm","Biến thể","SKU","Gồm","Quà","Đơn"],L.slice(0,300).map(c=>`<tr><td style="max-width:260px"><small>${esc(c.name||"—")}</small></td><td><small>${esc(c.variant||"Mọi biến thể")}</small></td><td style="white-space:nowrap"><span class="spf-tag">${esc(c.sku)}</span></td><td style="min-width:200px"><small>${lines(c.parts.filter(p=>p.kind==="sp"))}</small></td><td style="min-width:160px"><small>${lines(c.parts.filter(p=>p.kind==="gift"))}</small></td><td class="n">${c.orders||""}</td></tr>`)):"")+
     `<p class="hint pad" style="margin:0">Lên combo mới trên ${CH==="TIKTOK"?"TikTok":"Shopee"} thì bấm <b>Khai combo mới</b>: mã trên sàn, gồm sản phẩm nào, quà gì. Kế toán khai vào bảng quy đổi (để trừ kho, tính giá vốn) rồi combo hiện trong danh sách này. Giá bán nằm trên sàn.</p>`});
 }
@@ -623,6 +643,7 @@ function spcfBind(m){
   on("[data-spbpk]",()=>spbPkLoad());
   on("[data-spcfce]",b=>spcfComboForm(b.dataset.spcfce||null));
   on("[data-spcfpkcb]",()=>spcfPkCbLoad());
+  on("[data-spcfcbold]",b=>{SPCF.cbOld=b.dataset.spcfcbold==="1";renderMain()});
   on("[data-spcfpkimp]",b=>{const x=SPCF.pkcb.rows[+b.dataset.spcfpkimp],V=spcfVars();spcfComboForm(null,{ten:x.name,gia:x.value,fs:x.free_ship,gom:x.items.map(it=>({ma:spcfPkMa(it,V)||it.code,sl:it.qty}))})});
   on("[data-spcftt]",()=>spcfTtForm());
   on("[data-spcftier]",b=>{SPCF.tier=b.dataset.spcftier;renderMain()});

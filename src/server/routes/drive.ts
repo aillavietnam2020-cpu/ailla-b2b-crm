@@ -6,17 +6,20 @@ import { unpack } from '../lib/pack';
 import {
   fileKind,
   folderIdFrom,
+  linkInput,
+  linksFor,
   locate,
   normalizeConfig,
   rootsFor,
   teamsFor as teamsForAll,
   tmScope,
   type DriveConfig,
+  type DriveLink,
   type DriveUser,
 } from '../lib/driveAccess';
-import { ancestors, children, createFolder, driveName, download, fileInfo, meta, moveItem, recentFiles, saKey, streamVideo, thumbnail, type DriveFile } from '../services/gdrive';
+import { ancestors, children, createFolder, driveName, download, fileInfo, meta, moveItem, recentFiles, saKey, streamVideo, thumbnail, uploadFile, type DriveFile } from '../services/gdrive';
 import { setSyncPaused, syncDrivePermissions, syncPaused } from '../services/driveSync';
-import { addSubToIdx, moveInIdx, searchIdx, todoFor, weekStats, type IdxFile, type TodoItem } from '../lib/driveIndex';
+import { addFileToIdx, addSubToIdx, moveInIdx, searchIdx, todoFor, weekStats, type IdxFile, type TodoItem } from '../lib/driveIndex';
 import { isStale, loadIdx, refreshIdx, saveIdx } from '../services/driveIndex';
 
 /**
@@ -113,7 +116,12 @@ const shape = (f: DriveFile, extra?: Record<string, unknown>) => {
     modified: f.modifiedTime ?? null,
     by: f.lastModifyingUser?.displayName ?? '',
     size: f.size ? Number(f.size) : null,
-    link: f.webViewLink ?? `https://drive.google.com/open?id=${f.shortcutDetails?.targetId ?? f.id}`,
+    link: f.mimeType === 'application/vnd.google-apps.shortcut' && f.shortcutDetails?.targetId
+      ? // Lối tắt mở thẳng thư mục / file gốc (Uyên báo 07/12: bấm lối tắt Trinzuize ra "Không có bản xem trước")
+        f.shortcutDetails.targetMimeType === 'application/vnd.google-apps.folder'
+        ? `https://drive.google.com/drive/folders/${f.shortcutDetails.targetId}`
+        : `https://drive.google.com/open?id=${f.shortcutDetails.targetId}`
+      : (f.webViewLink ?? `https://drive.google.com/open?id=${f.id}`),
     thumb: f.hasThumbnail ? `/api/drive/thumb/${encodeURIComponent(f.id)}` : null,
     // Tải bản gốc qua web (chỉ file thường: ảnh, video, PDF, Excel…; Google Docs / Sheets mở trên Drive).
     dl: f.mimeType.startsWith('application/vnd.google-apps') ? null : `/api/drive/download/${encodeURIComponent(f.id)}`,
@@ -465,6 +473,35 @@ driveRoutes.post('/folder', async (c) => {
   return ok(c, { id: r.file.id, name: r.file.name });
 });
 
+/** Tải một file từ máy lên thư mục (gốc hoặc thư mục con cấp 1). Thân yêu cầu là chính file. ?pb=&sub=&name= */
+const MAX_UPLOAD = 90 * 1024 * 1024; // Cloudflare chặn yêu cầu trên 100 MB
+driveRoutes.post('/upload', async (c) => {
+  const pb = c.req.query('pb') ?? '', sub = c.req.query('sub') ?? '';
+  const name = (c.req.query('name') ?? '').trim().slice(0, 200);
+  const size = Number(c.req.header('content-length') ?? 0);
+  if (!pb || !name) throw badRequest('INVALID', 'Dữ liệu gửi lên không đúng.');
+  const { team, idx } = await editable(c, pb);
+  if (size > MAX_UPLOAD) throw badRequest('TOO_BIG', 'File lớn hơn 90 MB, bấm "Mở trên Drive" rồi kéo file vào.');
+  const body = c.req.raw.body;
+  if (!size || !body) throw badRequest('INVALID', 'File rỗng.');
+  const target = sub ? idx.subs.find((x) => x.n === sub)?.id : team.folderId;
+  if (!target) throw badRequest('INVALID', 'Không thấy thư mục này, bấm Tải lại rồi thử lại.');
+  const mime = c.req.header('content-type') || 'application/octet-stream';
+  const r = await uploadFile(needKey(c.env), name, target, mime, size, body);
+  const f = r.file;
+  if (!r.ok || !f) throw driveErr(r.status, 'tải file lên');
+  const now = nowIso();
+  await saveIdx(
+    c.env.DB,
+    addFileToIdx(idx, {
+      i: f.id, n: f.name, k: fileKind(f.mimeType, f.name), s: sub, w: sub,
+      m: f.modifiedTime ?? now, c: f.createdTime ?? now, b: '', z: f.size ? Number(f.size) : size,
+      l: f.webViewLink ?? `https://drive.google.com/open?id=${f.id}`, d: true, t: !!f.hasThumbnail,
+    }),
+  );
+  return ok(c, { id: f.id, name: f.name });
+});
+
 /** Tạm dừng / bật lại tự cấp quyền mỗi giờ (CEO). */
 driveRoutes.put('/sync-pause', async (c) => {
   const { auth, ceo } = await who(c);
@@ -472,4 +509,51 @@ driveRoutes.put('/sync-pause', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { paused?: boolean };
   await setSyncPaused(c.env.DB, !!body.paused, auth.user.id);
   return ok(c, { paused: !!body.paused });
+});
+
+/* ---------- Tài liệu tham khảo: danh sách link, cất ở hub_blobs 'drive_links'. Chỉ CEO thêm / sửa / gỡ. ---------- */
+const LINKS_KEY = 'drive_links';
+async function loadLinks(db: D1Database): Promise<DriveLink[]> {
+  const row = await db.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(LINKS_KEY).first<{ data: string }>();
+  return row ? ((JSON.parse(row.data) as { links?: DriveLink[] }).links ?? []) : [];
+}
+async function saveLinks(db: D1Database, links: DriveLink[], actorId: string) {
+  await db
+    .prepare(
+      `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    )
+    .bind(LINKS_KEY, JSON.stringify({ links }), nowIso(), actorId)
+    .run();
+}
+
+driveRoutes.get('/links', async (c) => {
+  const { me, ceo, depts } = await who(c);
+  const list = tmScope(me, ceo) === 'all' ? linksFor(await loadLinks(c.env.DB), me, ceo) : [];
+  return ok(c, { can_manage: ceo, depts: ceo ? depts : [], links: ceo ? list : list.map((l) => ({ ...l, viewers: [] })) });
+});
+
+/** Thêm link mới, hoặc sửa link có sẵn (gửi kèm id). */
+driveRoutes.post('/links', async (c) => {
+  const { auth, ceo } = await who(c);
+  if (!ceo) throw forbidden('Chỉ CEO thêm tài liệu tham khảo.');
+  const body = (await c.req.json().catch(() => null)) as { id?: string } | null;
+  const input = linkInput(body);
+  if (typeof input === 'string') throw badRequest('INVALID', input);
+  const links = await loadLinks(c.env.DB);
+  if (body?.id) {
+    const old = links.find((l) => l.id === body.id);
+    if (!old) throw notFound('Link này không còn, tải lại trang.');
+    Object.assign(old, input);
+  } else links.unshift({ id: crypto.randomUUID(), ...input, at: nowIso() });
+  await saveLinks(c.env.DB, links, auth.user.id);
+  return ok(c, { links });
+});
+
+driveRoutes.delete('/links/:id', async (c) => {
+  const { auth, ceo } = await who(c);
+  if (!ceo) throw forbidden('Chỉ CEO gỡ tài liệu tham khảo.');
+  const links = (await loadLinks(c.env.DB)).filter((l) => l.id !== c.req.param('id'));
+  await saveLinks(c.env.DB, links, auth.user.id);
+  return ok(c, { links });
 });

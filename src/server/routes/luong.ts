@@ -80,7 +80,8 @@ type Ai = { by: string; byName: string; at: string };
 type Ban = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[]; duyetName: string; duyetAt: string };
 /** thang: những số thang lương HCNS đề nghị đổi, giữ lại trên phiếu để phiếu bị trả hoặc đã rút còn "sửa và gửi lại". */
 type ThangDoi = { k: string; v: number }[];
-type Px = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[]; thang?: ThangDoi };
+/** canLead: phiếu cần người duyệt lương (Lead HCNS) duyệt trước rồi mới tới CEO; lead: tên người đã duyệt bước đó. */
+type Px = Ai & { so: number; tu: string; cfg: Cfg; ly: string; R: string[]; thang?: ThangDoi; canLead?: boolean; lead?: string; leadAt?: string };
 type Nk = Ai & { so: number; tu: string; ly: string; R: string[]; st: 'ok' | 'tra' | 'rut'; tra: string; duyetName: string; thang?: ThangDoi };
 type GanDong = { ma: string; vt: string; bac: string; deal: number; ly: string; pc?: Record<string, number> };
 type Gan = GanDong & { tu: string; at: string; duyetName: string };
@@ -235,11 +236,16 @@ luongRoutes.post('/de-xuat', async (c) => {
   const thang = z.array(z.object({ k: chu(160), v: so })).max(120).optional();
   const b = await than(c.req, z.object({ tu: thangS, ly: chu(500).min(1, 'Phải ghi lý do'), R: z.array(chu(2000)).max(300), cfg: cfgS, thang }));
   await chanKyDaChot(c.env.DB, b.tu);
+  /* CEO 09/12: nhân viên HCNS đổi công thức, KPI, OKR thì người duyệt lương (Lead HCNS) duyệt trước, rồi CEO duyệt mới áp dụng.
+     CEO gửi, hoặc chính người duyệt lương gửi, thì đi thẳng tới CEO. */
+  const giao = await loadBacDuyet(c.env.DB);
+  const canLead = !laCeo(auth) && giao.length > 0 && !giao.some((g) => g.crm === auth.user.id);
   const d = await sua(c.env.DB, auth.user.id, (x) => {
-    if (x.px) throw conflict('DANG_CHO', 'Đang có một phiếu chờ CEO duyệt. Rút phiếu đó rồi gửi lại.');
+    if (x.px) throw conflict('DANG_CHO', 'Đang có một phiếu chờ duyệt. Rút phiếu đó rồi gửi lại.');
     const n = Math.max(0, ...x.ban.map((p) => p.so), ...x.nk.map((p) => p.so)) + 1;
-    x.px = { ...toi(auth), so: n, tu: b.tu, ly: b.ly, R: b.R, cfg: b.cfg, ...(b.thang ? { thang: b.thang } : {}) };
+    x.px = { ...toi(auth), so: n, tu: b.tu, ly: b.ly, R: b.R, cfg: b.cfg, ...(b.thang ? { thang: b.thang } : {}), ...(canLead ? { canLead } : {}) };
   });
+  if (canLead) await bellTo(c.env.DB, giao.map((g) => g.crm), `Có phiếu cài đặt lương chờ duyệt: ${b.ly}`, 'page:hr_cdl');
   await ghiNhan(c.env.DB, auth, 'LUONG_DE_XUAT', String(d.px?.so ?? ''), c.get('requestId'));
   return ok(c, await xem(c.env.DB, auth, d));
 });
@@ -247,20 +253,36 @@ luongRoutes.post('/de-xuat', async (c) => {
 luongRoutes.post('/de-xuat/xu-ly', async (c) => {
   const auth = c.get('auth');
   await canHrOr403(c.env.DB, auth);
-  const b = await than(c.req, z.object({ so: z.number().int(), viec: z.enum(['duyet', 'tra', 'rut']), ly: chu(500).default('') }));
-  if (b.viec !== 'rut') ceoOr403(auth);
+  const b = await than(c.req, z.object({ so: z.number().int(), viec: z.enum(['duyet', 'lead', 'tra', 'rut']), ly: chu(500).default('') }));
+  /* Người duyệt lương (Lead HCNS) duyệt bước 1 hoặc trả lại khi phiếu đang chờ mình; duyệt áp dụng chỉ CEO. */
+  const laLead = !laCeo(auth) && (await loadBacDuyet(c.env.DB)).some((g) => g.crm === auth.user.id);
+  if (b.viec === 'duyet') ceoOr403(auth);
+  if (b.viec === 'lead' && !laLead) throw forbidden('Chỉ người duyệt lương duyệt bước này');
+  if (b.viec === 'tra' && !laCeo(auth) && !laLead) throw forbidden('Chỉ người duyệt lương hoặc CEO trả lại');
   if (b.viec === 'tra' && !b.ly) throw badRequest('LY', 'Ghi vì sao trả lại');
+  let leadXong = false;
   const d = await sua(c.env.DB, auth.user.id, (x) => {
     const p = x.px;
     if (!p || p.so !== b.so) throw notFound('Phiếu này không còn chờ duyệt');
     if (b.viec === 'rut' && p.by !== auth.user.id && !laCeo(auth)) throw forbidden('Chỉ người gửi hoặc CEO rút được');
     const me = toi(auth);
+    if (b.viec === 'lead' || (b.viec === 'tra' && !laCeo(auth))) {
+      if (!p.canLead || p.lead) throw conflict('DA_QUA', 'Phiếu này đã qua bước người duyệt lương, đang chờ CEO');
+      if (p.by === auth.user.id) throw forbidden('Phiếu của chính mình thì CEO duyệt');
+    }
+    if (b.viec === 'lead') {
+      p.lead = me.byName;
+      p.leadAt = me.at;
+      leadXong = true;
+      return;
+    }
     if (b.viec === 'duyet') x.ban.push({ ...p, duyetName: me.byName, duyetAt: me.at });
     const { cfg: _cfg, ...goc } = p;
     x.nk = [...x.nk, { ...goc, st: b.viec === 'duyet' ? ('ok' as const) : b.viec, tra: b.ly, duyetName: me.byName }].slice(-100);
     x.ban = x.ban.slice(-24);
     x.px = null;
   });
+  if (leadXong) await bellTo(c.env.DB, await ceoIds(c.env.DB), `Phiếu cài đặt lương ${b.so} đã được người duyệt lương duyệt, chờ CEO duyệt`, 'page:hr_cdl');
   await ghiNhan(c.env.DB, auth, 'LUONG_' + b.viec.toUpperCase(), String(b.so), c.get('requestId'));
   return ok(c, await xem(c.env.DB, auth, d));
 });

@@ -804,9 +804,15 @@ function cvAutoMk(raw){
   const P=cvItems().filter(x=>x.src==="card"&&byId[x.id]&&byId[x.id].step!=="cg").map(x=>{const c=byId[x.id];return Object.assign({},x,{nguoi:cvMaker(c),han:cvWorkHan(c)||x.han})});
   const map={},out=[];
   const LP=raw?P:cvFilterNoSt(P,true);
-  LP.forEach(x=>{const c=byId[x.id],k=["mk",x.nguoi,c.kenh,c.sku,c.fpId?"fp":x.mix,x.han].join("|");let g=map[k];
-    if(!g){g=map[k]={key:k,kind:"mk",nguoi:x.nguoi,kenh:c.kenh,sku:c.sku,fp:!!c.fpId,han:x.han,ids:[],cats:{},late:false,lateD:0};out.push(g)}
-    g.ids.push(c.id);g.cats[x.cat]=(g.cats[x.cat]||0)+1;if(x.late){g.late=true;g.lateD=Math.max(g.lateD,x.lateD||0)}});
+  /* dòng tự sinh theo chỉ tiêu ở Điều phối (cmPk) gộp một việc cho cả tháng theo người × kênh × sản phẩm, hạn = hạn của video cuối cùng trong tháng (07/12) */
+  LP.forEach(x=>{const c=byId[x.id],pk=!!c.cmPk&&!c.fpId,k=["mk",x.nguoi,c.kenh,c.sku,c.fpId?"fp":pk?"pk":x.mix,pk?(c.thang||""):x.han].join("|");let g=map[k];
+    if(!g){g=map[k]={key:k,kind:"mk",nguoi:x.nguoi,kenh:c.kenh,sku:c.sku,fp:!!c.fpId,pk,han:x.han,ids:[],per:{},cats:{},late:false,lateD:0};out.push(g)}
+    else if(pk&&+x.han>+(g.han||0))g.han=x.han;
+    /* trễ tính theo đúng hạn của từng video (12/12: dòng gộp cả tháng từng mượn hạn cuối tháng mà nhãn trễ lại lấy video trễ nhất) */
+    const td=d.settings.today,ol=!!x.late&&!!+x.han&&+x.han<td;g.per[c.id]={han:+x.han||0,late:ol,lateD:ol?td-x.han:0,cat:x.cat};
+    g.ids.push(c.id);g.cats[x.cat]=(g.cats[x.cat]||0)+1;if(ol){g.late=true;g.lateD=Math.max(g.lateD,td-x.han)}});
+  /* dòng gộp cả tháng: hạn hiện là hạn video cuối tháng nên trễ cũng tính theo hạn đó */
+  out.forEach(g=>{if(g.pk){const td=d.settings.today;g.late=g.late&&+g.han<td;g.lateD=g.late?td-g.han:0}});
   return out.filter(g=>{g.n=g.ids.length;g.done=(g.cats.duyet||0)+(g.cats.dang||0);return g.n-g.done>0}).map(g=>{
     const cs=Object.entries(g.cats).filter(([k])=>!["duyet","dang"].includes(k)).sort((a,b)=>b[1]-a[1]),top=cs.length?cs[0][0]:"chua";
     g.ten=`${g.fp?(top==="sua"?"Chỉnh sửa":top==="doi"?"Chờ duyệt":"Soạn"):cvVerb[top]||"Làm"} ${g.n} ${g.fp?"bài Fanpage":"video "+sk(g.sku).n}`;
@@ -864,16 +870,16 @@ function cvOpenMk(g){
   const act=c=>{const st=c.step,lk=c.linkFinal||c.linkVideo||"";
     if(["edit","worker"].includes(st)&&canMove(ME,c,"dvd"))return `<input data-vl="${c.id}" placeholder="${chOf(c.kenh).needId?"Dán link video đã edit (Drive)":"Dán link ấn phẩm (Drive)"}" value="${esc(lk)}">${!c.fpId&&chOf(c.kenh).needId?`<input data-vcap="${c.id}" placeholder="Caption đăng" value="${esc(c.caption||"")}">`:""}<button type="button" class="btn sm pri" data-vsend="${c.id}">Nộp, gửi lead duyệt</button>`;
     if(st==="dkb"&&canMove(ME,c,"quay"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="quay">✓ Duyệt kịch bản</button>${fb(c)}`;
-    if(st==="dvd"&&canMove(ME,c,"dceo"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="${chOf(c.kenh).needId?"dceo":"dang"}">✓ Duyệt</button>${fb(c)}`;
+    if(st==="dvd"&&canMove(ME,c,"dceo"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="dceo">✓ Duyệt</button>${fb(c)}`;
     if(st==="dceo"&&canMove(ME,c,"dang"))return `<button type="button" class="btn sm pri" data-vok="${c.id}" data-to="dang">✓ Duyệt</button>${fb(c)}`;
     return ""};
   const row=c=>{const lk=c.linkFinal||c.linkVideo||"",gy=(c.gopy||[]).slice(-3),old=[...(c.gopy||[])].reverse().map(x=>x.link).find(Boolean)||c.linkCu||"",a=act(c);
-    return `<div class="vrow"><div class="vrt"><b class="mono">${esc(c.id)}</b><span class="xmt">${esc(cvShort(c.hookText||c.yTuong||c.tuyen,60))}</span>${pill(stepNameC(c),["dang","xong"].includes(c.step)?"grn":["dvd","dceo","dkb"].includes(c.step)?"amb":"gry")}${lk?`<a href="${esc(href(lk))}" target="_blank" rel="noopener">${chOf(c.kenh).needId?"▶ Xem video":"▶ Xem ấn phẩm"}</a>`:old?`<a href="${esc(href(old))}" target="_blank" rel="noopener">▶ Xem bản cần sửa</a>`:`<span class="hint t-amb">${chOf(c.kenh).needId?"chưa có link video, dán link bản edit vào ô dưới":"chưa có link ấn phẩm, dán link Drive vào ô dưới"}</span>`}<button type="button" class="lnk" data-opc="${esc(c.id)}">Mở thẻ</button></div>${gy.length?`<div class="vgy">${gy.map(x=>`↩ <b>${esc(x.who)}</b> (${esc(x.t)}): ${esc(x.note)}${x.link?` · <a href="${esc(href(x.link))}" target="_blank" rel="noopener">▶ video bị góp ý</a>`:""}`).join("<br>")}</div>`:""}${a?`<div class="vact">${a}</div>`:""}</div>`};
+    return `<div class="vrow"><div class="vrt"><b class="mono">${esc(c.id)}</b><span class="xmt">${esc(cvShort(cardName(c),60))}</span>${pill(stepNameC(c),["dang","xong"].includes(c.step)?"grn":["dvd","dceo","dkb"].includes(c.step)?"amb":"gry")}${lk?`<a href="${esc(href(lk))}" target="_blank" rel="noopener">${chOf(c.kenh).needId?"▶ Xem video":"▶ Xem ấn phẩm"}</a>`:old?`<a href="${esc(href(old))}" target="_blank" rel="noopener">▶ Xem bản cần sửa</a>`:`<span class="hint t-amb">${chOf(c.kenh).needId?"chưa có link video, dán link bản edit vào ô dưới":"chưa có link ấn phẩm, dán link Drive vào ô dưới"}</span>`}<button type="button" class="lnk" data-opc="${esc(c.id)}">Mở thẻ</button></div>${gy.length?`<div class="vgy">${gy.map(x=>`↩ <b>${esc(x.who)}</b> (${esc(x.t)}): ${esc(x.note)}${x.link?` · <a href="${esc(href(x.link))}" target="_blank" rel="noopener">▶ video bị góp ý</a>`:""}`).join("<br>")}</div>`:""}${a?`<div class="vact">${a}</div>`:""}</div>`};
   openDrawerHTML(`<h2>${esc(g.ten)} · ${g.done}/${g.n}</h2><p class="hint">${esc(g.mo)} · ${esc(userName(g.nguoi)||"chưa giao")} · Nộp link, lead duyệt, CEO duyệt vòng 2 ngay tại đây; link và góp ý tự ghi vào thẻ ở Content › Điều phối.</p>
    <div class="vlist">${cs.map(row).join("")}</div>`);
   const re=()=>{cvOpenMk(g);renderMain()};
   document.querySelectorAll("[data-opc]").forEach(b=>b.onclick=()=>{closeDrawer();openCard(b.dataset.opc)});
-  document.querySelectorAll("[data-vsend]").forEach(b=>b.onclick=()=>{const id=b.dataset.vsend,v=(document.querySelector(`[data-vl="${id}"]`)||{}).value||"";if(!v.trim()){toast("Dán link video trước");return}const cap=document.querySelector(`[data-vcap="${id}"]`),inp={linkVideo:v.trim()};if(cap)inp.caption=cap.value.trim();const e=moveCard(ME,id,"dvd",inp);if(e){toast(e);return}toast("Đã nộp "+id+", chờ lead duyệt");re()});
+  document.querySelectorAll("[data-vsend]").forEach(b=>b.onclick=()=>{const id=b.dataset.vsend,v=(document.querySelector(`[data-vl="${id}"]`)||{}).value||"";if(!v.trim()){toast("Dán link video trước");return}const cap=document.querySelector(`[data-vcap="${id}"]`),inp={[cardLinkKey(d.cards.find(c=>c.id===id))]:v.trim()};if(cap)inp.caption=cap.value.trim();const e=moveCard(ME,id,"dvd",inp);if(e){toast(e);return}toast("Đã nộp "+id+", chờ lead duyệt");re()});
   document.querySelectorAll("[data-vok]").forEach(b=>b.onclick=()=>{const id=b.dataset.vok,n=(document.querySelector(`[data-vfb="${id}"]`)||{}).value||"";const e=moveCard(ME,id,b.dataset.to,{});if(e){toast(e);return}if(n.trim())DB.mutate(ME.name,"góp ý "+id,d=>{const x=d.cards.find(y=>y.id===id);if(x)x.gopy=(x.gopy||[]).concat({t:new Date().toLocaleString("vi-VN"),who:ME.name,note:n.trim()})});toast("Đã duyệt "+id);re()});
   document.querySelectorAll("[data-vtra]").forEach(b=>b.onclick=()=>{const id=b.dataset.vtra,n=((document.querySelector(`[data-vfb="${id}"]`)||{}).value||"").trim();if(!n){toast("Ghi cần sửa gì để người làm biết");return}sendBack(ME,id,n);toast("Đã trả lại "+id);re()})
 }
@@ -940,18 +946,17 @@ function cvRemindList(){
     leads=g=>leadOf(g.nguoi);
   /* ref: bấm thông báo mở đúng việc (chị Hoa 03/11: nhận thông báo mà bấm vào không ra việc) */
   const push=(type,key,to,text,ref)=>{to=[...new Set((to||[]).filter(Boolean))];if(to.length)out.push({k:type+"|"+key,to,text,ref})};
-  cvAutoMk(true).forEach(g=>{const who=userName(g.nguoi)||"chưa giao",mine=g.nguoi&&cvActive(g.nguoi)?[g.nguoi]:[],t=`${g.ten} (${g.done}/${g.n})`;if(!g.han)return;
-    if(g.han>=td&&g.han-td<=2&&g.st!=="doing")push("n",g.key,mine,`Bạn chưa bấm "Đang làm": ${t} · hạn ${dd(g.han)}`,(g.ids||[])[0]);
-    if(g.han===td)push("d",g.key,mine.concat(leads(g)),`Đến hạn hôm nay: ${t} · ${who}`,(g.ids||[])[0]);
-    if(g.han<td)push("l",g.key,mine.concat(leads(g)),`⚠ Trễ ${td-g.han} ngày: ${t} · ${who}`,(g.ids||[])[0])});
-  cvAutoDg(true).forEach(g=>{const who=userName(g.nguoi)||"chưa có người phụ trách",mine=g.nguoi&&cvActive(g.nguoi)?[g.nguoi]:[];
-    if(!g.day)push("s",g.key,mine,`${g.ten}`,(g.ids||[])[0]);
-    else if(g.day===td)push("d",g.key,mine.concat(leads(g)),`Hôm nay cần đăng: ${g.ten} · ${who}`,(g.ids||[])[0]);
-    else if(g.day<td)push("l",g.key,mine.concat(leads(g)),`⚠ Đăng trễ ${td-g.day} ngày: ${g.ten} · ${who}`,(g.ids||[])[0])});
-  (d.tasks||[]).forEach(t=>{if(t.st==="done"||!t.han)return;const mine=[t.nguoi].concat(t.phoi||[]).filter(x=>x&&cvActive(x)),who=userName(t.nguoi)||"chưa giao";
-    if(t.han>=td&&t.han-td<=2&&["todo","nhan"].includes(t.st))push("n","tk|"+t.id,mine,`Bạn chưa bấm "Đang làm": ${t.ten} · hạn ${dd(t.han)}`,"task:"+t.id);
-    if(t.han===td)push("d","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`Đến hạn hôm nay: ${t.ten} · ${who}`,"task:"+t.id);
-    if(t.han<td)push("l","tk|"+t.id,mine.concat(t.tao&&cvActive(t.tao)?[t.tao]:[],leads(t)),`⚠ Trễ ${td-t.han} ngày: ${t.ten} · ${who}`,"task:"+t.id)});
+  /* Việc video (Điều phối): không nhắc từng video nữa, mỗi người một tin tóm tắt mỗi ngày (CEO 12/12: "thông báo nhiều quá, bị loãng").
+     Người làm nhận phần của mình; Lead nhận thêm số của team (tính theo hạn của từng video). */
+  const A={},ad=(to,who,f,n)=>{if(!to||!n)return;const o=A[to]=A[to]||{me:{},team:{},by:{}};if(who===to)o.me[f]=(o.me[f]||0)+n;else{o.team[f]=(o.team[f]||0)+n;if(f==="tre"||f==="dtre"){const w=(userName(who)||"chưa giao").split(" ").slice(-1)[0];o.by[w]=(o.by[w]||0)+n}}};
+  const add=(who,f,n)=>{if(who&&cvActive(who))ad(who,who,f,n);if(f!=="chua")leadOf(who).forEach(l=>ad(l,who,f,n))};
+  cvAutoMk(true).forEach(g=>{Object.values(g.per||{}).forEach(p=>{if(["duyet","dang"].includes(p.cat)||!p.han)return;
+    if(p.han<td)add(g.nguoi,"tre",1);else if(p.han===td)add(g.nguoi,"han",1);else if(p.han-td<=2&&g.st!=="doing")add(g.nguoi,"chua",1)})});
+  cvAutoDg(true).forEach(g=>{const n=g.n-(g.done||0);if(!g.day)add(g.nguoi,"lich",n);else if(g.day===td)add(g.nguoi,"dang",n);else if(g.day<td)add(g.nguoi,"dtre",n)});
+  const LB=[["tre","video trễ hạn"],["han","video đến hạn hôm nay"],["chua","video sắp tới hạn chưa bấm Đang làm"],["dang","video cần đăng hôm nay"],["dtre","video đăng trễ"],["lich","video chưa chọn ngày đăng"]],ln=o=>LB.filter(([k])=>o[k]).map(([k,t])=>o[k]+" "+t).join(", ");
+  Object.entries(A).forEach(([to,o])=>{const me=ln(o.me),tm=ln(o.team),by=Object.entries(o.by).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([n,c])=>n+" "+c).join(", ");if(!me&&!tm)return;
+    push("dg","vid|"+to,[to],`🔔 Nhắc việc video hôm nay ${dd(td)}: ${me?"của bạn "+me:""}${me&&tm?" · ":""}${tm?"team "+tm+(by?" (trễ: "+by+")":""):""}. Xem ở Việc của tôi.`,"page:cv_v")});
+  /* Việc giao tay (Task): máy chủ nhắc lúc 8 giờ, gộp mỗi người một tin (services/taskReminders.ts, CEO 12/12), trình duyệt không nhắc lẻ nữa */
   return out
 }
 function cvRemind(){

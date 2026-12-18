@@ -41,6 +41,7 @@ import { loadAccRules } from './accRules';
 import { unpack } from '../lib/pack';
 import { withQuanDoc } from '../lib/khoKiem';
 import { loadLichSx } from '../services/lichSx';
+import { STORE_RE, fetchStoreName, listStores, phieuCd, saveStore, shopName, shopRefs, storeAccounts, storeApiKey } from '../services/posStores';
 
 /**
  * Kho sản xuất: nhập NVL → pha chế BTP → kiểm kê đóng gói → xuất kho → hàng hoàn.
@@ -1863,6 +1864,22 @@ khoRoutes.post('/docs', async (c) => {
     }
   }
 
+  // Sửa phiếu pha chế (chị Hoa 14/12: gõ nhầm số thực tế, phiếu PC chỉ có Hủy): ghi phiếu mới, phiếu cũ tự hủy cùng lúc.
+  // Kiểm âm kho bỏ qua phiếu cũ (không trừ đôi); sổ đã khóa đến ngày phiếu cũ thì không sửa được, như Hủy.
+  let pcOld: { id: number; no: string } | null = null;
+  if (type === 'PC' && b.replace_doc_id != null) {
+    const old = await c.env.DB.prepare('SELECT id, no, type, status, doc_date FROM kho_docs WHERE id = ?')
+      .bind(Number(b.replace_doc_id))
+      .first<{ id: number; no: string; type: string; status: string; doc_date: string }>();
+    if (!old || old.type !== 'PC') throw badRequest('BAD_REPLACE', 'Không tìm thấy phiếu pha chế cần sửa');
+    if (old.status !== 'OK') throw conflict('ALREADY', `Phiếu ${old.no} đã hủy, không sửa được`);
+    const lk = (await loadAccRules(c.env.DB)).lock_date;
+    if (lk && old.doc_date <= lk) throw conflict('SO_DA_KHOA', `Sổ kho đã khóa đến hết ngày ${ddmm(lk)}, không sửa được phiếu ngày ${ddmm(old.doc_date)}.`);
+    replaced.push({ id: old.id, no: old.no });
+    pcOld = { id: old.id, no: old.no };
+    if (!b.reason) b.reason = `sửa phiếu ${old.no}`;
+  }
+
   // Cảnh báo tồn âm sau khi ghi (vẫn cho ghi: kho thực tế có thể về hàng sau, nhưng báo để kiểm tra).
   const outItems = [...new Set(moves.filter((m) => m.qty < 0).map((m) => m.item))];
   // Lệnh MISA trước mốc tồn: sổ kho không tính phiếu trước mốc nên không làm âm tồn, bỏ qua kiểm âm.
@@ -1919,13 +1936,20 @@ khoRoutes.post('/docs', async (c) => {
   const now = nowIso();
   let docId = 0;
   let no = '';
+  // 14/12 chị Hoa chọn: sửa phiếu pha chế thì phiếu mới GIỮ NGUYÊN số cũ (khớp MISA, giấy đã in); phiếu bị thay đổi tên "… (bản hủy)".
+  let tenHuy = '';
+  if (pcOld) {
+    tenHuy = `${pcOld.no} (bản hủy)`;
+    for (let k = 2; await c.env.DB.prepare('SELECT 1 FROM kho_docs WHERE no = ?').bind(tenHuy).first(); k++) tenHuy = `${pcOld.no} (bản hủy ${k})`;
+    await c.env.DB.prepare('UPDATE kho_docs SET no = ? WHERE id = ?').bind(tenHuy, pcOld.id).run();
+  }
   for (let attempt = 0; attempt < 4 && !docId; attempt++) {
     const row = await c.env.DB.prepare(
       'SELECT MAX(CAST(substr(no, instr(no, char(45)) + 1) AS INTEGER)) AS n FROM kho_docs WHERE type = ? AND no LIKE ?',
     )
       .bind(type, `${type}${ym}-%`)
       .first<{ n: number }>();
-    no = `${type}${ym}-${String((row?.n ?? 0) + 1 + attempt).padStart(3, '0')}`;
+    no = pcOld ? pcOld.no : `${type}${ym}-${String((row?.n ?? 0) + 1 + attempt).padStart(3, '0')}`;
     try {
       await c.env.DB.prepare(
         `INSERT INTO kho_docs (no, type, doc_date, partner, ref_no, ref_qty, note, extra, status, created_by, created_at)
@@ -1938,7 +1962,10 @@ khoRoutes.post('/docs', async (c) => {
       if (!String(e).includes('UNIQUE')) throw e;
     }
   }
-  if (!docId) throw conflict('NO_CLASH', 'Không cấp được số phiếu, thử lại');
+  if (!docId) {
+    if (pcOld) await c.env.DB.prepare('UPDATE kho_docs SET no = ? WHERE id = ?').bind(pcOld.no, pcOld.id).run(); // trả lại số cũ nếu không ghi được
+    throw conflict('NO_CLASH', 'Không cấp được số phiếu, thử lại');
+  }
 
   await c.env.DB.batch([
     // Chia nhóm 12 dòng / câu lệnh (D1 giới hạn 100 tham số mỗi câu) để nạp tồn đầu hàng nghìn mã vẫn chạy.
@@ -2003,7 +2030,8 @@ khoRoutes.post('/docs', async (c) => {
     warnings.push(`Đã ghi nhận hàng về cho phiếu mua ${poRow.no}.`);
   }
   for (const po of new Set(replacedReceipts.map((r) => r.po_id))) if (po !== poRow?.id) await poStatus(c.env.DB, po);
-  if (replaced.length && type === 'PN') warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
+  if (pcOld) warnings.push(`Đã sửa phiếu ${no}. Bản cũ vẫn lưu, tên ${tenHuy} (đã hủy).`);
+  else if (replaced.length && type === 'PN') warnings.push(`Phiếu cũ ${replaced.map((d) => d.no).join(', ')} đã tự hủy, thay bằng ${no}.`);
   if (type === 'PC' && String(b.ref_no ?? '').trim()) {
     await c.env.DB.prepare("UPDATE tasks SET status = 'DONE', completed_at = ?, updated_at = ? WHERE status = 'OPEN' AND title LIKE ?")
       .bind(nowIso(), nowIso(), `Pha chế theo yêu cầu ${String(b.ref_no).trim()}:%`)
@@ -2698,25 +2726,32 @@ const httpFetch = (url: string) => fetch(url);
 
 /** Bán lẻ B2C theo khoảng ngày: tổng hợp từng ngày/kênh và chi tiết từng dòng phiếu (để lọc theo thời gian và tải báo cáo). */
 /**
- * Phiếu xuất Shopee tách theo từng shop (chị Hoa 16/11/2026): shop "Ailla VN" là Shopee Mall (XL-SPM-<ngày>), shop còn lại là Shopee thường (XL-SPT-<ngày>).
+ * Phiếu xuất Shopee tách theo từng shop (chị Hoa 16/11/2026): shop "Ailla VN" là Shopee Mall, shop còn lại là "Ailla VN1" (Shopee thường).
+ * 08/12 chị chốt số phiếu theo đúng tên shop: XL-AILLAVN-<ngày>, XL-AILLAVN1-<ngày> (dòng cũ ghi "Ailla Việt Nam" tính là Ailla VN1).
  * Tính lại từ dòng đơn Poscake cùng luật tách combo như recomputeDay, nên cộng hai phiếu = phiếu gộp XL-SP cũ. Ngày không có dòng đơn (nạp tay cũ) thì giữ phiếu gộp.
  */
-const spShop = (shop: string) =>
-  shop.normalize('NFC').trim().toLowerCase() === 'ailla vn' ? { cd: 'SPM', label: 'Shopee Mall' } : { cd: 'SPT', label: 'Shopee thường' };
-async function shopeeByShop(db: D1Database, from: string, to: string) {
-  const map = await loadMapVersions(db, 'SHOPEE');
+/**
+ * Nhiều shop (chị Hoa 10/12): mỗi shop một phiếu mỗi ngày, theo mã shop gắn trên dòng đơn (shop_id, Quản lý shop).
+ * Số phiếu: TikTok shop đầu giữ XL-TT, Shopee giữ XL-AILLAVN / XL-AILLAVN1, shop mới XL-<mã shop> (phieuCd).
+ * Shopee tách mọi ngày có dòng đơn như trước; TikTok chỉ tách ngày có từ 2 shop bán (ngày một shop giữ nguyên phiếu XL-TT gộp).
+ */
+const CH_CD: Record<string, string> = { TIKTOK: 'TT', SHOPEE: 'SP', FACEBOOK: 'FB' };
+async function channelByShop(db: D1Database, channel: 'SHOPEE' | 'TIKTOK', from: string, to: string) {
+  const names = new Map((await shopRefs(db)).map((x) => [x.id, shopName(x)]));
+  const spShop = (id: string | null) => (id ? { cd: phieuCd(id), label: names.get(id) ?? id } : { cd: CH_CD[channel]!, label: '' });
+  const map = await loadMapVersions(db, channel);
   const lk = await loadLookups(db);
   const codes = new Map(
     ((await db.prepare('SELECT code FROM kho_items').all<{ code: string }>()).results ?? []).map((r) => [r.code.toLowerCase(), r.code]),
   );
   const rows = await db
-    .prepare('SELECT day, shop, order_id, sku, variant, qty FROM channel_order_lines WHERE channel = ? AND day >= ? AND day <= ?')
-    .bind('SHOPEE', from, to)
-    .all<{ day: string; shop: string; order_id: string; sku: string; variant: string; qty: number }>();
+    .prepare('SELECT day, shop_id, order_id, sku, variant, qty FROM channel_order_lines WHERE channel = ? AND day >= ? AND day <= ?')
+    .bind(channel, from, to)
+    .all<{ day: string; shop_id: string | null; order_id: string; sku: string; variant: string; qty: number }>();
   type V = { day: string; cd: string; label: string; orders: Set<string>; out: Map<string, number>; un: number };
   const vs = new Map<string, V>();
   for (const r of rows.results ?? []) {
-    const sh = spShop(r.shop ?? '');
+    const sh = spShop(r.shop_id);
     const k = r.day + '|' + sh.cd;
     const v = vs.get(k) ?? { day: r.day, cd: sh.cd, label: sh.label, orders: new Set<string>(), out: new Map<string, number>(), un: 0 };
     vs.set(k, v);
@@ -2737,7 +2772,20 @@ async function shopeeByShop(db: D1Database, from: string, to: string) {
       else v.un += q;
     }
   }
-  return [...vs.values()].sort((a, b) => b.day.localeCompare(a.day) || a.cd.localeCompare(b.cd));
+  let out = [...vs.values()];
+  if (channel === 'TIKTOK') {
+    const per = new Map<string, number>();
+    for (const v of out) per.set(v.day, (per.get(v.day) ?? 0) + 1);
+    out = out.filter((v) => (per.get(v.day) ?? 0) > 1);
+  }
+  return out.sort((a, b) => b.day.localeCompare(a.day) || a.cd.localeCompare(b.cd));
+}
+/** Phiếu theo shop của Shopee và TikTok (TikTok chỉ những ngày nhiều shop). */
+async function byShopAll(db: D1Database, from: string, to: string) {
+  return [
+    ...(await channelByShop(db, 'SHOPEE', from, to)).map((v) => ({ ...v, channel: 'SHOPEE' })),
+    ...(await channelByShop(db, 'TIKTOK', from, to)).map((v) => ({ ...v, channel: 'TIKTOK' })),
+  ];
 }
 async function itemNames(db: D1Database, codes: string[]) {
   const m = new Map<string, { name: string; unit: string }>();
@@ -2774,16 +2822,16 @@ khoRoutes.get('/online/range', async (c) => {
   )
     .bind(from, to)
     .all<Record<string, unknown>>();
-  // Shopee: ngày nào có dòng đơn thì thay phiếu gộp bằng hai phiếu theo shop.
-  const sp = await shopeeByShop(c.env.DB, from, to);
-  const spDays = new Set(sp.map((v) => v.day));
+  // Shopee (mọi ngày có dòng đơn) và TikTok (ngày nhiều shop): thay phiếu gộp bằng phiếu từng shop.
+  const sp = await byShopAll(c.env.DB, from, to);
+  const spDays = new Set(sp.map((v) => v.channel + '|' + v.day));
   const nm = await itemNames(c.env.DB, [...new Set(sp.flatMap((v) => [...v.out.keys()]))]);
-  const runsAll = (runs.results ?? []).filter((r) => !(r.channel === 'SHOPEE' && spDays.has(String(r.day))));
-  const linesAll = (lines.results ?? []).filter((l) => !(l.channel === 'SHOPEE' && spDays.has(String(l.day))));
+  const runsAll = (runs.results ?? []).filter((r) => !spDays.has(r.channel + '|' + String(r.day)));
+  const linesAll = (lines.results ?? []).filter((l) => !spDays.has(l.channel + '|' + String(l.day)));
   for (const v of sp) {
-    runsAll.push({ channel: 'SHOPEE', cd: v.cd, label: v.label, day: v.day, orders: v.orders.size, qty: [...v.out.values()].reduce((a, b) => a + b, 0), unmapped_qty: v.un });
+    runsAll.push({ channel: v.channel, cd: v.cd, label: v.label, day: v.day, orders: v.orders.size, qty: [...v.out.values()].reduce((a, b) => a + b, 0), unmapped_qty: v.un });
     for (const [code, qty] of [...v.out].sort((a, b) => a[0].localeCompare(b[0])))
-      linesAll.push({ channel: 'SHOPEE', cd: v.cd, label: v.label, day: v.day, code, name: nm.get(code)?.name ?? code, unit: nm.get(code)?.unit ?? '', qty });
+      linesAll.push({ channel: v.channel, cd: v.cd, label: v.label, day: v.day, code, name: nm.get(code)?.name ?? code, unit: nm.get(code)?.unit ?? '', qty });
   }
   const ord = (r: Record<string, unknown>) => String(r.day);
   runsAll.sort((a, b) => ord(b).localeCompare(ord(a)) || String(a.channel).localeCompare(String(b.channel)) || String(a.cd ?? '').localeCompare(String(b.cd ?? '')));
@@ -2805,10 +2853,11 @@ khoRoutes.get('/online/day', async (c) => {
   const runs = await c.env.DB.prepare('SELECT channel, orders FROM channel_runs WHERE day = ?').bind(day).all<{ channel: string; orders: number | null }>();
   const orders: Record<string, number | null> = {};
   for (const r of runs.results ?? []) orders[r.channel] = r.orders;
-  const sp = await shopeeByShop(c.env.DB, day, day);
-  const nm = await itemNames(c.env.DB, [...new Set(sp.flatMap((v) => [...v.out.keys()]))]);
+  const spAll = await byShopAll(c.env.DB, day, day);
+  const nm = await itemNames(c.env.DB, [...new Set(spAll.flatMap((v) => [...v.out.keys()]))]);
   const out = ['TIKTOK', 'SHOPEE', 'FACEBOOK'].flatMap((ch) => {
-    if (ch === 'SHOPEE' && sp.length)
+    const sp = spAll.filter((v) => v.channel === ch);
+    if (sp.length)
       return sp.map((v) => ({
         channel: ch,
         cd: v.cd,
@@ -2871,6 +2920,68 @@ khoRoutes.put('/online/source', async (c) => {
     }),
   ]);
   return ok(c, { channel: b.channel, shop_id: shopId });
+});
+
+/** Cửa hàng Pancake đã nối (Quản lý shop › Nối nguồn đơn, chị Hoa 10/12). Chỉ CEO; không trả mã API. */
+khoRoutes.get('/online/stores', async (c) => {
+  if (!isCeo(c.get('auth'))) throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const L = await listStores(c.env.DB);
+  // Cửa hàng nối từ trước chưa có tên: hỏi Pancake tên để hiện cho dễ nhận (không ghi lại).
+  await Promise.all(
+    L.filter((s) => s.name === `Cửa hàng ${s.store}`).map(async (s) => {
+      try {
+        s.name = (await fetchStoreName(httpFetch, s.store, await storeApiKey(c.env.DB, s.store, c.env.INGEST_KEY))) || s.name;
+      } catch {
+        /* giữ tên tạm */
+      }
+    }),
+  );
+  return ok(c, L);
+});
+
+/** CEO dán mã cửa hàng + mã API của một cửa hàng Pancake (cửa hàng mới, hoặc đổi mã API). Lưu xong trả luôn các shop có đơn trong cửa hàng. */
+khoRoutes.put('/online/stores', async (c) => {
+  const auth = c.get('auth');
+  if (!isCeo(auth)) throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const b = (await c.req.json().catch(() => null)) as { channel?: unknown; store?: unknown; api_key?: unknown } | null;
+  if (!isSrcChannel(b?.channel)) throw badRequest('BAD_CHANNEL', 'Chọn kênh TikTok Shop, Shopee hoặc Facebook');
+  const store = String(b?.store ?? '').trim();
+  if (!STORE_RE.test(store)) throw badRequest('BAD_STORE', 'Mã cửa hàng Pancake là một dãy số');
+  const plain = String(b?.api_key ?? '').trim();
+  try {
+    let name = '';
+    if (plain) {
+      const accounts = await storeAccounts(httpFetch, store, plain);
+      name = await fetchStoreName(httpFetch, store, plain);
+      await saveStore(c.env.DB, c.env.INGEST_KEY, { channel: b.channel, store, apiKey: plain, name });
+      await auditStatement(c.env.DB, {
+        actorId: auth.user.id,
+        action: 'KHO_POS_STORE',
+        entityType: 'KHO_ONLINE',
+        entityId: store,
+        after: { channel: b.channel, key_changed: true },
+        requestId: c.get('requestId'),
+        ip: ip(c),
+      }).run();
+      return ok(c, { store, name, accounts });
+    }
+    await saveStore(c.env.DB, c.env.INGEST_KEY, { channel: b.channel, store, apiKey: '', name });
+    return ok(c, { store, name, accounts: await storeAccounts(httpFetch, store, await storeApiKey(c.env.DB, store, c.env.INGEST_KEY)) });
+  } catch (e) {
+    throw badRequest('POS_STORE', (e as Error).message);
+  }
+});
+
+/** Các shop có đơn trong một cửa hàng Pancake đã nối (7 ngày gần nhất): để CEO chọn đúng shop. */
+khoRoutes.get('/online/store-accounts', async (c) => {
+  if (!isCeo(c.get('auth'))) throw forbidden('Chỉ CEO nối nguồn đơn Pancake');
+  const store = String(c.req.query('store') ?? '');
+  if (!STORE_RE.test(store)) throw badRequest('BAD_STORE', 'Mã cửa hàng Pancake là một dãy số');
+  try {
+    return ok(c, await storeAccounts(httpFetch, store, await storeApiKey(c.env.DB, store, c.env.INGEST_KEY)));
+  } catch (e) {
+    throw badRequest('POS_STORE', (e as Error).message);
+  }
 });
 
 /** Kéo lại một hoặc vài ngày (tối đa 3 ngày một lần để không quá giờ xử lý). */
@@ -3512,11 +3623,20 @@ khoRoutes.get('/online/sheet', async (c) => {
   const from = fromRow?.d ?? end;
   const rows = await db
     .prepare(
-      `SELECT day, shipped_at, shop, order_id, sku, variant, name, qty FROM channel_order_lines
+      `SELECT day, shipped_at, shop, shop_id, order_id, sku, variant, name, qty FROM channel_order_lines
        WHERE channel = ? AND day >= ? AND day <= ? ORDER BY day, shipped_at, order_id, line_no`,
     )
     .bind(channel, from, end)
-    .all<{ day: string; shipped_at: string; shop: string; order_id: string; sku: string; variant: string; name: string; qty: number }>();
+    .all<{ day: string; shipped_at: string; shop: string; shop_id: string | null; cd?: string; order_id: string; sku: string; variant: string; name: string; qty: number }>();
+  // Nhiều shop (10/12): TikTok, Shopee hiện tên shop theo Quản lý shop và mã phiếu của shop (cd), dòng cũ ghi tên khác nhau vẫn về đúng một shop.
+  if (channel !== 'FACEBOOK') {
+    const names = new Map((await shopRefs(db)).map((x) => [x.id, shopName(x)]));
+    for (const r of rows.results ?? []) {
+      if (!r.shop_id) continue;
+      r.shop = names.get(r.shop_id) ?? r.shop;
+      r.cd = phieuCd(r.shop_id);
+    }
+  }
   const map = await loadMapVersions(db, channel);
   const items = new Map(
     ((await db.prepare('SELECT code, name FROM kho_items').all<{ code: string; name: string }>()).results ?? []).map((r) => [
@@ -3525,12 +3645,12 @@ khoRoutes.get('/online/sheet', async (c) => {
     ]),
   );
   const lk = await loadLookups(db);
-  const ord = new Map<string, { day: string; shop: string; orders: Set<string>; qty: number }>();
-  const daily = new Map<string, { day: string; shop: string; item: string; qty: number; orders: Set<string> }>();
+  const ord = new Map<string, { day: string; shop: string; cd?: string; orders: Set<string>; qty: number }>();
+  const daily = new Map<string, { day: string; shop: string; cd?: string; item: string; qty: number; orders: Set<string> }>();
   const missing = new Map<string, { sku: string; variant: string; name: string; first: string; qty: number }>();
   for (const r of rows.results ?? []) {
     const ok1 = `${r.day}|${r.shop}`;
-    const o = ord.get(ok1) ?? { day: r.day, shop: r.shop, orders: new Set<string>(), qty: 0 };
+    const o = ord.get(ok1) ?? { day: r.day, shop: r.shop, cd: r.cd, orders: new Set<string>(), qty: 0 };
     o.orders.add(r.order_id);
     o.qty += r.qty;
     ord.set(ok1, o);
@@ -3553,7 +3673,7 @@ khoRoutes.get('/online/sheet', async (c) => {
       const code = resolveLabel(p.item, lk);
       const label = code ? `${code} - ${items.get(code.toLowerCase())?.name ?? ''}` : p.item;
       const dk = `${r.day}|${r.shop}|${label}`;
-      const d = daily.get(dk) ?? { day: r.day, shop: r.shop, item: label, qty: 0, orders: new Set<string>() };
+      const d = daily.get(dk) ?? { day: r.day, shop: r.shop, cd: r.cd, item: label, qty: 0, orders: new Set<string>() };
       d.qty += r.qty * p.qty;
       d.orders.add(r.order_id);
       daily.set(dk, d);
@@ -3598,10 +3718,10 @@ khoRoutes.get('/online/sheet', async (c) => {
     start_day: startDay,
     sheet_days: sheetDays,
     lines: rows.results ?? [],
-    orders: [...ord.values()].sort(byDayShop).map((o) => ({ day: o.day, shop: o.shop, orders: o.orders.size, qty: o.qty })),
+    orders: [...ord.values()].sort(byDayShop).map((o) => ({ day: o.day, shop: o.shop, cd: o.cd ?? null, orders: o.orders.size, qty: o.qty })),
     daily: [...daily.values()]
       .sort((a, b) => byDayShop(a, b) || a.item.localeCompare(b.item))
-      .map((d) => ({ day: d.day, shop: d.shop, item: d.item, qty: d.qty, orders: d.orders.size })),
+      .map((d) => ({ day: d.day, shop: d.shop, cd: d.cd ?? null, item: d.item, qty: d.qty, orders: d.orders.size })),
     missing: [...missing.values()].sort((a, b) => b.qty - a.qty),
   });
 });

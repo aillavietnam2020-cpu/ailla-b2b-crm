@@ -1,3 +1,4 @@
+import { saveAdsVideo } from '../lib/adsVideo';
 import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
@@ -6,7 +7,7 @@ import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/
 import { auditStatement } from '../lib/audit';
 import type { AuthContext } from '../env';
 import { requirePermission } from '../middleware/rbac';
-import { bacDuyetFromUsers, canHr, dropHrGrant, hrGrantFromUsers, saveBacDuyet, saveHrGrant, setAccountStatus } from '../lib/hrAccess';
+import { bacDuyetFromUsers, canHr, dropHrGrant, hrGrantFromUsers, saveBacDuyet, saveHrGrant, saveTdGrant, setAccountStatus, tdGrantFromUsers } from '../lib/hrAccess';
 import { membersFromHub, saveMembers } from '../services/daoTao';
 import { accountChanges, neutralizeTags, protectStaff, protectUsers, type GuardUser } from '../lib/stateGuard';
 import { giuKyDaTra, type HrNgan } from '../services/phieuChinh';
@@ -26,7 +27,7 @@ export const hubRoutes = new Hono<AppEnv>();
 const STATE_ID = 'main';
 const MAX_JSON = 8 * 1024 * 1024; // 8 MB JSON gốc (nén xong còn khoảng 1/8)
 const SECURE_ID = 'secure';
-const BLOB_KEYS = ['t9file', 't9', 'kd', 'kd_ads', 'kd_sale', 'skucost', 'nhansu0', 'ads_live', 'ads_fb', 'fb_sale_days', 'fb_cost_days', 'kenh_fb'] as const;
+const BLOB_KEYS = ['t9file', 't9', 'kd', 'kd_ads', 'kd_sale', 'skucost', 'nhansu0', 'ads_live', 'ads_fb', 'ads_video', 'fb_sale_days', 'fb_cost_days', 'kenh_fb'] as const;
 /**
  * Phần dữ liệu tài chính (giá vốn SKU, chi phí tháng, mục tiêu doanh số, số tiền và thiết lập Phòng điều hành) tách sang bản ghi riêng:
  * chỉ CEO và kế toán (quyền xem công nợ toàn công ty) đọc/ghi được; người khác không nhận về,
@@ -263,6 +264,7 @@ hubRoutes.put('/state', async (c) => {
     await saveHr();
     if (isCeo && Array.isArray(data.users)) await saveHrGrant(c.env.DB, hrGrantFromUsers(data.users as never), auth.user.id);
     if (isCeo && Array.isArray(data.users)) await saveBacDuyet(c.env.DB, bacDuyetFromUsers(data.users as never), auth.user.id);
+    if (isCeo && Array.isArray(data.users)) await saveTdGrant(c.env.DB, tdGrantFromUsers(data.users as never), auth.user.id);
     await saveDtMembers();
     await syncAccounts();
     return ok(c, { version: 1, updated_at: now });
@@ -279,6 +281,7 @@ hubRoutes.put('/state', async (c) => {
   await saveHr();
   if (isCeo && Array.isArray(data.users)) await saveHrGrant(c.env.DB, hrGrantFromUsers(data.users as never), auth.user.id);
   if (isCeo && Array.isArray(data.users)) await saveBacDuyet(c.env.DB, bacDuyetFromUsers(data.users as never), auth.user.id);
+  if (isCeo && Array.isArray(data.users)) await saveTdGrant(c.env.DB, tdGrantFromUsers(data.users as never), auth.user.id);
   await saveDtMembers();
   await syncAccounts();
   // Nhật ký quản trị phòng: ghi những gì Lead vừa đổi trong phòng mình (CEO / Quản lý xem và hoàn tác).
@@ -400,7 +403,7 @@ hubRoutes.get('/blob/:key', async (c) => {
   // Số liệu riêng tư (doanh thu đầy đủ, giá vốn, danh sách nhân sự): chỉ CEO và kế toán.
   const auth = c.get('auth');
   if (row.admin_only && !canSecret(auth)) throw forbidden();
-  if (key !== 'ads_live' && key !== 'ads_fb' && key !== 'fb_sale_days' && key !== 'kenh_fb') await auditStatement(c.env.DB, {
+  if (key !== 'ads_live' && key !== 'ads_fb' && key !== 'ads_video' && key !== 'fb_sale_days' && key !== 'kenh_fb') await auditStatement(c.env.DB, {
     actorId: auth.user.id,
     action: 'HUB_READ',
     entityType: 'HUB_BLOB',
@@ -409,6 +412,22 @@ hubRoutes.get('/blob/:key', async (c) => {
     requestId: c.get('requestId'),
   }).run();
   return ok(c, JSON.parse(await unpack(row.data)));
+});
+
+/** CEO nạp file số quảng cáo theo video (cùng dạng VPS gửi). Đi qua cùng luật "giữ số tốt gần nhất". */
+hubRoutes.post('/ads-video-upload', async (c) => {
+  const auth = c.get('auth');
+  if (!isHubAdmin(auth.user.role)) throw forbidden();
+  const raw = await c.req.text();
+  if (raw.length > 8_000_000) throw badRequest('TOO_LARGE', 'File quá lớn');
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw badRequest('BAD_DATA', 'File không đọc được');
+  }
+  const data = await saveAdsVideo(c.env.DB, body);
+  return ok(c, { ok: true, good: data.status.ok, ads: data.ads.length });
 });
 
 hubRoutes.put('/blob/:key', async (c) => {

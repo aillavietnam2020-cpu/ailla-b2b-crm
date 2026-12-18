@@ -46,6 +46,27 @@ describe('Cài đặt lương trên máy chủ', () => {
     expect(nv.body.data).toEqual({ full: false, ceo: false, me: 'user-thao', thuong: [] });
   });
 
+  it('có người duyệt lương: nhân viên HCNS gửi thì người duyệt lương duyệt trước, rồi CEO duyệt mới áp dụng', async () => {
+    const st = (await ctx.request('/api/hub/state', { as: USERS.ceo })).body.data;
+    const data = st.data ?? st;
+    data.users = data.users.map((u: { id: string }) => (u.id === 'u_lead' ? { ...u, perms: ['luong.duyetbac', 'luong.quanly'] } : u));
+    expect((await ctx.request('/api/hub/state', { as: USERS.ceo, method: 'PUT', body: { version: st.version ?? 1, data } })).status).toBe(200);
+    const g = await post('/de-xuat', USERS.huyen, { tu: '2027-01', ly: 'đổi KPI', R: [], cfg });
+    expect(g.body.data.px).toMatchObject({ canLead: true });
+    expect((await post('/de-xuat/xu-ly', USERS.huyen, { so: 1, viec: 'lead' })).status).toBe(403);
+    const l = await post('/de-xuat/xu-ly', USERS.manager, { so: 1, viec: 'lead' });
+    expect(l.status).toBe(200);
+    expect(l.body.data.px.lead).toBeTruthy();
+    expect(l.body.data.ban).toHaveLength(0);
+    expect((await post('/de-xuat/xu-ly', USERS.manager, { so: 1, viec: 'duyet' })).status).toBe(403);
+    expect((await post('/de-xuat/xu-ly', USERS.manager, { so: 1, viec: 'tra', ly: 'x' })).status).toBe(409);
+    const d = await post('/de-xuat/xu-ly', USERS.ceo, { so: 1, viec: 'duyet' });
+    expect(d.body.data.ban).toHaveLength(1);
+    expect(d.body.data.px).toBeNull();
+    const g2 = await post('/de-xuat', USERS.manager, { tu: '2027-02', ly: 'người duyệt lương tự gửi', R: [], cfg });
+    expect(g2.body.data.px.canLead).toBeUndefined();
+  });
+
   it('phiếu điều chỉnh thang lương: số đề nghị còn trên phiếu bị trả để sửa và gửi lại', async () => {
     const thang = [{ k: 'bn:L2a', v: 8_000_000 }];
     expect((await post('/de-xuat', USERS.huyen, { tu: '2027-01', ly: 'tăng L2a', R: [], cfg, thang })).body.data.px.thang).toEqual(thang);

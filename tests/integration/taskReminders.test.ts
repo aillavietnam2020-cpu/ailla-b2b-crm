@@ -50,6 +50,8 @@ describe('nhắc việc Task mỗi sáng', () => {
     expect(to('u_chi').some((t: string) => t.startsWith('Sáng nay: 1 việc trễ hạn (Mây 1)'))).toBe(true);
     expect(to('u_oanh').some((t: string) => t.includes('đang chờ bạn duyệt'))).toBe(true);
     expect(to('u_may').some((t: string) => t.includes('Đã xong'))).toBe(false);
+    // gộp: mỗi người một tin nhắc việc mỗi sáng
+    expect(to('u_may').filter((t: string) => t.startsWith('🔔 Nhắc việc sáng nay')).length).toBe(1);
 
     const again = await taskReminders(db as unknown as D1Database, MORNING);
     expect(again).toMatchObject({ changed: 0 });
@@ -148,5 +150,14 @@ describe('Trợ lý công việc nhắn vào Tin nhắn mỗi sáng', () => {
     expect((await taskReminders(db as unknown as D1Database, MORNING)).skipped).toBeTruthy();
     const r9 = await taskReminders(db as unknown as D1Database, new Date('2026-10-20T02:00:00Z'));
     expect(r9.messaged).toBe(2);
+  });
+});
+
+describe('Việc CEO tự giao chưa bấm Đang làm', () => {
+  it('không nhắc; bấm Đang làm rồi thì vẫn nhắc', () => {
+    const users = [{ id: 'u_chi', name: 'CEO', role: 'admin' }];
+    const t = (st: string) => ({ id: 'T1', ten: 'Việc tự giao', nguoi: 'u_chi', tao: 'u_chi', han: 18, st });
+    expect(buildDigest({ users, tasks: [t('todo')] } as never, 'u_chi', 20, '2026-10')).toBeNull();
+    expect(buildDigest({ users, tasks: [t('doing')] } as never, 'u_chi', 20, '2026-10')).toContain('Việc tự giao');
   });
 });

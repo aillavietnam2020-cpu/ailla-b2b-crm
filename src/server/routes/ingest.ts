@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
-import { pack } from '../lib/pack';
+import { pack, unpack } from '../lib/pack';
+import { adsCaps, adsPlans } from '../lib/adsCap';
+import { saveAdsVideo } from '../lib/adsVideo';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -55,7 +57,36 @@ ingestRoutes.post('/ads-fb', async (c) => {
   )
     .bind(await pack(JSON.stringify(data)), data.at)
     .run();
-  return ok(c, { ok: true, at: data.at });
+  // Trả kèm trần quảng cáo và mục tiêu tháng để báo cáo trên máy chủ dùng đúng số nhập trên web. Đọc lỗi thì bỏ qua, số vẫn đã lưu.
+  let adsCap: ReturnType<typeof adsCaps> | undefined;
+  let adsPlan: ReturnType<typeof adsPlans> | undefined;
+  try {
+    const row = await c.env.DB.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
+    const main = (row ? JSON.parse(await unpack(row.data)) : {}) as { adsPlan?: unknown; adsTargets?: unknown; qcTran?: unknown };
+    adsCap = adsCaps(main.adsPlan, main.qcTran);
+    adsPlan = adsPlans(main.adsPlan, main.adsTargets);
+  } catch {
+    adsCap = undefined;
+    adsPlan = undefined;
+  }
+  return ok(c, { ok: true, at: data.at, adsCap, adsPlan });
+});
+
+/**
+ * Số quảng cáo theo từng video (chi phí + đơn theo mã quảng cáo, kèm video và ảnh đại diện), 7 ngày gần nhất.
+ * VPS (ads-video.py) đẩy mỗi sáng. Lần lỗi thì giữ số tốt gần nhất và ghi trạng thái lỗi (xem lib/adsVideo.ts).
+ */
+ingestRoutes.post('/ads-video', async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > 8_000_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw badRequest('BAD_DATA', 'Dữ liệu không đọc được');
+  }
+  const data = await saveAdsVideo(c.env.DB, body);
+  return ok(c, { ok: true, good: data.status.ok, at: data.at, ads: data.ads.length });
 });
 
 /**

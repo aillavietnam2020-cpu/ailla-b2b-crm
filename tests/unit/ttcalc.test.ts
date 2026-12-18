@@ -190,6 +190,13 @@ describe('TikTok: file của team TikTok', () => {
     expect(km.days['2026-09-01']).toMatchObject({ gmv: 1000, don: 3, vInh: 500, vKoc: 200, the: 200, lShop: 80, lKoc: 20 });
     expect(T.ttDaydRow({ km: km.days['2026-09-01'], ads: { chi: 100 } })).toEqual([1000, 3, 0, 0, 0, 80, 20, 200, 500, 200, 110]);
   });
+  it('Key metrics cả tháng: cột video KOC tên "GMV nhờ video của nhà sáng tạo" vẫn đọc được', () => {
+    const km = T.ttReadKeyMetrics([
+      ['Ngày', 'GMV', 'Đơn hàng', 'GMV nhờ video của nhà sáng tạo', 'GMV video của nhà sáng tạo'],
+      ['01/11/2026', '1000', '3', '300', '250'],
+    ]);
+    expect(km.days['2026-11-01'].vKoc).toBe(300);
+  });
   it('KOC và nhà sáng tạo lấy khoảng ngày từ tên file', () => {
     const k = T.ttReadKoc([['GMV nhờ nhà sáng tạo', 'Video'], ['giải thích dài '.repeat(5), 'x'], ['527.153.157₫', '959']], 'Transaction_Analysis_Core_Metrics_20260901-20260930.xlsx');
     expect(k.range).toEqual({ from: '2026-09-01', to: '2026-09-30' });

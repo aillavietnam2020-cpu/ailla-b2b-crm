@@ -116,6 +116,8 @@ const MKT_G=()=>{if(typeof cmSetApply==="function")cmSetApply();const cmN=typeof
  /* Chị Hoa 02/11: team Content (Lead Content sẽ vận hành cả Booking) xem được Booking KOC và Thư viện video ads của Digital. */
  ["",[MI("bc_koc","Booking KOC",u=>{const T=userTeam(u);return T==="content"||((!T||T==="all"||T==="koc")&&(tq(u)||u.role==="admin"||T==="koc"))})]],
  ["",[MI("live","Livestream",tm("live"))]],
+ /* Website & SEO (CEO duyệt bản mẫu 14/12, trang ở seo.js): hiện chỉ CEO dùng. */
+ ["Website & SEO",[["seo_kh","Kế hoạch từ khóa"],["seo_viet","Viết bài"],["seo_duyet","Duyệt & đăng"],["seo_kiem","Kiểm tra web"],["seo_do","Đo lường"]].map(([k,t])=>MI(k,t,u=>u.role==="admin"))],
  ["",[MI("dg_tq","Tổng quan Digital",tm("ads",dgOk)),MI("dg_lib","Thư viện video ads",u=>tm("ads",dgOk)(u)||userTeam(u)==="content"),
    MI("fb_ads","Báo cáo Ads theo ngày",tm("ads",dgOk)),
    MI("order","Order cho Content",tm("ads",u=>dgOk(u)||can(u,"order.xem")),ordCnt),
@@ -129,7 +131,7 @@ const MODULES=[
     Phòng ban gồm việc của phòng (cv_pbv) + Tài liệu & trao đổi (cv_pb); Dự án gồm Dự án (cv_da) + Mục tiêu (cv_mt). Nhân sự không quản lý: không có Phòng ban. */
  {k:"cv",zone:"",ic:"task",n:"Task giao việc",sub:"",groups:()=>[["",[MI("cv_ov","Tổng quan"),MI("cv_v","Việc của tôi",null,()=>{try{return typeof cwTodayN==="function"?cwTodayN()||"":wkCount()||""}catch(e){return ""}}),MI("cv_pbv","Phòng ban",()=>typeof cwMgr==="function"&&cwMgr()),MI("cv_da","Dự án"),MI("cv_pb","Thư mục công việc",()=>typeof tmAllowed!=="function"||tmAllowed()),/* cv_mt Mục tiêu: CEO bỏ khỏi menu Công việc 07/12 */MI("cv_nk","Nhật ký")].filter(Boolean)]]},
  {k:"aiq",zone:"",ic:"spark",n:"Trợ lý AI",sub:"",hide:true,groups:()=>[["",[MI("ai","Trợ lý AI",u=>can(u,"kehoach.xem"),()=>{try{return aiTop(9).length||""}catch(e){return ""}})]]]},
- {k:"me",zone:"",ic:"ppl",n:"Của tôi",sub:"",hide:true,groups:()=>[["",[MI("hr_me","Nghỉ phép, OT, tạm ứng"),MI("hr_kpime","Đánh giá của tôi"),MI("ketquatoi","Kết quả video của tôi",u=>u.role==="content"),MI("anhdaidien","Ảnh đại diện"),MI("thongbao","Cài đặt thông báo"),MI("matkhau","Đổi mật khẩu")]]]},
+ {k:"me",zone:"",ic:"ppl",n:"Của tôi",sub:"",hide:true,groups:()=>[["",[MI("hr_me","Nghỉ phép, OT, tạm ứng"),MI("hr_kpime","Đánh giá của tôi"),MI("td_me","Onboarding của tôi"),MI("td_rv","Duyệt CV",u=>u.role==="admin"||["lead","truongphong"].includes(u.role)),MI("ketquatoi","Kết quả video của tôi",u=>u.role==="content"),MI("anhdaidien","Ảnh đại diện"),MI("thongbao","Cài đặt thông báo"),MI("matkhau","Đổi mật khẩu")]]]},
  {k:"b2c",zone:"Bán hàng",ic:"bag",n:"Kênh bán lẻ",sub:"TikTok · Shopee · Facebook",groups:()=>[
    ["",[MI("bc_tong","Kết quả kinh doanh",tq),MI("bc_tiktok","TikTok",tq),MI("bc_shopee","Shopee",tq),MI("bc_fb","Facebook",tq),MI("fb_sale","Hoạt động team Sale",tq),MI("fb_cskh","Chăm sóc khách hàng",tq)]]]},
  {k:"b2b",zone:"Bán hàng",ic:"box",n:"Kênh phân phối",sub:"Đại lý · NPP · CRM",groups:()=>[
@@ -139,10 +141,10 @@ const MODULES=[
  {k:"sx",zone:"Vận hành",ic:"fac",n:"Sản xuất & kho",sub:"",groups:()=>[["",SX_TABS.concat(KHO_SUB.filter(([k])=>k!=="kho_ton")).map(([k,t])=>MI(k,t,k==="sx_mh"?(()=>!(typeof mhManage==="function"&&mhManage())):null))]]},
  {k:"fin",zone:"Quản trị",ic:"fin",n:"Tài chính",sub:"",groups:()=>[["",[MI("pl","Báo cáo P&L",u=>can(u,"pl.xem")),MI("chiphi","Chi phí theo tháng",u=>can(u,"chiphi.xem")),MI("doisoat","Đối soát tiền về",u=>can(u,"chiphi.xem")),MI("sku","Giá vốn SKU",u=>can(u,"gia.xem_von"))]]]},
  {k:"hr",zone:"Quản trị",ic:"ppl",n:"Nhân sự",sub:"",groups:()=>[
-   ["Hồ sơ",[MI("hr_tq","Tổng quan nhân sự",u=>can(u,"nhansu.quanly")),MI("hoso","Hồ sơ nhân sự",u=>can(u,"nhansu.quanly")),MI("hr_hd","Hợp đồng & thử việc",u=>can(u,"nhansu.quanly"))]],
+   ["Hồ sơ",[MI("hr_tq","Tổng quan nhân sự",u=>can(u,"nhansu.quanly")),MI("hoso","Hồ sơ nhân sự",u=>can(u,"nhansu.quanly")),MI("hr_hd","Hợp đồng & thử việc",u=>can(u,"nhansu.quanly")),MI("hr_nghiviec","Nghỉ việc",u=>can(u,"nhansu.quanly"),()=>(D().nghiViec||[]).filter(x=>x.st==="tt").length||""),MI("hr_tailieu","Tài liệu chính thức",u=>can(u,"nhansu.quanly")||can(u,"tuyendung.lam"),()=>ME&&ME.role==="admin"&&(D().tlct||[]).filter(x=>x.st==="cho").length||"")]],
    ["Chấm công & hiệu suất",[MI("hr_cc","Chấm công",u=>can(u,"nhansu.quanly")),MI("hr_nghi","Đơn từ: nghỉ, OT, tạm ứng",u=>can(u,"nhansu.quanly")||can(u,"nhansu.duyet"),()=>(D().hr?D().hr.don.filter(x=>x.tt==="cho").length+D().hr.tu.filter(x=>x.tt==="cho").length:"")||""),MI("hr_kpi","Đánh giá hiệu suất",u=>can(u,"nhansu.quanly")||can(u,"nhansu.duyet")),MI("hr_xb","Xét bậc",u=>can(u,"nhansu.quanly"))]],
    ["Lương",[MI("hr_bl","Bảng lương",u=>can(u,"luong.quanly")),MI("hr_pl","Phiếu lương",u=>can(u,"luong.quanly")),MI("hr_cdl","Cài đặt lương",u=>can(u,"luong.quanly"))]],
-   ["Tuyển dụng",[MI("hr_td","Tuyển dụng & đào tạo",u=>can(u,"nhansu.quanly"))]]]},
+   ["Tuyển dụng",[MI("hr_td","Tuyển dụng",u=>can(u,"nhansu.quanly")||can(u,"tuyendung.lam"))]]]},
  {k:"setup",zone:"Quản trị",ic:"gear",n:"Cài đặt",sub:"",groups:()=>[
    ["Tổ chức",[MI("nhansu","Tài khoản & phân quyền",u=>can(u,"nhansu.quanly")),MI("phongban","Phòng ban",u=>can(u,"thietlap.quanly"))]],
    ["Danh mục",[MI("sanpham","Sản phẩm",u=>can(u,"sanpham.quanly")),MI("kenhban","Kênh bán & phí",u=>can(u,"thietlap.quanly")),MI("chiphidm","Danh mục chi phí",u=>can(u,"thietlap.quanly"))]],
@@ -151,7 +153,8 @@ const MODULES=[
 let MOD="";
 /* Hai địa chỉ: quản trị (chỉ Cài đặt + Tài chính) và vận hành (mọi thứ còn lại; Cài đặt chỉ còn Quy chuẩn). Chưa cấu hình địa chỉ quản trị thì giữ như cũ. */
 const modGroups=mo=>{
-  const G=mo.groups().map(([g,items])=>[g,items.filter(i=>i[2](ME))]).filter(g=>g[1].length);
+  let G=mo.groups().map(([g,items])=>[g,items.filter(i=>i[2](ME))]).filter(g=>g[1].length);
+  if(mo.k==="hr"&&typeof hrOrder==="function")G=hrOrder(G); /* menubang.js: Nhân sự xếp theo luồng */
   if(HOST_MODE==="admin")return mo.adm?G:[];
   if(mo.adm)return [];
   /* Chị Hoa 02/11: tài khoản Content/Digital vẫn thấy "Kho – Sản xuất" (trang Combo soạn hàng không gắn quyền). Phân hệ Kho – Sản xuất
@@ -167,11 +170,11 @@ const visibleMods=()=>MODULES.filter(mo=>modGroups(mo).length);
 /* Thanh tab trong trang cho phân hệ dạng tab (Sản xuất có thanh riêng). */
 function modTabs(m){if(APP_MODE!=="admin")return;const mo=curMod();if(!mo)return;{/* Ô chọn kỳ ở thanh trên chỉ hiện ở trang có dùng nó; trang không dùng thì ẩn cho gọn. */
     const pp=document.querySelector(".topbar .pp");
-    if(pp){const SX_PERIOD=["kho_nxt","kho_cl","kho_nhap","kho_nhap_tp","kho_pc","kho_xuat","kho_xuat_tp","kho_xuat_b2b","kho_hoan"];pp.dataset.sxh=/^(q_)?sx$/.test(mo.k)&&!SX_PERIOD.includes(PAGE)?"1":""}}const slot=document.getElementById("tbslot");if(slot)slot.innerHTML="";if(slot&&m.querySelector(".crmembed")){const p0=m.querySelector(".ph");if(p0)slot.appendChild(p0)}if(slot){const sxn=m.querySelector(":scope > nav.sxtabs");if(sxn){if(/^(q_)?sx$/.test(mo.k))sxn.remove();else slot.appendChild(sxn)}}if(slot&&/^(q_)?sx$/.test(mo.k)){const hd=m.querySelector(":scope > .sxhead"),tt=hd&&hd.firstElementChild;
+    if(pp){/* Trang có lọc theo thời gian thì phải hiện ô thời gian (07/12: Đơn mua hàng bị ẩn ô mà vẫn lọc "Tháng này") */const SX_PERIOD=["kho_nxt","kho_cl","kho_nhap","kho_nhap_tp","kho_pc","kho_xuat","kho_xuat_tp","kho_xuat_b2b","kho_online","kho_hoan","kho_kk","kho_dc","mh_po","mh_no","mh_gianvl"];pp.dataset.sxh=/^(q_)?sx$/.test(mo.k)&&!SX_PERIOD.includes(PAGE)?"1":""}}const slot=document.getElementById("tbslot");if(slot)slot.innerHTML="";if(slot&&m.querySelector(".crmembed")){const p0=m.querySelector(".ph");if(p0)slot.appendChild(p0)}if(slot){const sxn=m.querySelector(":scope > nav.sxtabs");if(sxn){if(/^(q_)?sx$/.test(mo.k))sxn.remove();else slot.appendChild(sxn)}}if(slot&&/^(q_)?sx$/.test(mo.k)){const hd=m.querySelector(":scope > .sxhead"),tt=hd&&hd.firstElementChild;
     if(tt){tt.classList.add("tbtitle","nosub");slot.appendChild(tt);const act=hd.querySelector(".sxact");if(!act||!act.children.length)hd.remove()}}const all=modGroups(mo).flatMap(g=>g[1]),ph=m.querySelector(".ph"),put=el=>{const t=m.querySelector(":scope > nav.sxtabs");if(t)t.after(el);else if(ph)ph.after(el);else m.prepend(el)};
   if(mo.tabs&&!/^(q_)?sx$/.test(mo.k)){const its=collapseSets(all);if(its.length>1){const nav=document.createElement("nav");nav.className="sxtabs";nav.innerHTML=its.map(([id,t,,cnt,st])=>{const n=cnt?cnt():"",on=id===PAGE||(st&&st.ids.includes(PAGE));return `<button class="${on?"on":""}" data-mt="${id}">${t}${n!==""&&n!==0?` <b class="cnt">${n}</b>`:""}</button>`}).join("");if(slot)slot.appendChild(nav);else put(nav)}}
   const st=setOf(PAGE);if(st&&!st.noBar){const ok=st.ids.filter(id=>all.some(i=>i[0]===id));if(ok.length>1){const nav=document.createElement("nav");nav.className="settabs";nav.innerHTML=ok.map(id=>`<button class="${id===PAGE?"on":""}" data-mt="${id}">${st.labels[st.ids.indexOf(id)]}</button>`).join("");put(nav)}}
-  if(HOST_MODE!=="admin"&&(PAGE==="bc_fb"||PAGE==="fb_sale")){
+  /* CEO 12/12 (phương án B): trang Facebook bỏ 3 nút này, 2 báo cáo team nằm sẵn dưới trang; trang Hoạt động team Sale vẫn giữ để quay lại */if(HOST_MODE!=="admin"&&PAGE==="fb_sale"){
     const mk=MODULES.find(x=>x.k==="mkt"),dgOkU=mk&&modGroups(mk).some(g=>g[1].some(i=>i[0]==="dg_tq")),bar=document.createElement("div");
     bar.style.cssText="display:flex;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:8px 0";
     bar.innerHTML=`<button type="button" class="btn sm${PAGE==="bc_fb"?" pri":""}" data-mt="bc_fb">Doanh thu Facebook</button><button type="button" class="btn sm${PAGE==="fb_sale"?" pri":""}" data-mt="fb_sale">Hoạt động team Sale</button>${dgOkU?`<button type="button" class="btn sm" data-fbdg="1">Hoạt động team Digital</button>`:""}`;

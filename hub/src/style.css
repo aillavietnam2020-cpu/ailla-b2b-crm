@@ -133,7 +133,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--blue);font-size:14px}
 .login{background:#fff;border-radius:20px;padding:30px 30px 24px;width:min(420px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .login .llogo{height:70px;width:auto;align-self:center}.login h1{margin:0;text-align:center;font-size:24px}.login p{margin:-8px 0 4px;text-align:center;color:var(--muted)}
 .demo{font-size:12.5px;color:var(--muted);background:var(--gray-soft);border-radius:10px;padding:10px 12px;line-height:1.8}.demo code{background:#fff;border:1px solid var(--line);border-radius:6px;padding:0 5px;font-family:var(--fm)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;font-size:14.5px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;font-weight:600;font-size:14.5px;z-index:100000;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.2)}
 /* ---- điện thoại ---- */
 @media (max-width:1100px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}.mini-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cols3,.cols4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){
@@ -233,6 +233,8 @@ tr.sub td:first-child{padding-left:28px;font-weight:400}.src{margin:4px 2px 18px
 @media (max-width:900px){.ppm{grid-template-columns:1fr;right:-60px}.pps{flex-direction:row;flex-wrap:wrap;border-right:0}}
 @media (max-width:1280px){.crumb.sm{display:none}}
 .crumb.sm{white-space:nowrap}
+/* CEO 10/12: tên trang trên thanh trên cùng trùng tiêu đề trang, bỏ */
+.topbar .crumb.sm{display:none}
 
 /* ---- Công việc & dự án ---- */
 .cvhero{display:flex;justify-content:space-between;gap:20px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 24px;margin-bottom:14px;flex-wrap:wrap}.cvhero h1{margin:4px 0;font-size:26px}.cvhero p{margin:0 0 12px;font-size:15.5px}
@@ -1217,3 +1219,20 @@ table.rz-fixed td,table.rz-fixed th{overflow:hidden;text-overflow:ellipsis}
 
 /* Dòng Doanh thu thực trên trang kênh (bcban.js): mở "Cách tính" thì danh sách xuống dòng riêng, đủ rộng */
 .dt-ban details[open]{flex-basis:100%}
+
+/* nhóm con gập được trong menu (08/12) */
+.subnav button.kidh.kg{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;cursor:pointer;text-align:left;font:inherit;font-size:13.5px;font-weight:500;opacity:1;padding:7px 12px 7px 24px;border-radius:8px;color:inherit}
+.subnav button.kidh.kg:hover{background:rgba(0,0,0,.04)}
+.subnav button.kidh.kg .car2{margin-left:auto;font-style:normal;opacity:.6;transition:transform .15s}
+.subnav button.kidh.kg.open .car2{transform:rotate(90deg)}
+.subnav .mi.kid[hidden]{display:none}
+.subnav .mi.sgp.open>b{display:none} /* nhóm đang mở: số đã hiện ở từng dòng con */
+/* Trang không đưa tên lên thanh trên (ô tbslot trống, ví dụ Tổng quan công ty bên quản trị): tên trang nằm góc trái thanh trên, cỡ như tên trang khác (chị Hoa 10/12) */
+@media (min-width:761px){.topbar:has(.tbslot:empty) .crumb:not(.sm){order:-1;font-size:18px;font-weight:600;color:#1d3266}}
+/* Quy tắc trình bày (chị Hoa 10/12, trang Kênh TikTok Shop): thanh trên đã có tên trang thì không hiện tên lặp; ô chọn shop cùng kiểu ô thời gian; chữ phụ ô số một dòng */
+@media (min-width:761px){
+  .topbar:has(.tbslot h1) .crumb:not(.sm){display:none}
+  body .topbar .tb2-shopsel,body .ph .tb2-shopsel,body .dt-ban .tb2-shopsel{height:36px;padding:0 30px 0 12px;border:1px solid #e3e6ee;border-radius:10px;background-color:#fff;color:#1f2937;font-size:14px;font-weight:500;outline:none;box-shadow:none}
+  body .topbar .tb2-shopsel:focus,body .ph .tb2-shopsel:focus,body .dt-ban .tb2-shopsel:focus{border-color:#4b54d1!important;outline:none!important;box-shadow:none!important}
+  body .tb2-k .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

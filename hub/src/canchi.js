@@ -10,7 +10,19 @@
    Chạy sau cùng (sau menutab.js), chỉ sửa giao diện trang exec, không đổi số liệu.
    ===================================================================== */
 const CCQ={W:[],A:[]};
+/* 14/12: dò trang đích của nút "Mở trang xử lý" mà không chuyển trang (để việc giao từ cảnh báo nhớ trang xử lý) */
+let CC_CAP=null;
+function ccGoOf(fn){if(typeof fn!=="function"||/location/.test(String(fn)))return null;
+  /* chạy thử nút mở trang với các hàm vẽ / mở cửa sổ tạm thay bằng hàm rỗng, đọc trang đích rồi trả lại như cũ */
+  const P0=PAGE,M0=MOD,K=typeof SKEY!=="undefined"?SKEY+"_p":"",L0=K?localStorage.getItem(K):null,N=["render","renderMain","scrollTo","openTask","openCard","openPop","open"],O={};
+  N.forEach(k=>{O[k]=window[k];window[k]=()=>null});const V0=window.vcAtGo;
+  window.vcAtGo=a=>{if(a&&a.href)return;if(a&&a.go)CC_CAP.pg=a.go;else if(a&&a.open&&a.open.src==="order")CC_CAP.pg="order"};
+  CC_CAP={};try{fn()}catch(e){}const r=CC_CAP;CC_CAP=null;
+  if(!r.pg&&PAGE!==P0)Object.assign(r,{pg:PAGE,sub:(typeof SUB!=="undefined"&&SUB[PAGE])||""});
+  N.forEach(k=>{window[k]=O[k]});window.vcAtGo=V0;PAGE=P0;MOD=M0;try{if(K){if(L0==null)localStorage.removeItem(K);else localStorage.setItem(K,L0)}}catch(e){}
+  return r.pg?r:null}
 function ccTab(pg){
+  if(CC_CAP){CC_CAP.pg=pg;return}
   if(!pg)return;
   if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
   let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
@@ -19,7 +31,9 @@ function ccTab(pg){
      Mở bằng "#go=<trang>" (server.js đọc khi khởi động); trang của tab riêng (Kho – Sản xuất…) mở trong đúng tab đó.
      Trang không nằm trong menu (việc toàn công ty) thì cho vào NAV_AN_MO để không bị đẩy về trang đầu. */
   if(!mo&&typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add(pg);
-  window.open((mo&&mo.tabLink||location.pathname)+"#go="+encodeURIComponent(pg),"_blank","noopener")}
+  /* 12/12: giữ ô thời gian đang xem ở tab mới (period.js đọc "&pp=từ~đến~loại~nhãn") */
+  const pp=typeof PERIOD!=="undefined"&&PERIOD.from?"&pp="+encodeURIComponent([PERIOD.from,PERIOD.to,PERIOD.k||"custom",PERIOD.label||""].join("~")):"";
+  window.open((mo&&mo.tabLink||location.pathname)+"#go="+encodeURIComponent(pg)+pp,"_blank","noopener")}
 if(typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add("cv_nv");
 /* Người làm mặc định: Lead (Trưởng nhóm) có chức danh / phòng khớp */
 function ccWho(re){
@@ -41,6 +55,7 @@ function ccItems(m){
     else if(/TikTok lỗ/.test(t)){/* số lỗ từng sản phẩm là bảng tháng cũ (KDX.tts.ky): khác tháng đang xem thì không hiện, tránh báo sai */
       const ky=((typeof KDX!=="undefined"&&KDX.tts&&KDX.tts.ky)||"").match(/(\d{2})\/(\d{4})/);if(!ky||ky[2]+"-"+ky[1]!==PERIOD.to.slice(0,7))return;const g=dn["TikTok Shop"];if(g!=null)delete dn["TikTok Shop"];W.push({k:"ttlo",c:"amb",t,s:g!=null?`TikTok Shop đang giảm ${g} so với kỳ trước`:s,de:"giảm hoặc tắt quảng cáo các mã này",x:0,go})}
     else if(/nguyên vật liệu/.test(t))W.push({k:"nvl",c:"amb",t:t.replace("dưới mức","dưới"),s,de:"duyệt đơn mua đợt này",x:0,go})
+    else if(go==="gt_boc")W.push({k:"gt-"+t.replace(/[\d.,%]+/g,"#"),c:c==="red"?"red":"amb",t,s,de:/dữ liệu/.test(t)?"kế toán sửa dữ liệu giá thành":"xem giá thành từng mã, cân nhắc giá bán",x:1,who:/kế toán/i,go})/* cảnh báo giá thành (giathanh.js, CEO 12/12) */
     else if(go==="b2b_cn"||c==="red"&&go!=="fb_sale"&&go!=="ai")W.push({k:"al-"+go,c:c==="red"?"red":"amb",t,s,de:"",x:0,go})});
   Object.keys(dn).filter(n=>n!=="Facebook").forEach(n=>W.push({k:"giam-"+n,c:"amb",t:`${n} đang giảm ${dn[n]} so với kỳ trước`,s:"Doanh số kỳ này thấp hơn kỳ trước quá 10%",de:"xem lại sản phẩm, quảng cáo của kênh",x:0,go:/TikTok/.test(n)?"bc_tiktok":/Shopee/.test(n)?"bc_shopee":"bc_tong"}));
   /* 3. Trợ lý AI: video đang bán mạnh gộp một dòng; gợi ý khác mỗi gợi ý một dòng */
@@ -69,12 +84,19 @@ function ccGive(w){
    <div class="cqt2"><label class="field">Người làm<select id="cc-ng" required><option value="">Chọn người</option>${U.map(u=>`<option value="${u.id}"${u.id===def?" selected":""}>${esc(u.name)}${u.title?" · "+esc(u.title):""}</option>`).join("")}</select></label>
    <label class="field">Hạn<select id="cc-h"><option value="0">Hôm nay</option><option value="2" selected>2 ngày (${dd(today+2)})</option><option value="6">1 tuần (${dd(today+6)})</option></select></label></div>
    <label class="field">Dặn thêm (không bắt buộc)<textarea id="cc-g" rows="2"></textarea></label>
-   <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" id="cc-x">Hủy</button><button class="btn pri">Giao việc</button></div></form>`);
+   <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" id="cc-b" style="margin-right:auto">Bỏ qua</button><button type="button" class="btn" id="cc-x">Hủy</button><button class="btn pri">Giao việc</button></div></form>`);
   $("#cc-x").onclick=()=>closePop(true);
+  /* CEO 14/12: hộp Giao xử lý mở từ cảnh báo nào cũng có Bỏ qua (giống cửa sổ Xem). w.skip: trang có cách bỏ qua riêng (giá thành); còn lại lưu như boqua.js */
+  $("#cc-b").onclick=()=>{closePop(true);if(typeof w.skip==="function"){w.skip();return}
+    if(typeof bqSig!=="function")return;const sg=bqSig({t:w.t,s:w.s||""});
+    DB.mutate(ME.name,"bỏ qua cảnh báo: "+w.t,dt=>{const B=dt.boQua=dt.boQua||{},u=B[ME.id]=B[ME.id]||{};u[sg]={t:w.t,p:PAGE||"",ky:bqKy(),at:dt.settings.today}});
+    toast("Đã bỏ qua: "+w.t);renderMain()};
   $("#ccf").onsubmit=e=>{e.preventDefault();const to=$("#cc-ng").value,ten=$("#cc-ten").value.trim(),han=today+(+$("#cc-h").value||0),mo=[w.t,w.s,$("#cc-g").value.trim()].filter(Boolean).join("\n"),bo=U.find(u=>u.id===to);if(!to||!ten||!bo)return;
     const id=uid("cv"),team=TEAMS[teamOf(bo)]?teamOf(bo):"chung";
-    DB.mutate(ME.name,"giao xử lý cảnh báo: "+ten+" → "+bo.name,dt=>{const x={id,ten,moTa:mo,team,da:"",nguoi:to,phoi:[],han,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[]};
-      tkLog(x,ME.name+" giao từ cảnh báo Tổng quan vận hành · hạn "+dd(han));dt.tasks.push(x);dt.ccGiao=dt.ccGiao||{};dt.ccGiao[w.k]={tid:id,at:nowISO()};
+    /* trang xử lý: cảnh báo có sẵn trang, hoặc dò từ nút mở trang, hoặc trang đang đứng (trừ Tổng quan) */
+    const gg=(typeof w.go==="string"&&w.go)?{pg:w.go}:(ccGoOf(w.goFn)||(PAGE&&PAGE!=="exec"&&PAGES[PAGE]?{pg:PAGE,sub:(typeof SUB!=="undefined"&&SUB[PAGE])||""}:null));
+    DB.mutate(ME.name,"giao xử lý cảnh báo: "+ten+" → "+bo.name,dt=>{const x={id,ten,moTa:mo,team,da:"",nguoi:to,phoi:[],han,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[]};if(gg){x.go=gg.pg;if(gg.sub)x.goSub=gg.sub}
+      tkLog(x,ME.name+" giao từ cảnh báo "+(PAGE==="exec"?"Tổng quan vận hành":"dashboard")+" · hạn "+dd(han));dt.tasks.push(x);dt.ccGiao=dt.ccGiao||{};dt.ccGiao[w.k]={tid:id,at:nowISO()};
       notifyU(dt,[to],`📌 ${ME.name} giao xử lý: "${ten}" · hạn ${dd(han)}`,"task:"+id)});
     toast("Đã giao cho "+bo.name);closePop(true);renderMain()}}
 function ccStatusCol(m){

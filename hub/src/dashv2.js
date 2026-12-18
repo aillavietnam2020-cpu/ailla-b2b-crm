@@ -30,7 +30,7 @@ function execAttention(){
   I.filter(x=>x.late).sort((a,b)=>b.lateD-a.lateD).slice(0,4).forEach(x=>out.push({w:8+Math.min(1,x.lateD/10),t:x.ten,dep:itemDept(x),who:userName(x.nguoi)||"Chưa giao",han:`Trễ ${x.lateD} ngày`,late:1,st:["Quá hạn","red"],btn:"Xử lý",open:x}));
   if(typeof execStock==="function"){const S=execStock()||[];S.filter(r=>r.st[1]==="red"||r.st[1]==="amb").slice(0,2).forEach(r=>out.push({w:r.st[1]==="red"?8:6,t:`${r.ten}: ${r.st[0].toLowerCase()} (tồn ${nf(r.ton)})`,dep:"Sản xuất & kho",who:"Kế toán kho",han:"Hôm nay",st:[r.st[0],r.st[1]],btn:"Xem",go:"sx_kho"}))}
   if(typeof SX==="function"&&SX()){const ck=SX().batches.filter(b=>b.st==="CHO_KIEM").length;if(ck)out.push({w:6,t:`${ck} lô chờ kế toán kiểm`,dep:"Sản xuất & kho",who:"Kế toán",han:"Hôm nay",st:["Chờ kiểm","amb"],btn:"Xem",go:"sx_lo"})}
-  execAlerts().filter(a=>a[0]==="red"&&!/thẻ video trễ/.test(a[1])).forEach(a=>out.push({w:7,t:a[1],dep:a[2].split(" · ")[0],who:"",han:"—",st:["Cảnh báo","red"],btn:"Xem",go:a[3]}));
+  execAlerts().filter(a=>(a[0]==="red"||a[3]==="gt_boc")&&!/thẻ video trễ/.test(a[1])).forEach(a=>out.push({w:7,t:a[1],dep:a[2].split(" · ")[0],who:"",han:"—",st:["Cảnh báo","red"],btn:"Xem",go:a[3]}));
   I.filter(x=>!x.late&&x.st!=="done"&&x.han>=today&&x.han<=today+1&&x.uu==="Cao").slice(0,2).forEach(x=>out.push({w:5,t:x.ten,dep:itemDept(x),who:userName(x.nguoi)||"Chưa giao",han:x.han===today?"Hôm nay":"Ngày mai",st:["Sắp đến hạn","blu"],btn:"Xem",open:x}));
   /* Người không phải CEO chỉ thấy việc của chính mình, không thấy duyệt, cảnh báo, đề xuất AI của các phòng khác */
   const mine=out.filter(a=>execFull()||(a.open&&(a.open.nguoi===ME.id||(a.open.phoi||[]).includes(ME.id))));

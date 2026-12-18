@@ -134,6 +134,24 @@ export async function locate(
   return walk(id, 0, new Set());
 }
 
+/* ---------- Tài liệu tham khảo (CEO 09/12/2026): link tài liệu được tặng / ở ngoài Drive công ty, chọn phòng được xem ---------- */
+export type DriveLink = { id: string; name: string; url: string; viewers: string[]; at: string };
+
+/** Chỉ nhận link http/https (chặn "javascript:"), có tên và ít nhất một nơi được xem. Sai thì trả câu báo lỗi. */
+export function linkInput(raw: unknown): { name: string; url: string; viewers: string[] } | string {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { name?: unknown; url?: unknown; viewers?: unknown };
+  const name = String(r.name ?? '').trim().slice(0, 120);
+  const url = String(r.url ?? '').trim();
+  const viewers = Array.isArray(r.viewers) ? [...new Set(r.viewers.map(String).filter((v) => /^(all|pb:[A-Za-z0-9_-]{1,20})$/.test(v)))] : [];
+  if (!/^https?:\/\/[^\s"<>]+$/i.test(url) || url.length > 2000) return 'Link không đúng. Link phải bắt đầu bằng https://';
+  if (!name) return 'Chưa đặt tên tài liệu.';
+  if (!viewers.length) return 'Chưa chọn ai được xem.';
+  return { name, url, viewers: viewers.includes('all') ? ['all'] : viewers };
+}
+
+export const linksFor = (links: DriveLink[], user: DriveUser | null, isCeo: boolean) =>
+  links.filter((l) => canSeeTeam({ pb: '', folderId: '', viewers: l.viewers }, user, isCeo));
+
 /** Nhóm loại file để hiện biểu tượng và lọc. */
 export function fileKind(mime: string, name = ''): 'folder' | 'sheet' | 'doc' | 'slide' | 'pdf' | 'vid' | 'img' | 'link' | 'other' {
   const m = mime || '';
@@ -155,13 +173,16 @@ export function fileKind(mime: string, name = ''): 'folder' | 'sheet' | 'doc' | 
  * Nhân viên đã nghỉ, hoặc người web từng cấp mà nay không còn trong danh sách: gỡ quyền.
  * Không bao giờ đụng tới chủ thư mục, tài khoản của web, hay người chị tự chia sẻ tay (web không cấp thì web không gỡ). */
 export type StaffRow = { ma: string; pb: string; tt?: string; email?: string; lead?: boolean };
-export type DriveRole = 'writer' | 'reader';
+/** fileOrganizer = "Quản lý nội dung" trong ổ dùng chung (xóa, chuyển được); thư mục ngoài ổ dùng chung thì web tự lùi về writer. */
+export type DriveRole = 'fileOrganizer' | 'writer' | 'reader';
+const RANK: Record<string, number> = { reader: 0, commenter: 0, writer: 1, fileOrganizer: 2, organizer: 3, owner: 4 };
 export type DrivePerm = { id: string; email: string; role: string };
 
 const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 export const normEmail = (e: unknown) => {
   const s = String(e ?? '').trim().toLowerCase();
-  return EMAIL_RE.test(s) ? s : '';
+  // Email giữ chỗ trong hồ sơ (vd. chua-email.nv015@ailla.local) không phải tài khoản Google thật: bỏ qua.
+  return EMAIL_RE.test(s) && !/\.(local|invalid|example|test)$/.test(s) && !s.startsWith('chua-email') ? s : '';
 };
 /** Chỉ người đã nghỉ việc mới mất quyền; nghỉ phép, thai sản, tạm nghỉ vẫn giữ (cùng cách với khóa tài khoản đăng nhập). */
 export const isActiveStaff = (s: StaffRow) => !/^đã nghỉ|nghỉ việc/i.test((s.tt ?? '').trim());
@@ -174,7 +195,8 @@ export function desiredGrants(cfg: DriveConfig, staff: StaffRow[]): Map<string, 
     for (const s of staff) {
       const email = normEmail(s.email);
       if (!email || !isActiveStaff(s)) continue;
-      if (s.pb === t.pb) m.set(email, 'writer');
+      // 12/12/2026 CEO duyệt: nhân viên thư mục phòng mình là "Quản lý nội dung" (xóa vào thùng rác, chuyển file trong phòng).
+      if (s.pb === t.pb) m.set(email, 'fileOrganizer');
       else if (canSeeTeam(t, { phongBan: s.pb, role: s.lead ? 'lead' : 'nhanvien' }, false) && !m.has(email)) m.set(email, 'reader');
     }
     out.set(t.folderId, m);
@@ -195,9 +217,9 @@ export function planSync(current: DrivePerm[], want: Map<string, DriveRole>, man
   for (const [email, role] of want) {
     const p = byEmail.get(email);
     if (!p) add.push({ email, role });
-    else if (p.role === 'reader' || p.role === 'commenter') {
-      if (role === 'writer') update.push({ id: p.id, email, role });
-    } // 20/11/2026: không hạ quyền sửa → xem nữa; ai được CEO nâng tay trên Drive (vd. Kế toán sửa Kế toán kho) thì giữ.
+    // Chỉ nâng, không bao giờ hạ (20/11/2026: quyền CEO nâng tay thì giữ). Xem → sửa/quản lý: luôn nâng.
+    // Sửa → quản lý nội dung (12/12/2026): chỉ với quyền do web cấp, không đụng quyền người khác chia sẻ tay.
+    else if ((RANK[p.role] ?? 9) < RANK[role] && (RANK[p.role] === 0 || managed.has(email))) update.push({ id: p.id, email, role });
   }
   for (const p of current) {
     const email = (p.email || '').toLowerCase();

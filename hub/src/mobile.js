@@ -180,7 +180,7 @@
       const box=t.parentElement;if(!box||(t.offsetWidth<=box.clientWidth+4&&t.scrollWidth<=t.clientWidth+4))return; // vừa màn hình: giữ bảng
       const hr=t.tHead&&t.tHead.rows[0];if(!hr||!t.tBodies[0])return;
       const H=[...hr.cells].map(txt);
-      if(H.length<4||H.length>10||[...hr.cells].some(c=>c.colSpan>1))return;
+      if(H.length<4||H.length>18||/* 13/12: bảng đến 18 cột cũng thành thẻ (CEO duyệt bản mẫu thẻ) */[...hr.cells].some(c=>c.colSpan>1))return;
       const r0=t.tBodies[0].rows[0];if(!r0)return;
       if([...r0.cells].filter(c=>c.querySelector("input:not([type=checkbox]),select,textarea")).length>1)return; // bảng nhập liệu nhiều ô: giữ nguyên
       /* bước 1: giữ dạng bảng, thu gọn chữ và bỏ cột trống; vừa màn hình thì dừng ở đây */
@@ -192,7 +192,7 @@
       t.classList.add("mfit");
       if(t.offsetWidth<=box.clientWidth+4&&t.scrollWidth<=t.clientWidth+4){t.dataset.ml="fit";return}
       let ti=H.findIndex(h=>TITLE.test(h));if(ti<0)ti=0;
-      const ki=H.findIndex((h,i)=>i!==ti&&KEY.test(h));
+      let ki=H.findIndex((h,i)=>i!==ti&&/^thực lĩnh/i.test(h));if(ki<0)ki=H.findIndex((h,i)=>i!==ti&&KEY.test(h));
       t.classList.add("mlist");if(ki<0)t.classList.add("ml-nok");t.dataset.ml="1";
       [...t.tBodies[0].rows].forEach(r=>{
         if(r.cells.length!==H.length){r.classList.add("ml-full");return}
@@ -202,12 +202,24 @@
           else if(i===ki){c.classList.add("ml-k");c.dataset.l=H[i];if(/^[-−]\d/.test(v))c.classList.add("ml-neg")}
           else if(!H[i]&&hasBtn)c.classList.add("ml-a");
           else if(i===0&&ti>0)c.classList.add("ml-c");
-          else{c.classList.add("ml-o");if(H[i])c.dataset.l=H[i];if(v.length>26&&!c.querySelector("svg,input"))c.classList.add("ml-w")}
+          else{c.classList.add("ml-o");if(H[i])c.dataset.l=H[i];if(v.length>26&&!c.querySelector("svg,input"))c.classList.add("ml-w");
+            /* thẻ gọn 13/12: ô nhập giữ nhãn bên cạnh; nhãn/trạng thái, chữ thường thì bỏ nhãn; số, ngày giữ nhãn */
+            if(c.querySelector("input,select"))c.classList.add("ml-in");else if(c.querySelector(".pill,.tag,.chip"))c.classList.add("ml-pl");else if(/^[\d.,\s%₫đ\-−+\/:*]+$/.test(v))c.classList.add("ml-lb")}
           if(!v&&!c.querySelector("button,input,img,svg")||v==="—"||v==="-")c.classList.add("ml-e");
         });
         const O=[...r.cells].filter(c=>c.classList.contains("ml-o"));
         if(O.length&&O.every(c=>c.classList.contains("ml-e")))r.classList.add("ml-noo"); // dòng không có số phụ: không chừa hàng trống
+        /* thẻ gọn 13/12: hiện 5 ô đầu, ô còn lại bấm "Xem đủ ▾" (không bỏ ô nào) */
+        const V=O.filter(c=>!c.classList.contains("ml-e")&&!c.classList.contains("ml-x"));
+        if(V.length>5){V.slice(5).forEach(c=>c.classList.add("ml-more"));const td=document.createElement("td");td.className="ml-tg";td.innerHTML='<button type="button">Xem đủ ▾</button>';
+          td.firstChild.onclick=e=>{e.stopPropagation();e.preventDefault();const o=r.classList.toggle("ml-open");e.currentTarget.textContent=o?"Thu gọn ▴":"Xem đủ ▾"};r.appendChild(td)}
       });
+      /* nút Thẻ / Bảng: bảng nhiều cột cho phép xem lại dạng bảng (nhớ lựa chọn trên máy) */
+      if(H.length>=7&&!(t.previousElementSibling&&t.previousElementSibling.classList.contains("ml-sw"))){
+        const sw=document.createElement("div");sw.className="ml-sw";sw.innerHTML='<button type="button" data-v="the">Thẻ</button><button type="button" data-v="bang">Bảng</button>';
+        const set=b=>{t.classList.toggle("mlist",!b);t.classList.toggle("ml-off",b);sw.querySelectorAll("button").forEach(x=>x.classList.toggle("on",(x.dataset.v==="bang")===b))};
+        sw.querySelectorAll("button").forEach(x=>x.onclick=()=>{const b=x.dataset.v==="bang";try{localStorage.setItem("ml_bang",b?"1":"")}catch(e){}set(b)});
+        t.parentElement.insertBefore(sw,t);let b=false;try{b=localStorage.getItem("ml_bang")==="1"}catch(e){}set(b)}
       /* cột trống ở mọi dòng: bỏ hẳn, không chừa chỗ */
       const R=[...t.tBodies[0].rows].filter(r=>!r.classList.contains("ml-full"));
       H.forEach((h,i)=>{if(R.length&&R.every(r=>r.cells[i].classList.contains("ml-e")))R.forEach(r=>r.cells[i].classList.add("ml-x"))});
@@ -522,4 +534,16 @@
   document.addEventListener("touchend",e=>{if(lp){cancel();return}if(Date.now()-lpAt<700&&e.target.closest&&e.target.closest("#tnmsgs"))e.preventDefault()},{passive:false});
   /* Android tự bắn "chuột phải" khi giữ lâu: menu đã mở rồi thì bỏ qua để không mở hai lần */
   document.addEventListener("contextmenu",e=>{if(narrow.matches&&Date.now()-lpAt<1500&&e.target.closest&&e.target.closest("#tnmsgs")){e.preventDefault();e.stopPropagation()}},true);
+})();
+/* Rà điện thoại 13/12: tên trang dài làm hàng nút bị tách (ảnh đại diện rơi xuống dòng dưới một mình) → cho tên trang một dòng riêng, các nút đi cùng nhau */
+(function(){
+  if(typeof window==="undefined"||!window.matchMedia)return;
+  const narrow=window.matchMedia("(max-width:760px)");
+  const fit=()=>{const tb=document.querySelector(".topbar");if(!tb)return;tb.classList.remove("tbfull");if(!narrow.matches)return;
+    const ic=[...tb.querySelectorAll(":scope>.zlbtn,:scope>.chatbtn,:scope>.bell,:scope>.uchip")].filter(e=>e.offsetWidth);if(ic.length<2)return;
+    const t0=ic[0].getBoundingClientRect().top;if(ic.some(e=>Math.abs(e.getBoundingClientRect().top-t0)>8))tb.classList.add("tbfull")};
+  const later=()=>{try{fit()}catch(e){}setTimeout(()=>{try{fit()}catch(e){}},400)};
+  if(typeof render==="function"){const _r=render;render=function(){const r=_r.apply(this,arguments);later();return r}}
+  if(typeof renderMain==="function"){const _m=renderMain;renderMain=function(){const r=_m.apply(this,arguments);later();return r}}
+  window.addEventListener("resize",later);
 })();

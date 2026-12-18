@@ -97,7 +97,7 @@ const PERMS=[
  ["Order Digital",[["order.xem","Xem order"],["order.tao","Gửi order"],["order.sua","Sửa order, nhập số Ads của order"]]],
  ["Kho video cũ",[["kho.xem","Xem kho video cũ"],["kho.gan","Gán video cũ sang kênh"]]],
  ["Báo cáo",[["baocao.tiktok","Nhập báo cáo TikTok"],["baocao.ads","Nhập báo cáo Ads Facebook"]]],
- ["Nhân sự & lương",[["nhansu.duyet","Duyệt nghỉ phép, OT, tạm ứng, KPI"],["luong.quanly","Xem và làm bảng lương, phiếu lương"],["luong.duyetbac","Duyệt phiếu điều chỉnh bậc"]]],
+ ["Nhân sự & lương",[["nhansu.duyet","Duyệt nghỉ phép, OT, tạm ứng, KPI"],["luong.quanly","Xem và làm bảng lương, phiếu lương"],["luong.duyetbac","Duyệt phiếu điều chỉnh bậc"],["tuyendung.lam","Làm tuyển dụng (chỉ phần Tuyển dụng, không xem lương, hồ sơ)"]]],
  ["Thiết lập & Tài chính",[["thietlap.quanly","Sửa dữ liệu gốc: phòng ban, kênh bán, danh mục chi phí, SKU"],["gia.xem_von","Xem giá vốn SKU"],["chiphi.xem","Xem chi phí theo tháng"],["chiphi.nhap","Nhập chi phí"],["pl.xem","Xem báo cáo P&L"]]],
  ["Sản xuất",[["sx.dieuphoi","Tạo nhu cầu sản xuất, đề nghị mua hàng (điều phối)"],["sx.xuong","Bắt đầu việc, báo hoàn thành (tổ trưởng xưởng)"],["sx.kiemke","Kiểm kê, tạo lô, in tem, nhập kho (kế toán kho)"],["sx.kythuat","Kỹ thuật pha chế: nhận việc pha, ghi phiếu pha, báo tồn"],["sx.congthuc","Duyệt công thức pha chế (Trưởng kỹ thuật)"]]],
  ["Hệ thống",[["sanpham.quanly","Quản lý danh mục sản phẩm"],["nhansu.quanly","Quản lý nhân sự, mật khẩu, phân quyền"],["quychuan.sua","Sửa quy chuẩn"],["caidat.quanly","Cài đặt, sao lưu, xóa dữ liệu"]]],
@@ -105,7 +105,7 @@ const PERMS=[
 const ALL_PERMS=PERMS.flatMap(g=>g[1].map(p=>p[0]));
 const ROLE_PRESET={
  admin:ALL_PERMS,
- lead:ALL_PERMS.filter(p=>!["nhansu.quanly","caidat.quanly","kehoach.duyet","sanpham.quanly","thietlap.quanly","gia.xem_von","chiphi.xem","chiphi.nhap","pl.xem","luong.quanly","luong.duyetbac","sx.congthuc"].includes(p)),
+ lead:ALL_PERMS.filter(p=>!["tuyendung.lam","nhansu.quanly","caidat.quanly","kehoach.duyet","sanpham.quanly","thietlap.quanly","gia.xem_von","chiphi.xem","chiphi.nhap","pl.xem","luong.quanly","luong.duyetbac","sx.congthuc"].includes(p)),
  content:["cv.xem","kehoach.xem","research.xem","research.sua","lich.xem","lich.sua_cua_minh","win.xem","order.xem","kho.xem"],
  digital:["cv.xem","research.xem","lich.xem","win.xem","order.xem","order.tao","order.sua","baocao.ads"],
  // Phòng ban khác (Sale, Sản xuất, Kế toán, HCNS...): thấy phân hệ của phòng mình + giao việc.
@@ -171,7 +171,7 @@ const MAX_FILE=10*1024*1024;
 /* ---------- Luồng thẻ ---------- */
 function nextAct(c){
   const fb=!chOf(c.kenh).needId,L=loaiOf(c);
-  return ({kb:L==="moi"?["Gửi duyệt kịch bản","dkb"]:["Bắt đầu edit","edit"],dkb:["Duyệt","quay"],quay:["Đã quay, chuyển sang edit","edit"],edit:fb?["Nộp duyệt","dvd"]:["Edit xong, gửi duyệt","dvd"],worker:["Dựng xong, gửi duyệt","dvd"],dvd:fb?["Duyệt","dang"]:["Duyệt","dceo"],dceo:["Duyệt","dang"],dang:fb?["Đã đăng, lưu link bài","xong"]:["Đã đăng, lưu ID","xong"]})[c.step]||null;
+  return ({kb:L==="moi"?["Gửi duyệt kịch bản","dkb"]:["Bắt đầu edit","edit"],dkb:["Duyệt","quay"],quay:["Đã quay, chuyển sang edit","edit"],edit:fb?["Nộp duyệt","dvd"]:["Edit xong, gửi duyệt","dvd"],worker:["Dựng xong, gửi duyệt","dvd"],dvd:["Duyệt","dceo"],dceo:["Duyệt","dang"],dang:fb?["Đã đăng, lưu link bài","xong"]:["Đã đăng, lưu ID","xong"]})[c.step]||null;
 }
 function canEditCard(u,c){if(!u)return false;if(can(u,"lich.sua_tat_ca"))return true;return can(u,"lich.sua_cua_minh")&&([c.nguoi,c.nguoiKB,c.nguoiEdit,c.nguoiQuay].includes(u.id)||chanOwner(c.kenh)===u.id||chanHelp(c.kenh).includes(u.id))}
 function canMove(u,c,to){
@@ -221,6 +221,9 @@ function removePlanChannel(u,k,kenh){const p=D().products.find(x=>x.k===k);if(!p
   if(D().tuyen.some(t=>t.sku===k&&t.kenh===kenh))return "Sản phẩm đã có tuyến ở kênh này, xóa tuyến trước.";
   DB.mutate(u.name,`bỏ ${esc(sk(k).n)} khỏi kênh ${kenh}`,d=>{const x=d.products.find(y=>y.k===k),e=pKenhs(x).find(y=>y.kenh===kenh);x.kenhs=pKenhs(x).filter(y=>y.kenh!==kenh);x.kenh=x.kenhs[0].kenh;x.huong=x.kenhs[0].huong;if(e&&d.goals[k])d.goals[k].gmv=Math.max(0,d.goals[k].gmv-(e.gmv||0))});return ""}
 function removePlanProduct(u,k){const d=D();if(d.cards.some(c=>c.sku===k&&c.nguon!=="Footage cũ")||d.tuyen.some(t=>t.sku===k))return "Sản phẩm đã có tuyến hoặc thẻ việc trong tháng, xóa tuyến/thẻ trước.";DB.mutate(u.name,`bỏ ${esc(sk(k).n)} khỏi kế hoạch tháng`,dd2=>{dd2.products=dd2.products.filter(p=>p.k!==k);delete dd2.goals[k]});return ""}
+/* tên để nhận ra video khi thẻ chưa đặt tên; khóa giữ link bản đã dựng của thẻ */
+const cardName=c=>c.tenDrive||c.hookText||c.yTuong||("Video "+sk(c.sku).n+" · "+c.id);
+const cardLinkKey=c=>c.linkFinal||(typeof bvMau==="function"&&chOf(c.kenh).needId&&bvMau(c))?"linkFinal":"linkVideo";
 function sendBack(u,id,note){DB.mutate(u.name,`trả lại ${id}: ${note||"cần sửa"}`,d=>{const x=d.cards.find(y=>y.id===id);if(["dvd","dceo"].includes(x.step)){x.step="edit";if(x.nguoiEdit)x.nguoi=x.nguoiEdit}else{x.step="kb";if(x.nguoiKB)x.nguoi=x.nguoiKB}x.gopy=(x.gopy||[]).concat({t:new Date().toLocaleString("vi-VN"),who:u.name,note:note||"Cần sửa",link:String(x.linkFinal||x.linkVideo||"").trim()})})}
 function assignCard(u,id,to){DB.mutate(u.name,`giao ${id} cho ${esc(userName(to))}`,d=>{const x=d.cards.find(y=>y.id===id);x.nguoi=to;if(x.step==="cg"){const L=loaiOf(x);x.step=L==="moi"?"kb":L==="kho"?"dang":"edit"}if(x.step==="edit")x.nguoiEdit=to})}
 function simulateWorker(id){if(D().mode==="live")return; // web thật: người phụ trách dán link video Worker dựng rồi bấm gửi duyệt

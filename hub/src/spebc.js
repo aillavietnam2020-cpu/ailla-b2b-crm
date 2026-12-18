@@ -5,7 +5,7 @@
    - speBcWeeks: doanh thu / đơn / quảng cáo theo khối 7 ngày (1–7, 8–14…) từng shop, để so tuần.
    - speBcAlerts: cảnh báo & đề xuất tuần / tháng. speBcPri: mức ưu tiên quảng cáo cho trang vận hành.
    ===================================================================== */
-const SPE_BC_KENH={aillavn:"Shopee Mall",aillavn1:"Shopee thường"};/* tên kênh ở Sổ chi phí */
+/* 10/12: Sổ chi phí ghi kênh "Shopee" + ô Shop (spbSoCP ở spev2.js), không còn cột riêng từng shop. */
 const speBcPct=(a,b)=>b?a/b:0;
 const speBcF=v=>(Math.round(v*1000)/10).toString().replace(".",",")+"%";
 /* Tên sản phẩm gọn để gộp: bỏ nhãn [..] đầu tên, emoji, ký tự trang trí. */

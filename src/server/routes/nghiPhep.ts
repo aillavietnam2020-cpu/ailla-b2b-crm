@@ -68,6 +68,11 @@ const donView = (m: Members, d: DonRow) => ({
 });
 
 /** Người nhận chuông: Lead phòng, HCNS (phòng HCNS / quyền quản lý nhân sự) + CEO, Kế toán. */
+/** Người duyệt bước đầu: Lead phòng; phòng chưa có Lead (hoặc Lead tự gửi) thì CEO duyệt (CEO chốt 14/12). CEO tự gửi thì lên HCNS. */
+function leadHoacCeo(m: Members, pb: string, tru: string): string[] {
+  const leads = leadsCuaPhong(m.users, pb, tru);
+  return leads.length ? leads : Object.entries(m.users).filter(([id, u]) => u.role === 'admin' && id !== tru).map(([id]) => id);
+}
 function hcnsIds(m: Members): string[] {
   const hr = Object.entries(m.users).filter(([, u]) => u.hr && u.role !== 'admin').map(([id]) => id);
   return hr.length ? hr : Object.entries(m.users).filter(([, u]) => u.role === 'admin').map(([id]) => id);
@@ -163,7 +168,7 @@ nghiPhepRoutes.post('/don', async (c) => {
     ghiChu = `${gTu}–${gDen}`;
   }
   if (LOAI_NGHI.includes(loai) && !soNgay) throw badRequest('NGAY', 'Khoảng ngày này không có ngày làm việc nào (Chủ nhật, ngày nghỉ, ngày lễ)');
-  const leads = leadsCuaPhong(m.users, pb, auth.user.id);
+  const leads = leadHoacCeo(m, pb, auth.user.id);
   const st = trangThaiDau(leads.length > 0);
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -209,7 +214,7 @@ async function guiNghiBu(c: Context<AppEnv>, b: Record<string, unknown>) {
   const rule = NGAY.test(nghi) ? dayRule(nc.lich, nghi, null, leCho(s, nghi, nc.lich.id)) : { lam: false, vao: 0, ra: 0, tinh: false };
   const err = kiemNghiBu(d, { ngay: nghi, buoi }, rule, today, s.quyTac.hanBu);
   if (err) throw badRequest('BU', err);
-  const leads = leadsCuaPhong(m.users, pb, auth.user.id);
+  const leads = leadHoacCeo(m, pb, auth.user.id);
   const st = trangThaiDau(leads.length > 0);
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -253,7 +258,7 @@ async function guiLamBu(c: Context<AppEnv>, b: Record<string, unknown>) {
   const err = kiemBu(can, { ngay, buoi, tu: buTu, den: buDen }, rule, today, s.quyTac.hanBu);
   if (err) throw badRequest('BU', err);
   const gio = can.kieu === 'gio';
-  const leads = leadsCuaPhong(m.users, pb, auth.user.id);
+  const leads = leadHoacCeo(m, pb, auth.user.id);
   const st = trangThaiDau(leads.length > 0);
   const id = crypto.randomUUID();
   const now = nowIso();

@@ -83,7 +83,7 @@ function ttFrame(m,key,title,sub,body){
   sxBindCommon(m);
   if(!TTX.at)ttLoad();
 }
-const ttKpi=(l,v,h,c)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div>${h?`<div class="h">${h}</div>`:""}</div>`;
+const ttKpi=(l,v,h,c)=>`<div class="kpi"><div class="l">${kpIco(l)}${l}</div><div class="v">${v}</div>${h?`<div class="h">${h}</div>`:""}</div>`;
 const ttRow=(left,right)=>`<div class="sxal"><span style="flex:1;min-width:0">${left}</span>${right||""}</div>`;
 /* ---------- 1. Cần xử lý (kế toán kho) ---------- */
 PAGES.tt_xl=m=>{

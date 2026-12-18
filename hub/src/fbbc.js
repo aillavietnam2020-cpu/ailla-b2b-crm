@@ -5,9 +5,9 @@
    - fbbcWeeks / fbbcLast2: số theo khối 7 ngày để so tuần (so theo doanh thu chốt: đơn tuần gần nhất chưa kịp giao nên doanh thu giao thành công luôn thấp). fbbcAlerts: cảnh báo & đề xuất tuần / tháng.
    DAYD.fb[ngày] = [đơn tạo, chốt, hủy, hoàn, giao thành công, doanh thu giao thành công, doanh thu chốt, giá vốn ước, …].
    ===================================================================== */
-/* Tẩy lồng giặt tách hai mã Ailla và AiBio (chị Hoa 14/11). Chiến dịch TLAi, TLG (không có AiBio) → Ailla; có AIBIO → AiBio.
+/* Tẩy lồng giặt tách hai mã Ailla và AiBio (chị Hoa 14/11). Chiến dịch TLG (không có AiBio) → Ailla; có AIBIO hoặc TLAi → AiBio (chị Hoa 08/12).
    AiBio đứng trước để tên sản phẩm có "AiBio" không rơi vào Ailla. */
-const FBBC_LINES=[["TB","Tẩy lồng giặt AiBio",["AIBIO"],/t[ẩa]y\s*l[ồo]ng.*ai\s*bio|ai\s*bio.*t[ẩa]y\s*l[ồo]ng/i],["TL","Tẩy lồng giặt Ailla",["TLAI","TLG"],/t[ẩa]y\s*l[ồo]ng/i],["TD","Tinh dầu giặt sấy",["TINHDAU"],/tinh\s*d[ầa]u/i],
+const FBBC_LINES=[["TB","Tẩy lồng giặt AiBio",["AIBIO"],/t[ẩa]y\s*l[ồo]ng.*ai\s*bio|ai\s*bio.*t[ẩa]y\s*l[ồo]ng/i],["TL","Tẩy lồng giặt Ailla",["TLG"],/t[ẩa]y\s*l[ồo]ng/i],["TD","Tinh dầu giặt sấy",["TINHDAU"],/tinh\s*d[ầa]u/i],
   ["LS","Lau sàn",["LS"],/lau\s*s[àa]n/i],["CT","Kiểm soát côn trùng",["MUOI","RUOI"],/mu[ỗo]i|ru[ồo]i|gi[áa]n|c[ôo]n\s*tr[ùu]ng/i]];
 const FBBC_ROAS_HV=1.8,FBBC_HOAN=0.09,FBBC_HUY=0.2;
 const fbbcF=v=>(Math.round(v*1000)/10).toString().replace(".",",")+"%";
@@ -48,7 +48,7 @@ const fbbcLast2=W=>{const F=(W||[]).filter(w=>w.du&&w.b-w.a===6&&w.dtChot>0);ret
 
 /* Cảnh báo & đề xuất. Tuần: last2. Tháng: M = {dt, qcT, tao, huy, hoan, giao}, L = fbbcLines, people = fbsPeople().list, src = fbdSources, kpi = tên người tính KPI. */
 function fbbcAlerts({last2,M,L,people,src,kpi,adsMax}){
-  const canh=[],de=[],mx=adsMax||0.38,rt=(h,g)=>h+g?h/(h+g):0,tr1=v=>(Math.round(v/1e5)/10).toString().replace(".",",")+"tr";
+  const canh=[],de=[],mx=adsMax||0.35,rt=(h,g)=>h+g?h/(h+g):0,tr1=v=>(Math.round(v/1e5)/10).toString().replace(".",",")+"tr";
   if(last2){const [p,c]=last2,hp=rt(p.hoan,p.giao),hc=rt(c.hoan,c.giao);
     if(p.hoan>=20&&c.hoan>p.hoan*1.3)canh.push({lv:hc>FBBC_HOAN?"r":"a",t:`Đơn hoàn tăng ${fbbcF(c.hoan/p.hoan-1)}: ${c.hoan} đơn`,d:`Tuần trước ${p.hoan} đơn; tỷ lệ ${fbbcF(hp)} → ${fbbcF(hc)}.`,ai:"CSKH + Sale"});
     if(p.dtChot>0&&c.dtChot<p.dtChot*0.85)canh.push({lv:c.dtChot<p.dtChot*0.75?"r":"a",t:`Doanh thu chốt tuần ${c.a}–${c.b} giảm ${fbbcF(1-c.dtChot/p.dtChot)}`,d:`${tr1(p.dtChot)} → ${tr1(c.dtChot)}.`,ai:"Team Digital + Sale"});

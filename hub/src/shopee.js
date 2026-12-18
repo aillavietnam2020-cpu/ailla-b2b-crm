@@ -8,7 +8,8 @@
    Tính toán ở specalc.js; file đơn chỉ đọc trong trình duyệt.
    ===================================================================== */
 const SPE={sums:null,busy:"",err:"",up:{orders:[],fin:[],ads:[]},prev:null,cost:null,loading:false};
-const SPE_SHOPS={aillavn:"Shopee Aillavn",aillavn1:"Shopee Aillavn1"};
+/* Danh sách shop đọc từ Quản lý Kênh & TKQC (kenhtkqc.js điền lại khi tải xong); đây là giá trị lúc chưa tải. */
+const SPE_SHOPS={aillavn:"Ailla VN (Mall)",aillavn1:"Ailla VN1"};
 const speApi=(p,o)=>svApi("/api/hub/shopee"+p,o);
 const speShopL=s=>SPE_SHOPS[s]||s;
 const speAcct=()=>typeof SV!=="undefined"&&SV.acct;
@@ -79,7 +80,7 @@ function spePair(){
 function speOldAds(ky,shop){const s=(SPE.sums||[]).find(z=>z.ky===ky&&z.shop===shop);if(!s||!s.hasAds)return null;
   const days={};Object.entries(s.days||{}).forEach(([d,x])=>{if(+x[5])days[d]=+x[5]});return {shop,days,giu:1}}
 async function speCompute(){
-  SPE.prev=null;const U=SPE.up;if(!U.fin.length){renderMain();return}
+  SPE.prev=null;const U=SPE.up;if(!U.fin.length){if(U.ads.length)return speAdsOnly();renderMain();return}
   SPE.busy="Đang tính số Shopee…";renderMain();await new Promise(r=>setTimeout(r,30));
   const res=[];
   for(const p of spePair()){const x={shop:p.shop,files:{fin:p.Fs.map(f=>f.name).join(" + "),orders:p.O?p.O.name:"",ads:p.adsName},raw:[p.O&&p.O.file,...p.Fs.map(f=>f.file),p.adsFile]};
@@ -92,16 +93,78 @@ async function speCompute(){
     res.push(x)}
   SPE.prev=res;SPE.busy="";renderMain();
 }
+/* 10/12: chỉ nạp file quảng cáo (tháng đã lưu số trước đó, lúc ấy thiếu file quảng cáo): cập nhật quảng cáo vào số đã lưu,
+   không cần nạp lại Đơn hàng + Tài chính. Trước đây web bỏ qua im lặng nên kế toán tưởng đã lưu. */
+async function speAdsOnly(){
+  SPE.busy="Đang đọc file quảng cáo…";renderMain();const res=[];
+  for(const a of SPE.up.ads){const A=a.A,cnt={};Object.keys(A.days).forEach(d=>cnt[d.slice(0,7)]=(cnt[d.slice(0,7)]||0)+1);
+    const ky=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0]||"",x={shop:A.shop,ky,adsOnly:1,raw:[a.file],files:{ads:a.name}};
+    try{if(!A.shop)throw new Error(`File ${a.name}: không đọc được tên shop (dòng Tên đăng nhập).`);
+      if(!ky)throw new Error(`File ${a.name}: không có dòng chi phí quảng cáo nào.`);
+      const r=await speApi(`/month/${ky}/${encodeURIComponent(A.shop)}`);
+      if(!r)throw new Error(`Shop ${speShopL(A.shop)} tháng ${ky.slice(5)}/${ky.slice(0,4)} chưa có số. Nạp file quảng cáo cùng file Đơn hàng + Tài chính của tháng đó.`);
+      const S={...r.summary},den=S.den,days={},old=S.days||{};let t=0;
+      Object.entries(old).forEach(([d,v])=>{days[d]=v.slice(0,5).concat([0])});
+      Object.entries(A.days).forEach(([d,v])=>{if(d.slice(0,7)!==ky||(den&&d>den))return;const n=Math.round(v);(days[d]=days[d]||[0,0,0,0,0,0])[5]=n;t+=n});
+      Object.assign(S,{days,ads:t,hasAds:true});x.S=S;x.data={...r.data,files:{...((r.data||{}).files||{}),ads:a.name}};
+      x.M={...S,n:{},lech:0}}catch(e){x.err=e.message}
+    res.push(x)}
+  SPE.prev=res;SPE.busy="";renderMain();
+}
+/* CEO 13/12: giá vốn Shopee = giá thành web. Tính lại giá vốn tháng đã lưu theo Giá vốn SKU hiện tại, không cần tải lại file
+   (dùng mã đã quy đổi lưu ở từng dòng; tháng lưu trước 13/12 chưa có mã thì phải tải lại file). Xem trước rồi bấm Lưu báo cáo. */
+async function speRecalcOne(ky,shop,cf){const x={shop,ky,adsOnly:1,recalc:1,raw:[]};
+      try{const r=await speApi(`/month/${ky}/${encodeURIComponent(shop)}`);const R=(r&&r.data&&r.data.rows)||[];
+        if(!R.some(z=>z.sv||z.sp||z.ps))throw new Error(`Shop ${speShopL(shop)} tháng ${ky.slice(5)}/${ky.slice(0,4)} lưu trước khi web giữ mã quy đổi từng dòng: tải lại 3 file của tháng này để tính lại giá vốn.`);
+        const rows=R.map(z=>{const c=cf(z),u=c.u,gv=u==null?0:Math.round(u*z.q);return {...z,gv,uoc:u==null,lg:z.dt+z.phi-gv,why:u==null?c.why||"":""}});
+        const S={...r.summary},gv=rows.reduce((a,z)=>a+z.gv,0),og=+S.gv||0,days={};
+        /* số từng ngày chỉ lưu tổng: chia giá vốn mới theo tỷ lệ giá vốn cũ của ngày (chưa có thì theo doanh thu) */
+        const E=Object.entries(S.days||{}),wt=E.reduce((a,[,v])=>a+(og?+v[2]:+v[0]),0);
+        E.forEach(([d,v])=>{const g=wt?Math.round(gv*(og?+v[2]:+v[0])/wt):0;days[d]=[v[0],v[1],g,v[0]+v[1]-g,v[4],v[5]]});
+        Object.assign(S,{days,gv,lg:S.dt+S.phi-gv,dtUocGv:rows.filter(z=>z.uoc).reduce((a,z)=>a+z.dt,0)});
+        x.S=S;x.files=(r.data&&r.data.files)||{};x.data={...r.data,rows,at:new Date().toISOString(),by:ME.name};x.M={...S,n:{},lech:0}}
+      catch(e){x.err=e.message;x.noMa=/mã quy đổi/.test(e.message)}
+  return x}
+async function speRecalc(ky){
+  SPE.busy="Đang tính lại giá vốn…";renderMain();const res=[];
+  try{const cf=await speCostOf(ky);for(const s0 of (SPE.sums||[]).filter(z=>z.ky===ky))res.push(await speRecalcOne(ky,s0.shop,cf))}
+  catch(e){toast(e.message)}
+  if(!res.length)toast("Tháng này chưa có báo cáo Shopee đã lưu");
+  SPE.prev=res.length?res:null;SPE.busy="";renderMain();
+}
+/* CEO 13/12: chốt giá thành xong thì tính lại giá vốn Shopee các tháng đã lưu rồi lưu luôn (gtGvKenh gọi).
+   Tháng lưu chưa có mã quy đổi từng dòng (bản cũ, agent VPS) thì mở lại bộ file gốc trên Drive (lần nạp gần nhất của shop) và tính lại từ file. */
+async function speGvAuto(kys){await speLoad(true);SPE.cost=null;let n=0;const bo=[];
+  const put=(x,body)=>speApi(`/month/${x.ky}/${encodeURIComponent(x.shop)}`,{method:"PUT",body:JSON.stringify(body)});
+  for(const ky of kys){const L=(SPE.sums||[]).filter(z=>z.ky===ky);if(!L.length)continue;const cf=await speCostOf(ky);
+    for(const s0 of L){try{let x=await speRecalcOne(ky,s0.shop,cf);
+        if(x.M){await put(x,{data:x.data,summary:x.S,files:x.files});n++;continue}
+        if(!x.noMa)throw new Error(x.err);
+        x=await speFromDrive(ky,s0.shop);
+        await put(x,{data:{rows:speRowsPack(x.M),fees:x.M.fees,n:x.M.n,files:x.files,at:new Date().toISOString(),by:ME.name},summary:speSummary(x.M),files:x.files});n++}
+      catch(e){bo.push(`${speShopL(s0.shop)} T${ky.slice(5)}: ${e.message}`)}}}
+  await speLoad(true);return {n,bo}}
+async function speFromDrive(ky,shop){
+  const L=await svApi("/api/hub/bc-file?ky="+ky),A=((L&&(L.files||L.rows))||L||[]).filter(f=>f.kenh==="spe"&&f.ky===ky&&f.loai==="goc"&&f.nhom===speShopL(shop));
+  if(!A.length)throw new Error("chưa có file gốc trên Drive, tải lại 3 file của tháng này");
+  const last=A.map(f=>String(f.at)).sort().pop(),t0=new Date(last).getTime()-15*60000,pick=A.filter(f=>new Date(f.at).getTime()>=t0);
+  const fs=[];for(const f of pick){const r=await fetch("/api/hub/bc-file/file/"+encodeURIComponent(f.id),{credentials:"same-origin"});if(!r.ok)throw new Error("không mở được file "+f.name);fs.push(new File([await r.blob()],f.name))}
+  const keep={up:SPE.up,prev:SPE.prev};SPE.up={orders:[],fin:[],ads:[]};
+  try{await speFiles(fs);const x=(SPE.prev||[]).find(p=>p.shop===shop&&p.ky===ky&&p.M);if(!x)throw new Error((SPE.prev||[]).map(p=>p.err).filter(Boolean)[0]||SPE.err||"không tính được từ file gốc");return x}
+  finally{SPE.up=keep.up;SPE.prev=keep.prev}}
 async function speSave(){
   const ok=(SPE.prev||[]).filter(x=>x.M);if(!ok.length)return;
   if(!confirm(`Lưu báo cáo Shopee: ${ok.map(x=>`${speShopL(x.shop)} T${x.ky.slice(5)}/${x.ky.slice(0,4)}${x.M.den?" (đến "+x.M.den.split("-").reverse().join("/")+")":""}`).join(", ")}?\n\nTháng đã có bản lưu thì bản mới thay bản cũ.`))return;
   SPE.busy="Đang lưu…";renderMain();const done=[];
-  for(const x of ok){try{await speApi(`/month/${x.ky}/${encodeURIComponent(x.shop)}`,{method:"PUT",body:JSON.stringify({data:{rows:speRowsPack(x.M),fees:x.M.fees,n:x.M.n,files:x.files,at:new Date().toISOString(),by:ME.name},summary:speSummary(x.M),files:x.files})});done.push(x)}catch(e){toast(`${speShopL(x.shop)}: ${e.message}`)}}
+  for(const x of ok){try{await speApi(`/month/${x.ky}/${encodeURIComponent(x.shop)}`,{method:"PUT",body:JSON.stringify(x.adsOnly?{data:x.data,summary:x.S,files:x.files}:{data:{rows:speRowsPack(x.M),fees:x.M.fees,n:x.M.n,files:x.files,at:new Date().toISOString(),by:ME.name},summary:speSummary(x.M),files:x.files})});done.push(x)}catch(e){toast(`${speShopL(x.shop)}: ${e.message}`)}}
   /* Cất file gốc + file tính toán lên Drive (bcfile.js) cho kế toán đối soát; lỗi chỉ báo, số đã lưu vẫn giữ. */
-  for(const x of done){SPE.busy=`Đang lưu file ${speShopL(x.shop)} lên Drive…`;renderMain();let book=null;try{book=speCalcBook(x)}catch(e){toast(`${speShopL(x.shop)}: không tạo được file tính toán (${e.message})`)}
-    const n=await bcSaveSet({ky:x.ky,kenh:"spe",nhom:speShopL(x.shop),raw:x.raw||[],book});if(n)toast(`${speShopL(x.shop)}: đã lưu ${n} file lên Drive`)}
+  for(const x of done){SPE.busy=`Đang lưu file ${speShopL(x.shop)} lên Drive…`;renderMain();let book=null;if(!x.adsOnly)try{book=speCalcBook(x)}catch(e){toast(`${speShopL(x.shop)}: không tạo được file tính toán (${e.message})`)}
+    const n=await bcSaveSet({ky:x.ky,kenh:"spe",shop:x.shop,nhom:speShopL(x.shop),raw:x.raw||[],book,rtype:"Báo cáo tháng",nap:"ok"});if(n)toast(`${speShopL(x.shop)}: đã lưu ${n} file lên Drive`)}
   if(done.length)toast("Đã lưu "+done.map(x=>speShopL(x.shop)).join(", "));
-  SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.busy="";await speLoad(true);renderMain();
+  SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.busy="";await speLoad(true);
+  /* 10/12: lưu xong chuyển ô thời gian sang tháng vừa lưu (để "Tháng này" thì trang hiện tháng mới, chưa có báo cáo, nên trông như chưa lưu). */
+  const k=done.length&&done[0].ky;if(k&&typeof setPeriod==="function"&&PERIOD.from.slice(0,7)!==k){const e=new Date(+k.slice(0,4),+k.slice(5,7),0).getDate();setPeriod({k:"c",from:k+"-01",to:k+"-"+String(e).padStart(2,"0"),label:"Tháng "+k.slice(5)+"/"+k.slice(0,4)})}
+  if(done.length)SUB.bc_shopee="tong";renderMain();
 }
 
 /* ---------- Giao diện ---------- */
@@ -116,8 +179,9 @@ function speUpCard(){
    <p class="hint">Mỗi shop 3 file; kéo file của cả hai shop vào một lần được, web tự ghép theo tên shop. Agent tải mỗi ngày: số "đến ngày X", bản mới thay bản cũ; đơn chưa quyết toán dùng phí ước tính.</p>
    ${tsbFileInput("speup",true).replace("Kéo file TikTok","Kéo file Shopee")}
    <div class="chips" style="margin-top:10px">${chip("Đơn hàng",U.orders)}${chip("Tài chính",U.fin)}${chip("Quảng cáo",U.ads)}</div>
+   ${(()=>{const k=PERIOD.from.slice(0,7);return (SPE.sums||[]).some(z=>z.ky===k)?`<div class="acts" style="margin-top:10px"><button class="btn" id="spe-recalc">Tính lại giá vốn T${k.slice(5)}/${k.slice(0,4)} theo giá thành</button></div>`:""})()}
    ${SPE.busy?`<p class="note">${esc(SPE.busy)}</p>`:""}${SPE.err?`<div class="note red">${esc(SPE.err)}</div>`:""}
-   ${P.length?`<h3>Xem trước</h3>${tbl(["Shop","Tháng","Có số đến","Doanh thu","Phí sàn","Giá vốn","Lãi gộp sau phí sàn","Quảng cáo","Đơn","Ghi chú"],P.map(x=>x.M?`<tr><td><b>${esc(speShopL(x.shop))}</b></td><td>T${x.ky.slice(5)}/${x.ky.slice(0,4)}</td><td>${x.M.den?speVn(x.M.den):"đủ tháng"}</td><td class="n">${speN(x.M.dt)}</td><td class="n">${speN(x.M.phi)}</td><td class="n">${speN(x.M.gv)}</td><td class="n">${speN(x.M.lg)}</td><td class="n">${x.M.hasAds?speN(x.M.ads):"chưa có file"}</td><td class="n">${nf(x.M.don)}</td><td class="hint">${[x.M.dtUoc?`${spePct(x.M.dtUoc,x.M.dt)} doanh thu chưa quyết toán (phí ước tính)`:"",x.M.dtUocGv?`${spePct(x.M.dtUocGv,x.M.dt)} doanh thu giá vốn ước tính (chưa quy đổi mã)`:"",x.M.lech?`${x.M.lech} dòng đã hoàn theo Tài chính`:"",x.M.n.outside?`${x.M.n.outside} dòng ngoài tháng đã bỏ`:""].filter(Boolean).map(esc).join("<br>")}</td></tr>`:`<tr><td><b>${esc(speShopL(x.shop||"?"))}</b></td><td colspan="9"><span class="t-red">${esc(x.err)}</span></td></tr>`))}
+   ${P.length?`<h3>Xem trước</h3>${tbl(["Shop","Tháng","Có số đến","Doanh thu","Phí sàn","Giá vốn","Lãi gộp sau phí sàn","Quảng cáo","Đơn","Ghi chú"],P.map(x=>x.M?`<tr><td><b>${esc(speShopL(x.shop))}</b></td><td>T${x.ky.slice(5)}/${x.ky.slice(0,4)}</td><td>${x.M.den?speVn(x.M.den):"đủ tháng"}</td><td class="n">${speN(x.M.dt)}</td><td class="n">${speN(x.M.phi)}</td><td class="n">${speN(x.M.gv)}</td><td class="n">${speN(x.M.lg)}</td><td class="n">${x.M.hasAds?speN(x.M.ads):"chưa có file"}</td><td class="n">${nf(x.M.don)}</td><td class="hint">${[x.recalc?`Tính lại giá vốn theo giá thành web, bản đang lưu ${speN(((SPE.sums||[]).find(z=>z.ky===x.ky&&z.shop===x.shop)||{}).gv)}`:x.adsOnly?"Chỉ cập nhật quảng cáo, số bán hàng giữ như bản đã lưu":"",x.M.dtUoc?`${spePct(x.M.dtUoc,x.M.dt)} doanh thu chưa quyết toán (phí ước tính)`:"",x.M.dtUocGv?`${spePct(x.M.dtUocGv,x.M.dt)} doanh thu giá vốn ước tính (chưa quy đổi mã)`:"",x.M.lech?`${x.M.lech} dòng đã hoàn theo Tài chính`:"",x.M.n.outside?`${x.M.n.outside} dòng ngoài tháng đã bỏ`:""].filter(Boolean).map(esc).join("<br>")}</td></tr>`:`<tr><td><b>${esc(speShopL(x.shop||"?"))}</b></td><td colspan="9"><span class="t-red">${esc(x.err)}</span></td></tr>`))}
    <div class="acts"><button class="btn pri" id="spe-save" ${P.some(x=>x.M)?"":"disabled"}>Lưu báo cáo</button><button class="btn" id="spe-clr">Bỏ, tải lại</button></div>`:""}</section>`;
 }
 function speSumCard(){
@@ -133,5 +197,5 @@ function speSumCard(){
   const ph=m.querySelector(".ph"),adm=typeof tsbAdm==="function"&&tsbAdm();
   const html=(adm?speUpCard():"")+speSumCard();if(ph)ph.insertAdjacentHTML("afterend",html);else m.insertAdjacentHTML("afterbegin",html);
   m.querySelectorAll(".waitf").forEach(x=>x.remove());
-  if(adm){tsbBindFiles("speup",speFiles);const sv=$("#spe-save");if(sv)sv.onclick=speSave;const cl=$("#spe-clr");if(cl)cl.onclick=()=>{SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.err="";renderMain()}}
+  if(adm){tsbBindFiles("speup",speFiles);document.querySelectorAll("#spe-save").forEach(b=>b.onclick=speSave);const rc=$("#spe-recalc");if(rc)rc.onclick=()=>speRecalc(PERIOD.from.slice(0,7));const cl=$("#spe-clr");if(cl)document.querySelectorAll("#spe-clr").forEach(b=>b.onclick=()=>{SPE.prev=null;SPE.up={orders:[],fin:[],ads:[]};SPE.err="";renderMain()})}
 }}

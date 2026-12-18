@@ -220,7 +220,7 @@ function pSxHn(m){
   const T=hnToday(s,today),L=HN.lich;
   const saved=hnRowsOf(today).filter(r=>!r.live),congHN=saved.filter(r=>r.sp!==HN_KHAC).reduce((a,r)=>a+hnCong(r),0),khac=saved.filter(r=>r.sp===HN_KHAC),khacHN=khac.reduce((a,r)=>a+hnCong(r),0);
   const oDay=o=>String(o.ship_date||o.need_date||"").slice(0,10),due=(HN.orders||[]).filter(o=>{const d=oDay(o);return d&&d<=today}),dueLate=due.filter(o=>oDay(o)<today);
-  const box=(ic,l,v,h,c)=>`<div class="sxk hn-k t-${c}"><i>${ico(ic)}</i><span><small>${l}</small><b>${v}</b>${h?`<em>${h}</em>`:""}</span></div>`;
+  const box=(ic,l,v,h,c)=>`<div class="sxk hn-k t-${c}"><i>${ico(ic)}</i><span><small>${kpIco(l)}${l}</small><b>${v}</b>${h?`<em>${h}</em>`:""}</span></div>`;
   const nL=T.late.length+T.now.length+T.done.length,lam=T.late.concat(T.now).filter(r=>r.st==="DANG_LAM").length;
   const kz=[...new Set(khac.map(r=>String(r.ghi||"").replace(/^Tạm dừng: /,"").split(" · ")[0]).filter(Boolean))].slice(0,2).join(", ");
   const tabs=[["kh","Kế hoạch"],["xuong","Màn hình xưởng"],["bc","Báo cáo sản lượng"],["dm","Định mức năng suất"]];

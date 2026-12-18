@@ -24,6 +24,7 @@ function pcgVC(){
    <div class="row4"><label class="field">Ngày chi<input type="date" id="pcv-d" value="${mhToday()}" required></label><label class="field">Số tiền (đ)<input type="number" id="pcv-a" min="1" required></label></div>
    <div class="row4"><label class="field">Đơn vị vận chuyển / biển số xe<input id="pcv-c" required placeholder="Ví dụ: Xe anh Tuấn 29C-123.45"></label><label class="field">Chở đi đâu<input id="pcv-to" placeholder="Ví dụ: NPP Hải Dương"></label></div>
    <label class="field">Các đơn xe chở (chọn đơn bên dưới, hoặc gõ chữ nếu chở gộp không bổ được)<input id="pcv-o" placeholder="Chọn đơn ở ô bên dưới, hoặc gõ chữ, ví dụ: hàng sàn ngày 28/10"></label>
+   <label class="field">Tính cho kênh<select id="pcv-k">${["","NPP","Gia công","TikTok","Shopee","Facebook","Sản xuất","Chung"].map(k=>`<option value="${k}"${k==="NPP"?" selected":""}>${k?SC_TEN(k):"Tự theo đơn được chở"}</option>`).join("")}</select></label>
    <label class="field">Hình thức<select id="pcv-m"><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản</option><option value="KHAC">Khác</option></select></label>
    <div id="pcv-ck" class="row4" hidden><label class="field">Chi từ tài khoản công ty<select id="pcv-from"><option value="">Đang tải…</option></select></label><label class="field">Ngân hàng nhận<input id="pcv-bank"></label></div>
    <div id="pcv-ck2" class="row4" hidden><label class="field">Số tài khoản nhận<input id="pcv-no"></label><label class="field">Tên chủ tài khoản<input id="pcv-nm"></label></div>
@@ -34,6 +35,9 @@ function pcgVC(){
    <button class="btn pri">Ghi phiếu chi vận chuyển</button></form>
    <div class="note">Phiếu này vào sổ <b>Phiếu chi vận chuyển</b> (không qua bước duyệt, giống trang Phiếu chi vận chuyển); Nhật ký chi tự hiện để đối chiếu.</div>`);
   pcgBar("vc");gdCss();gdChonDon("pcv-o");
+  /* CEO 14/12: mặc định Kênh phân phối; có chọn đơn thì tự theo đơn, người ghi vẫn đổi được */
+  let kTay=false;const kSel=$("#pcv-k"),coDon=()=>gdMaDon($("#pcv-o").value).some(t=>typeof gdLaMa==="function"&&gdLaMa(t)),kSync=()=>{if(!kTay)kSel.value=coDon()?"":"NPP"};
+  kSel.onchange=()=>{kTay=true};$("#pcv-o").addEventListener("input",kSync);document.addEventListener("change",e=>{if(e.target&&e.target.id==="pcv-o-tim")setTimeout(kSync,50)});
   const sw=()=>{const m=$("#pcv-m").value,ck=m==="CHUYEN_KHOAN";$("#pcv-ck").hidden=$("#pcv-ck2").hidden=!ck;$("#pcv-rw").hidden=m!=="TIEN_MAT";$("#pcv-fxw").hidden=!ck||$("#pcv-from").value!=="__x"};
   mhAccts().then(A=>{const s=$("#pcv-from");if(!s)return;s.innerHTML=`<option value="">— Chọn tài khoản chi tiền —</option>`+A.map(a=>`<option>${esc(mhAcctLabel(a))}</option>`).join("")+`<option value="__x">Tài khoản khác…</option>`;s.onchange=sw;sw()});
   $("#pcv-m").onchange=sw;sw();
@@ -44,6 +48,7 @@ function pcgVC(){
     const btn=e.submitter;if(btn)btn.disabled=true;
     let r;try{r=await svApi("/api/shipping-vouchers",{method:"POST",body:JSON.stringify(body)})}catch(er){$("#pcv-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`;if(btn)btn.disabled=false;return}
     let up=0;for(const f of [...$("#pcv-f").files]){try{await svApi("/api/shipping-vouchers/"+r.id+"/files",{method:"POST",body:JSON.stringify(await mhPrepFile(f))});up++}catch(er){toast(er.message)}}
+    if(!kTay)kSync();const kk=kSel.value;if(kk&&r.id)try{await DB.mutate(ME.name,"kênh phiếu chi vận chuyển "+(r.voucher_no||""),dt=>{dt.fin=dt.fin||{};dt.fin.vcKenh=dt.fin.vcKenh||{};dt.fin.vcKenh[r.id]={k:kk,by:ME.name,at:new Date().toISOString()}})}catch(er){toast("Chưa lưu được kênh: "+er.message)}
     closeDrawer();toast("Đã ghi phiếu chi vận chuyển "+(r.voucher_no||"")+(up?", kèm "+up+" ảnh":""));renderMain()};
 }
 {const _f=scForm;scForm=function(){const r=_f.apply(this,arguments);try{pcgBar("cp")}catch(e){}return r};spForm=scForm}

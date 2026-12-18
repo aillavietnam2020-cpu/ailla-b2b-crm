@@ -61,7 +61,12 @@ export async function crawlTeam(key: NonNullable<ReturnType<typeof saKey>>, team
           c: f.createdTime ?? null,
           b: f.lastModifyingUser?.displayName ?? '',
           z: f.size ? Number(f.size) : null,
-          l: f.webViewLink ?? `https://drive.google.com/open?id=${f.shortcutDetails?.targetId ?? f.id}`,
+          l: f.mimeType === 'application/vnd.google-apps.shortcut' && f.shortcutDetails?.targetId
+      ? // Lối tắt mở thẳng thư mục / file gốc (Uyên báo 07/12: bấm lối tắt Trinzuize ra "Không có bản xem trước")
+        f.shortcutDetails.targetMimeType === 'application/vnd.google-apps.folder'
+        ? `https://drive.google.com/drive/folders/${f.shortcutDetails.targetId}`
+        : `https://drive.google.com/open?id=${f.shortcutDetails.targetId}`
+      : (f.webViewLink ?? `https://drive.google.com/open?id=${f.id}`),
           d: !f.mimeType.startsWith('application/vnd.google-apps'),
           t: !!f.hasThumbnail,
         });

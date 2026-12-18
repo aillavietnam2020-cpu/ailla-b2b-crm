@@ -17,6 +17,7 @@ import type { AlertItem, ApprovalItem, CustomerListItem, TaskItem } from '@share
 import { Card, Modal, StateBlock, useToast } from '../components/ui';
 import { useAuth } from '../components/AuthProvider';
 import { ChannelTag } from '../components/ChannelTicks';
+import { KpIco } from '../components/KpIco';
 import { PromoTracking, describePromo, type Promo } from './KppPromoPage';
 import { LEAD_STAGE_LABELS, type LeadStage } from '@shared/kpp';
 import { ApprovalTable } from './OrdersPage';
@@ -140,7 +141,10 @@ function Delta({ now, prev, points, lowerBetter }: { now: number | null; prev: n
 function Tile({ label, value, children, onClick }: { label: string; value: string; children?: React.ReactNode; onClick?: () => void }) {
   return (
     <button className="pk-tile dq-tile" onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
-      <span className="pk-lb dq-1l">{label}</span>
+      <span className="pk-lb dq-1l kpl">
+        <KpIco label={label} />
+        {label}
+      </span>
       <span className="pk-v">{value}</span>
       {children}
     </button>
@@ -186,7 +190,10 @@ function Lifecycle({ board, onOpen }: { board: Record<string, BoardCol>; onOpen:
         const items = cells.flatMap((k) => board[k] ?? []);
         return (
           <button key={n} onClick={() => onOpen(n, items.map((x) => ({ id: x.id, kind: x.kind, code: x.code, name: x.name, detail: x.info ?? n, owner_name: x.owner_name })))}>
-            <span className="pk-lb dq-1l">{n}</span>
+            <span className="pk-lb dq-1l kpl">
+              <KpIco label={n} />
+              {n}
+            </span>
             <b className={bad ? 'pk-dn' : ''}>{items.length}</b>
           </button>
         );
@@ -271,33 +278,51 @@ function MoneyCard({ d, channel, onOpen }: { d: Report; channel: Channel; onOpen
     <Card title="Thu tiền & công nợ">
       <div className="dq-st6">
         <div>
-          <span className="pk-lb dq-1l">Tiền đã thu</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Tiền đã thu" />
+            Tiền đã thu
+          </span>
           <b>{short(d.collected)}</b>
           <span className="pk-c muted dq-1l">trong kỳ, kế toán đã xác nhận</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Công nợ chính thức</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Công nợ chính thức" />
+            Công nợ chính thức
+          </span>
           <b>{v(T?.receivable ?? T?.official_debt)}</b>
           <span className="pk-c muted dq-1l">kế toán đã chốt</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Chờ ghi nợ</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Chờ ghi nợ" />
+            Chờ ghi nợ
+          </span>
           <b>{v(T?.pending_charges)}</b>
           <span className="pk-c muted dq-1l">đơn đã xuất, chưa chốt</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Chờ tiền về</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Chờ tiền về" />
+            Chờ tiền về
+          </span>
           <b>{v(T?.pending_cash)}</b>
           <span className="pk-c muted dq-1l">sale báo đã thu, chờ kế toán</span>
         </div>
         <div>
-          <span className="pk-lb dq-1l">Công nợ dự kiến</span>
+          <span className="pk-lb dq-1l kpl">
+            <KpIco label="Công nợ dự kiến" />
+            Công nợ dự kiến
+          </span>
           <b>{v(T?.projected_debt)}</b>
           <span className="pk-c muted dq-1l">dùng để cảnh báo hạn mức</span>
         </div>
         <div>
           <button className="dq-link" onClick={onOpen}>
-            <span className="pk-lb dq-1l">Nợ quá 30 ngày ›</span>
+            <span className="pk-lb dq-1l kpl">
+            <KpIco label="Nợ quá 30 ngày ›" />
+            Nợ quá 30 ngày ›
+          </span>
             <b className="pk-dn">{short(d.debt.d30)}</b>
           </button>
           <span className={`pk-c dq-1l ${ok ? 'pk-up' : 'pk-dn'}`} title={`Mục tiêu ≤ ${short(d.debt.limit30)} (${d.thresholds.debt30_pct ?? 10}% doanh số)`}>
@@ -350,10 +375,95 @@ function TeamCard({ d }: { d: Report }) {
   );
 }
 
+/** Nút "Xem ▾" mỗi dòng Việc cần làm (quy tắc CEO 12/12, như boqua.js của web): Giao việc · Xem chi tiết · Bỏ qua.
+ *  Trong khung web: Giao việc và Bỏ qua đi qua window.parent.bqBridge (lưu theo người, theo kỳ); mở riêng thì Bỏ qua nhớ trên máy. */
+type BqBridge = { give?: (w: Record<string, unknown>) => void; hid?: (t: string, s: string) => boolean; skip?: (t: string, s: string) => void; list?: () => void };
+function hubBq(): BqBridge | null {
+  try {
+    if (window.parent === window) return null;
+    return (window.parent as unknown as { bqBridge?: BqBridge }).bqBridge ?? null;
+  } catch {
+    return null;
+  }
+}
+const BQ_LS = 'kpo-bq';
+const bqLs = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(BQ_LS) || '{}');
+  } catch {
+    return {};
+  }
+};
+const bqHidden = (t: string, s: string) => {
+  const B = hubBq();
+  return B?.hid ? B.hid(t, s) : !!bqLs()[`${t}|${s}`];
+};
+function bqSkip(t: string, s: string) {
+  const B = hubBq();
+  if (B?.skip) return B.skip(t, s);
+  localStorage.setItem(BQ_LS, JSON.stringify({ ...bqLs(), [`${t}|${s}`]: 1 }));
+}
+/** Thanh 3 nút cuối cửa sổ Xem: Xem chi tiết (trang có việc, tab mới) · Bỏ qua · Giao việc. */
+function BqActs({ t, s, href, onSkip, close }: { t: string; s: string; href?: string | null; onSkip: () => void; close: () => void }) {
+  const B = hubBq();
+  return (
+    <div className="kpo-acts">
+      {href && (
+        <a className="btn" href={href} target="_blank" rel="noopener">
+          Xem chi tiết ↗
+        </a>
+      )}
+      <button className="btn" onClick={() => { bqSkip(t, s); close(); onSkip(); }}>
+        Bỏ qua
+      </button>
+      {B?.give && (
+        <button className="btn primary" onClick={() => { close(); B.give!({ k: `kpo:${t}`, t, s }); }}>
+          Giao việc
+        </button>
+      )}
+    </div>
+  );
+}
+function BqFoot({ n }: { n: number }) {
+  const B = hubBq();
+  if (!n) return null;
+  return (
+    <p className="muted kpo-z">
+      Đã bỏ qua {n} dòng
+      {B?.list && (
+        <>
+          {' · '}
+          <button className="kpo-lnk" onClick={() => B.list!()}>Xem lại</button>
+        </>
+      )}
+    </p>
+  );
+}
+/** Trang có việc cho từng dòng Cần xử lý ngay (Xem chi tiết, tab mới). */
+const TODO_PAGE: Record<string, string> = { apv: '/admin/orders', chia: '/admin/customers', tre: '/admin/customers', hs: '/admin/customers' };
+/** Trang xử lý cho từng loại cảnh báo (mở tab mới). */
+const ALERT_PAGE: Record<string, [string, string]> = {
+  TASK_OVERDUE: ['/admin/customers', 'Khách hàng'],
+  REORDER_DUE: ['/admin/customers', 'Khách hàng'],
+  DEBT_LIMIT_EXCEEDED: ['/admin/debts', 'Công nợ'],
+  PROJECTED_DEBT_EXCEEDED: ['/admin/debts', 'Công nợ'],
+  MISSING_PRICE: ['/admin/prices', 'Bảng giá'],
+  PRICE_OVERRIDE: ['/admin/orders', 'Đơn hàng & duyệt'],
+  ACCOUNTING_PENDING: ['/admin/orders', 'Đơn hàng & duyệt'],
+  IMPORT_RECONCILIATION_FAILED: ['/admin/imports', 'Nhập dữ liệu'],
+};
+const alertHref = (a: AlertItem) => {
+  const e = (a.entity_type || '').toUpperCase();
+  if (e === 'CUSTOMER') return `/admin/customers/${a.entity_id}`;
+  if (e === 'ORDER') return `/admin/orders/${a.entity_id}`;
+  return ALERT_PAGE[a.code]?.[0] ?? null;
+};
+
 /** Cảnh báo gom theo loại việc (chị Hoa 07/12): mỗi loại một dòng có số lượng, bấm mở danh sách bên dưới. */
-function AlertsCard() {
+function AlertsCard({ bare }: { bare?: boolean }) {
   const alerts = useApi<AlertItem[]>('/api/alerts');
   const [openCode, setOpenCode] = useState('');
+  const [, setTick] = useState(0);
   const groups = new Map<string, { label: string; crit: boolean; items: AlertItem[] }>();
   for (const a of alerts.data ?? []) {
     const g = groups.get(a.code) ?? { label: a.label, crit: false, items: [] };
@@ -362,6 +472,51 @@ function AlertsCard() {
     groups.set(a.code, g);
   }
   const list = [...groups.entries()].sort((x, y) => Number(y[1].crit) - Number(x[1].crit) || y[1].items.length - x[1].items.length);
+  if (bare) {
+    const shown = list.filter(([, g]) => !bqHidden(g.label, String(g.items.length)));
+    const det = list.find(([c]) => c === openCode);
+    return (
+      <>
+        <div className="kpo-sub">Cảnh báo{alerts.data?.length ? ` · ${alerts.data.length}` : ''}</div>
+        {alerts.loading && !alerts.data ? <p className="muted">Đang tải…</p> : !list.length ? <p className="muted">Không có cảnh báo nào.</p> : null}
+        {shown.map(([code, g]) => (
+          <div key={code} className="kpo-al">
+            <KpIco label={g.label} />
+            <div>
+              <b>{g.label}</b>
+              <button className="kpo-xb" onClick={() => setOpenCode(code)}>
+                Xem
+              </button>
+            </div>
+            <span className={`kpo-n${g.crit ? ' pk-dn' : ''}`}>{g.items.length}</span>
+          </div>
+        ))}
+        <BqFoot n={list.length - shown.length} />
+        {det && (
+          <Modal title={`${det[1].label} (${det[1].items.length})`} onClose={() => setOpenCode('')} wide>
+            <div className="modal-body">
+              <div className="table-wrap">
+                <table className="pk">
+                  <tbody>
+                    {det[1].items.map((a) => {
+                      const h = alertHref(a);
+                      return (
+                        <tr key={a.id}>
+                          <td>{a.message}</td>
+                          <td className="nowrap">{h && <a href={h} target="_blank" rel="noopener">Mở xử lý ↗</a>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <BqActs t={det[1].label} s={String(det[1].items.length)} href={ALERT_PAGE[det[0]]?.[0]} close={() => setOpenCode('')} onSkip={() => setTick((x) => x + 1)} />
+            </div>
+          </Modal>
+        )}
+      </>
+    );
+  }
   return (
     <Card title="Cảnh báo cần xử lý" bodyClass="card-body dq-alb" action={alerts.data?.length ? <span className="muted">{alerts.data.length} cảnh báo</span> : undefined}>
       {/* Chị Hoa 07/12: khung cảnh báo cao bằng bảng sale bên cạnh, dài hơn thì có thanh trượt dọc. */}
@@ -402,7 +557,7 @@ const daysLate = (due: string) => Math.max(0, Math.round((Date.parse(vnDate() + 
 const ddmm = (v: string | null | undefined) => (v ? v.slice(0, 10).split('-').reverse().join('/') : '—');
 
 /** Cần xử lý ngay: 4 ô trên cùng Dashboard quản trị, bấm nút mở danh sách ngay bên dưới (chị Hoa duyệt bản mẫu 07/12). */
-function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales' | 'admin'; sales: Array<{ id: string; name: string }> }) {
+function ActionStrip({ channel, mode, sales, side }: { channel: Channel; mode: 'sales' | 'admin'; sales: Array<{ id: string; name: string }>; side?: boolean }) {
   const { can } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -453,29 +608,9 @@ function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales'
       </td>
     </tr>
   );
-  return (
-    <Card title="Cần xử lý ngay" bodyClass="card-body dq-dob">
-      <div className="dq-do">
-        {boxes.map(([k, label, n, sub, btn]) => (
-          <div key={k} className={cur === k ? 'sel' : undefined} title={sub}>
-            <span className="pk-lb dq-1l">{label}</span>
-            <b className={n ? 'pk-dn' : undefined}>{n == null ? '…' : n}</b>
-            <button className="btn sm" onClick={() => setCur(cur === k ? '' : k)} disabled={k === 'apv' && !can('order.approve.normal')}>
-              {btn}
-            </button>
-          </div>
-        ))}
-      </div>
-      {cur && title && (
-        <div className="dq-panel">
-          <div className="dq-panel-h">
-            <b>
-              {title[1]} ({title[2] ?? 0})
-            </b>
-            <button className="btn" onClick={() => setCur('')}>
-              Đóng ✕
-            </button>
-          </div>
+  // Trang một màn hình (CEO duyệt demo 12/12): mỗi việc một dòng ở cột "Việc cần làm", nút "Xem ▾" mở danh sách trong cửa sổ.
+  const pbody = (
+        <>
           {cur === 'apv' && (apv.data?.length ? <ApprovalTable approvals={apv.data} onDecided={() => apv.reload()} /> : <p className="muted">Không có yêu cầu nào đang chờ.</p>)}
           {cur === 'chia' && (
             <div className="table-wrap">
@@ -588,8 +723,73 @@ function ActionStrip({ channel, mode, sales }: { channel: Channel; mode: 'sales'
               </table>
             </div>
           )}
+        </>
+  );
+  const panel = cur && title && (
+        <div className="dq-panel">
+          <div className="dq-panel-h">
+            <b>
+              {title[1]} ({title[2] ?? 0})
+            </b>
+            <button className="btn" onClick={() => setCur('')}>
+              Đóng ✕
+            </button>
+          </div>
+          {pbody}
         </div>
-      )}
+  );
+  if (side) {
+    const zero = boxes.filter((x) => x[2] === 0);
+    const live = boxes.filter((x) => x[2] !== 0);
+    const shown = live.filter((x) => x[2] == null || !bqHidden(x[1], String(x[2])));
+    return (
+      <>
+        <div className="kpo-sub">Cần xử lý ngay</div>
+        {shown.map(([k, label, n, sub]) => (
+            <div key={k} className="kpo-al">
+              <KpIco label={label} />
+              <div>
+                <b>{label}</b>
+                <small>{sub}</small>
+                {k === 'apv' && !can('order.approve.normal') ? null : (
+                  <button className="kpo-xb" onClick={() => setCur(k)}>
+                    Xem
+                  </button>
+                )}
+              </div>
+              <span className="kpo-n pk-dn">{n == null ? '…' : n}</span>
+            </div>
+          ))}
+        <BqFoot n={live.length - shown.length} />
+        {zero.length > 0 && <p className="muted kpo-z">{zero.map((x) => `${x[1]}: 0`).join(' · ')}</p>}
+        {cur && title && (
+          <Modal title={`${title[1]} (${title[2] ?? 0})`} onClose={() => setCur('')} wide>
+            <div className="modal-body">
+              {pbody}
+              <BqActs t={title[1]} s={String(title[2] ?? '')} href={TODO_PAGE[cur]} close={() => setCur('')} onSkip={() => setDone((x) => ({ ...x }))} />
+            </div>
+          </Modal>
+        )}
+      </>
+    );
+  }
+  return (
+    <Card title="Cần xử lý ngay" bodyClass="card-body dq-dob">
+      <div className="dq-do">
+        {boxes.map(([k, label, n, sub, btn]) => (
+          <div key={k} className={cur === k ? 'sel' : undefined} title={sub}>
+            <span className="pk-lb dq-1l kpl">
+              <KpIco label={label} />
+              {label}
+            </span>
+            <b className={n ? 'pk-dn' : undefined}>{n == null ? '…' : n}</b>
+            <button className="btn sm" onClick={() => setCur(cur === k ? '' : k)} disabled={k === 'apv' && !can('order.approve.normal')}>
+              {btn}
+            </button>
+          </div>
+        ))}
+      </div>
+      {panel}
     </Card>
   );
 }
@@ -861,11 +1061,9 @@ function KpiCards({ metrics, onDrill }: { metrics: Metric[]; onDrill?: (m: Metri
   );
 }
 
-function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Channel; board: Record<string, BoardCol> | undefined; open: (t: string, k: string) => void; setDrill: (x: { title: string; items: Drill[] }) => void }) {
+/** 7 ô số trên cùng (dùng cho Báo cáo kinh doanh và trang một màn hình). */
+function KdTiles({ d, open }: { d: Report; open: (t: string, k: string) => void }) {
   const T = d.tiles;
-  const [allProducts, setAllProducts] = useState(false);
-  const ss = d.seg.rows.reduce((s, g) => s + g.revenue, 0) || 1;
-  const segTitle = d.seg.kind === 'channel' ? 'Doanh số theo kênh' : d.seg.kind === 'customer' ? 'Doanh số theo khách OEM' : 'Doanh số theo cấp khách';
   return (
     <>
       <div className="pk-tiles dq-t7">
@@ -893,6 +1091,17 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
           <Delta now={T.returning} prev={T.prev_returning} points />
         </Tile>
       </div>
+    </>
+  );
+}
+
+function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Channel; board: Record<string, BoardCol> | undefined; open: (t: string, k: string) => void; setDrill: (x: { title: string; items: Drill[] }) => void }) {
+  const [allProducts, setAllProducts] = useState(false);
+  const ss = d.seg.rows.reduce((s, g) => s + g.revenue, 0) || 1;
+  const segTitle = d.seg.kind === 'channel' ? 'Doanh số theo kênh' : d.seg.kind === 'customer' ? 'Doanh số theo khách OEM' : 'Doanh số theo cấp khách';
+  return (
+    <>
+      <KdTiles d={d} open={open} />
       <GoalCard d={d} />
       <MoneyCard d={d} channel={channel} onOpen={() => open('Khách có nợ quá 30 ngày', 'debt30')} />
       <div className="dq-g2">
@@ -952,6 +1161,156 @@ function KdView({ d, channel, board, open, setDrill }: { d: Report; channel: Cha
             </p>
             <div className="table-wrap">
               <ProductTable rows={d.products} total={d.products.reduce((s, p) => s + (p.revenue || 0), 0)} />
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** Kênh phân phối, Kênh OEM một màn hình (CEO duyệt demo 12/12, web vận hành; OEM chia vòng tròn theo khách OEM): bỏ 3 tab, gom theo khung trang CSKH.
+ *  7 ô số → doanh số theo cấp khách + 4 ô bấm Xem chi tiết + cột Việc cần làm (kéo xuống xem tiếp)
+ *  → doanh số 8 tuần + xếp hạng sale (bấm dòng xem KPI) → Sản phẩm, Báo cáo sale đầy đủ, Khuyến mại (bấm mở). Không bỏ khối nào. */
+const SEG_C = ['#4b54d1', '#7a5af8', '#a9aef0', '#e07b39', '#2f9e6b', '#c2410c', '#8a8799'];
+function OnePage({ d, channel, mode, board, open, setDrill, from, to }: { d: Report; channel: Channel; mode: 'sales' | 'admin'; board: Record<string, BoardCol> | undefined; open: (t: string, k: string) => void; setDrill: (x: { title: string; items: Drill[] }) => void; from: string; to: string }) {
+  const [det, setDet] = useState('');
+  const [kpi, setKpi] = useState('');
+  const [spOpen, setSpOpen] = useState(false);
+  const [allProducts, setAllProducts] = useState(false);
+  const debts = useApi<unknown[]>(`/api/debts?channel=${channel}`);
+  const DT = debts.meta?.totals as DebtTotals | undefined;
+  const ss = d.seg.rows.reduce((a, g) => a + g.revenue, 0);
+  let acc = 0;
+  const grad = ss
+    ? d.seg.rows.map((r, i) => { const a = acc; acc += (r.revenue / ss) * 100; return `${SEG_C[i % SEG_C.length]} ${a}% ${acc}%`; }).join(',')
+    : '#eef0f5 0 100%';
+  const pv = d.products.reduce((a, p) => a + (p.revenue || 0), 0);
+  const top3 = d.products.slice(0, 3);
+  const life = LIFE.map(([n, cells]) => [n, cells.reduce((a, k) => a + (board?.[k]?.length ?? 0), 0)] as const);
+  const lifeAll = life.reduce((a, x) => a + x[1], 0);
+  const S = [...d.staff].sort((a, b) => b.revenue - a.revenue);
+  const ks = S.find((s) => s.id === kpi);
+  const goalP = d.month_target ? Math.round((d.month_revenue / d.month_target) * 100) : null;
+  const tile = (k: string, h: string, v: string, sub: string, rows: Array<[string, React.ReactNode]>) => (
+    <div className={`card kpo-t${det === k ? ' sel' : ''}`}>
+      <span className="pk-lb dq-1l kpl"><KpIco label={h} />{h}</span>
+      <b className="kpo-v">{v}</b>
+      <span className="pk-c muted">{sub}</span>
+      <div className="kpo-li">{rows.map(([a, b]) => <div key={a}><span>{a}</span><b>{b}</b></div>)}</div>
+      <button className="kpo-go" onClick={() => {
+        if (k === 'sp') { setSpOpen(true); setTimeout(() => document.getElementById('kpo-sp')?.scrollIntoView({ behavior: 'smooth' }), 50); return; }
+        setDet(det === k ? '' : k);
+      }}>Xem chi tiết ▾</button>
+    </div>
+  );
+  return (
+    <>
+      <KdTiles d={d} open={open} />
+      <div className="kpo-r1">
+        <Card title={d.seg.kind === 'channel' ? 'Doanh số theo kênh' : d.seg.kind === 'customer' ? 'Doanh số theo khách OEM' : 'Doanh số theo cấp khách'}>
+          <div className="kpo-donut" style={{ background: `conic-gradient(${grad})` }}>
+            <div><b>{short(d.revenue)}</b><span>{d.tiles.buyers} khách mua</span></div>
+          </div>
+          <table className="pk kpo-seg">
+            <thead><tr><th>{d.seg.kind === 'customer' ? 'Khách OEM' : d.seg.kind === 'channel' ? 'Kênh' : 'Cấp'}</th><th>Doanh số</th><th>Tỷ trọng</th><th>{d.seg.kind === 'customer' ? 'Số đơn' : 'Khách'}</th></tr></thead>
+            <tbody>
+              {d.seg.rows.map((r, i) => (
+                <tr key={r.name}>
+                  <td><i style={{ background: SEG_C[i % SEG_C.length] }} />{r.name}</td>
+                  <td>{short(r.revenue)}</td>
+                  <td>{ss ? Math.round((r.revenue / ss) * 100) : 0}%</td>
+                  <td>{d.seg.kind === 'customer' ? r.orders : r.buyers}</td>
+                </tr>
+              ))}
+              {!d.seg.rows.length && <tr><td colSpan={4} className="muted">Chưa có đơn xuất kho trong kỳ.</td></tr>}
+            </tbody>
+          </table>
+        </Card>
+        <div className="kpo-q">
+          {tile('no', 'Thu tiền & công nợ', short(d.collected), 'tiền đã thu trong kỳ, kế toán đã xác nhận', [
+            ['Công nợ chính thức', DT ? short(DT.receivable ?? DT.official_debt) : '…'],
+            ['Nợ quá 30 ngày', <span className="pk-dn">{short(d.debt.d30)}</span>],
+          ])}
+          {tile('mt', 'Mục tiêu tháng', goalP == null ? 'Chưa đặt' : `${goalP}%`, goalP == null ? 'đặt ở Mục tiêu & luồng chăm' : `đã đạt ${short(d.month_revenue)} / ${short(d.month_target)}`, [
+            ['Đã đạt (đã xuất kho)', short(d.month_revenue)],
+            ['Dự báo cuối tháng', short(d.forecast)],
+          ])}
+          {tile('vd', 'Khách theo vòng đời', board ? `${life[1][1]} đang mua` : '…', board ? `${lifeAll} khách đang theo dõi` : 'đang tải', [
+            ['Cần cứu', <span className="pk-dn">{board ? life[2][1] : '…'}</span>],
+            ['Đang tìm hiểu · Kết thúc', board ? `${life[0][1]} · ${life[3][1]}` : '…'],
+          ])}
+          {tile('sp', 'Top 3 sản phẩm', pv ? `${Math.round((top3.reduce((a, p) => a + (p.revenue || 0), 0) / pv) * 100)}%` : '—', `doanh số đến từ ${top3.length} mã`,
+            top3.map((p) => [p.name, short(p.revenue)] as [string, React.ReactNode]))}
+        </div>
+        <section className="card kpo-side">
+          <div className="card-head"><h3>Việc cần làm</h3><span className="muted">kéo xuống xem tiếp</span></div>
+          <div className="kpo-sc">
+            <ActionStrip channel={channel} mode={mode} sales={d.sales} side />
+            <AlertsCard bare />
+          </div>
+        </section>
+      </div>
+      {det === 'no' && <MoneyCard d={d} channel={channel} onOpen={() => open('Khách có nợ quá 30 ngày', 'debt30')} />}
+      {det === 'mt' && <GoalCard d={d} />}
+      {det === 'vd' && <Card title="Khách theo vòng đời">{board ? <Lifecycle board={board} onOpen={(title, items) => setDrill({ title, items })} /> : <p className="muted">Đang tải…</p>}</Card>}
+      {det && <div className="kpo-close"><button className="btn sm" onClick={() => setDet('')}>Đóng chi tiết ✕</button></div>}
+      <div className="kpo-r2">
+        <Card title="Doanh số theo tuần, 8 tuần gần nhất" action={<span className="muted">vạch đỏ = mục tiêu mỗi tuần</span>}>
+          <WeekChart weeks={d.weeks} need={d.week_need} />
+        </Card>
+        <Card title="Xếp hạng sale" action={<span className="muted">bấm một dòng xem KPI chi tiết</span>} bodyClass="">
+          <div className="table-wrap">
+            <table className="pk kpo-rk">
+              <thead><tr><th>#</th><th>Sale</th><th>Doanh số</th><th>Dự kiến</th><th>Đã thu</th><th>Khách mua</th><th>Đạt KPI</th><th>Phụ trách</th><th>Việc quá hạn</th><th>Nợ &gt; 30 ngày</th></tr></thead>
+              <tbody>
+                {S.map((s, i) => (
+                  <tr key={s.id} className={kpi === s.id ? 'sel' : undefined} style={{ cursor: 'pointer' }} onClick={() => setKpi(kpi === s.id ? '' : s.id)}>
+                    <td>{i < 3 ? <span className={`kpo-md m${i + 1}`}>{i + 1}</span> : i + 1}</td>
+                    <td><b>{s.name}</b></td>
+                    <td><b>{short(s.revenue)}</b><br /><Delta now={s.revenue} prev={s.prev_revenue} /></td>
+                    <td>{short(s.revenue + s.pending)}</td>
+                    <td>{short(s.collected)}</td>
+                    <td>{s.buyers}</td>
+                    <td><b className={s.rated_n && s.ok_n / s.rated_n >= 0.5 ? 'pk-up' : 'pk-dn'}>{s.ok_n}/{s.rated_n}</b></td>
+                    <td>{s.customers}</td>
+                    <td className={s.overdue_tasks ? 'pk-dn' : undefined}>{s.overdue_tasks}</td>
+                    <td className={s.debt30 ? 'pk-dn' : undefined}>{short(s.debt30)}</td>
+                  </tr>
+                ))}
+                {!S.length && <tr><td colSpan={10} className="muted">Chưa có sale nào có số trong kỳ này.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {ks && (
+            <div className="kpo-kpi">
+              <h3>KPI chi tiết · {ks.name} <span className="muted">đạt {ks.ok_n}/{ks.rated_n} chỉ số</span></h3>
+              <KpiCards metrics={ks.metrics} />
+            </div>
+          )}
+        </Card>
+      </div>
+      <details className="card kpo-dt" id="kpo-sp" open={spOpen} onToggle={(e) => setSpOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>Sản phẩm <span className="muted">· Top 10 theo doanh số</span></summary>
+        <div className="table-wrap">
+          <ProductTable rows={d.products.slice(0, 10)} total={pv} />
+        </div>
+        {d.products.length > 10 && <button className="btn sm" onClick={() => setAllProducts(true)}>Xem đủ {d.products.length} mã</button>}
+      </details>
+      <details className="card kpo-dt">
+        <summary>Báo cáo sale đầy đủ <span className="muted">· đủ chỉ số từng sale, việc của đội ngũ</span></summary>
+        <SaleView d={d} channel={channel} from={from} to={to} setDrill={setDrill} />
+        <TeamCard d={d} />
+      </details>
+      <details className="card kpo-dt">
+        <summary>Khuyến mại <span className="muted">· theo dõi chương trình của kênh</span></summary>
+        <PromoTracking channel={channel} />
+      </details>
+      {allProducts && (
+        <Modal title={`Doanh số từng sản phẩm (${d.products.length} mã)`} onClose={() => setAllProducts(false)} wide>
+          <div className="modal-body">
+            <div className="table-wrap">
+              <ProductTable rows={d.products} total={pv} />
             </div>
           </div>
         </Modal>
@@ -1155,7 +1514,11 @@ export function KppReportPage({ mode }: { mode: 'sales' | 'admin' }) {
 
   return (
     <div className="stack">
-      {manager ? (
+      {manager && locked ? (
+        <StateBlock loading={rep.loading && !d} error={rep.error}>
+          {d && <OnePage d={d} channel={channel} mode={mode} board={board.data ?? undefined} open={open} setDrill={setDrill} from={from} to={to} />}
+        </StateBlock>
+      ) : manager ? (
         <>
           {!locked && <div className="dq-chips">
             <span className="muted">Xem kênh:</span>

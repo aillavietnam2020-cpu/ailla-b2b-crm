@@ -182,7 +182,8 @@ function speSummary(M){
     dtUoc:M.dtUoc,dtUocGv:M.dtUocGv,fees:M.fees,inc:M.inc,days};
 }
 /* Dòng sản phẩm gọn để lưu (không có mã đơn, không có thông tin khách). */
-const speRowsPack=M=>M.rows.map(r=>({pn:r.pn,vr:r.vr,q:r.q,dt:r.dt,phi:r.phi,gv:r.gv,lg:r.lg,uoc:r.uoc,why:r.uoc?(r.c&&r.c.why)||"":""}));
+/* sv, sp, ps: mã đã quy đổi của dòng, giữ lại để bấm "Tính lại giá vốn" khi giá thành đổi mà không phải tải lại file (CEO 13/12) */
+const speRowsPack=M=>M.rows.map(r=>({pn:r.pn,vr:r.vr,sv:r.sv,sp:r.sp,ps:r.ps,q:r.q,dt:r.dt,phi:r.phi,gv:r.gv,lg:r.lg,uoc:r.uoc,why:r.uoc?(r.c&&r.c.why)||"":""}));
 
 /* Gộp các shop thành DAYD.spe: {ngày: [doanh thu, phí sàn (âm), giá vốn, lãi gộp, đơn]} (đúng dạng các trang đang đọc). */
 function speDayd(sums){

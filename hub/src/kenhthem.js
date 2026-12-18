@@ -6,7 +6,9 @@
    ===================================================================== */
 function kenhSync(){
   const d=typeof D==="function"?D():null;if(!d||!Array.isArray(d.kenhThem))return;
-  d.kenhThem.forEach(x=>{if(x&&x.k&&!CHANNELS.some(c=>c.k===x.k))CHANNELS.push({k:x.k,short:x.short||x.k,needId:x.needId!==false,acc:x.acc||"",tab:"",them:true})})}
+  d.kenhThem.forEach(x=>{if(x&&x.k&&!CHANNELS.some(c=>c.k===x.k))CHANNELS.push({k:x.k,short:x.short||x.k,needId:x.needId!==false,acc:x.acc||"",tab:"",them:true})})
+  /* 08/12: tên đổi ở Quản lý Kênh & TKQC (chỉ đổi chữ hiện, khoá kênh giữ nguyên) */
+  const Q=d.qlkKenh||{};CHANNELS.forEach(c=>{if(c.short0==null)c.short0=c.short;c.short=(Q[c.k]||{}).ten||c.short0})}
 function kenhAddOpen(){
   const team=(D().users||[]).filter(u=>u.active!==false&&["lead","content","nhanvien","truongphong","admin"].includes(u.role)).map(u=>[u.id,u.name]);
   openDrawerHTML(`<h2 class="dtitle">Thêm kênh</h2><p class="hint">Kênh mới hiện ngay ở Kế hoạch, Điều phối, Calendar và Tổng quan. Tên kênh không đổi được sau khi tạo.</p>

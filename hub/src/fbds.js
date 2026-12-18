@@ -45,7 +45,12 @@ function fdsThang(){fdsLoad();bcAllLoad();const M=FDS.m||{},ks=bcMonths("fb",Obj
       <td class="n">${s?nf(s.don):"—"}</td><td class="n">${s?nf(s.dt):"—"}</td><td class="n">${s&&s.g&&s.g.chua?nf(s.g.chua[0])+" đơn":"—"}</td><td class="n">${s?nf(s.ship):"—"}</td>
       <td>${s?esc(s.by||"")+`<br><small class="hint">${vn(at)} ${vt.slice(11,16)}</small>`:`<span class="hint">—</span>`}</td>
       <td>${bcFileBtns("fb",ky)}</td><td>${bcLinkBtns("fb",ky)}</td></tr>`}).join("");
-  return `<section class="card" id="fds-thang"><div class="card-h"><h2>Báo cáo tiền về các tháng</h2><span class="hint">lưu đủ mọi tháng · số này vào Lãi lỗ, Tổng quan, Đối chiếu doanh thu</span></div>
+  /* 11/12 CEO: hàng ô số trên cùng — tháng gần nhất đã nạp, so với tháng liền trước */
+  let kp="";try{const kk=Object.keys(M).filter(k=>M[k]&&M[k].dt>0).sort(),k=kk[kk.length-1],s=M[k],p=M[kk[kk.length-2]];
+    if(s&&typeof fbv3Kp==="function"){const ch=(a,b,low)=>p&&b?fbv3Chg(a,b,low).replace(" so kỳ trước"," so T"+kk[kk.length-2].slice(5)):"",chua=s.g&&s.g.chua?s.g.chua[0]:null,cur=plYmNow();
+      kp=fbv3Kp([["Tháng gần nhất đã nạp","T"+(+k.slice(5))+"/"+k.slice(0,4),"",nf(kk.length)+" tháng đã nạp"+(M[cur]&&M[cur].dt>0?"":" · T"+(+cur.slice(5))+" chưa nạp")],["Tiền hãng đã trả",tr(s.dt),ch(s.dt,p&&p.dt),"tháng T"+(+k.slice(5))],["Đơn đã về tiền",nf(s.don),ch(s.don,p&&p.don),""],
+        ["Chưa về tiền",chua==null?"—":nf(chua)+" đơn","",s.g&&s.g.chua?tr(s.g.chua[1])+" chưa về":"",chua?"amb":""],["Phí hãng",tr(s.ship),ch(s.ship,p&&p.ship,1),s.dt?tbP(s.ship,s.dt)+" tiền hãng trả":""]])}}catch(e){kp=""}
+  return kp+`<section class="card" id="fds-thang"><div class="card-h"><h2>Báo cáo tiền về các tháng</h2><span class="hint">lưu đủ mọi tháng · số này vào Lãi lỗ, Tổng quan, Đối chiếu doanh thu</span></div>
    <div class="tbl"><table><thead><tr><th>Tháng</th><th>Số liệu</th><th class="n">Đơn đã về tiền</th><th class="n">Tiền hãng đã trả</th><th class="n">Chưa về tiền</th><th class="n">Phí hãng</th><th>Ai nạp</th><th>File</th><th>Link Drive</th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="hint" style="margin:8px 0 0">Mỗi tháng một dòng; nạp lại thì số mới thay số cũ, file cũ vẫn giữ trên Drive. "Điền" để dán link thư mục Drive kế toán đang giữ file của tháng đó.</p></section>`}
 function fdsCard(){const ky=FDS.ky||plYmNow(),R=FDS.run,vn=v=>nf(Math.round(v))+"đ";
@@ -62,20 +67,24 @@ function fdsCard(){const ky=FDS.ky||plYmNow(),R=FDS.run,vn=v=>nf(Math.round(v))+
     <div style="margin-top:8px"><input type="file" id="fds-fb" accept=".xlsx,.xls"></div></details>
    <div class="acts" style="margin-top:12px"><button class="btn pri" id="fds-go">Đối soát</button><span class="hint">xem kết quả trước, đúng mới bấm Lưu</span></div>
    ${FDS.err?`<p class="note amb">${esc(FDS.err)}</p>`:""}${prev}</section>`}
+/* Đối soát từ các file đã chọn (ô nạp riêng của trang, hoặc nút Nạp báo cáo chung đưa sang qua FDS.pick). */
+async function fdsRunFiles(ky,fb,spx,best){FDS.err="";
+  try{let src,web=null;
+      if(fb)src=(await fdsAoa(fb))[0];else{web=await svApi("/api/hub/bc-file/fb-orders?ky="+ky);if(!web.orders.length)throw new Error("Web chưa có đơn Facebook tạo trong tháng này: nạp file đơn FB.");src={web:web.orders}}
+      const R=fdsBuild(src,await Promise.all(spx.map(async f=>({name:f.name,rows:(await fdsAoa(f))[0]}))),await Promise.all(best.map(async f=>({name:f.name,sheets:await fdsAoa(f)}))));
+      R.files=[fb,...spx,...best].filter(Boolean);R.ky=ky;FDS.ky=ky;R.web=web?{n:web.orders.length,noTrack:web.orders.filter(o=>!o.track).length,noCreated:web.noCreated}:null;FDS.run=R}catch(e){FDS.err=e.message;FDS.run=null}renderMain()}
 function fdsBind(m){const q=s=>m.querySelector(s);bcLinkBind(m);if(!q("#fds-go"))return;
   q("#fds-ky").onchange=e=>{FDS.ky=e.target.value};
   if(q("#fds-clr"))q("#fds-clr").onclick=()=>{FDS.run=null;renderMain()};
-  q("#fds-go").onclick=async()=>{const fb=q("#fds-fb").files[0],spx=[...q("#fds-spx").files],best=[...q("#fds-best").files];FDS.err="";
+  q("#fds-go").onclick=async()=>{const P=FDS.pick||{},fb=q("#fds-fb").files[0]||P.fb,spx=[...q("#fds-spx").files],best=[...q("#fds-best").files];
+    if(!(spx.length+best.length)){spx.push(...(P.spx||[]));best.push(...(P.best||[]))}
     if(!(spx.length+best.length)){toast("Chọn ít nhất một file tiền về SPX hoặc Best");return}
-    try{const ky=q("#fds-ky").value;let src,web=null;
-      if(fb)src=(await fdsAoa(fb))[0];else{web=await svApi("/api/hub/bc-file/fb-orders?ky="+ky);if(!web.orders.length)throw new Error("Web chưa có đơn Facebook tạo trong tháng này: nạp file đơn FB.");src={web:web.orders}}
-      const R=fdsBuild(src,await Promise.all(spx.map(async f=>({name:f.name,rows:(await fdsAoa(f))[0]}))),await Promise.all(best.map(async f=>({name:f.name,sheets:await fdsAoa(f)}))));
-      R.files=[fb,...spx,...best].filter(Boolean);R.ky=ky;FDS.ky=ky;R.web=web?{n:web.orders.length,noTrack:web.orders.filter(o=>!o.track).length,noCreated:web.noCreated}:null;FDS.run=R}catch(e){FDS.err=e.message;FDS.run=null}renderMain()};
+    await fdsRunFiles(q("#fds-ky").value,fb,spx,best)};
   if(q("#fds-save"))q("#fds-save").onclick=async e=>{const R=FDS.run,ky=R.ky;e.target.disabled=true;
     try{await svApi("/api/hub/bc-file/fb",{method:"PUT",body:JSON.stringify({ky,s:fdsSummary(R,ky,R.files.map(f=>f.name))})});
       toast("Đã lưu số đối soát Facebook tháng "+ky.slice(5)+"/"+ky.slice(0,4));
-      const n=await bcSaveSet({ky,kenh:"fb",nhom:"Facebook",raw:R.files,book:fdsBook(R,ky,R.files.map(f=>f.name))});if(n)toast("Đã lưu "+n+" file lên Drive");
-      FDS.run=null;fdsLoad(true);bcAllLoad(true)}catch(x){toast(x.message);e.target.disabled=false}}}
+      const n=await bcSaveSet({ky,kenh:"fb",shop:"fb",rtype:"Tiền về SPX, Best",nap:"ok",nhom:"Facebook",raw:R.files,book:fdsBook(R,ky,R.files.map(f=>f.name))});if(n)toast("Đã lưu "+n+" file lên Drive");
+      FDS.run=null;FDS.pick=null;fdsLoad(true);bcAllLoad(true)}catch(x){toast(x.message);e.target.disabled=false}}}
 /* ---------- "Nạp báo cáo" mở cửa sổ ngay trên trang, không chuyển trang (chị Hoa 18/11/2026) — dùng chung TikTok, Shopee, Facebook ---------- */
 const UPD={k:""};
 function upDlg(key,title,draw){const dr=$("#drawer"),di=$("#drawerIn");if(!dr||!di)return;
@@ -96,7 +105,6 @@ upWrap("bc_shopee","spe","Nạp báo cáo Shopee (kế toán tải file lên khi
     nav.insertAdjacentHTML("beforeend",`<button type="button" data-fbdtab="tbc" class="${FBD.tab==="tbc"?"on":""}">Báo cáo các tháng</button>`);
     if(tbc){nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.fbdtab==="tbc"));let x=nav.nextSibling;while(x){const n=x.nextSibling;x.remove();x=n}
       nav.insertAdjacentHTML("afterend",fdsThang());bcLinkBind(m);
-      const hh=m.querySelector("#fds-thang .card-h");if(hh)hh.insertAdjacentHTML("beforeend",`<button class="btn sm io" id="fds-open" title="Kế toán tải file tiền về SPX, Best lên web khi agent chưa tải">Nhập</button>`);
-      const ob=m.querySelector("#fds-open");if(ob)ob.onclick=()=>{UPD.k="fb";renderMain()}}
+}
     nav.querySelectorAll("[data-fbdtab]").forEach(b=>b.onclick=()=>{FBD.tab=b.dataset.fbdtab;renderMain()});
     if(UPD.k==="fb")upDlg("fb","Nạp báo cáo Facebook (file tiền về SPX, Best)",box=>{box.innerHTML=fdsCard();fdsBind(box)})}catch(e){console.warn("báo cáo FB",e)}}}

@@ -78,7 +78,11 @@ function dtFbCungRo(f){if(!f||f.dk==null||f.chot==="chot"||!(f.dt>0)||!(f.dk>f.d
   f.src=`quảng cáo tạm tính phần của đơn đã giao ${tr(ad)} (cả tháng ${tr(f.adsCa)} gồm đơn đang giao, doanh thu dự kiến ${tr(f.dk)}) · `+(f.src||"")}
 {const _t=tqRevB2C;tqRevB2C=function(N,from,to){const out=_t.apply(this,arguments);if(DTS.live||!dtOk())return out;dtEnsure();
   try{if(out.fb&&out.fb.dt!=null){const d=dtFbDang(from,to);out.fb.dang=d.n;out.fb.dangDt=d.v}
-    ["tts","fb","spe"].forEach(k=>{const f=dtFrozen(k,from,to);if(f)out[k]={...out[k],...f,src:f.src,tam:false,dang:0,dangDt:0};dtLabel(out[k],k,from,to)});
+    ["tts","fb","spe"].forEach(k=>{let f=dtFrozen(k,from,to);
+      /* CEO 13/12: số chốt giữ doanh thu, phí, quảng cáo; giá vốn luôn theo giá thành hiện tại (tỷ lệ giá vốn/doanh thu đang tính × doanh thu chốt) */
+      /* chỉ từ T10/2026 (tháng đầu có giá thành web); tháng trước giữ nguyên số chốt */
+      const lv=out[k]||{};if(f&&from>="2026-10-01"&&lv.gv!=null&&lv.dt>0&&f.dt!=null){const gv=f.dt*lv.gv/lv.dt;f={...f,gv,lai:f.lai==null?null:f.lai+(+f.gv||0)-gv}}
+      if(f)out[k]={...out[k],...f,src:f.src,tam:false,dang:0,dangDt:0};dtLabel(out[k],k,from,to)});
     dtFbCungRo(out.fb)}catch(e){}
   return out}}
 if(typeof b2bChannel==="function"){const _b=b2bChannel;b2bChannel=function(ch){const X=_b.apply(this,arguments);if(!X||DTS.live||!dtOk())return X;
@@ -87,10 +91,12 @@ if(typeof b2bChannel==="function"){const _b=b2bChannel;b2bChannel=function(ch){c
 const DT_NKC_ROW={tts:"tts",fb:"fb",spe:"spe",B2B:"b2b",GIA_CONG:"gc"};
 /* Tháng đã chạy khấu hao / phân bổ trên trang Tài sản: bỏ dòng khấu hao MISA của tháng đó (scChiDoiChieu, chỉ đối chiếu) và cộng dòng
    tsChiPhiThang(ym).dong (không ghi vào fin.nkc) — báo của chat Sổ chi phí 28/10. Ngày của dòng tài sản là cuối tháng, kéo về `to` nếu kỳ dừng giữa tháng. */
-function dtSoCp(from,to){const f=typeof D==="function"&&D()&&D().fin;if(!f||!f.nkc)return null;
+/* Các dòng Sổ chi phí của kỳ (đã bỏ dòng đối chiếu, tạm ứng; cộng khấu hao và phiếu vận chuyển). Trang P&L công ty dùng để liệt kê phiếu (11/12). */
+function dtSoCpNkc(from,to){const f=typeof D==="function"&&D()&&D().fin;if(!f||!f.nkc)return null;
   let nkc=(typeof scChiDoiChieu==="function"?f.nkc.filter(x=>!scChiDoiChieu(x)):f.nkc).filter(x=>x.src!=="tamung"); /* tạm ứng lương: không phải chi phí thêm */
   if(typeof tsChiPhiThang==="function"){const ts=[];for(let ym=from.slice(0,7);ym<=to.slice(0,7);ym=plYmAdd(ym,1)){try{const r=tsChiPhiThang(ym);if(r&&r.chay)r.dong.forEach(x=>ts.push({...x,d:x.d>to?to:x.d}))}catch(e){}}if(ts.length)nkc=nkc.concat(ts)}
-  nkc=nkc.concat(dtVcRows(f.nkc,from,to));
+  return nkc.concat(dtVcRows(f.nkc,from,to))}
+function dtSoCp(from,to){const nkc=dtSoCpNkc(from,to);if(!nkc)return null;
   return dtNkcKenh(nkc,from,to,g=>typeof scG==="function"?scG(g).lo:"")}
 /* Phiếu chi vận chuyển cộng vào kênh như Sổ chi phí (scAuto, chat Sổ chi phí 29/10): kênh theo đơn được chở (scVcKenh) —
    r.skip ("ts" cước đơn tài sản vào nguyên giá, "trung" đã có trong chứng từ đơn mua) thì không tính; đơn mua → Sản xuất, đơn khách OEM → Kênh OEM,
@@ -104,13 +110,13 @@ function dtVcRows(nkc,from,to){if(typeof scVcKenh!=="function"||typeof svApi!=="
   if(typeof gcLoad==="function"&&typeof GC!=="undefined"&&!GC.orders&&!GC.busy&&!DT_VCT.gc){DT_VCT.gc=1;gcLoad().then(()=>{DT_PBC_CLR();dtRe()})}
   if((nkc||[]).some(y=>y.g==="G09"&&y.src!=="phieu"&&String(y.d||"").slice(0,10)>=from&&String(y.d||"").slice(0,10)<=to))return [];
   const R=[];for(let ym=from.slice(0,7);ym<=to.slice(0,7);ym=plYmAdd(ym,1))(dtShipMonth(ym)||[]).forEach(v=>{if(v.status!=="OK")return;const d=String(v.voucher_date||"").slice(0,10);if(d<from||d>to)return;
-    let r;try{r=scVcKenh({or:v.order_refs||""})}catch(e){return}if(!r||r.skip)return;R.push({d,g:r.g,k:r.k,t:+v.amount||0,src:"vc"})});
+    let r;try{r=scVcKenh({id:v.id,or:v.order_refs||""})}catch(e){return}if(!r||r.skip)return;R.push({d,g:r.g,k:r.k,t:+v.amount||0,src:"vc"})});
   return R}
 function dtTruSoCp(rows,from,to){const S=dtSoCp(from,to);if(!S)return;rows.forEach(r=>{const k=DT_NKC_ROW[r.k],v=k?S.v[k]:0;if(!v||r._cpk||r.dt==null)return;r._cpk=1;r.cpk=(r.cpk||0)+v;r.khac=(r.khac||0)+v;if(r.lai!=null)r.lai-=v;
   r.src=(r.src?r.src+" · ":"")+`đã trừ ${tr(v)} chi phí Sổ chi phí bổ về kênh (${S.n[k]} dòng)`})}
 /* Lương làm riêng cho kênh (bảng lương đã chốt) trừ ở lãi đóng góp; chi chung được chia theo Quy tắc phân bổ ghi ở r.chia cho dòng Lãi sau phân bổ.
    Hàm scPLKenh (scphanbo.js, chat Sổ chi phí) chỉ tính theo tháng nên chỉ áp khi kỳ nằm trong một tháng. Nó tự gọi lại doanh thu: cờ DTS.inPB chặn vòng lặp. */
-const DT_SC_K={tts:["TikTok"],spe:["Shopee Mall","Shopee thường"],fb:["Facebook"],B2B:["NPP"],GIA_CONG:["Gia công"]};
+const DT_SC_K={tts:["TikTok"],spe:["Shopee","Shopee Mall","Shopee thường"],fb:["Facebook"],B2B:["NPP"],GIA_CONG:["Gia công"]};
 /* scPLKenh nặng (tính lại doanh thu, chia chi chung) mà tqKenhRows gọi nhiều lần mỗi lần vẽ trang: nhớ kết quả 20 giây theo tháng (chị báo quản trị lag 28/10). */
 const DT_PBC={},DT_PBC_CLR=()=>{for(const k in DT_PBC)delete DT_PBC[k]};
 function dtPB(ym){if(DTS.inPB||typeof scPLKenh!=="function")return null;const c=DT_PBC[ym];if(c&&Date.now()-c.t<20000)return c.v;
@@ -180,6 +186,10 @@ function dtChiTiet(ch,ym){
     return `<div class="tbl"><table><thead><tr><th>Mã đơn</th><th>Ngày xuất kho</th><th>Ngày đơn</th><th>Khách</th><th class="n">Doanh thu (sau chiết khấu, trừ thưởng)</th></tr></thead><tbody>${L.map(o=>`<tr><td>${esc(o.order_no)}</td><td>${vn(String(o.ship_day||"").slice(0,10))}</td><td>${vn(String(o.order_date).slice(0,10))}</td><td>${esc(o.customer)}</td><td class="n">${nf(o.revenue)}</td></tr>`).join("")}
       <tr class="tot"><td colspan="3">Cộng ${nf(L.length)} đơn</td><td class="n">${nf(L.reduce((a,o)=>a+(+o.revenue||0),0))}</td></tr></tbody></table></div>`}
   return `<p class="hint pad">Mảng CSKH cũ chưa chạy nên chưa có số.</p>`}
+/* Nhiều shop (chị Hoa duyệt 10/12): dưới TikTok, Shopee có từ 2 shop thì mỗi shop một dòng để thấy shop nào chưa nạp báo cáo. Số MISA vẫn nhập một số cho cả kênh. */
+function dtShopRows(ch,ym,dt,don){if((ch!=="tts"&&ch!=="spe")||dt==null||typeof tqShopSplit!=="function")return "";
+  const R=plRange(ym),X=tqShopSplit({k:ch,dt,don},R.from,R.to);if(!X)return "";
+  return X.map(x=>`<tr class="kvs"><td class="kvs-n">${esc(x.n)}</td><td style="white-space:nowrap">${x.co?pill("đủ báo cáo","grn"):pill("chưa có báo cáo","gry")}</td><td class="n">${x.co?nf(Math.round(x.dt)):`<span class="hint">—</span>`}</td><td class="n">${x.don?nf(Math.round(x.don)):`<span class="hint">—</span>`}</td><td></td><td></td><td></td></tr>`).join("")}
 function pDtDoiChieu(m){
   if(!dtOk()){m.innerHTML=H("Đối chiếu doanh thu","")+`<div class="note">Trang này chỉ dành cho CEO và kế toán.</div>`;return}
   dtEnsure();if(typeof dhLoad==="function")dhLoad();if(typeof fbcLoad==="function")fbcLoad();if(typeof adfLoad==="function"){adfLoad();adfMergeDays()}if(typeof tsbLoadAll==="function")tsbLoadAll();
@@ -189,13 +199,14 @@ function pDtDoiChieu(m){
   const ym=plYmNow(),st=dtTrangThai(ym,t);if(typeof bcLoad==="function")bcLoad(ym);
   const S=dtShownMonth(ym),L=dtLiveMonth(ym),ceo=typeof isCeo==="function"&&isCeo();
   /* chị Hoa 07/12: tháng theo ô thời gian trên thanh trên cùng, không có nút chọn tháng riêng */
-  const tabs=[`<button class="on">Tháng ${dtYmVN(ym)}</button>`];
+  /* 10/12 CEO: bỏ dòng tab tháng, trùng ô thời gian */
   /* Chị Hoa 18/11 duyệt demo: bảng gọn (Kênh · Doanh thu web · Số đơn · Số kế toán MISA · Lệch), bấm dòng mở cửa sổ chi tiết
      (số web + Chốt lại, so file nguồn, nhập số kế toán, file Drive, từng ngày/từng đơn). */
   const tot={w:0,k:0,hasK:false};
   const body=DT_KENH.map(([ch,n])=>{const K=dtKt(ym,ch),snap=dtSnap(ym,ch),r0=S[ch]||{dt:null},r=r0.dt==null&&snap?{...r0,dt:snap.dt,don:snap.don}:r0,l=L[ch]||{};/* kênh CRM tải chậm: tạm hiện số đã chốt */
     if(r.dt!=null)tot.w+=+r.dt||0;if(K){tot.k+=K.v;tot.hasK=true}
-    const drift=snap&&l.dt!=null&&Math.abs(l.dt-snap.dt)>=1000;
+    /* 10/12: so cả quảng cáo, lãi (file nạp lại sau lúc chốt làm đổi quảng cáo mà doanh thu giữ nguyên, như Shopee Mall T11) */
+    const lch=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)>=1000,drift=snap&&(lch(l.dt,snap.dt)||lch(l.ads,snap.ads)||lch(l.lai,snap.lai));
     const lab=ch==="cskh"&&r.dt==null?pill("chưa chạy","gry"):st==="chot"?(snap?(drift?pill("số mới khác số chốt","amb"):pill("đã chốt","grn")):pill("chưa lưu số chốt","gry")):pill("dự kiến","amb");
     const don=r.don!=null?r.don:snap&&snap.don!=null?snap.don:null;
     return `<tr class="clk" data-dtopen="${ch}"><td style="white-space:nowrap"><b>${n}</b></td><td style="white-space:nowrap">${lab}</td>
@@ -203,9 +214,9 @@ function pDtDoiChieu(m){
       <td class="n">${don==null?`<span class="hint">—</span>`:nf(don)}</td>
       <td class="n">${ch==="cskh"?`<span class="hint">—</span>`:K?nf(K.v):`<span class="hint">chưa nhập</span>`}</td>
       <td class="n">${dtDiffK(r.dt,K?K.v:null)}</td>
-      <td><a class="link" style="white-space:nowrap">Chi tiết ›</a></td></tr>`}).join("");
+      <td><a class="link" style="white-space:nowrap">Chi tiết ›</a></td></tr>`+dtShopRows(ch,ym,r.dt,don)}).join("");
   m.innerHTML=H("Đối chiếu doanh thu",`Doanh thu thực từng kênh theo tháng · so số web với số kế toán đã chốt sổ MISA · chốt số ngày 10 tháng sau`)+`
-  <div class="tabs" style="margin-bottom:10px">${tabs.join("")}</div>
+  
   <div class="note ${st==="chot"?"":"amb"}">Tháng ${dtYmVN(ym)}: ${st==="chot"?`<b>đã chốt ngày ${dtVN(dtNgayChot(ym))}</b>.`:`<b>chưa chốt, đang là số dự kiến</b>. Số tự lưu (đóng băng) từ ngày ${dtVN(dtNgayChot(ym))}.`} Bấm vào một kênh để xem chi tiết, nhập số kế toán, mở file trên Drive.${DTS.err?` <span class="t-red">Lỗi tải số chốt: ${esc(DTS.err)}</span>`:""}</div>
   <section class="card flush"><div class="tbl"><table><thead><tr><th>Kênh</th><th>Trạng thái</th><th class="n">Doanh thu web</th><th class="n">Số đơn</th><th class="n">Số kế toán (MISA)</th><th class="n">Lệch</th><th></th></tr></thead><tbody>${body}
    <tr class="tot"><td><b>Cộng các kênh</b></td><td></td><td class="n"><b>${nf(tot.w)}</b></td><td></td><td class="n">${tot.hasK?nf(tot.k):"—"}</td><td class="n">${tot.hasK?dtDiffK(tot.w,tot.k):""}</td><td></td></tr></tbody></table></div>

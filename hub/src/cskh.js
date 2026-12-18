@@ -20,7 +20,7 @@ const csPh=p=>{p=String(p||"");return p.length===10?p.slice(0,4)+" "+p.slice(4,7
 const csTierTop=t=>{const T=(CSK.me&&CSK.me.settings&&CSK.me.settings.tiers)||[];return T.some(x=>x.n===t)};
 const csTier=c=>c.tier?pill(c.tier,csTierTop(c.tier)?(((CSK.me.settings.tiers[0]||{}).n===c.tier)?"pnk":"vio"):"gry"):"";
 const csStP=s=>{const x=CS_ST[s]||["",""];return x[0]?pill(x[0],x[1]):""};
-const csContact=c=>`<div class="cs-ct"><b><button type="button" class="lnk" data-cscall="${esc(c.phone)}" title="Chép số, mở Poscake để gọi">📞 ${esc(csPh(c.phone))}</button>${c.phone2?" · "+esc(c.phone2):""}</b><span>📍 ${esc(csAddr(c))||"<i>chưa có địa chỉ</i>"}</span></div>`;
+const csContact=c=>`<div class="cs-ct"><b><button type="button" class="lnk" data-cscall="${esc(c.phone)}" title="Gọi khách">📞 ${esc(csPh(c.phone))}</button>${c.phone2?" · "+esc(c.phone2):""}</b><span>📍 ${esc(csAddr(c))||"<i>chưa có địa chỉ</i>"}</span></div>`;
 const csCyc=p=>{const s=CSK.me&&CSK.me.settings;return s?(s.cycles[p]||s.defaultCycle):30};
 function csGoiY(c){const p=c.last_product,d=c.last_order_day;if(!d)return "Khách chưa có đơn: hỏi nhu cầu, giới thiệu sản phẩm";const used=csDiff(csToday(),d),cy=csCyc(p);
   if(used>=cy-5)return `${p} mua ${used} ngày trước, thường dùng ${cy} ngày: hỏi đã gần hết chưa, mời mua lại`;
@@ -66,7 +66,7 @@ function csCss(){if($("#cskhcss"))return;const s=document.createElement("style")
 .cs-task{border-color:#edf0f3;border-radius:8px}.cs-task.done{background:#fafbfc}
 .cs-chip{border-color:#edf0f3;border-radius:6px!important;font-weight:500;color:#1f2329}.cs-chip.on{background:#eef4fe;border-color:#1d6fe8;color:#1d6fe8}
 .cs-sec{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:#1f2329;margin:10px 0 4px}.cs-fl>span{font-weight:400;color:#7a8190;font-size:13px}
-.cs-cmp thead th{background:#f4f6f8;color:#1f2329;font-weight:500}.cs-ib{border-color:#edf0f3;border-radius:6px}.cs-ib.pri{background:#1d6fe8}
+.cs-cmp thead th{background:#f4f6f8;color:#1f2329;font-weight:500}.cs-ib{border-color:#edf0f3;border-radius:6px}.cs-spf{max-width:190px}.cs-cl{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:5px;padding:0;border:0;border-radius:50%;background:#e7f6ee;color:#137a4b;cursor:pointer;vertical-align:-3px}.cs-cl:hover{background:#137a4b;color:#fff}.cs-ib.pri{background:#1d6fe8}
 .cs-pgf{border-top-color:#edf0f3;border-radius:0 0 8px 8px}.cs-pgf button{border-color:#edf0f3;border-radius:6px}.cs-pgf button.on{border-color:#1d6fe8;color:#1d6fe8;font-weight:600}
 .cs-drop{border-color:#edf0f3;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.1)}.cs-drop button{border-bottom-color:#edf0f3}.cs-drop button:hover{background:#f5f7fa}
 .cs-gn{background:#f5f7fa;border-radius:6px}.cs-tl>div{border-left-color:#edf0f3}.cs-tl>div.buy{border-color:#1d6fe8}.cs-tl>div.ok{border-color:#16a34a}.cs-tl>div.no{border-color:#f08c00}
@@ -110,12 +110,12 @@ function csBind(m){
     gq.onkeydown=e=>{if(e.key==="Escape"){CSK.gq="";CSK.gres=null;renderMain()}}}
   csBind2(m);
 }
-/* Gọi qua Poscake (cách tạm, chị Hoa 16/11, chờ ITY cấp kết nối tổng đài): Poscake không nhận số qua đường dẫn nên chép số rồi mở trang Đơn hàng. Bắt ở cả cửa sổ xem nhanh. */
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cscall]");if(!b)return;e.stopPropagation();e.preventDefault();const t=b.dataset.cscall,shop=CSK.me&&CSK.me.posShop;
+/* Nút gọi: chỉ gọi qua tổng đài ITY (CEO 09/12: bấm gọi không được mở trang đơn hàng Poscake). Tổng đài chưa nối thì báo lý do và thử nối lại. */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cscall]");if(!b)return;e.stopPropagation();e.preventDefault();const t=b.dataset.cscall;
     if(ITY.st==="on"){csItyCall(t);return}
-    const w=shop?window.open("https://pos.pancake.vn/shop/"+encodeURIComponent(shop)+"/order","_blank"):null;if(w)try{w.opener=null}catch(er){}
-    const msg=(w||!shop?"":"Trình duyệt chặn mở tab mới. ")+"Đã chép số "+t+". Bên Poscake: bấm ô Tìm đơn hàng, Ctrl+V, Enter rồi bấm vào số khách để gọi.";
-    try{navigator.clipboard.writeText(t).then(()=>toast(msg),()=>toast("Số khách: "+t))}catch(er){toast("Số khách: "+t)}},true);
+    if(!ITY.cfg||!ITY.cfg.pass){toast(csLead()?"Chưa cài tổng đài ITY: vào Cài đặt CSKH › Tổng đài ITY":"Chưa cài tổng đài ITY, báo Lead Sale");return}
+    const why=ITY.st==="wait"?"Đang nối tổng đài, bấm lại sau vài giây":ITY.why==="Rejected"?"Tổng đài ITY từ chối máy nhánh "+ITY.cfg.ext+" (sai mật khẩu hoặc ITY chưa cho gọi trên web). Lead Sale dán lại mật khẩu ở Cài đặt CSKH › Tổng đài ITY":"Chưa nối được tổng đài"+(ITY.why?" ("+ITY.why+")":"")+", đang thử nối lại";
+    toast(why);if(ITY.st!=="wait"){try{ITY.ua&&ITY.ua.stop()}catch(er){}ITY.ua=null;ITY.st="";ITY.cfg=null;csItyStart()}},true);
 function csBind2(root){
   root.querySelectorAll("[data-csgo]").forEach(b=>b.onclick=()=>{CSK.open=null;PAGE=b.dataset.csgo;try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}window.RM_TOP=true;render()});
   root.querySelectorAll("[data-csquick]").forEach(b=>b.onclick=e=>{if(e.target.closest("button"))return;e.stopPropagation();csQuick(b.dataset.csquick)});
@@ -209,13 +209,18 @@ function csKdHtml(pg){csKdCss();
     return `<div class="cskd-s">${fbdMetPanel("cskd_me",defs,days,pdays,"",null,true)}</div>`+`<div class="cskd-g">${csKdTopNv(per)}
       ${csKdCard("Việc gọi hôm nay",T2?nf(T2.length)+" khách cần gọi":"",T2?(T2.length?T2.slice(0,8).map(csTask).join("")+(T2.length>8?`<p class="cskd-note"><button class="lnk" data-csgo="cs_today">Xem đủ ${nf(T2.length)} khách →</button></p>`:""):`<p class="cskd-note">Hôm nay không còn khách nào cần gọi.</p>`):`<p class="cskd-note">Đang tải…</p>`)}</div>`}
   /* ---------- CEO / Lead CSKH: tab nhóm chỉ số ---------- */
-  const hasC=!!cost,hasL=!!lg,cp=r=>r.gv+r.ship+(hasL?r.luong:0),lai=r=>r.dt-cp(r);
+  /* CEO 11/12: trang bên vận hành không hiện giá vốn, lãi lỗ (chỉ bên quản trị) */
+  const gvOk=typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin",hasC=gvOk&&!!cost,hasL=!!lg,cp=r=>r.gv+r.ship+(hasL?r.luong:0),lai=r=>r.dt-cp(r);
+  /* CEO 11/12 duyệt demo nhóm chỉ số trang kênh: trang CSKH cũ bên quản trị gộp 5 tab thành một trang theo khuôn các kênh (kenhcs.js) */
+  if(pg==="cskh_cu"&&gvOk&&typeof kc4Lay==="function")return csKd4(K,T,TP,days,A,per,cost,lg,hasC,hasL,cp,lai);
+  /* CEO 12/12: bên vận hành gom 5 tab về một trang (csKd5) */
+  if(!gvOk&&typeof kc4Lay==="function")return csKd5(K,T,TP,days,A,per,cost,lg,hasL);
   const tabs=[["kq","Kết quả kinh doanh"],["don","Đơn hàng"],["kh","Khách & chăm sóc"],["sp","Sản phẩm"],["ns","Nhân sự"]];
   const tab=tabs.some(x=>x[0]===CSKD.tab)?CSKD.tab:"kq";
   const nav=`<nav class="fbd-tabs">${tabs.map(([k,t])=>`<button type="button" data-cskdtab="${k}" class="${tab===k?"on":""}">${t}</button>`).join("")}</nav>`;
   let defs,det="";
   if(tab==="kq"){
-    defs=[{l:"Doanh thu thực",t:"m",n:f(r=>r.dt)}].concat(hasC?[{l:"Giá vốn",t:"m",rev:true,n:f(r=>r.gv)},{l:"Chi phí vận chuyển",t:"m",rev:true,n:f(r=>r.ship)}]:[]).concat(hasL?[{l:"Lương CSKH",t:"m",rev:true,n:f(r=>r.luong)}]:[])
+    defs=[{l:"Doanh thu thực",t:"m",n:f(r=>r.dt)}].concat(hasC?[{l:"Giá vốn",t:"m",rev:true,n:f(r=>r.gv)},{l:"Chi phí vận chuyển",t:"m",rev:true,n:f(r=>r.ship)}]:cost?[{l:"Chi phí vận chuyển",t:"m",rev:true,n:f(r=>r.ship)}]:[]).concat(hasL?[{l:"Lương CSKH",t:"m",rev:true,n:f(r=>r.luong)}]:[])
       .concat(hasC?[{l:"Tổng chi phí",t:"m",rev:true,n:f(cp)},{l:"Lãi đóng góp",t:"m",n:f(lai)},{l:"Biên lãi đóng góp",t:"p",n:f(lai),d:f(r=>r.dt)}]:[]);
     const tot=cp(T),items=[["Giá vốn hàng bán",T.gv,"#6941c6"],["Chi phí vận chuyển",T.ship,"#175cd3"]].concat(hasL?[["Lương CSKH",T.luong,"#0e9384"]]:[]).concat([["Quảng cáo",0,"#e7357b"]]);
     const dl=(a,b,rev)=>b?fbdDelta(a,b,rev):"";
@@ -225,7 +230,7 @@ function csKdHtml(pg){csKdCss();
     const plCard=csKdCard("Doanh thu, giá vốn, lãi lỗ","so với "+fbdVN2(pf)+" – "+fbdVN2(pt),csKdTbl(["","Kỳ này","Kỳ trước","Chênh"],[csKdTr(["Doanh thu thực",nf(T.dt),nf(TP.dt),dl(T.dt,TP.dt)])].concat(hasC?[csKdTr(["− Giá vốn",nf(T.gv),nf(TP.gv),dl(T.gv,TP.gv,1)]),csKdTr(["− Vận chuyển",nf(T.ship),nf(TP.ship),dl(T.ship,TP.ship,1)])]:[])
       .concat(hasL?[csKdTr(["− Lương CSKH",nf(T.luong),nf(TP.luong),dl(T.luong,TP.luong,1)])]:[]).concat([csKdTr(["− Quảng cáo","0","0",""])]).concat(hasC?[csKdTr(["= Lãi đóng góp"+(hasL?"":" (chưa trừ lương)"),nf(lai(T)),nf(lai(TP)),dl(lai(T),lai(TP))],1)]:[]))+
       `<p class="cskd-note">Doanh thu thực là đơn giao thành công, không GMV, không ước. Đơn CSKH là đơn Facebook nguồn "CSKH" trên Poscake hoặc tạo từ web CSKH, không tính vào báo cáo Facebook Ads.</p>`);
-    det=`<div class="pc-2">${costCard}${plCard}</div><div class="pc-2">${csKdTopSp(csKdProds(K),10)}${csKdTopCb(csKdCombos(K),10)}</div>`}
+    det=`${gvOk?`<div class="pc-2">${costCard}${plCard}</div>`:""}<div class="pc-2">${csKdTopSp(csKdProds(K),10)}${csKdTopCb(csKdCombos(K),10)}</div>`}
   else if(tab==="don"){
     defs=[{l:"Đơn gửi đi",t:"n",n:f(r=>r.gui)},{l:"Đơn giao thành công",t:"n",n:f(r=>r.giao)},{l:"Đơn đang giao",t:"n",n:f(r=>r.dang)},{l:"Đơn hoàn",t:"n",rev:true,n:f(r=>r.hoan)},{l:"Tỷ lệ giao thành công",t:"p",n:f(r=>r.sGiao),d:f(r=>r.gui)},{l:"Tỷ lệ hoàn",t:"p",rev:true,n:f(r=>r.hoan),d:f(r=>r.gui)},{l:"Giá trị TB / đơn",t:"d",n:f(r=>r.dt),d:f(r=>r.giao)}];
     det=csKdCard("Đơn gửi đi trong kỳ theo tình trạng","tính trên đơn gửi hàng trong kỳ",csKdTbl(["Tình trạng","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>csKdTr([n,nf(v),csKdPct(v,T.gui)])).concat([csKdTr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)]))+`<p class="cskd-note">Tỷ lệ hoàn tính riêng với hủy. Đơn đang giao chưa tính vào doanh thu thực.</p>`)}
@@ -243,7 +248,103 @@ function csKdHtml(pg){csKdCss();
     det=`<div class="pc-2">${csKdTopNv(per)}${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),csKdPct(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`}
   FBD_LW=tab==="kq"?900:1500;const mp=fbdMetPanel("cskd_"+tab,defs,days,pdays,"",tab==="kq"?csKdTopNv(per):null);FBD_LW=900;
   return nav+`<div class="cskd-s">${mp}</div>`+`<div class="cskd-g">${det}</div>`}
-function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
+/* 6 ô chính → cơ cấu doanh thu theo hạng khách | 5 chỉ số phụ | Việc cần làm → cơ cấu chi phí | dòng lợi nhuận → các bảng của 5 tab cũ (không bỏ). */
+function csKd4(K,T,TP,days,A,per,cost,lg,hasC,hasL,cp,lai){
+  const ch=(a,b,low)=>{const x=kc4Chg(a,b,low);return x?x+" so kỳ trước":""},run=T.dang>0,sp=(f,col)=>tq3Sp(days.map(k=>f(A[k]||{})),col),pc=csKdPct;
+  const CP=hasC?cp(T):null,L=hasC?lai(T):null,qua=K.own.reduce((a,o)=>a+o.qua,0);
+  const kpT=[{l:"Doanh số chốt",na:"chưa có số",s:nf(T.gui)+" đơn gửi đi"},
+    {l:"Doanh thu thực",v:tr(T.dt),ch:ch(T.dt,TP.dt),s:nf(T.giao)+" đơn giao thành công"},
+    {l:"Chi phí kênh",v:CP==null?"":tr(CP),na:CP==null?"đang tính":"",ch:CP==null?"":ch(CP,hasC?cp(TP):0,1),s:CP==null?"giá vốn, ship từ số Facebook":kc4P(CP,T.dt)+" doanh thu thực"},
+    {l:"Chi phí chung phân bổ",na:"chưa phân bổ",s:"chưa chia cho kênh"},
+    {l:"Lãi đóng góp kênh",v:L==null?"":`<span class="${L<0?"tq3-dn":""}">${tr(L)}</span>`,na:L==null?"đang tính":"",ch:L==null?"":ch(L,lai(TP)),s:L==null?"":kc4P(L,T.dt)+" doanh thu thực"+(hasL?"":" · chưa trừ lương"),st:L==null?"":L<0?"red":"grn"},
+    {l:"Lợi nhuận ròng kênh",na:"chưa có số",s:"chờ chi phí chung"}];
+  const subT=[run?{l:"Số đơn (tạm chốt)",v:nf(T.gui),s:"đơn gửi đi · "+nf(T.giao)+" đã nhận",sp:sp(r=>r.gui||0,"#1e5bb8")}:{l:"Số đơn",v:nf(T.giao),s:"thành công · "+nf(T.gui)+" đơn gửi",sp:sp(r=>r.giao||0,"#1e5bb8")},
+    {l:"Tỷ lệ hoàn",v:pc(T.hoan,T.gui),s:nf(T.hoan)+" đơn hoàn / "+nf(T.gui)+" đơn gửi",sp:sp(r=>r.gui?r.hoan/r.gui:0,"#d92d20")},
+    {l:"Giá trị đơn TB",v:T.giao?tr(T.dt/T.giao):"—",s:"doanh thu thực / đơn",sp:sp(r=>r.giao?r.dt/r.giao:0,"#7a5af8")},
+    {l:"Cuộc gọi",v:nf(T.goi),s:nf(K.cared)+" khách được gọi",sp:sp(r=>r.goi||0,"#0e9384")},
+    {l:"Tỷ lệ chốt",v:pc(T.chot,T.goi),red:!!(T.goi&&!T.chot),s:nf(T.chot)+" cuộc chốt đơn / "+nf(T.goi)+" cuộc gọi",sp:sp(r=>r.goi?r.chot/r.goi:0,"#3c9a2e"),wide:1}];
+  const TC=["#4b54d1","#a9aef0","#7a5af8","#0e9384","#f58a1f"],tt=K.tiers.reduce((a,t)=>a+(+t.dt||0),0);let acc=0;
+  const cg=K.tiers.map((t,i)=>{const a=acc;acc+=tt?t.dt/tt*100:0;return `${TC[i%TC.length]} ${a.toFixed(2)}% ${acc.toFixed(2)}%`}).join(",")||"#e5e7ef 0 100%";
+  const co=`<section class="card"><h2>Cơ cấu doanh thu <span class="hint" style="font-weight:400;font-size:12px">theo hạng khách</span></h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${tr(T.dt)}</b></div></div>
+    <table class="tb2-t"><thead><tr><th>Hạng khách</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th><th class="n">Khách</th></tr></thead><tbody>${K.tiers.map((t,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(t.n)}</td><td class="n"><b>${tr(t.dt)}</b></td><td class="n">${pc(t.dt,tt)}</td><td class="n">${nf(t.khach)} khách</td></tr>`).join("")}</tbody></table></div></section>`;
+  const al=(c,t,s2)=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",c)}<span class="tq3-at"><b>${esc(t)}</b>${s2?`<small>${esc(s2)}</small>`:""}</span></div>`;
+  const V=[];if(qua)V.push(al("red",nf(qua)+" khách quá hạn gọi","chia lại lịch gọi cho nhân viên CSKH"));
+  if(T.goi&&T.chot/T.goi<0.05)V.push(al("amb",nf(T.goi)+" cuộc gọi, chốt "+nf(T.chot)+" đơn",K.results.length?"nhiều nhất: "+(K.results.slice().sort((a,b)=>b.n-a.n)[0].result||"khác"):""));
+  if(hasL&&lg.tam)V.push(al("","Lương CSKH là số tạm tính","bảng lương tháng chưa chốt"));if(!hasL)V.push(al("","Chưa trừ lương CSKH","chỉ CEO, kế toán xem lương"));
+  if(cost&&cost.thieu)V.push(al("amb",nf(cost.thieu)+" dòng sản phẩm chưa có giá thành","chưa vào giá vốn"));
+  const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${V.length?V.join(""):`<p class="hint">Không có việc nào.</p>`}</aside>`;
+  const costR=[{l:"Giá vốn hàng bán",v:hasC?T.gv:null,col:"#3c9a2e",h:cost&&cost.thieu?nf(cost.thieu)+" dòng chưa có giá thành":""},{l:"Chi phí vận chuyển",v:cost?T.ship:null,col:"#1e5bb8"},
+    {l:"Lương CSKH"+(hasL&&lg.tam?" (lương tháng chưa chốt)":""),v:hasL?T.luong:null,col:"#f58a1f",h:hasL?"lương nhân sự phòng CSKH trong Bảng lương, chia theo số ngày của kỳ"+(lg.miss.length?" · chưa có bảng lương tháng "+lg.miss.map(x=>+x.slice(5)).join(", "):""):"chỉ CEO, kế toán xem"}];
+  const nG=K.results.reduce((a,r)=>a+r.n,0);
+  const more=`<div class="cskd-g"><div class="pc-3">${csKdTopNv(per)}${csKdCard("Kết quả cuộc gọi",nf(nG)+" cuộc",K.results.length?csKdTbl(["Kết quả","Cuộc","Tỷ lệ"],K.results.map(r=>csKdTr([esc(r.result||"Khác"),nf(r.n),pc(r.n,nG)])).concat([csKdTr(["Chốt đơn",nf(T.chot),pc(T.chot,T.goi)])])):`<p class="cskd-note">Kỳ này chưa có cuộc gọi nào được ghi.</p>`)}${csKdTopSp(csKdProds(K),10)}</div>
+    <div class="pc-2">${csKdCard("Đơn gửi đi trong kỳ theo tình trạng","tính trên đơn gửi hàng trong kỳ",csKdTbl(["Tình trạng","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>csKdTr([n,nf(v),pc(v,T.gui)])).concat([csKdTr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)])))}${csKdTopCb(csKdCombos(K),10)}</div>
+    ${csKdCard("Chi tiết nhân viên CSKH","",csKdTbl(["Nhân viên","Doanh thu thực","Đơn","Khách đang chăm","Cuộc gọi","Tỷ lệ chốt","Quá hạn gọi"],per.map(r=>csKdTr([esc(r.name),nf(r.dt),nf(r.don),nf(r.khach),nf(r.goi),pc(r.chot,r.goi),r.qua>4?`<b style="color:#b42318">${nf(r.qua)}</b>`:nf(r.qua)]))))}</div>`;
+  return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+`<style>.pc-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}@media(max-width:1000px){.pc-3{grid-template-columns:minmax(0,1fr)}}</style><div class="tq3x kc4x">`
+    +kc4Lay({kp:kpT,co,sub:subT,side,cost:kc4Cost(costR,T.dt,CP||0,"cs4"),flow:kc4Flow(T.dt,CP,L,null,null)})+`</div>`+more}
+/* CEO 12/12 duyệt demo-cskh-tong-quan-12-12.html: Tổng quan CSKH bên vận hành bỏ 5 tab, gom một trang theo khung dashboard (không bỏ số nào của 5 tab).
+   6 ô chính → doanh thu theo hạng khách | 4 ô có "Xem chi tiết" (bảng mở ngay dưới hàng) | Việc cần làm → biểu đồ theo ngày | xếp hạng nhân viên → sản phẩm & combo. */
+function csKd5(K,T,TP,days,A,per,cost,lg,hasL){
+  const pc=csKdPct,ch=(a,b,low)=>kc4Chg(a,b,low),qua=K.own.reduce((a,o)=>a+o.qua,0),cham=per.reduce((a,r)=>a+(+r.khach||0),0),nG=K.results.reduce((a,r)=>a+r.n,0);
+  const P=csKdProds(K),C=csKdCombos(K),top3=P.slice(0,3),t3=top3.reduce((a,p)=>a+p.v,0),nRes=K.results.slice().sort((a,b)=>b.n-a.n);
+  const tbN=(h,rows)=>`<div class="pc-tw"><table class="pc-t"><thead><tr>${h.map(x=>x[0]==="#"||!/^[<]?n:/.test(x)?`<th>${x}</th>`:`<th class="n">${x.slice(2)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`,li=R=>`<div class="cs5-li">${R.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`,tbl=(h,rows)=>csKdTbl(h,rows),trr=csKdTr;
+  const kpT=[{l:"Doanh thu thực",v:tr(T.dt),ch:ch(T.dt,TP.dt),s:nf(T.giao)+" đơn giao thành công"},
+    {l:"Đơn giao thành công",v:nf(T.giao),ch:ch(T.giao,TP.giao),s:nf(T.gui)+" gửi đi · "+nf(T.dang)+" đang giao"},
+    {l:"Tỷ lệ hoàn",v:`<span class="${T.gui&&T.hoan/T.gui>0.09?"tq3-dn":""}">${pc(T.hoan,T.gui)}</span>`,ch:"",s:nf(T.hoan)+" đơn hoàn · giao TC "+pc(T.sGiao,T.gui)},
+    {l:"Giá trị TB / đơn",v:T.giao?nf(Math.round(T.dt/T.giao))+"đ":"—",ch:T.giao&&TP.giao?ch(T.dt/T.giao,TP.dt/TP.giao):"",s:nf(T.sl)+" sản phẩm bán ra"},
+    {l:"Cuộc gọi",v:nf(T.goi),ch:ch(T.goi,TP.goi),s:nf(K.cared)+" khách được gọi"},
+    {l:"Tỷ lệ chốt sau gọi",v:`<span class="${T.goi&&T.chot/T.goi<0.05?"tq3-dn":""}">${pc(T.chot,T.goi)}</span>`,ch:"",s:nf(T.chot)+" cuộc chốt / "+nf(T.goi)+" cuộc gọi"}];
+  const subT=[{l:"Chăm sóc khách",v:`<span class="${qua?"tq3-dn":""}">${nf(qua)}</span>`,s:"khách quá hạn gọi / "+nf(cham)+" đang chăm",o:"ch",
+      sp:li([["Khách được gọi",nf(K.cared)],["Khách ngừng chăm",nf(K.stopped)]].concat(per.filter(r=>r.qua).slice(0,2).map(r=>["Quá hạn: "+esc(r.name),`<span class="tq3-dn">${nf(r.qua)}</span>`])))},
+    {l:"Kết quả cuộc gọi",v:nf(nG)+" cuộc",s:"chốt "+nf(T.chot)+" · "+pc(T.chot,T.goi),o:"cg",sp:li(nRes.filter(r=>r.result!=="Đã chốt đơn").slice(0,5).map(r=>[esc(r.result||"Khác"),nf(r.n)+" · "+pc(r.n,nG)]))},
+    {l:"Giao hàng",v:pc(T.sGiao,T.gui),s:"giao thành công / "+nf(T.gui)+" đơn gửi đi",o:"gh",
+      sp:li([["Giao thành công",nf(T.sGiao)],["Đang giao",nf(T.dang)],["Hoàn",nf(T.hoan)]].concat(cost?[["Chi phí vận chuyển",tr(T.ship)+" · "+pc(T.ship,T.dt)+" DT"]]:[],[["Lương CSKH",hasL?tr(T.luong):'<span class="hint">chưa có số</span>']]))},
+    {l:"Top 3 sản phẩm bán chạy",v:pc(t3,P.reduce((a,p)=>a+p.v,0)),s:top3.length+" sản phẩm chiếm tiền hàng bán ra",o:"sp",sp:li(top3.map((p,i)=>[(i+1)+". "+esc(p.n),tr(p.v)+" · "+nf(p.don)+" đơn"]))}];
+  const TC=["#4b54d1","#a9aef0","#7a5af8","#0e9384","#f58a1f"],tt=K.tiers.reduce((a,t)=>a+(+t.dt||0),0);let acc=0;
+  const cg=K.tiers.map((t,i)=>{const a=acc;acc+=tt?t.dt/tt*100:0;return `${TC[i%TC.length]} ${a.toFixed(2)}% ${acc.toFixed(2)}%`}).join(",")||"#e5e7ef 0 100%";
+  const co=`<section class="card"><h2>Doanh thu theo hạng khách</h2><div class="tb2-rev"><div class="tb-donut" style="background:conic-gradient(${cg})"><div class="ct">Doanh thu<b>${tr(T.dt)}</b></div></div>
+    <table class="tb2-t"><thead><tr><th>Hạng</th><th class="n">Doanh thu</th><th class="n">Tỷ trọng</th><th class="n">Khách</th></tr></thead><tbody>${K.tiers.map((t,i)=>`<tr><td><span class="tb-dot" style="background:${TC[i%TC.length]}"></span>${esc(t.n)}</td><td class="n"><b>${tr(t.dt)}</b></td><td class="n">${pc(t.dt,tt)}</td><td class="n">${nf(t.khach)}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Kỳ này chưa có số.</td></tr>`}</tbody></table></div></section>`;
+  const al=(c,t,s2)=>`<div class="tq3-al" style="cursor:default">${kpIco("Cảnh báo",c)}<span class="tq3-at"><b>${esc(t)}</b>${s2?`<small>${esc(s2)}</small>`:""}</span></div>`;
+  const V=[],noOne=per.find(r=>!r.id&&r.dt);
+  if(qua)V.push(al("red",nf(qua)+" khách quá hạn gọi","chia lại lịch gọi cho nhân viên CSKH"));
+  if(T.goi&&T.chot/T.goi<0.05)V.push(al("amb",nf(T.goi)+" cuộc gọi, chỉ chốt "+nf(T.chot)+" đơn ("+pc(T.chot,T.goi)+")",nRes.length?"nhiều nhất: "+(nRes[0].result||"khác")+" "+nf(nRes[0].n)+" cuộc":""));
+  if(noOne)V.push(al("amb",nf(noOne.don)+" đơn chưa rõ người chốt ("+tr(noOne.dt)+")","gán người chốt để tính đúng doanh thu từng người"));
+  if(T.gui&&T.hoan/T.gui>0.09)V.push(al("red","Hoàn "+pc(T.hoan,T.gui)+" (ngưỡng 9%)","gọi xác nhận trước giao"));
+  if(hasL&&lg.tam)V.push(al("","Lương CSKH là số tạm tính","bảng lương tháng chưa chốt"));if(!hasL)V.push(al("","Chưa trừ lương CSKH","chỉ CEO, kế toán xem lương"));
+  const side=`<aside class="card tq3-side"><div class="tq3-ph"><h2>Việc cần làm</h2></div>${V.length?V.join(""):`<p class="hint">Không có việc nào.</p>`}</aside>`;
+  /* bảng mở khi bấm Xem chi tiết */
+  const DT={ch:["Chăm sóc khách",`<div class="cs5-g2">${tbl(["Nhân viên","Đang chăm","Quá hạn gọi","% quá hạn"],per.filter(r=>r.id).map(r=>trr([esc(r.name),nf(r.khach),r.qua?`<b class="tq3-dn">${nf(r.qua)}</b>`:"0",pc(r.qua,r.khach)])).concat([trr(["Tổng",nf(cham),nf(qua),pc(qua,cham)],1)]))}
+      ${tbl(["Hạng khách","Khách mua","Doanh thu thực","TB / khách"],K.tiers.map(t=>trr([esc(t.n),nf(t.khach),nf(t.dt),t.khach?nf(Math.round(t.dt/t.khach)):"—"])))}</div><p class="cskd-note">Khách được gọi trong kỳ: ${nf(K.cared)} · khách ngừng chăm: ${nf(K.stopped)}.</p>`],
+    cg:["Kết quả cuộc gọi",`<div class="cs5-g2">${K.results.length?tbl(["Kết quả","Cuộc","Tỷ lệ"],nRes.map(r=>trr([esc(r.result||"Khác"),nf(r.n),pc(r.n,nG)])).concat([trr(["Tổng",nf(nG),nG?"100%":"—"],1)])):`<p class="cskd-note">Kỳ này chưa có cuộc gọi nào được ghi.</p>`}
+      ${tbl(["Nhân viên","Cuộc gọi","Chốt","Tỷ lệ chốt"],per.filter(r=>r.goi).map(r=>trr([esc(r.name),nf(r.goi),nf(r.chot),pc(r.chot,r.goi)])))}</div>`],
+    gh:["Giao hàng",`<div class="cs5-g2">${tbl(["Tình trạng đơn gửi trong kỳ","Số đơn","Tỷ lệ"],[["Giao thành công",T.sGiao],["Đang giao",T.dang],["Hoàn",T.hoan]].map(([n,v])=>trr([n,nf(v),pc(v,T.gui)])).concat([trr(["Tổng đơn gửi",nf(T.gui),T.gui?"100%":"—"],1)]))}
+      ${tbl(["Chỉ số","Kỳ này","Kỳ trước"],[trr(["Đơn gửi đi",nf(T.gui),nf(TP.gui)]),trr(["Đơn giao thành công",nf(T.giao),nf(TP.giao)]),trr(["Giá trị TB / đơn",T.giao?nf(Math.round(T.dt/T.giao)):"—",TP.giao?nf(Math.round(TP.dt/TP.giao)):"—"])]
+        .concat(cost?[trr(["Chi phí vận chuyển",nf(T.ship),nf(TP.ship)])]:[],[trr(["Lương CSKH",hasL?nf(T.luong):"chưa có số",hasL?nf(TP.luong):""])]))}</div><p class="cskd-note">Tỷ lệ hoàn tính riêng với hủy. Đơn đang giao chưa tính vào doanh thu thực.</p>`]};
+  const dk=CSKD.det&&DT[CSKD.det]?CSKD.det:"",det=dk?`<section class="card cs5-det"><h2>${DT[dk][0]}<span class="cs5-x" data-cs5d="${dk}">✕</span></h2>${DT[dk][1]}</section>`:"";
+  /* biểu đồ theo ngày: một khung, nút đổi Doanh thu / Đơn gửi / Cuộc gọi */
+  const cm=CSKD.ch||"dt",cv=k=>(A[k]||{})[cm]||0,mx=Math.max(1,...days.map(cv)),fm=v=>!v?"":cm==="dt"?tr(v):nf(v);
+  const chart=`<section class="card"><h2>Theo ngày <span class="cs5-seg">${[["dt","Doanh thu"],["gui","Đơn gửi"],["goi","Cuộc gọi"]].map(([k,t])=>`<button type="button" data-cs5c="${k}" class="${cm===k?"on":""}">${t}</button>`).join("")}</span></h2>
+    <div class="cs5-ch">${days.map(k=>`<div title="${fbdVN2(k)}: ${fm(cv(k))||0}"><i style="height:${(cv(k)/mx*100).toFixed(1)}%"><span>${fm(cv(k))}</span></i><small>${days.length>16?(+k.slice(8)%3===1?k.slice(8):""):days.length>8?k.slice(8):k.slice(8)+"/"+k.slice(5,7)}</small></div>`).join("")}</div></section>`;
+  const md=i=>i<3?`<span class="cs5-md m${i+1}">${i+1}</span>`:String(i+1);
+  const rank=`<section class="card"><h2>Xếp hạng nhân viên CSKH <span class="hint" style="font-weight:400;font-size:12px">theo doanh thu thực</span></h2>${tbN(["#","Nhân viên","n:Doanh thu","n:Đơn","n:Gọi","n:Chốt","n:Đang chăm","n:Quá hạn"],
+    per.map((r,i)=>`<tr><td>${md(i)}</td><td>${esc(r.name)}</td><td class="n"><b>${nf(r.dt)}</b></td><td class="n">${nf(r.don)}</td><td class="n">${nf(r.goi)}</td><td class="n">${pc(r.chot,r.goi)}</td><td class="n">${nf(r.khach)}</td><td class="n">${r.qua>4?`<b class="tq3-dn">${nf(r.qua)}</b>`:nf(r.qua)}</td></tr>`))}</section>`;
+  const spT=`<details class="card cs5-sp" id="cs5-sp"${CSKD.spOpen===false?"":" open"}><summary><b>Sản phẩm &amp; combo</b></summary><div class="cs5-g2">
+    ${P.length?tbN(["#","Sản phẩm","n:SL","n:Đơn","n:Doanh thu thực","n:%"],P.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.n)}</td><td class="n">${nf(p.q)}</td><td class="n">${nf(p.don)}</td><td class="n"><b>${nf(p.v)}</b></td><td class="n">${pc(p.v,T.dt)}</td></tr>`)):`<p class="cskd-note">Kỳ này chưa có đơn CSKH giao thành công.</p>`}
+    ${C.length?tbN(["#","Combo (đơn từ 2 sản phẩm)","n:Đơn","n:Doanh thu thực"],C.slice(0,10).map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.n)}</td><td class="n">${nf(c.don)}</td><td class="n"><b>${nf(c.v)}</b></td></tr>`)):`<p class="cskd-note">Kỳ này chưa có combo.</p>`}</div></details>`;
+  const css=`<style>.cs5 .kc4-r1{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) 280px}.cs5 .kc4-r1>.kc4-q{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-content:start}.cs5 .kc4-q .tq3-tile{padding:12px 16px}.cs5 .kc4-q .kc4-l{min-height:0;height:auto}
+.cs5-li{margin-top:6px}.cs5-li div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}.cs5-li span{color:#6b7280}.cs5-li b{font-weight:500;text-align:right}
+.cs5-det{margin-bottom:10px;border:1.5px solid #2457c5}.cs5-x{float:right;cursor:pointer;color:#6b7280;font-weight:400}.cs5-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cs5-r2{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:10px;margin-bottom:10px;align-items:start}.cs5-r2>.card,.cs5-sp{margin:0 0 10px}
+.cs5-seg{float:right;display:inline-flex;border:1px solid #dfe3ea;border-radius:8px;overflow:hidden}.cs5-seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}.cs5-seg .on{background:#2457c5;color:#fff}
+.cs5-ch{display:flex;align-items:stretch;gap:4px;height:190px;padding-top:16px}.cs5-ch>div{flex:1;max-width:46px;display:flex;flex-direction:column;justify-content:flex-end}.cs5-ch i{display:block;background:#4b6fd6;border-radius:4px 4px 0 0;min-height:2px;position:relative}.cs5-ch i span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:10.5px;color:#6b7280;white-space:nowrap;font-style:normal}.cs5-ch small{text-align:center;font-size:10.5px;color:#6b7280;height:16px;margin-top:3px;white-space:nowrap}
+.cs5-md{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:700;color:#fff}.cs5-md.m1{background:linear-gradient(#f7c948,#d99a00)}.cs5-md.m2{background:linear-gradient(#c8ced8,#98a1b0)}.cs5-md.m3{background:linear-gradient(#e7a172,#b9652f)}
+.cs5-sp>.cs5-g2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.cs5-sp>summary{cursor:pointer;font-size:15px;margin-bottom:10px}
+@media(max-width:1100px){.cs5 .kc4-r1,.cs5-r2,.cs5-g2{grid-template-columns:minmax(0,1fr)}}</style>`;
+  return (typeof FBV3_CSS==="string"?FBV3_CSS:"")+css+`<div class="tq3x kc4x cs5">`+kc4Lay({kp:kpT,co,sub:subT,side,on:dk,at:"data-cs5o"})+`</div>`+det+`<div class="cs5-r2">${chart}${rank}</div>`+spT}
+function csKdBind(m){m.querySelectorAll("[data-cskdtab]").forEach(b=>b.onclick=()=>{CSKD.tab=b.dataset.cskdtab;renderMain()});
+  m.querySelectorAll("[data-cs5o]").forEach(t=>t.onclick=()=>{const k=t.dataset.cs5o;if(k==="sp"){const d=m.querySelector("#cs5-sp");if(d){d.open=true;CSKD.spOpen=true;d.scrollIntoView({behavior:"smooth",block:"start"})}return}CSKD.det=CSKD.det===k?"":k;renderMain()});
+  m.querySelectorAll("[data-cs5d]").forEach(x=>x.onclick=()=>{CSKD.det="";renderMain()});
+  m.querySelectorAll("[data-cs5c]").forEach(x=>x.onclick=()=>{CSKD.ch=x.dataset.cs5c;renderMain()});
+  const sp=m.querySelector("#cs5-sp");if(sp)sp.addEventListener("toggle",()=>{CSKD.spOpen=sp.open});if(typeof fbdBindMet==="function")fbdBindMet(m);csBind2(m)}
 
 function pCsTq(m){
   if(CSK.me&&!csLead()&&!CSK.today)csLoad("today","/today");
@@ -258,7 +359,7 @@ function pCsToday(m){
   csFrame(m,"Việc hôm nay",csFd(csToday()),()=>{
     const T=CSK.today;if(!T)return `<section class="card"><p class="hint">Đang tải…</p></section>`;if(T.error)return `<section class="card"><p>${esc(T.error)}</p></section>`;
     const td=csToday(),q=csFold(F.q||""),qd=(F.q||"").replace(/\D/g,"");
-    const ok=c=>(!lead||!F.owner||c.owner_id===F.owner)&&(!F.tier||c.tier===F.tier)&&csDaysOk(c,F.days,td)&&csOrdOk(c,F.orders)
+    const ok=c=>(!lead||!F.owner||c.owner_id===F.owner)&&(!F.tier||c.tier===F.tier)&&csDaysOk(c,F.days,td)&&csOrdOk(c,F.orders)&&(!F.sp||c.last_product===F.sp)
       &&(!q||(qd.length>=3?String(c.phone).includes(qd):csFold((c.name||"")+" "+(c.addr_province||"")+" "+(c.addr_district||"")).includes(q)));
     const C=(T.called||[]).filter(ok),R=T.rows.filter(ok).filter(r=>!C.some(x=>x.phone===r.phone)),g=k=>R.filter(r=>r.state===k),sn=R.filter(r=>r.bday);
     const need=R.filter(r=>["qua","nay","moi"].includes(r.state)),f=CSK.tf||"all";
@@ -271,7 +372,7 @@ function pCsToday(m){
   m.querySelectorAll("[data-cspg]").forEach(b=>b.onclick=()=>{CSK.tpage=+b.dataset.cspg;renderMain()});
   const sz=m.querySelector("#cspgs");if(sz)sz.onchange=()=>{try{localStorage.setItem("cs_size",sz.value)}catch(e){}CSK.tpage=1;renderMain()};
   let t=0;const qi=m.querySelector("#cstq");if(qi)qi.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{F.q=qi.value.trim();CSK.tpage=1;renderMain();const x=document.querySelector("#cstq");if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},300)};
-  [["#csfo","owner"],["#csfd","days"],["#csfc","orders"],["#csft","tier"]].forEach(([k,v])=>{const e=m.querySelector(k);if(e)e.onchange=()=>{F[v]=e.value;CSK.tpage=1;renderMain()}});
+  [["#csfo","owner"],["#csfd","days"],["#csfc","orders"],["#csfp","sp"],["#csft","tier"]].forEach(([k,v])=>{const e=m.querySelector(k);if(e)e.onchange=()=>{F[v]=e.value;CSK.tpage=1;renderMain()}});
   csFit(m);
 }
 /* Bảng cuộn bên trong, kéo dài vừa tới đáy màn hình (chị Hoa 17/11: còn hở một khoảng). */
@@ -279,8 +380,11 @@ function pCsToday(m){
 function csFit(m){setTimeout(()=>{const t=m.querySelector(".cs-cmp .tbl"),f=m.querySelector(".cs-pgf"),ih=window.innerHeight,se=document.scrollingElement;if(!t||!t.isConnected||ih<300)return;const top=t.getBoundingClientRect().top+window.scrollY;let h=Math.max(260,ih-top-(f?f.offsetHeight:0)-16);t.style.maxHeight=h+"px";const d=ih-se.scrollHeight;if(d&&Math.abs(d)<200&&t.scrollHeight>h){t.style.maxHeight=Math.max(260,h+d)+"px"}},0)}
 window.addEventListener("resize",()=>{if(PAGE==="cs_today"||PAGE==="cs_kh"){const m=document.querySelector("#main");if(m)csFit(m)}});
 /* Bộ lọc dùng chung Việc hôm nay / Khách hàng: CSKH (Lead, CEO), bao lâu chưa mua, số lần mua, hạng. */
+/* Ô lọc Sản phẩm (sản phẩm khách mua trước đó, CEO 09/12): danh sách lấy một lần từ máy chủ. */
+function csSpSel(F){if(!CSK.spList&&!CSK.spBusy){CSK.spBusy=1;csApi("/sp").then(r=>{CSK.spList=r.rows||[]}).catch(()=>{CSK.spList=[]}).finally(()=>{CSK.spBusy=0;csRe()})}
+  const L=CSK.spList||[],v=F.sp||"";return `<select id="csfp" class="cs-spf" title="Lọc theo sản phẩm khách đã mua">${opt([["","Sản phẩm"]].concat(v&&!L.some(x=>x.p===v)?[[v,v]]:[]).concat(L.map(x=>[x.p,x.p+" ("+nf(x.n)+")"])),v)}</select>`}
 function csFilters(F,lead,kh){return (lead?`<select id="csfo" class="cs-own">${opt([["","CSKH: Tất cả"]].concat(kh?[["_none","Chưa chia"]]:[]).concat((CSK.me&&CSK.me.staff||[]).map(x=>[x.id,x.name])),F.owner)}</select>`:"")+
-  `<select id="csfd">${opt([["","Bao lâu chưa mua"],["lt5","Dưới 5 ngày"],["5-7","5 – 7 ngày"],["8-15","8 – 15 ngày"],["16-30","16 – 30 ngày"],["gt30","Trên 30 ngày"]],F.days||"")}</select><select id="csfc">${opt([["","Số lần mua"],["1","Mua 1 lần"],["2","Mua 2 lần"],["3","Mua 3 lần"],["4","Mua 4 lần"],["5","Mua 5 lần"],["6","Trên 5 lần"],["0","Chưa mua"]],F.orders||"")}</select><select id="csft">${opt([["","Hạng"]].concat(((CSK.me&&CSK.me.settings.tiers)||[]).map(t=>[t.n,t.n])).concat([["Thường","Thường"]]),F.tier||"")}</select>`}
+  `<select id="csfd">${opt([["","Bao lâu chưa mua"],["lt5","Dưới 5 ngày"],["5-7","5 – 7 ngày"],["8-15","8 – 15 ngày"],["16-30","16 – 30 ngày"],["gt30","Trên 30 ngày"]],F.days||"")}</select><select id="csfc">${opt([["","Số lần mua"],["1","Mua 1 lần"],["2","Mua 2 lần"],["3","Mua 3 lần"],["4","Mua 4 lần"],["5","Mua 5 lần"],["6","Trên 5 lần"],["0","Chưa mua"]],F.orders||"")}</select>${csSpSel(F)}<select id="csft">${opt([["","Hạng"]].concat(((CSK.me&&CSK.me.settings.tiers)||[]).map(t=>[t.n,t.n])).concat([["Thường","Thường"]]),F.tier||"")}</select>`}
 /* Việc hôm nay tự tải lại: dữ liệu cũ hơn 1 phút thì lấy lại ngầm, vẫn hiện bảng cũ trong lúc chờ (chị Hoa 17/11: trang báo đã gọi 9 trong khi Huyền đã gọi 22, vì trang mở từ trưa không tải lại). */
 function csTodayFresh(lead){if(CSK.todayBusy)return;if(CSK.today&&Date.now()-(CSK.todayAt||0)<60000)return;CSK.todayBusy=1;CSK.todayAt=Date.now();csApi("/today"+(lead?"?all=1":"")).then(r=>{CSK.today=r;CSK.todayAt=Date.now()}).catch(e=>{if(!CSK.today)CSK.today={error:e.message}}).finally(()=>{CSK.todayBusy=0;csRe()})}
 setInterval(()=>{if(PAGE==="cs_today"&&CSK.me&&document.visibilityState==="visible")csTodayFresh(csLead())},30000);
@@ -290,7 +394,7 @@ function csOrdOk(c,k){if(!k)return true;const n=+c.order_count||0;return k==="6"
 function csTodayTbl(rows,empty){const td=csToday(),lead=csLead()&&!(CSK.tdf&&CSK.tdf.owner),sz=csSize(),n=Math.max(1,Math.ceil(rows.length/sz)),p=Math.min(Math.max(1,CSK.tpage||1),n),pg=rows.slice((p-1)*sz,p*sz);
   const viec=c=>c.last_call===td?`<span class="cs-ok" title="${esc(c.last_result||"")}">✓ Đã gọi</span> <span class="hint">${esc(c.last_result||"")}${c.next_call?" · hẹn "+csFd(c.next_call):""}</span>`:
     (c.state==="qua"?`<span class="cs-late">Trễ ${csDiff(td,c.next_call)} ngày</span>`:csStP(c.state)+(c.bday?" "+pill("🎂 "+c.birthday,"vio"):""));
-  return `<section class="card flush cs-cmp">${rows.length?tbl(["Khách","SĐT","Địa chỉ","Việc","Hạng","Số đơn","Tổng mua","Mua gần nhất"].concat(lead?["CSKH"]:[]).concat([""]),pg.map(c=>`<tr class="clk${c.last_call===td?" cs-done":""}" data-csquick="${c.phone}" title="💡 ${esc(csGoiY(c))}"><td class="cnm"><b>${esc(c.name||"(chưa có tên)")}</b></td><td class="cph">${esc(csPh(c.phone))}</td><td class="cad" title="${esc(csAddr(c))}">${esc(csAddr(c))||"—"}</td><td>${viec(c)}</td><td>${csTier(c)}</td><td class="n">${nf(c.order_count)}</td><td class="n">${nf(c.total_spent)}</td><td class="csr" title="${esc(c.last_product||"")}">${c.last_order_day?csFd(c.last_order_day):"—"}${c.last_product?" · "+esc(c.last_product):""}</td>${lead?`<td class="cow">${esc(c.owner_name||"—")}</td>`:""}<td class="cac" style="text-align:right"><button class="cs-ib" data-csnewdon="${c.phone}" title="Tạo đơn">＋</button><button class="cs-ib pri" data-cslog="${c.phone}" title="Ghi cuộc gọi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></td></tr>`),"cs-cmpt")+csPager({total:rows.length,page:p,size:sz}):`<p class="hint pad">${empty}</p>`}</section>`}
+  return `<section class="card flush cs-cmp">${rows.length?tbl(["Khách","SĐT","Địa chỉ","Việc","Hạng","Số đơn","Tổng mua","Mua gần nhất","Sản phẩm"].concat(lead?["CSKH"]:[]).concat([""]),pg.map(c=>`<tr class="clk${c.last_call===td?" cs-done":""}" data-csquick="${c.phone}" title="💡 ${esc(csGoiY(c))}"><td class="cnm"><b>${esc(c.name||"(chưa có tên)")}</b></td><td class="cph">${esc(csPh(c.phone))}<button type="button" class="cs-cl" data-cscall="${esc(c.phone)}" title="Gọi khách"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button></td><td class="cad" title="${esc(csAddr(c))}">${esc(csAddr(c))||"—"}</td><td>${viec(c)}</td><td>${csTier(c)}</td><td class="n">${nf(c.order_count)}</td><td class="n">${nf(c.total_spent)}</td><td>${c.last_order_day?csFd(c.last_order_day):"—"}</td><td class="cad" title="${esc(c.last_product||"")}">${esc(c.last_product||"—")}</td>${lead?`<td class="cow">${esc(c.owner_name||"—")}</td>`:""}<td class="cac" style="text-align:right"><button class="cs-ib" data-csnewdon="${c.phone}" title="Tạo đơn">＋</button><button class="cs-ib pri" data-cslog="${c.phone}" title="Ghi cuộc gọi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></td></tr>`),"cs-cmpt")+csPager({total:rows.length,page:p,size:sz}):`<p class="hint pad">${empty}</p>`}</section>`}
 function csTask(c,done){const col=done?"#2f9e6b":{qua:"#c0352b",nay:"#a15c00",moi:"#1d5fd1",ky:"#7253e0",cho:"#2f9e6b"}[c.state]||"#999";
   const sub=c.state==="qua"?`Hẹn ${csFd(c.next_call)}, trễ ${csDiff(csToday(),c.next_call)} ngày`:c.state==="nay"?"Hẹn gọi hôm nay":c.last_order_day?`Đơn gần nhất giao ${csFd(c.last_order_day)}`:"";
   if(done)return `<div class="cs-task done"><span class="sb" style="background:${col}"></span><div class="bd"><div class="acts" style="gap:6px;margin:0"><span class="cs-ok">✓ Đã gọi</span><b>${esc(c.name||"(chưa có tên)")}</b>${csTier(c)}${csLead()&&CSK.allToday?pill(c.owner_name||"","gry"):""}</div>${csContact(c)}<div class="hint">Kết quả: ${esc(c.last_result||"")}${c.next_call?" · hẹn gọi lại "+csFd(c.next_call):""}</div></div><div class="ac"><button class="btn sm" data-csnewdon="${c.phone}">Tạo đơn</button><button class="btn sm" data-csopen="${c.phone}">Hồ sơ</button></div></div>`;
@@ -303,17 +407,17 @@ function csTask(c,done){const col=done?"#2f9e6b":{qua:"#c0352b",nay:"#a15c00",mo
 /* ---------- Khách hàng ---------- */
 function pCsKh(m){
   const F=CSK.lf,key=JSON.stringify(F)+csSize();
-  if(CSK.me&&(!CSK.list||CSK.list.key!==key)&&!CSK.list_busy){CSK.list_busy=1;const q=new URLSearchParams({q:F.q,tier:F.tier,state:F.state,owner:F.owner,orders:F.orders||"",days:F.days||"",goi:F.goi||"",page:F.page||1,size:csSize()});
+  if(CSK.me&&(!CSK.list||CSK.list.key!==key)&&!CSK.list_busy){CSK.list_busy=1;const q=new URLSearchParams({q:F.q,tier:F.tier,state:F.state,owner:F.owner,orders:F.orders||"",days:F.days||"",sp:F.sp||"",goi:F.goi||"",page:F.page||1,size:csSize()});
     csApi("/list?"+q).then(r=>{CSK.list={...r,key};CSK.list_busy=0;csRe()}).catch(e=>{CSK.list={error:e.message,key};CSK.list_busy=0;csRe()})}
   csFrame(m,"Khách hàng",csLead()?"Toàn bộ khách lẻ Facebook":"Khách được chia cho tôi",()=>{
     const L=CSK.list,lead=csLead(),staff=(CSK.me.staff||[]);
     if(!L||L.key!==key)return `<section class="card"><p class="hint">Đang tải…</p></section>`;if(L.error)return `<section class="card"><p>${esc(L.error)}</p></section>`;
     const td=csToday(),T=L.today||{goi:0,chot:0},who=!lead?"Hôm nay bạn đã gọi":F.owner&&F.owner!=="_none"?"Hôm nay "+((staff.find(x=>x.id===F.owner)||{}).name||"")+" đã gọi":"Hôm nay cả nhóm đã gọi";
     L.stat=`${esc(who)} <b>${nf(T.goi)}</b> khách · chốt <b style="color:#137a4b">${nf(T.chot)}</b>`;
-    return `<section class="card flush cs-cmp">${L.rows.length?tbl(["Khách","SĐT","Địa chỉ","Hạng","Số đơn","Tổng mua","Gọi gần nhất","Gọi lần sau"].concat(lead?["CSKH"]:[]).concat([""]),L.rows.map(c=>`<tr class="clk${c.last_call===td?" cs-done":""}" data-csquick="${c.phone}"><td class="cnm" title="${esc(c.name)}"><b>${esc(c.name||"(chưa có tên)")}</b></td><td class="cph">${esc(csPh(c.phone))}</td><td class="cad" title="${esc(csAddr(c))}">${esc(csAddr(c))||"—"}</td><td>${csTier(c)}</td><td class="n">${nf(c.order_count)}</td><td class="n">${nf(c.total_spent)}</td><td title="${esc(c.last_result||"")}">${c.last_call?csFd(c.last_call)+(c.last_result?` <span class="hint">${esc(c.last_result)}</span>`:""):"—"}</td><td>${c.last_call===td?`<span class="cs-ok" title="${esc(c.last_result||"")}">✓ Đã gọi</span> `:""}${c.next_call?pill(csFd(c.next_call),CS_ST[c.state]?CS_ST[c.state][1]:"gry"):csStP(c.state)}</td>${lead?`<td class="cow">${esc(c.owner_name||"—")}</td>`:""}<td class="cac" style="text-align:right"><button class="cs-ib" data-csnewdon="${c.phone}" title="Tạo đơn">＋</button><button class="cs-ib pri" data-cslog="${c.phone}" title="Ghi cuộc gọi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></td></tr>`),"cs-cmpt"):`<p class="hint pad">${F.q||F.tier||F.state||F.orders||F.days||F.goi||F.owner?"Không có khách khớp bộ lọc.":lead?"Chưa có khách. Máy chủ đang kéo khách từ Poscake, xem tiến độ ở Cài đặt.":"Lead Sale chưa chia khách cho bạn."}</p>`}${csPager(L)}</section>`},{search:`<div class="cs-s"><input id="cslq" placeholder="Tìm: tên, SĐT, tỉnh" value="${esc(F.q)}" autocomplete="off"></div>`,
+    return `<section class="card flush cs-cmp">${L.rows.length?tbl(["Khách","SĐT","Địa chỉ","Hạng","Số đơn","Tổng mua","Sản phẩm","Gọi gần nhất","Gọi lần sau"].concat(lead?["CSKH"]:[]).concat([""]),L.rows.map(c=>`<tr class="clk${c.last_call===td?" cs-done":""}" data-csquick="${c.phone}"><td class="cnm" title="${esc(c.name)}"><b>${esc(c.name||"(chưa có tên)")}</b></td><td class="cph">${esc(csPh(c.phone))}<button type="button" class="cs-cl" data-cscall="${esc(c.phone)}" title="Gọi khách"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button></td><td class="cad" title="${esc(csAddr(c))}">${esc(csAddr(c))||"—"}</td><td>${csTier(c)}</td><td class="n">${nf(c.order_count)}</td><td class="n">${nf(c.total_spent)}</td><td class="csp" title="${esc(c.last_product||"")}">${esc(c.last_product||"")||"—"}</td><td title="${esc(c.last_result||"")}">${c.last_call?csFd(c.last_call)+(c.last_result?` <span class="hint">${esc(c.last_result)}</span>`:""):"—"}</td><td>${c.last_call===td?`<span class="cs-ok" title="${esc(c.last_result||"")}">✓ Đã gọi</span> `:""}${c.next_call?pill(csFd(c.next_call),CS_ST[c.state]?CS_ST[c.state][1]:"gry"):csStP(c.state)}</td>${lead?`<td class="cow">${esc(c.owner_name||"—")}</td>`:""}<td class="cac" style="text-align:right"><button class="cs-ib" data-csnewdon="${c.phone}" title="Tạo đơn">＋</button><button class="cs-ib pri" data-cslog="${c.phone}" title="Ghi cuộc gọi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></td></tr>`),"cs-cmpt"):`<p class="hint pad">${F.q||F.tier||F.state||F.orders||F.days||F.sp||F.goi||F.owner?"Không có khách khớp bộ lọc.":lead?"Chưa có khách. Máy chủ đang kéo khách từ Poscake, xem tiến độ ở Cài đặt.":"Lead Sale chưa chia khách cho bạn."}</p>`}${csPager(L)}</section>`},{search:`<div class="cs-s"><input id="cslq" placeholder="Tìm: tên, SĐT, tỉnh" value="${esc(F.q)}" autocomplete="off"></div>`,
     extra:`${csFilters(F,csLead(),true)}<select id="cslg">${opt([["","Gọi hôm nay"],["da","Đã gọi hôm nay"],["chua","Chưa gọi hôm nay"]],F.goi||"")}</select><select id="csls">${opt([["","Trạng thái"],["qua","Quá hạn"],["nay","Hôm nay gọi"],["moi","Khách mới"],["ky","Đến kỳ mua lại"],["cho","Chưa tới hạn"],["ngung","Ngừng chăm sóc"]],F.state)}</select>`});
   let t=0;const q=m.querySelector("#cslq");if(q){q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{F.q=q.value.trim();F.page=1;renderMain();const x=document.querySelector("#cslq");if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},400)}}
-  [["#csfd","days"],["#csfc","orders"],["#cslg","goi"],["#csft","tier"],["#csls","state"],["#csfo","owner"]].forEach(([s,k])=>{const e=m.querySelector(s);if(e)e.onchange=()=>{F[k]=e.value;F.page=1;renderMain()}});
+  [["#csfd","days"],["#csfc","orders"],["#csfp","sp"],["#cslg","goi"],["#csft","tier"],["#csls","state"],["#csfo","owner"]].forEach(([s,k])=>{const e=m.querySelector(s);if(e)e.onchange=()=>{F[k]=e.value;F.page=1;renderMain()}});
   m.querySelectorAll("[data-csgoi]").forEach(b=>b.onclick=()=>{F.goi=b.dataset.csgoi;F.page=1;renderMain()});
   m.querySelectorAll("[data-cspg]").forEach(b=>b.onclick=()=>{F.page=+b.dataset.cspg;renderMain();const mm=$("#main");if(mm)mm.scrollTop=0;window.scrollTo(0,0)});
   const sz=m.querySelector("#cspgs");if(sz)sz.onchange=()=>{try{localStorage.setItem("cs_size",sz.value)}catch(e){}F.page=1;renderMain()};

@@ -187,6 +187,13 @@ cskhRoutes.get('/today', async (c) => {
   return ok(c, { rows: out.slice(0, 8000), more: Math.max(0, out.length - 8000), calledToday: done?.n ?? 0, chotToday: done?.chot ?? 0, called });
 });
 
+/* ------------------------------------------------------------------ danh sách sản phẩm khách đã mua, cho ô lọc Sản phẩm (CEO 09/12) */
+cskhRoutes.get('/sp', async (c) => {
+  await who(c);
+  const r = await c.env.DB.prepare("SELECT last_product AS p, COUNT(*) AS n FROM cskh_customers WHERE last_product IS NOT NULL AND last_product <> '' GROUP BY last_product ORDER BY n DESC LIMIT 400").all<{ p: string; n: number }>();
+  return ok(c, { rows: r.results ?? [] });
+});
+
 /* ------------------------------------------------------------------ danh sách + tìm */
 cskhRoutes.get('/list', async (c) => {
   const me = await who(c);
@@ -238,6 +245,12 @@ cskhRoutes.get('/list', async (c) => {
   } else if (goi === 'chua') {
     where.push('(last_call IS NULL OR last_call < ?)');
     binds.push(today);
+  }
+  // Lọc theo sản phẩm khách mua trước đó (CEO 09/12)
+  const sp = str(c.req.query('sp'), 200);
+  if (sp) {
+    where.push('last_product = ?');
+    binds.push(sp);
   }
   const stf = str(c.req.query('state'), 10);
   if (stf === 'ngung') where.push("stop_reason <> ''");
@@ -603,6 +616,29 @@ cskhRoutes.post('/order', async (c) => {
         now,
         phone,
       ),
+    );
+  }
+  // Tạo đơn là khách vừa mua (CEO 09/12): ngày mua gần nhất = ngày tạo đơn, sản phẩm = món giá cao nhất, bỏ hẹn gọi, khách rời danh sách cần gọi.
+  const top = items.slice().sort((x, y) => y.q * y.price - x.q * x.price)[0];
+  st.push(
+    c.env.DB.prepare('UPDATE cskh_customers SET last_order_day = ?, last_product = ?, next_call = NULL, updated_at = ? WHERE phone = ?').bind(today, top.n, now, phone),
+  );
+  // CSKH gọi bằng máy riêng rồi chốt đơn (CEO 09/12): tạo đơn là khách đã được gọi và chốt, tự ghi kết quả 'Đã chốt đơn' nếu hôm nay chưa ghi.
+  const chot = await c.env.DB.prepare("SELECT 1 AS x FROM cskh_logs WHERE phone = ? AND day = ? AND result = 'Đã chốt đơn' LIMIT 1").bind(phone, today).first();
+  if (!chot) {
+    st.push(
+      c.env.DB.prepare("INSERT INTO cskh_logs (phone, by_id, by_name, day, at, result, reason, note, question, next_call) VALUES (?, ?, ?, ?, ?, 'Đã chốt đơn', '', ?, '', NULL)").bind(
+        phone,
+        me.id,
+        me.name,
+        today,
+        now,
+        `Tạo đơn ${id} trên web`,
+      ),
+      c.env.DB.prepare(
+        `UPDATE cskh_customers SET next_call = NULL, last_call = ?, last_result = 'Đã chốt đơn',
+           owner_id = COALESCE(owner_id, ?), owner_name = CASE WHEN owner_id IS NULL THEN ? ELSE owner_name END, updated_at = ? WHERE phone = ?`,
+      ).bind(today, me.id, me.name, now, phone),
     );
   }
   await c.env.DB.batch(st);

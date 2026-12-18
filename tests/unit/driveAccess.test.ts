@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSeeTeam, desiredGrants, fileKind, folderIdFrom, locate, normalizeConfig, planSync, rootsFor, teamsFor, type DriveMeta } from '../../src/server/lib/driveAccess';
+import { canSeeTeam, desiredGrants, fileKind, folderIdFrom, linkInput, linksFor, locate, normalizeConfig, planSync, rootsFor, teamsFor, type DriveMeta } from '../../src/server/lib/driveAccess';
 
 const ID_CM = '1AbCdEfGhIjKlMnOpQrStUv';
 const ID_ADS = '1ZyXwVuTsRqPoNmLkJiHgFe';
@@ -148,8 +148,8 @@ describe('đồng bộ quyền Drive theo danh sách nhân viên', () => {
   ];
   const g = desiredGrants(cfg, staff);
   it('phòng mình được sửa, thư mục chung chỉ xem, người nghỉ hay không có email thì không', () => {
-    expect([...g.get('fCM')!]).toEqual([['a@gmail.com', 'writer'], ['lead@gmail.com', 'writer']]);
-    expect([...g.get('fADS')!]).toEqual([['lead@gmail.com', 'reader'], ['ads@gmail.com', 'writer']]);
+    expect([...g.get('fCM')!]).toEqual([['a@gmail.com', 'fileOrganizer'], ['lead@gmail.com', 'fileOrganizer']]);
+    expect([...g.get('fADS')!]).toEqual([['lead@gmail.com', 'reader'], ['ads@gmail.com', 'fileOrganizer']]);
     expect([...g.get('fKHO')!].map(([, r]) => r)).toEqual(['reader', 'reader', 'reader']);
   });
   it('kế hoạch: thêm người thiếu, gỡ người nghỉ, không đụng chủ và người chị tự chia sẻ', () => {
@@ -163,7 +163,15 @@ describe('đồng bộ quyền Drive theo danh sách nhân viên', () => {
     ];
     const p = planSync(cur, g.get('fADS')!, new Set(['cu@gmail.com']), new Set(['nghi@gmail.com']));
     expect(p.add).toEqual([{ email: 'lead@gmail.com', role: 'reader' }]);
-    expect(p.update).toEqual([{ id: 'r', email: 'ads@gmail.com', role: 'writer' }]);
+    expect(p.update).toEqual([{ id: 'r', email: 'ads@gmail.com', role: 'fileOrganizer' }]);
+    // sửa do web cấp → quản lý nội dung; sửa người khác chia sẻ tay → giữ; quản lý nội dung → không hạ
+    const q = planSync(
+      [{ id: 'w', email: 'ads@gmail.com', role: 'writer' }],
+      g.get('fADS')!, new Set(['ads@gmail.com']), new Set(),
+    );
+    expect(q.update).toEqual([{ id: 'w', email: 'ads@gmail.com', role: 'fileOrganizer' }]);
+    expect(planSync([{ id: 'w', email: 'ads@gmail.com', role: 'writer' }], g.get('fADS')!, new Set(), new Set()).update).toEqual([]);
+    expect(planSync([{ id: 'f', email: 'lead@gmail.com', role: 'fileOrganizer' }], g.get('fADS')!, new Set(), new Set()).update).toEqual([]);
     expect(p.remove.map((x) => x.email).sort()).toEqual(['cu@gmail.com', 'nghi@gmail.com']);
   });
 });
@@ -176,5 +184,24 @@ describe('20/11: mở lại Thư mục làm việc cho mọi nhân sự', () => 
     expect(tmAllowed({ role: 'nhanvien', phongBan: 'SX', active: false }, false)).toBe(false);
     expect(tmAllowed(null, false)).toBe(false);
     expect(tmAllowed(null, true)).toBe(true);
+  });
+});
+
+describe('tài liệu tham khảo', () => {
+  it('chỉ nhận link http/https, có tên và có người xem', () => {
+    expect(linkInput({ name: 'A', url: 'javascript:alert(1)', viewers: ['all'] })).toMatch(/Link/);
+    expect(linkInput({ name: ' ', url: 'https://x.vn/a', viewers: ['all'] })).toMatch(/tên/);
+    expect(linkInput({ name: 'A', url: 'https://x.vn/a', viewers: ['xau'] })).toMatch(/được xem/);
+    expect(linkInput({ name: 'A', url: 'https://x.vn/a', viewers: ['pb:CM', 'all'] })).toEqual({ name: 'A', url: 'https://x.vn/a', viewers: ['all'] });
+  });
+  it('mỗi phòng chỉ thấy link của mình, CEO thấy hết', () => {
+    const links = [
+      { id: '1', name: 'CM', url: 'https://x.vn/1', viewers: ['pb:CM'], at: '' },
+      { id: '2', name: 'Chung', url: 'https://x.vn/2', viewers: ['all'], at: '' },
+    ];
+    expect(linksFor(links, { phongBan: 'CM' }, false).map((l) => l.id)).toEqual(['1', '2']);
+    expect(linksFor(links, { phongBan: 'KV' }, false).map((l) => l.id)).toEqual(['2']);
+    expect(linksFor(links, null, false)).toEqual([]);
+    expect(linksFor(links, null, true)).toHaveLength(2);
   });
 });

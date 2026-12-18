@@ -19,7 +19,12 @@ const nowISO=()=>new Date().toISOString();
 const agoTxt=t=>{const s=(Date.now()-new Date(t).getTime())/1000;return s<60?"vừa xong":s<3600?Math.floor(s/60)+" phút trước":s<86400?Math.floor(s/3600)+" giờ trước":new Date(t).toLocaleDateString("vi-VN").slice(0,5)};
 
 /* ---------- Thông báo ---------- */
-function notifyU(dt,ids,text,ref){const me=ME&&ME.id;dt.notifs=dt.notifs||[];[...new Set([].concat(ids).filter(Boolean))].forEach(to=>{if(to===me)return;dt.notifs.push({id:uid("nt"),to,text,at:nowISO(),ref:ref||"",by:me||"",read:false})});if(dt.notifs.length>NT_KEEP)dt.notifs=dt.notifs.slice(-NT_KEEP)}
+/* video / kịch bản chờ duyệt và video chờ đăng: gộp, mỗi người tối đa một tin mỗi giờ (CEO 12/12: thông báo Điều phối nhiều quá).
+   Trong 1 giờ đã có tin cùng loại chưa đọc thì sửa tin đó thành "N video …" thay vì thêm tin mới. */
+const NT_GOP=[["duyet",/vừa làm xong, cần duyệt: |gửi (kịch bản|hook) chờ duyệt: |^Video chờ duyệt V2: |gửi duyệt \d+ video|^\d+ video \/ kịch bản mới chờ duyệt/,"video / kịch bản mới chờ duyệt"],["dang",/chờ bạn đăng: /,"video đã duyệt xong, chờ bạn đăng"]];
+function ntGop(dt,to,text,ref,by){const g=NT_GOP.find(x=>x[1].test(text));if(!g)return false;const t0=Date.now()-36e5,o=dt.notifs.slice().reverse().find(n=>n.to===to&&!n.read&&n.gop===g[0]&&Date.parse(n.at)>t0);if(!o)return false;
+  o.gopN=(o.gopN||1)+(+(/gửi duyệt (\d+) video/.exec(text)||[])[1]||1);o.text=`${o.gopN} ${g[2]} trong giờ qua · mới nhất: ${text}`;o.ref=ref||o.ref;o.by=by||o.by;return true}
+function notifyU(dt,ids,text,ref){const me=ME&&ME.id;dt.notifs=dt.notifs||[];const g=NT_GOP.find(x=>x[1].test(text));[...new Set([].concat(ids).filter(Boolean))].forEach(to=>{if(to===me)return;if(ntGop(dt,to,text,ref,me||""))return;dt.notifs.push(Object.assign({id:uid("nt"),to,text,at:nowISO(),ref:ref||"",by:me||"",read:false},g?{gop:g[0],gopN:+(/gửi duyệt (\d+) video/.exec(text)||[])[1]||1}:{}))});if(dt.notifs.length>NT_KEEP)dt.notifs=dt.notifs.slice(-NT_KEEP)}
 const myNotifs=()=>(D()&&D().notifs||[]).filter(n=>ME&&n.to===ME.id).slice().reverse();
 const myUnread=()=>myNotifs().filter(n=>!n.read).length;
 const approvers=()=>{const r=D().users.filter(u=>u.active&&(u.perms||[]).includes("viec.duyet")&&u.role==="lead").map(u=>u.id);return r.length?r:D().users.filter(u=>u.active&&u.role==="admin").map(u=>u.id)};
@@ -31,8 +36,9 @@ moveCard=function(u,id,to,inp){const c=D().cards.find(x=>x.id===id),from=c&&c.st
   if(!e&&c&&from!==to){const L=cardLbl(c),who=u.name;DB.mutate(who,"thông báo "+id,dt=>{const x=dt.cards.find(y=>y.id===id)||c;
     if(to==="dkb"||to==="dvd"){x.duyet="Chưa duyệt";x.ceo="CẦN KIỂM TRA"}else if(to==="dceo"){x.ceo="CẦN KIỂM TRA"}
     if(to==="dkb")notifyU(dt,approvers(),`${who} gửi ${x.oneShot?"hook":"kịch bản"} chờ duyệt: ${L}`,id);
+    else if(to==="dvd"&&(x.gopy||[]).length&&!(typeof isApprover==="function"&&isApprover(u)))notifyU(dt,approvers(),`${who} đã sửa theo góp ý, gửi lại: ${esc(cardName(x))} (${id})`,id);
     else if(to==="dvd"&&!(typeof isApprover==="function"&&isApprover(u)))notifyU(dt,approvers(),`Video mới ${who} vừa làm xong, cần duyệt: ${L}`,id);
-    else if(to==="dceo")notifyU(dt,admins(),`Video chờ duyệt V2: ${L} (${who} đã duyệt)`,id);
+    else if(to==="dceo"&&!chOf(x.kenh).needId)notifyU(dt,admins(),`Bài Fanpage Lead đã duyệt, chờ CEO duyệt: ${esc(x.hookText||x.yTuong||"")} (${id})`,id);
     else if(to==="dang"){const o=((dt.kenhPT||{})[x.kenh]||{}).chinh;notifyU(dt,[o],`Video đã duyệt xong, chờ bạn đăng: ${L}`,id)}
     else if(from==="dkb"&&to==="quay")notifyU(dt,[x.nguoiKB||x.nguoi],`${x.oneShot?"Hook":"Kịch bản"} đã được duyệt: ${L}`,id);
     if(x.tre&&x.tre.st==="cho"&&x.tre.by===who)notifyU(dt,approvers(),`${who} nộp trễ hạn (${x.tre.buoc}): ${x.tre.lyDo} · ${L}`,id)})}
@@ -66,11 +72,22 @@ function bellBadge(){const b=document.querySelector(".bell");if(!b)return;const 
 
 /* Bấm một thông báo: đánh dấu đã đọc, mở đúng chỗ (thẻ video, phòng chat, trang) */
 function ntGo(n){if(!n)return;if(n.id)DB.mutate(ME.name,"đọc thông báo",dt=>{const x=(dt.notifs||[]).find(y=>y.id===n.id);if(x)x.read=true});bellBadge();
-  if(n.ref&&D().cards.some(c=>c.id===n.ref))openCard(n.ref);else if(n.ref&&n.ref.startsWith("room:"))openChat(n.ref.slice(5));
-  else if(n.ref&&n.ref.startsWith("task:")&&typeof openTask==="function")openTask(n.ref.slice(5));
+  if(n.ref&&D().cards.some(c=>c.id===n.ref)){const c=D().cards.find(x=>x.id===n.ref);/* video bị góp ý cần sửa, người làm bấm: mở khung sửa gọn (link bản đã sửa, không ô kịch bản) như ở Công việc */if(typeof cwVidFix==="function"&&["edit","worker"].includes(c.step)&&(c.gopy||[]).length&&[c.nguoiEdit,c.nguoiKB,c.nguoi,c.nguoiLam].includes(ME.id))cwVidFix(n.ref);else openCard(n.ref)}else if(n.ref&&n.ref.startsWith("room:"))openChat(n.ref.slice(5));
+  else if(n.ref&&n.ref.startsWith("task:")&&typeof openTask==="function"){const t=(D().tasks||[]).find(x=>x.id===n.ref.slice(5));if(t&&t.go){ntGoPage(t.go,t.goSub);toast("Việc: "+t.ten);return}openTask(n.ref.slice(5))}
   else if(n.ref&&n.ref.startsWith("hen:")&&typeof cwMeetOpen==="function")cwMeetOpen(n.ref.slice(4));
   else if(n.ref&&/^KHO-/.test(n.ref)&&typeof ktModal==="function"&&(D().kho||[]).some(k=>k.ma===n.ref)){const ma=n.ref;MOD="mkt";PAGE="kehoach";STEP=7;XV.tab="kho";XV.ks="can";XV.khoSt="";XV.ktK="";XV.q="";render();setTimeout(()=>{try{ktModal(ma)}catch(e){console.error(e)}},200)}
-  else if(n.ref&&n.ref.startsWith("page:")){let p=n.ref.slice(5);if(p==="bc_koc"&&/video KOC ra số/.test(n.text||""))p="win#koc";/* thông báo video KOC ra số → kho video win (chị Hoa 07/12) */const sb=p.split("#");PAGE=sb[0];if(sb[1]&&typeof SUB!=="undefined")SUB[PAGE]=sb[1];if(APP_MODE==="admin"&&typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i[0]===PAGE)))MOD="";render()}}
+  else if(n.ref&&n.ref.startsWith("page:")){let p=n.ref.slice(5);if(p==="bc_koc"&&/video KOC ra số/.test(n.text||""))p="win#koc";/* thông báo video KOC ra số → kho video win (chị Hoa 07/12) */const sb=p.split("#");ntGoPage(sb[0],sb[1])}}
+/* Bấm thông báo → mở đúng trang làm việc (14/12): trang ở phân hệ có tab riêng (CRM, Kho – Sản xuất, Nhân sự) mở bằng tab đó như menu;
+   trang không nằm trong menu của web này (vd. trang vận hành khi đang ở quản trị) vẫn mở được, không bị đẩy về Tổng quan. */
+function ntGoPage(pg,sub){if(!pg)return;
+  if(String(pg).startsWith("/")){window.open(pg,"_blank","noopener");return}
+  let mo=null;try{mo=visibleMods().find(x=>modGroups(x).some(g=>g[1].some(i=>i&&i[0]===pg)))}catch(e){}
+  if(mo&&mo.tabLink&&!location.search.includes("tab=")&&typeof ccTab==="function"){if(sub&&typeof SUB!=="undefined")SUB[pg]=sub;ccTab(pg);return}
+  if(!mo&&typeof NAV_AN_MO!=="undefined")NAV_AN_MO.add(pg);
+  PAGE=pg;if(sub&&typeof SUB!=="undefined")SUB[pg]=sub;
+  if(mo&&mo.k)MOD=mo.k;else if(APP_MODE==="admin"&&typeof modGroups==="function"&&!modGroups(curMod()).some(g=>g[1].some(i=>i&&i[0]===PAGE)))MOD="";
+  try{localStorage.setItem(SKEY+"_p",PAGE)}catch(e){}
+  render();scrollTo(0,0)}
 /* Thông báo bật lên ở góc dưới màn hình (tự ẩn sau 12 giây, bấm vào để mở) */
 function ntPop(n){let w=$("#ntpop");if(!w){w=document.createElement("div");w.id="ntpop";w.className="ntpop";document.body.appendChild(w)}
   const e=document.createElement("div");e.className="ntpc";e.innerHTML=`<button class="ntpx" aria-label="Đóng">✕</button><b>🔔 Thông báo</b><span>${esc(n.text)}</span><small>bấm để mở</small>`;

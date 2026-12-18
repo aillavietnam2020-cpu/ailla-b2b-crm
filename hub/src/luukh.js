@@ -6,6 +6,7 @@
 const LKH={dirty:false,at:"",err:false};
 const lkhOn=()=>{if(typeof ME==="undefined"||!ME||typeof MOD==="undefined")return false;const m=document.getElementById("main");if(!m)return false;
   if(MOD!=="mkt"&&PAGE!=="kehoach")return false;
+  if(String(PAGE).startsWith("tta_"))return false;  /* TikTok Ads: ô lọc, không phải ô nhập kế hoạch */
   return m.querySelectorAll("input:not([type=search]):not([type=file]):not([type=checkbox]):not([disabled]):not(.spsi),textarea:not([disabled]),select:not([disabled])").length>=2};
 function lkhDraw(){
   let b=document.getElementById("lkhbar");const on=lkhOn();

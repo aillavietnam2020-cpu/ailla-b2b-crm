@@ -44,8 +44,8 @@
       return;
     }
     const m = timMep(e);
-    if (thTruoc && (!m || m.th !== thTruoc)) { thTruoc.style.cursor = ''; thTruoc = null; }
-    if (m) { m.th.style.cursor = 'col-resize'; thTruoc = m.th; }
+    if (thTruoc && (!m || m.th !== thTruoc)) { thTruoc.style.cursor = ''; thTruoc.classList.remove('rz-on'); thTruoc = null; }
+    if (m) { m.th.style.cursor = 'col-resize'; m.th.classList.add('rz-on'); thTruoc = m.th; } // rz-on: hiện vạch xanh (khuonbang.js)
   }, { passive: true });
   document.addEventListener('pointerdown', (e) => {
     const m = timMep(e);

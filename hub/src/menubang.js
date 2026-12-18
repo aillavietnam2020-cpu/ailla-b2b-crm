@@ -34,16 +34,16 @@
   if(ADMH){
     const S={
       tq:[["",[["exec","Tổng quan công ty"]]],
-        ["Kênh bán hàng",[["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cskh_cu","CSKH cũ"],["bc_b2b","Kênh phân phối"],["bc_gc","Kênh OEM"],["bc_tong","So sánh kênh"],["dt_dc","Đối chiếu doanh thu"]]],
-        ["Kế hoạch & KPI",[["muctieu","Kế hoạch doanh thu"]]],
+        ["Kênh bán hàng",[["kq_nap","Nạp & kiểm báo cáo"],["bc_tiktok","TikTok Shop"],["bc_shopee","Shopee"],["bc_fb","Facebook"],["cskh_cu","CSKH cũ"],["bc_b2b","Kênh phân phối"],["bc_gc","Kênh OEM"],["bc_tong","So sánh kênh"],["dt_dc","Đối chiếu doanh thu"]]], /* chị Hoa 10/12: nạp và kiểm báo cáo sàn một chỗ, đầu nhóm */
+        /* chị Hoa 10/12: bỏ nhóm Kế hoạch & KPI (Kế hoạch doanh thu) khỏi menu; mục tiêu tháng đặt ở Tổng quan vận hành */
         ["Cảnh báo",[["soat_sl","Máy soát số liệu"]]]], /* chị Hoa 18/11: Ngưỡng cảnh báo là cấu hình, chuyển sang Cấu hình › Quy tắc */
-      tc:[["Lãi lỗ",[["pl","P&L công ty"],["dutru","Dự trù giá bán"]]],
+      tc:[["Lãi lỗ",[["pl","Báo cáo P&L"],["dutru","Dự trù giá bán"]]],
         /* Chị Hoa 28/10: Mua hàng về lại kế toán, trong Thu chi. Trang mh_po gồm đơn mua, nhận hàng, chứng từ, trả tiền NCC (bấm vào từng đơn). */
         /* Chị Hoa 18/11: nhóm "Báo cáo dòng tiền" gồm hai dòng: Dòng tiền và Thu chi (Thu chi có tab bên trong). */
         ["Báo cáo dòng tiền",[["tien_lich","Dòng tiền"],["cp_thu","Sổ thu"],["so_cp","Sổ chi phí"],["mh_po","Mua hàng"],["cr_bill","Kho bill giao dịch"],["cr_s_bill","Kho bill giao dịch"],["doisoat","Đối soát tiền về"]]],
         ["Công nợ",[["phai_thu","Công nợ khách hàng"],["mh_no","Công nợ nhà cung cấp"],["tcn_dc","Đối chiếu công nợ & tiền"]]],
         /* chị Hoa 03/12: Sản phẩm & combo (giá vốn món, giá vốn combo làm cơ sở P&L) chuyển từ Cấu hình về Giá thành */
-        ["Giá thành",[["sku","Giá vốn SKU"],["spcombo","Sản phẩm & combo"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
+        ["Giá thành",[["gt_boc","Giá thành sản xuất"],["sku","Giá vốn SKU"],["spcombo","Sản phẩm & combo"],["kho_boc","Định mức & giá thành"],["kho_cl","Chênh lệch định mức"],["mh_gianvl","Giá nguyên vật liệu"]]],
         /* Quy đổi mã các sàn đã chuyển sang Cấu hình › Sản phẩm & combo (28/10). Đồng bộ mã Kênh phân phối: bảng xếp vào Kho › Danh mục bên vận hành, nhưng web vận hành đang che hai trang này (opsview.js) nên tạm giữ ở đây. */
         /* Tài sản & CCDC (taisan.js, chị Hoa duyệt 28/10): khấu hao, phân bổ theo ngày, đổ vào Sổ chi phí và giá thành. */
         ["Tài sản & CCDC",[["ts_so","Tài sản cố định"],["ts_cc","Công cụ dụng cụ"],["ts_kh","Khấu hao & phân bổ tháng"]]],
@@ -60,7 +60,7 @@
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */
       agt:[["",["agentchat","hoithoaiagent","huanluyenagent",["ai","Trợ lý AI"]]]]};
     /* Chuyển hẳn sang web vận hành (đã có ở đó): sản xuất, kho, quy chuẩn, agent điều hành, bot. */
-    const DROP=["phongban","kenhban","ngan_sach","pheduyet","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
+    const DROP=["muctieu","phongban","kenhban","ngan_sach","pheduyet","sanpham","chiphidm","cr_rcv","cr_gia","cr_dc","cr_thuong","cr_giagc","nhaplieu","cr_import","sx_nc","kho_nxt","kho_vo","kho_dm","quychuan","quytac","kho_qd","cr_vc","cr_s_vc"]; // cr_vc: chị Hoa 28/10 bỏ Phiếu chi vận chuyển khỏi menu quản trị (xem ở Sổ chi phí › Nhật ký chi) // kho_qd: nay là Cấu hình › Sản phẩm & combo
     const Q=SRC.filter(m=>m.adm).map(m=>m.k);
     USED=Object.values(S).flatMap(ids);
     NEW=[mod("q_tq","home","Điều hành CEO","",S.tq,[],DROP),
@@ -121,3 +121,8 @@
   /* Giữ lại (không hiện) các mục của web kia để chỗ khác còn tìm theo tên: modGroups tự ẩn mục không thuộc web đang mở. */
   MODULES.splice(0,MODULES.length,...NEW,...SRC.filter(m=>ADMH?!m.adm:m.adm));
 }
+/* Chị Hoa 14/12: Nhân sự xếp theo luồng (tuyển → hồ sơ → chấm công → phép, tạm ứng → hiệu suất → lương → thiết bị); Tổng quan nhân sự thành dòng riêng đầu tiên.
+   Gọi trong modGroups (setup.js) vì nhiều file nạp sau vẫn thêm nhóm vào Nhân sự. Nhóm chưa có trong danh sách giữ ở cuối. */
+function hrOrder(G){const ORD=["Tuyển dụng","Hồ sơ","Chấm công","Nghỉ phép & tạm ứng","Hiệu suất","Lương","Thiết bị – đồ dùng"],rk=g=>{const i=ORD.indexOf(g);return i<0?ORD.length:i};
+  let top=[];G=G.map(([g,its])=>{if(g==="Hồ sơ"){top=its.filter(i=>i&&i[0]==="hr_tq");its=its.filter(i=>!(i&&i[0]==="hr_tq"))}return [g,its]}).filter(x=>x[1].length);
+  G.sort((x,y)=>rk(x[0])-rk(y[0]));return top.length?[["",top]].concat(G):G}

@@ -47,8 +47,10 @@ function tmRoll(dt,newKey){
   const shT=v=>(+v?+v-off:v);
   (dt.tasks||[]).forEach(t=>{if(t.st==="done"){t.thang=t.thang||oldKey;L.tasks.push(t)}else{t.han=shT(t.han);if(t.batDau)t.batDau=shT(t.batDau);if(t.bd)t.bd=shT(t.bd);if(t.hanCu)t.hanCu=shT(t.hanCu);if(t.treReq&&t.treReq.hanMoi)t.treReq.hanMoi=shT(t.treReq.hanMoi);(t.cd||[]).forEach(s=>{s.han=shT(s.han);if(s.xongNgay)s.xongNgay=shT(s.xongNgay)});keepT.push(t)}});
   dt.tasks=keepT;
-  L.shoots=L.shoots.concat((dt.shoots||[]).map(s=>Object.assign({thang:oldKey},s)));
-  dt.shoots=[];
+  /* buổi quay đã đặt cho tháng mới thì giữ lại (đổi số ngày), còn lại cất kho */
+  const sqGiu=s=>!["Đã quay","Đã hủy"].includes(s.trangThai)&&+s.day>off;
+  L.shoots=L.shoots.concat((dt.shoots||[]).filter(s=>!sqGiu(s)).map(s=>Object.assign({thang:oldKey},s)));
+  dt.shoots=(dt.shoots||[]).filter(sqGiu).map(s=>Object.assign(s,{day:s.day-off}));
   /* cất báo cáo và kế hoạch của tháng cũ, rồi để trống cho tháng mới */
   L.baoCao[oldKey]={imports:dt.imports||[],ttWeeks:dt.ttWeeks||[],weekly:dt.weekly||[],adsRows:dt.adsRows||[],weekNotes:dt.weekNotes||{},adjusts:dt.adjusts||[],planBase:dt.planBase||null,weekPlan:dt.weekPlan||{},phanBo:dt.phanBo||{},kpiNgay:dt.kpiNgay||{},kpiSanPham:(dt.products||[]).map(p=>({k:p.k,kenhs:JSON.parse(JSON.stringify(p.kenhs||[]))})),goals:dt.goals||{}};
   dt.imports=[];dt.ttWeeks=[];dt.weekly=[{w:1,cu:0,tutao:0,ads:0,adsDon:0,adsGmv:0}];dt.adsRows=[];

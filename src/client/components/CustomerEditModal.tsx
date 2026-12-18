@@ -7,6 +7,7 @@ import { useApi } from '../lib/hooks';
 import { ApiError, api } from '../lib/api';
 import { useAuth } from './AuthProvider';
 import { ErrorBox, Modal, useToast } from './ui';
+import { StaffPicker } from './StaffPicker';
 
 interface TierOption {
   id: string;
@@ -166,8 +167,8 @@ export function CustomerEditModal({
             </div>
             {(tiers.data ?? []).find((t) => t.id === form.tier_id)?.code === 'NHAN_VIEN' && (
               <div className="field">
-                <label>Mã nhân sự (để trừ lương cuối tháng)</label>
-                <input value={form.staff_code} onChange={(e) => setForm({ ...form, staff_code: e.target.value })} placeholder="Mã NS trong bảng nhân sự" />
+                <label>Nhân viên (cuối tháng trừ lương người này)</label>
+                <StaffPicker value={form.staff_code} onPick={(ma) => setForm({ ...form, staff_code: ma })} />
               </div>
             )}
             <div className="field">

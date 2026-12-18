@@ -181,10 +181,10 @@ function pDtHome(m){
   (DT.err?`<div class="note red">${esc(DT.err)}</div>`:"")+
   (me.ceo&&pend.length?`<div class="warn">Có <b>${pend.length}</b> tài liệu cần duyệt: ${pend.map(d=>`<a href="#" data-dtopen="${esc(d.id)}">${esc(d.title)}</a>`).join(", ")}</div>`:"")+
   `<div class="dt-kpis">
-    <div class="kpi"><div class="l">Lộ trình onboarding</div><div class="v">${pct}%</div><div class="dt-bar"><i style="width:${pct}%"></i></div></div>
-    <div class="kpi"><div class="l">Bắt buộc chưa đọc</div><div class="v${todo.length?" t-red":""}">${todo.length}</div><div class="h">trên ${req.length} tài liệu bắt buộc</div></div>
-    <div class="kpi"><div class="l">Đã xác nhận hiểu</div><div class="v">${P.filter(dtDone).length}</div><div class="h">tài liệu</div></div>
-    <div class="kpi"><div class="l">Có bản mới cần đọc lại</div><div class="v${old.length?" t-amb":""}">${old.length}</div><div class="h">${old.length?esc(old.map(d=>d.title).join(", ")):"không có"}</div></div></div>
+    <div class="kpi"><div class="l">${kpIco("Lộ trình onboarding")}Lộ trình onboarding</div><div class="v">${pct}%</div><div class="dt-bar"><i style="width:${pct}%"></i></div></div>
+    <div class="kpi"><div class="l">${kpIco("Bắt buộc chưa đọc")}Bắt buộc chưa đọc</div><div class="v${todo.length?" t-red":""}">${todo.length}</div><div class="h">trên ${req.length} tài liệu bắt buộc</div></div>
+    <div class="kpi"><div class="l">${kpIco("Đã xác nhận hiểu")}Đã xác nhận hiểu</div><div class="v">${P.filter(dtDone).length}</div><div class="h">tài liệu</div></div>
+    <div class="kpi"><div class="l">${kpIco("Có bản mới cần đọc lại")}Có bản mới cần đọc lại</div><div class="v${old.length?" t-amb":""}">${old.length}</div><div class="h">${old.length?esc(old.map(d=>d.title).join(", ")):"không có"}</div></div></div>
   <div class="grid cols2">
     <section class="card"><div class="card-h"><h2>Lộ trình nhân viên mới</h2></div>
       <div class="dt-chips" style="margin-bottom:6px">${Object.entries(DT_LT).map(([k,n])=>`<button class="btn sm${DT.road===k?" pri":""}" data-dtroad="${k}">${n} <b>${road.filter(d=>d.lo_trinh===k&&dtDone(d)).length}/${road.filter(d=>d.lo_trinh===k).length}</b></button>`).join("")}</div>
@@ -478,4 +478,4 @@ if(typeof ICONS!=="undefined"&&!ICONS.book)ICONS.book='<path d="M4 5a2 2 0 0 1 2
  const meOk=k=>()=>!!(DT.me&&DT.me[k]);
  MODULES.push({k:"dt",ic:"book",n:"Đào tạo",zone:"",sub:"",groups:()=>[["",[MI("dt_home","Đào tạo của tôi",null,dtCnt),MI("dt_lib","Thư viện tài liệu")]],
    ["Dành cho quản lý",[MI("dt_theo","Theo dõi nhân viên mới",meOk("tracker")),MI("dt_soan","Soạn tài liệu",meOk("editor")),MI("dt_quyen","Ai xem được gì",()=>!!(DT.me&&(DT.me.ceo||DT.me.hr)))]]]})}
-{const _r=render;render=function(){const r=_r.apply(this,arguments);try{const pp=document.querySelector(".topbar .pp");if(pp)pp.style.display=String(PAGE).startsWith("dt_")?"none":"";}catch(e){}try{if(ME&&!(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin")&&!DT.at&&!DT.busy)dtLoad().then(()=>{if(DT.me&&(DT.me.tracker||DT.me.editor))render()})}catch(e){}return r}}
+{const _r=render;render=function(){const r=_r.apply(this,arguments);try{const pp=document.querySelector(".topbar .pp");if(pp&&String(PAGE).startsWith("dt_")&&PAGE!=="dt_dc")pp.style.display="none"/* chỉ ẩn ở trang Đào tạo; trang khác để app.js quyết (NO_PP), không bật lại ô;  dt_dc = Đối chiếu doanh thu (CEO 10/12 mất ô tháng), không phải Đào tạo */;}catch(e){}try{if(ME&&!(typeof HOST_MODE!=="undefined"&&HOST_MODE==="admin")&&!DT.at&&!DT.busy)dtLoad().then(()=>{if(DT.me&&(DT.me.tracker||DT.me.editor))render()})}catch(e){}return r}}
