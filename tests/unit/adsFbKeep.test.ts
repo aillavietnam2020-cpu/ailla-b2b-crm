@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { cleanKeepAccounts, keepAccountRows } from '../../src/server/lib/adsFbKeep';
+
+const rowA = { account: '111', campaign_id: 'a', spend: 1000 };
+const rowB = { account: '222', campaign_id: 'b', spend: 500 };
+
+describe('keepAccountRows', () => {
+  it('giữ số cũ của tài khoản bị lỗi, không đụng tài khoản khác', () => {
+    const prev = { '2026-11-01': { fb: [rowA, rowB] } };
+    const next = { '2026-11-01': { fb: [{ ...rowB, spend: 700 }] } };
+    const n = keepAccountRows(prev, next, ['111']);
+    expect(n).toBe(1);
+    expect(next['2026-11-01'].fb).toHaveLength(2);
+    expect(next['2026-11-01'].fb.find((r) => r.account === '222')?.spend).toBe(700);
+    expect(next['2026-11-01'].fb.find((r) => r.account === '111')?.spend).toBe(1000);
+  });
+  it('ngày mới đã có dòng của tài khoản đó thì không thêm lần nữa', () => {
+    const prev = { d: { fb: [rowA] } };
+    const next = { d: { fb: [{ ...rowA, spend: 9 }] } };
+    expect(keepAccountRows(prev, next, ['111'])).toBe(0);
+    expect(next.d.fb).toHaveLength(1);
+  });
+  it('không có danh sách hoặc không có số cũ thì không làm gì', () => {
+    const next = { d: { fb: [rowB] } };
+    expect(keepAccountRows(undefined, next, ['111'])).toBe(0);
+    expect(keepAccountRows({ d: { fb: [rowA] } }, next, [])).toBe(0);
+  });
+  it('chỉ nhận mã tài khoản là số', () => {
+    expect(cleanKeepAccounts(['1056409566271847', 'abc', "1'; drop", 12345678])).toEqual(['1056409566271847', '12345678']);
+    expect(cleanKeepAccounts('x')).toEqual([]);
+  });
+});

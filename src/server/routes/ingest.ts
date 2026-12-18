@@ -4,6 +4,7 @@ import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { adsCaps, adsPlans } from '../lib/adsCap';
 import { saveAdsVideo } from '../lib/adsVideo';
+import { cleanKeepAccounts, keepAccountRows } from '../lib/adsFbKeep';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -42,8 +43,19 @@ ingestRoutes.post('/ads-live', async (c) => {
 ingestRoutes.post('/ads-fb', async (c) => {
   const raw = await c.req.text();
   if (raw.length > 12_000_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
-  const body = JSON.parse(raw) as { days?: Record<string, unknown>; billing?: unknown[]; camp_page?: Record<string, string>; acc_info?: unknown[] };
+  const body = JSON.parse(raw) as { days?: Record<string, unknown>; billing?: unknown[]; camp_page?: Record<string, string>; acc_info?: unknown[]; keep_accounts?: unknown };
   if (!body.days || typeof body.days !== 'object') throw badRequest('BAD_DATA', 'Thiếu dữ liệu các ngày');
+  // VPS không đọc được một tài khoản (Facebook thiếu quyền): giữ số cũ của tài khoản đó trên web, không để mất số các tháng trước.
+  const keep = cleanKeepAccounts(body.keep_accounts);
+  if (keep.length) {
+    try {
+      const prevRow = await c.env.DB.prepare("SELECT data FROM hub_blobs WHERE key = 'ads_fb'").first<{ data: string }>();
+      const prev = prevRow ? (JSON.parse(await unpack(prevRow.data)) as { days?: Parameters<typeof keepAccountRows>[0] }) : null;
+      keepAccountRows(prev?.days, body.days as Parameters<typeof keepAccountRows>[1], keep);
+    } catch {
+      /* đọc số cũ lỗi thì vẫn lưu số mới như bình thường */
+    }
+  }
   const data = {
     at: nowIso(),
     days: body.days,
