@@ -846,7 +846,8 @@ purchasingRoutes.post('/invoices/vat-only', async (c) => {
   if (base <= 0 || base > 1e12) throw badRequest('BAD_BASE', 'Nhập tiền hàng ghi trên hóa đơn (trước thuế)');
   const rate = b.vat_rate === undefined || b.vat_rate === '' ? 8 : Number(b.vat_rate);
   if (!Number.isFinite(rate) || rate <= 0 || rate > 20) throw badRequest('BAD_RATE', 'Thuế suất không hợp lệ');
-  const vat = Math.round((base * rate) / 100);
+  // Tiền thuế lấy theo số kế toán gõ từ hóa đơn (có thể lệch vài đồng do làm tròn); bỏ trống thì web tự tính.
+  const vat = int(b.vat_amount) > 0 ? int(b.vat_amount) : Math.round((base * rate) / 100);
   const id = newId();
   await c.env.DB.batch([
     c.env.DB.prepare(

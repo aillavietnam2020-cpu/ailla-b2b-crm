@@ -28,13 +28,13 @@ function hdvBrForm(){
   openDrawerHTML(`<h2>Ghi hóa đơn VAT cho khách</h2><p class="hint">Không chọn đơn hàng, không đụng doanh thu, tồn kho. Web tính tiền thuế và cộng vào công nợ khách.</p>
    <label class="field">Khách hàng<select id="hb-c"><option value="">Chọn khách</option>${C.map(c=>`<option value="${esc(c.customer_id)}">${esc(c.customer_name)} · ${c.is_oem?"Kênh OEM":"Kênh phân phối"}</option>`).join("")}</select></label>
    <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hb-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hb-no" style="width:140px"></label></div>
-   <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hb-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hb-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label></div>
+   <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hb-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hb-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label><label class="inl">Tiền thuế (đ) <input id="hb-v" inputmode="numeric" style="width:150px;font-weight:700"></label></div>
    <label class="field">Ghi chú (không bắt buộc)<input id="hb-n" placeholder="VD: 100 chai nước lau sàn, khách xin hóa đơn"></label>
    <p id="hb-s" class="note"></p><div class="acts"><button class="btn pri" id="hb-ok">Ghi hóa đơn, cộng thuế vào công nợ</button></div>`);
-  const sum=()=>{const b=hdvNum($("#hb-b").value),r=+$("#hb-r").value||0;$("#hb-s").innerHTML=`Tiền thuế ${r}%: <b>${nf(b*r/100)}đ</b> cộng vào công nợ khách. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
-  ["#hb-b","#hb-r"].forEach(i=>$(i).oninput=sum);sum();
+  const sum=e=>{const b=hdvNum($("#hb-b").value),r=+$("#hb-r").value||0;if(!e||e.target.id!=="hb-v")$("#hb-v").value=nf(b*r/100);$("#hb-s").innerHTML=`Tiền thuế <b>${nf(hdvNum($("#hb-v").value))}đ</b> cộng vào công nợ khách. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
+  ["#hb-b","#hb-r","#hb-v"].forEach(i=>$(i).oninput=sum);sum();
   $("#hb-ok").onclick=async()=>{const id=$("#hb-c").value;if(!id){toast("Chọn khách");return}
-    try{const r=await svApi("/api/customers/"+id+"/other-charges",{method:"POST",body:JSON.stringify({kind:"VAT",charge_date:$("#hb-d").value,doc_no:$("#hb-no").value.trim(),vat_base:hdvNum($("#hb-b").value),vat_rate:$("#hb-r").value,description:$("#hb-n").value.trim()})});
+    try{const r=await svApi("/api/customers/"+id+"/other-charges",{method:"POST",body:JSON.stringify({kind:"VAT",charge_date:$("#hb-d").value,doc_no:$("#hb-no").value.trim(),vat_base:hdvNum($("#hb-b").value),vat_rate:$("#hb-r").value,vat_amount:hdvNum($("#hb-v").value),description:$("#hb-n").value.trim()})});
       toast("Đã ghi hóa đơn, phiếu "+(r&&r.voucher_no||""));closeDrawer();HDV.m=$("#hb-d").value.slice(0,7);HDV.br=null;if(typeof GC!=="undefined"&&GC)GC.at=0;renderMain()}catch(e){toast(e.message)}}}
 
 /* ---------- Mua vào ---------- */
@@ -54,13 +54,13 @@ function hdvMvForm(){
   openDrawerHTML(`<h2>Ghi hóa đơn VAT mua vào</h2><p class="hint">Không chọn phiếu nhập, không đổi tồn kho, giá vốn. Web tính tiền thuế và cộng vào công nợ phải trả nhà cung cấp.</p>
    <label class="field">Nhà cung cấp<select id="hm-s">${mhSupOpts("")}</select></label>
    <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hm-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hm-no" style="width:140px"></label></div>
-   <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hm-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hm-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label></div>
+   <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hm-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hm-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label><label class="inl">Tiền thuế (đ) <input id="hm-v" inputmode="numeric" style="width:150px;font-weight:700"></label></div>
    <label class="field">Hàng trên hóa đơn (không bắt buộc)<input id="hm-n" placeholder="VD: 2.000 tem toilet 1 lít, hàng tháng 11"></label>
    <p id="hm-sum" class="note"></p><div class="acts"><button class="btn pri" id="hm-ok">Ghi hóa đơn, cộng thuế vào công nợ</button></div>`);
   if(typeof mhSupPick==="function")try{mhSupPick("#hm-s")}catch(e){}
-  const sum=()=>{const b=hdvNum($("#hm-b").value),r=+$("#hm-r").value||0;$("#hm-sum").innerHTML=`Tiền thuế ${r}%: <b>${nf(b*r/100)}đ</b> cộng vào công nợ phải trả nhà cung cấp. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
-  ["#hm-b","#hm-r"].forEach(i=>$(i).oninput=sum);sum();
+  const sum=e=>{const b=hdvNum($("#hm-b").value),r=+$("#hm-r").value||0;if(!e||e.target.id!=="hm-v")$("#hm-v").value=nf(b*r/100);$("#hm-sum").innerHTML=`Tiền thuế <b>${nf(hdvNum($("#hm-v").value))}đ</b> cộng vào công nợ phải trả nhà cung cấp. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
+  ["#hm-b","#hm-r","#hm-v"].forEach(i=>$(i).oninput=sum);sum();
   $("#hm-ok").onclick=async()=>{const s=$("#hm-s").value;if(!s){toast("Chọn nhà cung cấp");return}
-    try{const r=await kApi("/mh/invoices/vat-only",{method:"POST",body:JSON.stringify({supplier_id:s,invoice_date:$("#hm-d").value,invoice_no:$("#hm-no").value.trim(),vat_base:hdvNum($("#hm-b").value),vat_rate:$("#hm-r").value,note:$("#hm-n").value.trim()})});
+    try{const r=await kApi("/mh/invoices/vat-only",{method:"POST",body:JSON.stringify({supplier_id:s,invoice_date:$("#hm-d").value,invoice_no:$("#hm-no").value.trim(),vat_base:hdvNum($("#hm-b").value),vat_rate:$("#hm-r").value,vat_amount:hdvNum($("#hm-v").value),note:$("#hm-n").value.trim()})});
       toast("Đã ghi, cộng "+nf(r&&r.vat)+"đ vào công nợ nhà cung cấp");closeDrawer();HDV.m=$("#hm-d").value.slice(0,7);HDV.mv=null;if(typeof MH!=="undefined")MH.inv=null;renderMain()}catch(e){toast(e.message)}}}
 Object.assign(PAGES,{kt_hdbr:pHdBr,kt_hdmv:pHdMv});
