@@ -359,3 +359,81 @@ describe('bản Cài AI soạn sẵn chị Hoa duyệt 27/11', () => {
     expect(t2.body.data.blocked).toBe('kiện');
   });
 });
+
+describe('Zalo CEO 18/12: nhãn khách, ghim tin, video, tin mẫu riêng', () => {
+  it('nhãn: nhân viên tick cho hội thoại của nick mình, lọc theo nhãn; chỉ Lead sửa danh sách nhãn', async () => {
+    const L = (await ctx.request('/api/zalo/labels', { as: USERS.thao })).body.data as Array<{ id: string }>;
+    expect(L.map((x) => x.id)).toContain('cho');
+    const r = await ctx.request(`/api/zalo/convs/${conv}/labels`, { as: USERS.thao, body: { ids: ['cho', 'vip', 'khong-co'] } });
+    expect(r.body.data.labels).toEqual(['cho', 'vip']);
+    expect((await ctx.request(`/api/zalo/convs/${conv}/labels`, { as: USERS.huyen, body: { ids: ['moi'] } })).status).toBe(403);
+    expect((await ctx.request('/api/zalo/convs?lab=vip', { as: USERS.thao })).body.data.map((x: { id: string }) => x.id)).toEqual([conv]);
+    expect((await ctx.request('/api/zalo/convs?lab=moi', { as: USERS.thao })).body.data).toEqual([]);
+    expect((await ctx.request('/api/zalo/labels', { method: 'PUT', as: USERS.thao, body: { items: [] } })).status).toBe(403);
+    await ctx.request('/api/zalo/labels', { method: 'PUT', as: USERS.manager, body: { items: [{ id: 'vip', name: 'VIP', color: '#ff0000' }, { name: 'Sỉ lẻ', color: 'xanh' }] } });
+    const L2 = (await ctx.request('/api/zalo/labels', { as: USERS.thao })).body.data as Array<{ id: string; name: string; color: string }>;
+    expect(L2.map((x) => [x.name, x.color])).toEqual([['VIP', '#ff0000'], ['Sỉ lẻ', '#6b7090']]);
+  });
+
+  it('ghim tin: mỗi hội thoại một tin ghim, hiện ở chi tiết hội thoại', async () => {
+    await relay('/events', { nick_id: nick, events: [msg({ msg_id: 'm2', cli_msg_id: 'c2', text: 'Địa chỉ: 25 Nguyễn Khánh Toàn' })] });
+    const m1 = await firstRow('m1');
+    const m2 = await firstRow('m2');
+    await ctx.request(`/api/zalo/msgs/${m1}/pin`, { as: USERS.thao, body: { on: true } });
+    await ctx.request(`/api/zalo/msgs/${m2}/pin`, { as: USERS.thao, body: { on: true } });
+    let d = (await ctx.request(`/api/zalo/convs/${conv}`, { as: USERS.thao })).body.data;
+    expect(d.pinned.id).toBe(m2);
+    expect(d.msgs.filter((x: { pinned_at: string | null }) => x.pinned_at).length).toBe(1);
+    await ctx.request(`/api/zalo/msgs/${m2}/pin`, { as: USERS.thao, body: { on: false } });
+    d = (await ctx.request(`/api/zalo/convs/${conv}`, { as: USERS.thao })).body.data;
+    expect(d.pinned).toBeNull();
+    expect((await ctx.request(`/api/zalo/msgs/${m1}/pin`, { as: USERS.huyen, body: { on: true } })).status).toBe(403);
+  });
+
+  it('video lớn: tải nhiều phần, thiếu phần thì không cho gửi, máy Zalo lấy đủ rồi xóa', async () => {
+    const up = await ctx.request('/api/zalo/files', { as: USERS.thao, body: { nick_id: nick, name: 'demo.mp4', mime: 'video/mp4', b64: btoa('AAA'), parts: 3, size: 9 } });
+    const id = up.body.data.id;
+    await ctx.request(`/api/zalo/files/${id}/part`, { as: USERS.thao, body: { idx: 1, b64: btoa('BBB') } });
+    expect((await ctx.request(`/api/zalo/convs/${conv}/send`, { as: USERS.thao, body: { file_id: id } })).body.error.code).toBe('PART_MISSING');
+    await ctx.request(`/api/zalo/files/${id}/part`, { as: USERS.thao, body: { idx: 2, b64: btoa('CCC') } });
+    expect((await ctx.request(`/api/zalo/files/${id}/part`, { as: USERS.thao, body: { idx: 3, b64: btoa('D') } })).status).toBe(400);
+    const th = (await ctx.request('/api/zalo/files', { as: USERS.thao, body: { nick_id: nick, name: 'demo.jpg', mime: 'image/jpeg', b64: btoa('JPG') } })).body.data.id;
+    await ctx.request(`/api/zalo/convs/${conv}/send`, { as: USERS.thao, body: { text: 'Video hướng dẫn', file_id: id, video: { thumb_id: th, duration: 5500.4, width: 720, height: 1280 } } });
+    const cmd = (await takeCmds())[0]!;
+    const pl = JSON.parse(cmd.payload);
+    expect(pl.video).toEqual({ thumb_id: th, duration: 5500, width: 720, height: 1280 });
+    expect(await (await relay(`/file/${id}`)).raw.text()).toBe('AAABBBCCC');
+    expect(await (await relay(`/file/${th}`)).raw.text()).toBe('JPG');
+    await relay(`/cmd/${cmd.id}/done`, { ok: true, msg_id: 'mv' });
+    expect((await relay(`/file/${id}`)).status).toBe(404);
+    expect((await relay(`/file/${th}`)).status).toBe(404);
+    expect((await ctx.db.prepare('SELECT COUNT(*) AS n FROM zalo_file_parts').first<{ n: number }>())!.n).toBe(0);
+    expect((await ctx.request('/api/zalo/files', { as: USERS.thao, body: { nick_id: nick, name: 'to.mp4', mime: 'video/mp4', b64: btoa('A'), parts: 40, size: 60e6 } })).body.error.code).toBe('TOO_BIG');
+  });
+
+  it('tin mẫu riêng: mỗi người thấy tin chung + của mình; xin đưa thành tin chung thì Lead duyệt; tin kèm ảnh gửi được ảnh', async () => {
+    await ctx.request('/api/zalo/templates', { method: 'PUT', as: USERS.manager, body: { items: [{ code: 'chao', text: 'Dạ AILLA xin chào' }] } });
+    const mk = await ctx.request('/api/zalo/templates/mine', { as: USERS.thao, body: { code: '/Gia', text: 'Combo 199k', img_b64: btoa('IMG'), img_mime: 'image/jpeg', share: true } });
+    expect(mk.status).toBe(200);
+    expect((await ctx.request('/api/zalo/templates/mine', { as: USERS.thao, body: { code: 'gia', text: 'trùng' } })).body.error.code).toBe('DUP');
+    // Người khác cùng mã /gia riêng vẫn được.
+    expect((await ctx.request('/api/zalo/templates/mine', { as: USERS.huyen, body: { code: 'gia', text: 'của Huyền' } })).status).toBe(200);
+    const T = (await ctx.request('/api/zalo/templates', { as: USERS.thao })).body.data as Array<{ id: string; code: string; mine: boolean; shared: boolean; req: boolean; img: string }>;
+    expect(T.map((x) => [x.code, x.mine, x.shared, x.req])).toEqual([['gia', true, false, true], ['chao', false, true, false]]);
+    // Sửa bộ tin chung không xóa tin riêng.
+    await ctx.request('/api/zalo/templates', { method: 'PUT', as: USERS.manager, body: { items: [{ code: 'chao', text: 'Chào' }] } });
+    const LT = (await ctx.request('/api/zalo/templates', { as: USERS.manager })).body.data as Array<{ id: string; code: string; req: boolean; owner_name: string }>;
+    const req = LT.find((x) => x.req)!;
+    expect(req.code).toBe('gia');
+    expect((await ctx.request(`/api/zalo/templates/${req.id}/review`, { as: USERS.thao, body: { ok: true } })).status).toBe(403);
+    await ctx.request(`/api/zalo/templates/${req.id}/review`, { as: USERS.manager, body: { ok: true } });
+    const T2 = (await ctx.request('/api/zalo/templates', { as: USERS.huyen })).body.data as Array<{ code: string; shared: boolean; img: string; text: string }>;
+    const chung = T2.find((x) => x.code === 'gia' && x.shared)!;
+    expect(chung.text).toBe('Combo 199k');
+    expect((await ctx.request(`/api/zalo/templates/${T[0]!.id}`, { method: 'DELETE', as: USERS.huyen })).status).toBe(403);
+    // Gửi tin mẫu có ảnh: máy Zalo nhận ảnh như tệp.
+    await ctx.request(`/api/zalo/convs/${conv}/send`, { as: USERS.thao, body: { text: 'Combo 199k', tpl_img: chung.img } });
+    const cmd = (await takeCmds())[0]!;
+    expect(await (await relay(`/file/${JSON.parse(cmd.payload).file.id}`)).raw.text()).toBe('IMG');
+  });
+});

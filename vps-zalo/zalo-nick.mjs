@@ -10,6 +10,7 @@
 //   KHÔNG có gửi tự động, gửi hàng loạt, tự kết bạn ở đợt này.
 //   Đợt 2 (27/11): gửi ảnh/tệp, trích dẫn, nhãn dán, thu hồi tin mình, thả cảm xúc, gửi / nhận lời mời kết bạn (người bấm),
 //   kéo danh bạ + nhóm + tin cũ (lệnh SYNC, tự chạy một lần sau khi quét QR), báo "đang gõ".
+//   18/12 (CEO duyệt): gửi video tới 50 MB kiểu khung xem được (uploadAttachment + sendVideo), lỗi thì gửi như tệp.
 //   Lệnh AGENT (27/11, chị Hoa đồng ý): khách kênh phân phối nhắn tới thì nhờ agent OpenClaw CSKH B2B soạn câu trả lời NHÁP
 //   (và đơn nháp nếu khách đặt). Agent không gửi Zalo, không tạo đơn; chương trình chỉ chuyển lời nhờ và trả nháp về web.
 //
@@ -563,12 +564,37 @@ async function sendCmd(c) {
         : await fetch(pl.url.href, { signal: AbortSignal.timeout(60_000) });
       if (!r.ok) throw new Error('Không lấy được tệp (' + r.status + ')');
       const buf = Buffer.from(await r.arrayBuffer());
-      if (buf.length > 25_000_000) throw new Error('Tệp lớn quá');
+      if (buf.length > 55_000_000) throw new Error('Tệp lớn quá');
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-'));
       const ext = path.extname(name) || (pl.url && pl.url.kind === 'image' ? '.jpg' : '');
       tmp = path.join(dir, path.basename(name, path.extname(name)) + ext);
       fs.writeFileSync(tmp, buf);
       msg.attachments = [tmp];
+    }
+    // Video (CEO 18/12): tải video + ảnh đầu lên Zalo rồi gửi kiểu khung xem được; lỗi thì gửi như tệp.
+    if (pl.video && tmp) {
+      let thumbTmp = '';
+      try {
+        const up = await n.api.uploadAttachment([tmp], threadId, type);
+        const videoUrl = up?.[0]?.fileUrl;
+        let thumbnailUrl = '';
+        if (pl.video.thumb_id) {
+          const tr = await fetch(URL_BASE + '/api/zalo-nick-relay/file/' + encodeURIComponent(pl.video.thumb_id), { headers: { 'X-Relay-Key': RELAY }, signal: AbortSignal.timeout(30_000) });
+          if (tr.ok) {
+            thumbTmp = path.join(path.dirname(tmp), 'anh-dau.jpg');
+            fs.writeFileSync(thumbTmp, Buffer.from(await tr.arrayBuffer()));
+            const tu = await n.api.uploadAttachment([thumbTmp], threadId, type);
+            thumbnailUrl = tu?.[0]?.normalUrl || tu?.[0]?.hdUrl || '';
+          }
+        }
+        if (videoUrl && thumbnailUrl) {
+          const r = await n.api.sendVideo({ msg: String(c.text || ''), videoUrl, thumbnailUrl, duration: pl.video.duration || undefined, width: pl.video.width || undefined, height: pl.video.height || undefined }, threadId, type);
+          return { msg_id: String(r?.msgId || ''), thread_id: threadId, thread_name: threadName, peer_phone: c.to_phone || '' };
+        }
+        log('Video thiếu đường dẫn, gửi như tệp', c.id);
+      } catch (e) {
+        log('Gửi video kiểu khung lỗi, gửi như tệp', c.id, e?.message || e);
+      }
     }
     const r = await n.api.sendMessage(msg.attachments || msg.quote ? msg : msg.msg, threadId, type);
     const first = r?.message || (Array.isArray(r?.attachment) ? r.attachment[0] : null);

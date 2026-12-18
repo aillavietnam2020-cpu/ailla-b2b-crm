@@ -181,6 +181,6 @@ describe('nick Zalo và hộp tin', () => {
     expect((await ctx.request('/api/zalo/templates', { method: 'PUT', as: USERS.thao, body: { items: [] } })).status).toBe(403);
     await ctx.request('/api/zalo/templates', { method: 'PUT', as: USERS.manager, body: { items: [{ code: '/chao', text: 'Dạ AILLA xin chào' }] } });
     const t = await ctx.request('/api/zalo/templates', { as: USERS.thao });
-    expect(t.body.data).toEqual([{ code: 'chao', text: 'Dạ AILLA xin chào' }]);
+    expect(t.body.data.map((x: { code: string; text: string; shared: boolean }) => [x.code, x.text, x.shared])).toEqual([['chao', 'Dạ AILLA xin chào', true]]);
   });
 });
