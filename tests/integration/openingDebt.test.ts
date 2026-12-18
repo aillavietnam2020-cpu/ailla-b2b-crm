@@ -109,5 +109,10 @@ describe('Hóa đơn VAT bán ra (18/12/2026): chỉ ghi phần thuế', () => {
     const m = await ctx.request(`/api/customers/cus-thao-1/other-charges/${add.body.data.id}/misa`, { as: USERS.ceo, body: { ok: true } });
     expect(m.status).toBe(200);
     expect((await ctx.request('/api/customers/vat/list?month=2026-11', { as: USERS.ceo })).body.data[0].misa_ok).toBe(1);
+    const e = await ctx.request(`/api/customers/cus-thao-1/other-charges/${add.body.data.id}/edit`, { as: USERS.ceo, body: { charge_date: '2026-10-02', doc_no: '0000216', vat_base: 10000000, vat_rate: 8 } });
+    expect(e.status).toBe(200);
+    const after2 = (await ctx.request('/api/customers/cus-thao-1', { as: USERS.ceo })).body.data;
+    expect(after2.debt.official_debt - before.debt.official_debt).toBe(800000);
+    expect((await ctx.request('/api/customers/vat/list?month=2026-10', { as: USERS.ceo })).body.data[0]).toMatchObject({ doc_no: '0000216', amount: 800000 });
   });
 });

@@ -18,24 +18,28 @@ function pHdBr(m){
   if(!HDV.br){m.innerHTML=H(T,S)+hdvBar()+`<p class="hint pad">Đang tải…</p>`;hdvLoadBr();return}
   const L=HDV.br,can=hdvCanBr(),tb=L.reduce((a,x)=>a+(+x.vat_base||0),0),tv=L.reduce((a,x)=>a+(+x.amount||0),0);
   m.innerHTML=H(T,S)+hdvBar(can?"hdv-new":"")+`<div class="grid kpis">${kpi("Số hóa đơn bán ra",L.length,"")}${kpi("Tiền hàng trên hóa đơn",nf(tb)+"đ","chỉ để tính thuế")}${kpi("Thuế bán ra phải nộp",nf(tv)+"đ","đã cộng vào công nợ khách")}${kpi("Chưa đối chiếu MISA",L.filter(x=>!x.misa_ok).length,"")}</div>
-  <section class="card flush">${tbl(["Ngày","Số hóa đơn","Khách","Kênh","Tiền hàng trên hóa đơn","Thuế suất","Tiền thuế (cộng công nợ)","Đối chiếu MISA"],L.map(x=>`<tr><td>${esc(kDd(x.charge_date))}</td><td>${esc(x.doc_no||"")}</td><td><b>${esc(x.customer_name)}</b><br><small class="hint">${esc(x.description||"")}</small></td><td>${x.is_oem?"Kênh OEM":"Kênh phân phối"}</td><td class="n">${nf(x.vat_base)}</td><td class="n">${+x.vat_rate||0}%</td><td class="n"><b>${nf(x.amount)}</b></td><td>${can?hdvMisaBtn(x.customer_id+"|"+x.id,x.misa_ok):(x.misa_ok?"Đã khớp":"Chưa")}</td></tr>`))}</section>
-  <p class="hint">Hóa đơn không gắn với đơn hàng nào. Hàng đã ghi trên đơn giữ nguyên; web chỉ cộng tiền thuế vào công nợ khách. Ghi nhầm thì xóa ở phiếu phải thu của khách (Công nợ khách hàng).</p>`;
-  hdvMonthHook();const b=$("#hdv-new");if(b)b.onclick=hdvBrForm;
+  <section class="card flush">${tbl(["Ngày","Số hóa đơn","Khách","Kênh","Tiền hàng trên hóa đơn","Thuế suất","Tiền thuế (cộng công nợ)","Đối chiếu MISA",""],L.map(x=>`<tr><td>${esc(kDd(x.charge_date))}</td><td>${esc(x.doc_no||"")}</td><td><b>${esc(x.customer_name)}</b><br><small class="hint">${esc(x.description||"")}</small></td><td>${x.is_oem?"Kênh OEM":"Kênh phân phối"}</td><td class="n">${nf(x.vat_base)}</td><td class="n">${+x.vat_rate||0}%</td><td class="n"><b>${nf(x.amount)}</b></td><td>${can?hdvMisaBtn(x.customer_id+"|"+x.id,x.misa_ok):(x.misa_ok?"Đã khớp":"Chưa")}</td><td class="nowrap">${can?`<button class="btn sm" data-hbe="${esc(x.id)}">Sửa</button> <button class="btn sm" data-hbx="${esc(x.id)}">Hủy</button>`:""}</td></tr>`))}</section>
+  <p class="hint">Hóa đơn không gắn với đơn hàng nào. Hàng đã ghi trên đơn giữ nguyên; web chỉ cộng tiền thuế vào công nợ khách. Ghi nhầm thì bấm Sửa (đổi ngày, số hóa đơn, tiền), hoặc Hủy rồi ghi lại; công nợ khách tự tính lại.</p>`;
+  hdvMonthHook();const b=$("#hdv-new");if(b)b.onclick=()=>hdvBrForm();
+  m.querySelectorAll("[data-hbe]").forEach(x=>x.onclick=()=>hdvBrForm(L.find(r=>r.id===x.dataset.hbe)));
+  m.querySelectorAll("[data-hbx]").forEach(x=>x.onclick=async()=>{const r=L.find(v=>v.id===x.dataset.hbx);const why=prompt("Hủy hóa đơn "+(r.doc_no||"")+" của "+r.customer_name+"? Công nợ khách giảm lại "+nf(r.amount)+"đ. Ghi lý do:");if(!why)return;if(why.trim().length<5){toast("Cần ghi lý do (từ 5 ký tự)");return}
+    try{await svApi("/api/customers/"+r.customer_id+"/other-charges/"+r.id+"/delete",{method:"POST",body:JSON.stringify({reason:why.trim()})});toast("Đã hủy hóa đơn");HDV.br=null;if(typeof GC!=="undefined"&&GC)GC.at=0;renderMain()}catch(e){toast(e.message)}});
   m.querySelectorAll("[data-hdvm]").forEach(x=>x.onclick=async()=>{const [cid,id]=x.dataset.hdvm.split("|");try{await svApi("/api/customers/"+cid+"/other-charges/"+id+"/misa",{method:"POST",body:JSON.stringify({ok:x.dataset.on!=="1"})});HDV.br=null;renderMain()}catch(e){toast(e.message)}});
 }
-function hdvBrForm(){
+function hdvBrForm(E){
   const C=(HDV.cust||[]).slice().sort((a,b)=>String(a.customer_name).localeCompare(String(b.customer_name)));
-  openDrawerHTML(`<h2>Ghi hóa đơn VAT cho khách</h2><p class="hint">Không chọn đơn hàng, không đụng doanh thu, tồn kho. Web tính tiền thuế và cộng vào công nợ khách.</p>
+  openDrawerHTML(`<h2>${E?"Sửa hóa đơn VAT "+esc(E.doc_no||""):"Ghi hóa đơn VAT cho khách"}</h2><p class="hint">Không chọn đơn hàng, không đụng doanh thu, tồn kho. Web tính tiền thuế và cộng vào công nợ khách.</p>
    <label class="field">Khách hàng<select id="hb-c"><option value="">Chọn khách</option>${C.map(c=>`<option value="${esc(c.customer_id)}">${esc(c.customer_name)} · ${c.is_oem?"Kênh OEM":"Kênh phân phối"}</option>`).join("")}</select></label>
    <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hb-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hb-no" style="width:140px"></label></div>
    <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hb-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hb-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label><label class="inl">Tiền thuế (đ) <input id="hb-v" inputmode="numeric" style="width:150px;font-weight:700"></label></div>
    <label class="field">Ghi chú (không bắt buộc)<input id="hb-n" placeholder="VD: 100 chai nước lau sàn, khách xin hóa đơn"></label>
-   <p id="hb-s" class="note"></p><div class="acts"><button class="btn pri" id="hb-ok">Ghi hóa đơn, cộng thuế vào công nợ</button></div>`);
+   <p id="hb-s" class="note"></p><div class="acts"><button class="btn pri" id="hb-ok">${E?"Lưu sửa, công nợ tự tính lại":"Ghi hóa đơn, cộng thuế vào công nợ"}</button></div>`);
+  if(E){$("#hb-c").value=E.customer_id;$("#hb-c").disabled=true;$("#hb-d").value=E.charge_date;$("#hb-no").value=E.doc_no||"";$("#hb-b").value=nf(E.vat_base);$("#hb-r").value=+E.vat_rate||8;$("#hb-n").value=String(E.description||"").split(" · ").slice(1).join(" · ")}
   const sum=e=>{const b=hdvNum($("#hb-b").value),r=+$("#hb-r").value||0;if(!e||e.target.id!=="hb-v")$("#hb-v").value=nf(b*r/100);$("#hb-s").innerHTML=`Tiền thuế <b>${nf(hdvNum($("#hb-v").value))}đ</b> cộng vào công nợ khách. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
-  ["#hb-b","#hb-r","#hb-v"].forEach(i=>$(i).oninput=sum);sum();
+  ["#hb-b","#hb-r","#hb-v"].forEach(i=>$(i).oninput=sum);sum();if(E){$("#hb-v").value=nf(E.amount);sum({target:$("#hb-v")})}
   $("#hb-ok").onclick=async()=>{const id=$("#hb-c").value;if(!id){toast("Chọn khách");return}
-    try{const r=await svApi("/api/customers/"+id+"/other-charges",{method:"POST",body:JSON.stringify({kind:"VAT",charge_date:$("#hb-d").value,doc_no:$("#hb-no").value.trim(),vat_base:hdvNum($("#hb-b").value),vat_rate:$("#hb-r").value,vat_amount:hdvNum($("#hb-v").value),description:$("#hb-n").value.trim()})});
-      toast("Đã ghi hóa đơn, phiếu "+(r&&r.voucher_no||""));closeDrawer();HDV.m=$("#hb-d").value.slice(0,7);HDV.br=null;if(typeof GC!=="undefined"&&GC)GC.at=0;renderMain()}catch(e){toast(e.message)}}}
+    try{const r=await svApi("/api/customers/"+id+"/other-charges"+(E?"/"+E.id+"/edit":""),{method:"POST",body:JSON.stringify({kind:"VAT",charge_date:$("#hb-d").value,doc_no:$("#hb-no").value.trim(),vat_base:hdvNum($("#hb-b").value),vat_rate:$("#hb-r").value,vat_amount:hdvNum($("#hb-v").value),description:$("#hb-n").value.trim()})});
+      toast(E?"Đã sửa hóa đơn":"Đã ghi hóa đơn, phiếu "+(r&&r.voucher_no||""));closeDrawer();HDV.m=$("#hb-d").value.slice(0,7);HDV.br=null;if(typeof GC!=="undefined"&&GC)GC.at=0;renderMain()}catch(e){toast(e.message)}}}
 
 /* ---------- Mua vào ---------- */
 async function hdvLoadMv(){try{await mhLoad();HDV.mv=await kApi("/mh/vat-invoices?month="+hdvMonth())}catch(e){HDV.mv=[];toast(e.message)}if(PAGE==="kt_hdmv")renderMain()}
@@ -45,22 +49,26 @@ function pHdMv(m){
   if(!HDV.mv){m.innerHTML=H(T,S)+hdvBar()+`<p class="hint pad">Đang tải…</p>`;hdvLoadMv();return}
   const L=HDV.mv,tb=L.reduce((a,x)=>a+(+x.vat_base||0),0),tv=L.reduce((a,x)=>a+(+x.vat_amount||0),0);
   m.innerHTML=H(T,S)+hdvBar("hdv-new")+`<div class="grid kpis">${kpi("Hóa đơn đỏ nhận trong tháng",L.length,"")}${kpi("Tiền hàng trên hóa đơn",nf(tb)+"đ","chỉ để tính thuế")}${kpi("Thuế mua vào được khấu trừ",nf(tv)+"đ","đã cộng công nợ phải trả nhà cung cấp")}${kpi("Chưa đối chiếu MISA",L.filter(x=>!x.misa_ok).length,"")}</div>
-  <section class="card flush">${tbl(["Ngày","Số hóa đơn","Nhà cung cấp","Hàng trên hóa đơn","Tiền hàng trên hóa đơn","Thuế suất","Tiền thuế (cộng công nợ)","Đã trả","Đối chiếu MISA"],L.map(x=>`<tr><td>${esc(kDd(x.invoice_date))}</td><td>${esc(x.invoice_no||"")}</td><td><b>${esc(x.supplier_name)}</b></td><td>${esc(x.note||"")}</td><td class="n">${nf(x.vat_base)}</td><td class="n">${+x.vat_rate||0}%</td><td class="n"><b>${nf(x.vat_amount)}</b></td><td class="n">${nf(x.paid)}</td><td>${hdvMisaBtn(x.id,x.misa_ok)}</td></tr>`))}</section>
-  <p class="hint">Hóa đơn không gắn với phiếu nhập nào. Giá vốn vẫn tính theo phiếu nhập (tổng tiền thật đã trả ÷ tổng số thật nhận). Trả tiền thuế cho nhà cung cấp bằng phiếu chi như thường; ghi nhầm thì hủy ở Chứng từ nhà cung cấp.</p>`;
-  hdvMonthHook();$("#hdv-new").onclick=hdvMvForm;
+  <section class="card flush">${tbl(["Ngày","Số hóa đơn","Nhà cung cấp","Hàng trên hóa đơn","Tiền hàng trên hóa đơn","Thuế suất","Tiền thuế (cộng công nợ)","Đã trả","Đối chiếu MISA",""],L.map(x=>`<tr><td>${esc(kDd(x.invoice_date))}</td><td>${esc(x.invoice_no||"")}</td><td><b>${esc(x.supplier_name)}</b></td><td>${esc(x.note||"")}</td><td class="n">${nf(x.vat_base)}</td><td class="n">${+x.vat_rate||0}%</td><td class="n"><b>${nf(x.vat_amount)}</b></td><td class="n">${nf(x.paid)}</td><td>${hdvMisaBtn(x.id,x.misa_ok)}</td><td class="nowrap"><button class="btn sm" data-hme="${esc(x.id)}">Sửa</button> <button class="btn sm" data-hmx="${esc(x.id)}">Hủy</button></td></tr>`))}</section>
+  <p class="hint">Hóa đơn không gắn với phiếu nhập nào. Giá vốn vẫn tính theo phiếu nhập (tổng tiền thật đã trả ÷ tổng số thật nhận). Trả tiền thuế cho nhà cung cấp bằng phiếu chi như thường; ghi nhầm thì bấm Sửa (đổi ngày, số hóa đơn, tiền), hoặc Hủy rồi ghi lại; công nợ nhà cung cấp tự tính lại.</p>`;
+  hdvMonthHook();$("#hdv-new").onclick=()=>hdvMvForm();
+  m.querySelectorAll("[data-hme]").forEach(x=>x.onclick=()=>hdvMvForm(L.find(r=>r.id===x.dataset.hme)));
+  m.querySelectorAll("[data-hmx]").forEach(x=>x.onclick=async()=>{const r=L.find(v=>v.id===x.dataset.hmx);if(!confirm("Hủy hóa đơn "+(r.invoice_no||"")+" của "+r.supplier_name+"? Công nợ phải trả nhà cung cấp giảm lại "+nf(r.vat_amount)+"đ."))return;
+    try{await kApi("/mh/invoices/"+r.id+"/cancel",{method:"POST",body:"{}"});toast("Đã hủy hóa đơn");HDV.mv=null;if(typeof MH!=="undefined"){MH.inv=null;MH.debts=null}renderMain()}catch(e){toast(e.message)}});
   m.querySelectorAll("[data-hdvm]").forEach(x=>x.onclick=async()=>{try{await kApi("/mh/invoices/"+x.dataset.hdvm+"/misa",{method:"POST",body:JSON.stringify({ok:x.dataset.on!=="1"})});HDV.mv=null;renderMain()}catch(e){toast(e.message)}});
 }
-function hdvMvForm(){
-  openDrawerHTML(`<h2>Ghi hóa đơn VAT mua vào</h2><p class="hint">Không chọn phiếu nhập, không đổi tồn kho, giá vốn. Web tính tiền thuế và cộng vào công nợ phải trả nhà cung cấp.</p>
-   <label class="field">Nhà cung cấp<select id="hm-s">${mhSupOpts("")}</select></label>
+function hdvMvForm(E){
+  openDrawerHTML(`<h2>${E?"Sửa hóa đơn VAT "+esc(E.invoice_no||""):"Ghi hóa đơn VAT mua vào"}</h2><p class="hint">Không chọn phiếu nhập, không đổi tồn kho, giá vốn. Web tính tiền thuế và cộng vào công nợ phải trả nhà cung cấp.</p>
+   <label class="field">Nhà cung cấp<select id="hm-s">${mhSupOpts(E?E.supplier_id:"")}</select></label>
    <div class="filters"><label class="inl">Ngày hóa đơn <input type="date" id="hm-d" max="${hdvToday()}" value="${hdvToday()}"></label><label class="inl">Số hóa đơn <input id="hm-no" style="width:140px"></label></div>
    <div class="filters"><label class="inl">Tiền hàng trên hóa đơn, trước thuế (đ) <input id="hm-b" inputmode="numeric" style="width:160px"></label><label class="inl">Thuế suất (%) <input id="hm-r" type="number" min="0" max="20" step="0.5" value="8" style="width:80px"></label><label class="inl">Tiền thuế (đ) <input id="hm-v" inputmode="numeric" style="width:150px;font-weight:700"></label></div>
    <label class="field">Hàng trên hóa đơn (không bắt buộc)<input id="hm-n" placeholder="VD: 2.000 tem toilet 1 lít, hàng tháng 11"></label>
-   <p id="hm-sum" class="note"></p><div class="acts"><button class="btn pri" id="hm-ok">Ghi hóa đơn, cộng thuế vào công nợ</button></div>`);
-  if(typeof mhSupPick==="function")try{mhSupPick("#hm-s")}catch(e){}
+   <p id="hm-sum" class="note"></p><div class="acts"><button class="btn pri" id="hm-ok">${E?"Lưu sửa, công nợ tự tính lại":"Ghi hóa đơn, cộng thuế vào công nợ"}</button></div>`);
+  if(E){$("#hm-s").disabled=true;$("#hm-d").value=E.invoice_date;$("#hm-no").value=E.invoice_no||"";$("#hm-b").value=nf(E.vat_base);$("#hm-r").value=+E.vat_rate||8;$("#hm-n").value=E.note||""}
+  else if(typeof mhSupPick==="function")try{mhSupPick("#hm-s")}catch(e){}
   const sum=e=>{const b=hdvNum($("#hm-b").value),r=+$("#hm-r").value||0;if(!e||e.target.id!=="hm-v")$("#hm-v").value=nf(b*r/100);$("#hm-sum").innerHTML=`Tiền thuế <b>${nf(hdvNum($("#hm-v").value))}đ</b> cộng vào công nợ phải trả nhà cung cấp. Tiền hàng ${nf(b)}đ chỉ để tính thuế.`};
-  ["#hm-b","#hm-r","#hm-v"].forEach(i=>$(i).oninput=sum);sum();
+  ["#hm-b","#hm-r","#hm-v"].forEach(i=>$(i).oninput=sum);sum();if(E){$("#hm-v").value=nf(E.vat_amount);sum({target:$("#hm-v")})}
   $("#hm-ok").onclick=async()=>{const s=$("#hm-s").value;if(!s){toast("Chọn nhà cung cấp");return}
-    try{const r=await kApi("/mh/invoices/vat-only",{method:"POST",body:JSON.stringify({supplier_id:s,invoice_date:$("#hm-d").value,invoice_no:$("#hm-no").value.trim(),vat_base:hdvNum($("#hm-b").value),vat_rate:$("#hm-r").value,vat_amount:hdvNum($("#hm-v").value),note:$("#hm-n").value.trim()})});
-      toast("Đã ghi, cộng "+nf(r&&r.vat)+"đ vào công nợ nhà cung cấp");closeDrawer();HDV.m=$("#hm-d").value.slice(0,7);HDV.mv=null;if(typeof MH!=="undefined")MH.inv=null;renderMain()}catch(e){toast(e.message)}}}
+    try{const r=await kApi(E?"/mh/invoices/"+E.id+"/vat-edit":"/mh/invoices/vat-only",{method:"POST",body:JSON.stringify({supplier_id:s,invoice_date:$("#hm-d").value,invoice_no:$("#hm-no").value.trim(),vat_base:hdvNum($("#hm-b").value),vat_rate:$("#hm-r").value,vat_amount:hdvNum($("#hm-v").value),note:$("#hm-n").value.trim()})});
+      toast((E?"Đã sửa, công nợ tính ":"Đã ghi, cộng ")+nf(r&&r.vat)+"đ vào công nợ nhà cung cấp");closeDrawer();HDV.m=$("#hm-d").value.slice(0,7);HDV.mv=null;if(typeof MH!=="undefined"){MH.inv=null;MH.debts=null}renderMain()}catch(e){toast(e.message)}}}
 Object.assign(PAGES,{kt_hdbr:pHdBr,kt_hdmv:pHdMv});
