@@ -858,7 +858,17 @@ cskhRoutes.get('/kd', async (c) => {
     ).results ?? [];
   // Đơn lên thẳng trên Poscake (nguồn CSKH) xác nhận trong kỳ, trừ đơn đã tạo từ web; gán người như doanh thu thực tế.
   const webPos = new Set((await db.prepare('SELECT pos_id FROM cskh_web_orders WHERE pos_id IS NOT NULL AND day >= ?').bind(addDays(from, -60)).all<{ pos_id: string }>()).results?.map((x) => x.pos_id) ?? []);
-  const posC = (await chotPosDays(db, c.env.INGEST_KEY, httpFetch, (() => { const a: string[] = []; for (let d = from; d <= to && a.length < 62; d = addDays(d, 1)) a.push(d); return a; })(), today)).filter((o) => !webPos.has(o.id));
+  const posAll = await chotPosDays(db, c.env.INGEST_KEY, httpFetch, (() => { const a: string[] = []; for (let d = from; d <= to && a.length < 62; d = addDays(d, 1)) a.push(d); return a; })(), today);
+  // Tiền, sản phẩm của đơn tạo từ web lấy theo Poscake (nhân sự hay sửa giá, giảm giá trên Poscake sau khi tạo) — CEO 18/12.
+  const posById = new Map(posAll.map((o) => [o.id, o]));
+  for (const w of chotRows) {
+    const pc = posById.get(String(w.pos_id ?? ''));
+    if (pc) {
+      w.total = pc.total;
+      w.items = JSON.stringify(pc.items.map((i) => ({ n: i.n, q: i.q })));
+    }
+  }
+  const posC = posAll.filter((o) => !webPos.has(o.id));
   const posBy = attributeOrders(posC.map((o) => ({ id: o.id, phone: o.phone, created_day: o.day, day: o.day, total: o.total })), logs, {});
   const nameOf = new Map(staff.map((s) => [s.id, s.name]));
   for (const o of posC) {
