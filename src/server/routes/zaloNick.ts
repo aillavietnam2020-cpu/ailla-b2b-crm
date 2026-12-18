@@ -221,6 +221,11 @@ zaloRoutes.get('/convs', async (c) => {
     where.push('z.nick_id = ?');
     params.push(nick);
   }
+  const lab = str(c.req.query('lab'), 40);
+  if (lab) {
+    where.push("z.labels LIKE ?");
+    params.push(`%,${lab},%`);
+  }
   const q = str(c.req.query('q'), 80);
   // Nhóm / bạn kéo về từ danh bạ mà chưa có tin nào thì không liệt kê (nick có hàng trăm nhóm), gõ tên vẫn tìm ra.
   if (!q) where.push('z.last_at IS NOT NULL');
@@ -232,7 +237,7 @@ zaloRoutes.get('/convs', async (c) => {
     (
       await c.env.DB.prepare(
         `SELECT z.id, z.nick_id, n.name AS nick_name, z.is_group, z.name, z.avatar, z.peer_phone, z.customer_id, cu.name AS customer_name,
-                z.cskh_phone, cs.name AS cskh_name, z.last_at, z.last_text, z.last_from_me, z.unread, z.waiting_since, z.pinned_at, z.typing_at, z.is_friend
+                z.cskh_phone, cs.name AS cskh_name, z.last_at, z.last_text, z.last_from_me, z.unread, z.waiting_since, z.pinned_at, z.typing_at, z.is_friend, z.labels
          FROM zalo_convs z JOIN zalo_nicks n ON n.id = z.nick_id
          LEFT JOIN customers cu ON cu.id = z.customer_id LEFT JOIN cskh_customers cs ON cs.phone = z.cskh_phone
          WHERE ${where.join(' AND ')} ORDER BY (z.pinned_at IS NULL), (z.waiting_since IS NULL), z.last_at DESC LIMIT 300`,
@@ -245,7 +250,7 @@ zaloRoutes.get('/convs', async (c) => {
   return ok(c, rows.map((r) => ({ ...r, flag: !r.is_group && !r.last_from_me ? aiSensitive(r.last_text, blocked) : null })));
 });
 
-const MSG_COLS = `m.id, m.conv_id, m.from_me, m.sender_name, m.kind, m.text, m.url, m.at, m.recalled_at, m.seen_at, m.quote_text, m.quote_name, m.hidden_at, u.display_name AS sent_by_name`;
+const MSG_COLS = `m.id, m.conv_id, m.from_me, m.sender_name, m.kind, m.text, m.url, m.at, m.recalled_at, m.seen_at, m.quote_text, m.quote_name, m.hidden_at, m.pinned_at, u.display_name AS sent_by_name`;
 
 /** Một hội thoại: tin (mới nhất 100, kéo lên xem cũ hơn bằng ?before=), tin đang chờ gửi, thông tin khách cho khung bên phải. */
 zaloRoutes.get('/convs/:id', async (c) => {
@@ -291,7 +296,12 @@ zaloRoutes.get('/convs/:id', async (c) => {
     cskh = await c.env.DB.prepare('SELECT phone, name, owner_name, order_count, total_spent, last_order_day, last_product FROM cskh_customers WHERE phone = ?').bind(z.cskh_phone).first();
   }
   const conv = await c.env.DB.prepare('SELECT z.*, n.name AS nick_name FROM zalo_convs z JOIN zalo_nicks n ON n.id = z.nick_id WHERE z.id = ?').bind(z.id).first();
-  return ok(c, { conv, msgs: msgs.map((m) => ({ ...m, reacts: reacts[m.id] ?? [] })), pending, customer, cskh, lead: v.lead, can_send: v.lead || z.owner_id === v.id });
+  // Tin đang ghim (có thể cũ hơn 100 tin đang hiện).
+  const pr = await c.env.DB.prepare(`SELECT ${MSG_COLS} FROM zalo_msgs m LEFT JOIN users u ON u.id = m.sent_by WHERE m.conv_id = ? AND m.pinned_at IS NOT NULL ${v.lead ? '' : 'AND m.hidden_at IS NULL'} ORDER BY m.pinned_at DESC LIMIT 1`)
+    .bind(z.id)
+    .first<ZaloMsgRow>();
+  const pinned = pr ? msgForViewer(pr, v.lead) : null;
+  return ok(c, { conv, msgs: msgs.map((m) => ({ ...m, reacts: reacts[m.id] ?? [] })), pinned, pending, customer, cskh, lead: v.lead, can_send: v.lead || z.owner_id === v.id });
 });
 
 // CEO 18/12: đánh dấu đọc hết (theo tab đang xem) và bỏ qua hội thoại không cần trả lời, đỡ rối vì tin nhóm.
@@ -354,6 +364,8 @@ interface SendPayload {
   file?: { id: string; name: string; mime: string };
   sticker?: { id: number; cateId: number; type: number; url: string };
   url?: { href: string; kind: string; name: string };
+  /** Video gửi kiểu khung xem được (ảnh đầu do trình duyệt cắt, thời lượng ms). */
+  video?: { thumb_id: string; duration: number; width: number; height: number };
 }
 /** Lệnh không phải gửi tin (thu hồi, thả cảm xúc, kết bạn, kéo danh bạ). */
 async function queueCmd(c: C, v: Viewer, nickId: string, kind: string, extra: { conv_id?: string | null; thread_id?: string | null; is_group?: number; text?: string; payload?: unknown }) {
@@ -389,9 +401,14 @@ const canSendIn = (v: Viewer, z: ConvRow) => v.lead || z.owner_id === v.id;
 
 /** Tải ảnh / tệp lên để gửi Zalo (base64, tối đa 1,9 MB; ảnh đã được trình duyệt thu nhỏ). Máy Zalo gửi xong thì xóa nội dung. */
 const FILE_MAX = 1_900_000;
+/** Video / tệp lớn (CEO 18/12): trình duyệt cắt thành phần 1,5 MB, tổng tối đa 50 MB. */
+export const ZALO_BIG_MAX = 50 * 1024 * 1024;
+const PART_MAX = 34;
 zaloRoutes.post('/files', async (c) => {
   const v = await viewer(c);
-  const b = (await c.req.json().catch(() => ({}))) as { nick_id?: string; name?: string; mime?: string; b64?: string };
+  const b = (await c.req.json().catch(() => ({}))) as { nick_id?: string; name?: string; mime?: string; b64?: string; parts?: number; size?: number };
+  const parts = Math.max(1, Math.floor(Number(b.parts) || 1));
+  if (parts > PART_MAX || Number(b.size || 0) > ZALO_BIG_MAX) throw badRequest('TOO_BIG', 'Tệp lớn quá 50 MB, gửi bằng Zalo trên điện thoại.');
   const nick = await nickFor(c, v, str(b.nick_id, 64));
   const b64 = String(b.b64 ?? '');
   if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw badRequest('BAD_FILE', 'Tệp không đọc được');
@@ -401,10 +418,26 @@ zaloRoutes.post('/files', async (c) => {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const id = newId();
   const name = str(b.name, 120).replace(/[\\/:*?"<>|]/g, '_') || 'tep';
-  await c.env.DB.prepare('INSERT INTO zalo_files (id, nick_id, name, mime, size, data, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, nick.id, name, str(b.mime, 100) || 'application/octet-stream', bytes.length, bytes, v.id, nowIso())
+  await c.env.DB.prepare('INSERT INTO zalo_files (id, nick_id, name, mime, size, data, created_by, created_at, parts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, nick.id, name, str(b.mime, 100) || 'application/octet-stream', parts > 1 ? Number(b.size) || bytes.length : bytes.length, bytes, v.id, nowIso(), parts)
     .run();
   return ok(c, { id });
+});
+/** Phần tiếp theo của tệp lớn (idx 1..parts-1). */
+zaloRoutes.post('/files/:id/part', async (c) => {
+  const v = await viewer(c);
+  const b = (await c.req.json().catch(() => ({}))) as { idx?: number; b64?: string };
+  const f = await c.env.DB.prepare('SELECT id, parts FROM zalo_files WHERE id = ? AND created_by = ? AND sent_at IS NULL').bind(c.req.param('id'), v.id).first<{ id: string; parts: number }>();
+  if (!f) throw notFound('Không thấy tệp đang tải');
+  const idx = Math.floor(Number(b.idx));
+  if (!(idx >= 1 && idx < f.parts)) throw badRequest('BAD_PART', 'Phần tệp không đúng');
+  const b64 = String(b.b64 ?? '');
+  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64) || b64.length * 0.75 > FILE_MAX + 4) throw badRequest('BAD_FILE', 'Phần tệp không đọc được');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  await c.env.DB.prepare('INSERT OR REPLACE INTO zalo_file_parts (file_id, idx, data) VALUES (?, ?, ?)').bind(f.id, idx, bytes).run();
+  return ok(c, { ok: true });
 });
 
 /** Thu hồi tin bên mình đã gửi (trên Zalo, khách không còn thấy). */
@@ -461,6 +494,50 @@ zaloRoutes.post('/msgs/:id/forward', async (c) => {
     out.push(await queueSend(c, v, nick, text, { conv_id: z.id, thread_id: z.thread_id, is_group: z.is_group }, payload));
   }
   return ok(c, { ids: out });
+});
+
+/** Ghim một tin trong hội thoại (chỉ trên web, CEO 18/12). Mỗi hội thoại một tin ghim. */
+zaloRoutes.post('/msgs/:id/pin', async (c) => {
+  const v = await viewer(c);
+  const { m, z } = await msgFor(c, v, c.req.param('id'));
+  if (!canSendIn(v, z)) throw forbidden('Chỉ người phụ trách nick hoặc Lead được ghim tin');
+  const b = (await c.req.json().catch(() => ({}))) as { on?: boolean };
+  const st = [c.env.DB.prepare('UPDATE zalo_msgs SET pinned_at = NULL, pinned_by = NULL WHERE conv_id = ? AND pinned_at IS NOT NULL').bind(z.id)];
+  if (b.on) st.push(c.env.DB.prepare('UPDATE zalo_msgs SET pinned_at = ?, pinned_by = ? WHERE id = ?').bind(nowIso(), v.name, m.id));
+  await c.env.DB.batch(st);
+  return ok(c, { ok: true });
+});
+
+/* ---------------- nhãn phân loại khách (CEO 18/12) */
+zaloRoutes.get('/labels', async (c) => {
+  await viewer(c);
+  return ok(c, (await c.env.DB.prepare('SELECT id, name, color FROM zalo_labels ORDER BY sort, name').all()).results ?? []);
+});
+zaloRoutes.put('/labels', async (c) => {
+  const v = await viewer(c);
+  if (!v.lead) throw forbidden('Chỉ Lead CSKH / CEO sửa danh sách nhãn');
+  const b = (await c.req.json().catch(() => ({}))) as { items?: Array<{ id?: string; name?: string; color?: string }> };
+  const now = nowIso();
+  const items = (b.items ?? []).map((x) => ({ id: str(x.id, 40).replace(/[^a-z0-9-]/gi, '') || newId().slice(0, 12), name: str(x.name, 40), color: /^#[0-9a-f]{6}$/i.test(String(x.color)) ? String(x.color) : '#6b7090' })).filter((x) => x.name).slice(0, 30);
+  const st = [c.env.DB.prepare('DELETE FROM zalo_labels')];
+  const seen = new Set<string>();
+  items.forEach((x, i) => {
+    if (seen.has(x.id)) return;
+    seen.add(x.id);
+    st.push(c.env.DB.prepare('INSERT INTO zalo_labels (id, name, color, sort, updated_at) VALUES (?, ?, ?, ?, ?)').bind(x.id, x.name, x.color, i + 1, now));
+  });
+  await c.env.DB.batch(st);
+  return ok(c, { n: seen.size });
+});
+zaloRoutes.post('/convs/:id/labels', async (c) => {
+  const v = await viewer(c);
+  const z = await convFor(c, v, c.req.param('id'));
+  if (!canSendIn(v, z)) throw forbidden('Chỉ người phụ trách nick hoặc Lead được gắn nhãn');
+  const b = (await c.req.json().catch(() => ({}))) as { ids?: string[] };
+  const ok2 = new Set(((await c.env.DB.prepare('SELECT id FROM zalo_labels').all<{ id: string }>()).results ?? []).map((r) => r.id));
+  const ids = [...new Set((b.ids ?? []).map((x) => str(x, 40)).filter((x) => ok2.has(x)))];
+  await c.env.DB.prepare('UPDATE zalo_convs SET labels = ? WHERE id = ?').bind(ids.length ? `,${ids.join(',')},` : '', z.id).run();
+  return ok(c, { labels: ids });
 });
 
 /** Ghim hội thoại lên đầu danh sách (trên web). */
@@ -544,7 +621,14 @@ zaloRoutes.post('/convs/:id/send', async (c) => {
   const z = await convFor(c, v, c.req.param('id'));
   if (!v.lead && z.owner_id !== v.id) throw forbidden('Chỉ người phụ trách nick hoặc Lead được gửi');
   const nick = await nickFor(c, v, z.nick_id);
-  const b = (await c.req.json().catch(() => ({}))) as { text?: string; quote_id?: string; file_id?: string; sticker?: { id?: number; cateId?: number; type?: number; url?: string } };
+  const b = (await c.req.json().catch(() => ({}))) as {
+    text?: string;
+    quote_id?: string;
+    file_id?: string;
+    tpl_img?: string;
+    video?: { thumb_id?: string; duration?: number; width?: number; height?: number };
+    sticker?: { id?: number; cateId?: number; type?: number; url?: string };
+  };
   const payload: SendPayload = {};
   if (b.quote_id) {
     const { m } = await msgFor(c, v, str(b.quote_id, 64));
@@ -554,7 +638,25 @@ zaloRoutes.post('/convs/:id/send', async (c) => {
   if (b.file_id) {
     const f = await c.env.DB.prepare('SELECT id, name, mime FROM zalo_files WHERE id = ? AND created_by = ? AND sent_at IS NULL').bind(str(b.file_id, 64), v.id).first<{ id: string; name: string; mime: string }>();
     if (!f) throw badRequest('NO_FILE', 'Không thấy tệp vừa tải lên, chọn lại tệp');
+    const pc = await c.env.DB.prepare('SELECT parts, (SELECT COUNT(*) FROM zalo_file_parts p WHERE p.file_id = zalo_files.id) AS got FROM zalo_files WHERE id = ?').bind(f.id).first<{ parts: number; got: number }>();
+    if (pc && pc.got < pc.parts - 1) throw badRequest('PART_MISSING', 'Tệp chưa tải lên đủ, chọn lại tệp');
     payload.file = { id: f.id, name: f.name, mime: f.mime };
+    if (b.video && /^video\//.test(f.mime)) {
+      const th = str(b.video.thumb_id, 64);
+      const tf = th ? await c.env.DB.prepare('SELECT id FROM zalo_files WHERE id = ? AND created_by = ? AND sent_at IS NULL').bind(th, v.id).first<{ id: string }>() : null;
+      const num = (x: unknown) => Math.max(0, Math.round(Number(x) || 0));
+      payload.video = { thumb_id: tf?.id ?? '', duration: num(b.video.duration), width: num(b.video.width), height: num(b.video.height) };
+    }
+  } else if (b.tpl_img) {
+    // Tin mẫu kèm ảnh: chép ảnh thành tệp gửi một lần.
+    const im = await c.env.DB.prepare('SELECT mime, data FROM zalo_tpl_imgs WHERE id = ?').bind(str(b.tpl_img, 64)).first<{ mime: string; data: ArrayBuffer }>();
+    if (im) {
+      const fid = newId();
+      await c.env.DB.prepare('INSERT INTO zalo_files (id, nick_id, name, mime, size, data, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(fid, nick.id, 'anh.jpg', im.mime, (im.data as ArrayBuffer).byteLength ?? 0, im.data, v.id, nowIso())
+        .run();
+      payload.file = { id: fid, name: 'anh.jpg', mime: im.mime };
+    }
   }
   if (b.sticker && Number.isFinite(Number(b.sticker.id))) payload.sticker = { id: Number(b.sticker.id), cateId: Number(b.sticker.cateId) || 0, type: Number(b.sticker.type) || 0, url: str(b.sticker.url, 500) };
   const id = await queueSend(c, v, nick, String(b.text ?? ''), { conv_id: z.id, thread_id: z.thread_id, is_group: z.is_group }, payload);
@@ -706,30 +808,124 @@ zaloRoutes.get('/thread', async (c) => {
   return ok(c, { convs, msgs, days, nicks: myNicks, lead: v.lead });
 });
 
-/* ---------------- tin mẫu "/" */
+/* ---------------- tin mẫu "/" (CEO 18/12: tin mẫu chung do Lead soạn + tin mẫu riêng từng người, kèm ảnh) */
+interface TplRow {
+  id: string;
+  owner_id: string;
+  code: string;
+  text: string;
+  img_id: string | null;
+  share_req: number;
+  owner_name?: string | null;
+}
+const tplCode = (x: unknown) => str(x, 30).replace(/^\//, '').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+async function tplImg(c: C, v: Viewer, b64: unknown, mime: unknown): Promise<string | null> {
+  const s64 = String(b64 ?? '');
+  if (!s64) return null;
+  if (!/^[A-Za-z0-9+/=]+$/.test(s64) || s64.length * 0.75 > FILE_MAX + 4) throw badRequest('BAD_FILE', 'Ảnh không đọc được hoặc lớn quá');
+  const bin = atob(s64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const id = newId();
+  await c.env.DB.prepare('INSERT INTO zalo_tpl_imgs (id, mime, data, created_by, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, /^image\//.test(String(mime)) ? String(mime) : 'image/jpeg', bytes, v.id, nowIso()).run();
+  return id;
+}
+/** Tin mẫu người xem dùng được: tin chung + tin của mình. Lead thấy thêm các tin xin đưa thành tin chung. */
 zaloRoutes.get('/templates', async (c) => {
-  await viewer(c);
-  const r = (await c.env.DB.prepare('SELECT code, text FROM zalo_templates ORDER BY code').all()).results ?? [];
-  return ok(c, r);
+  const v = await viewer(c);
+  const r =
+    (
+      await c.env.DB.prepare(
+        `SELECT t.id, t.owner_id, t.code, t.text, t.img_id, t.share_req, u.display_name AS owner_name FROM zalo_templates t LEFT JOIN users u ON u.id = t.owner_id
+         WHERE t.owner_id = '' OR t.owner_id = ? ${v.lead ? 'OR t.share_req = 1' : ''} ORDER BY (t.owner_id = ''), t.code`,
+      )
+        .bind(v.id)
+        .all<TplRow>()
+    ).results ?? [];
+  return ok(
+    c,
+    r.map((t) => ({ id: t.id, code: t.code, text: t.text, img: t.img_id || '', mine: t.owner_id === v.id, shared: t.owner_id === '', req: !!t.share_req, owner_name: t.owner_id && t.owner_id !== v.id ? t.owner_name || '' : '' })),
+  );
 });
+/** Lead / CEO sửa bộ tin mẫu chung (giữ ảnh đã có theo img). */
 zaloRoutes.put('/templates', async (c) => {
   const v = await viewer(c);
-  if (!v.lead) throw forbidden('Chỉ Lead / CEO sửa tin mẫu');
-  const b = (await c.req.json().catch(() => ({}))) as { items?: Array<{ code?: string; text?: string }> };
+  if (!v.lead) throw forbidden('Chỉ Lead / CEO sửa tin mẫu chung');
+  const b = (await c.req.json().catch(() => ({}))) as { items?: Array<{ code?: string; text?: string; img?: string }> };
   const items = (b.items ?? [])
-    .map((x) => ({ code: str(x.code, 30).replace(/^\//, '').toLowerCase().replace(/[^a-z0-9-]/g, '-'), text: str(x.text, ZALO_TEXT_MAX) }))
+    .map((x) => ({ code: tplCode(x.code), text: str(x.text, ZALO_TEXT_MAX), img: str(x.img, 64) || null }))
     .filter((x) => x.code && x.text)
-    .slice(0, 60);
+    .slice(0, 100);
   const now = nowIso();
-  const st = [c.env.DB.prepare('DELETE FROM zalo_templates')];
+  const st = [c.env.DB.prepare("DELETE FROM zalo_templates WHERE owner_id = ''")];
   const seen = new Set<string>();
   for (const x of items) {
     if (seen.has(x.code)) continue;
     seen.add(x.code);
-    st.push(c.env.DB.prepare('INSERT INTO zalo_templates (id, code, text, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)').bind(newId(), x.code, x.text, v.id, now));
+    st.push(c.env.DB.prepare("INSERT INTO zalo_templates (id, owner_id, code, text, img_id, updated_by, updated_at) VALUES (?, '', ?, ?, ?, ?, ?)").bind(newId(), x.code, x.text, x.img, v.id, now));
   }
   await c.env.DB.batch(st);
   return ok(c, { n: seen.size });
+});
+/** Nhân viên tạo / sửa tin mẫu của mình; share = xin đưa thành tin chung (Lead duyệt). Lead tạo với share thì thành tin chung luôn. */
+zaloRoutes.post('/templates/mine', async (c) => {
+  const v = await viewer(c);
+  const b = (await c.req.json().catch(() => ({}))) as { id?: string; code?: string; text?: string; img_b64?: string; img_mime?: string; keep_img?: string; share?: boolean };
+  const code = tplCode(b.code);
+  const text = str(b.text, ZALO_TEXT_MAX);
+  if (!code || !text) throw badRequest('NO_TEXT', 'Nhập mã gõ tắt và nội dung');
+  const img = (await tplImg(c, v, b.img_b64, b.img_mime)) ?? (str(b.keep_img, 64) || null);
+  const owner = b.share && v.lead ? '' : v.id;
+  const now = nowIso();
+  const dup = await c.env.DB.prepare('SELECT id FROM zalo_templates WHERE owner_id = ? AND code = ?').bind(owner, code).first<{ id: string }>();
+  const id = str(b.id, 64);
+  if (id) {
+    const old = await c.env.DB.prepare('SELECT owner_id FROM zalo_templates WHERE id = ?').bind(id).first<{ owner_id: string }>();
+    if (!old || (old.owner_id !== v.id && !v.lead)) throw forbidden('Không sửa được tin mẫu của người khác');
+    if (dup && dup.id !== id) throw badRequest('DUP', `Đã có tin mẫu /${code}`);
+    await c.env.DB.prepare('UPDATE zalo_templates SET code = ?, text = ?, img_id = ?, share_req = ?, updated_by = ?, updated_at = ? WHERE id = ?')
+      .bind(code, text, img, b.share && !v.lead ? 1 : 0, v.id, now, id)
+      .run();
+    return ok(c, { id });
+  }
+  if (dup) throw badRequest('DUP', `Đã có tin mẫu /${code}`);
+  const nid = newId();
+  await c.env.DB.prepare('INSERT INTO zalo_templates (id, owner_id, code, text, img_id, share_req, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(nid, owner, code, text, img, b.share && !v.lead ? 1 : 0, v.id, now)
+    .run();
+  return ok(c, { id: nid, shared: owner === '' });
+});
+zaloRoutes.delete('/templates/:id', async (c) => {
+  const v = await viewer(c);
+  const t = await c.env.DB.prepare('SELECT owner_id FROM zalo_templates WHERE id = ?').bind(c.req.param('id')).first<{ owner_id: string }>();
+  if (!t) throw notFound();
+  if (t.owner_id !== v.id && !v.lead) throw forbidden('Chỉ xóa được tin mẫu của mình');
+  await c.env.DB.prepare('DELETE FROM zalo_templates WHERE id = ?').bind(c.req.param('id')).run();
+  return ok(c, { ok: true });
+});
+/** Lead duyệt / từ chối tin xin đưa thành tin chung. Duyệt: thêm bản tin chung, người soạn vẫn giữ bản riêng. */
+zaloRoutes.post('/templates/:id/review', async (c) => {
+  const v = await viewer(c);
+  if (!v.lead) throw forbidden('Chỉ Lead / CEO duyệt tin mẫu chung');
+  const b = (await c.req.json().catch(() => ({}))) as { ok?: boolean };
+  const t = await c.env.DB.prepare('SELECT id, code, text, img_id FROM zalo_templates WHERE id = ? AND share_req = 1').bind(c.req.param('id')).first<TplRow>();
+  if (!t) throw notFound('Tin mẫu này không chờ duyệt');
+  const st = [c.env.DB.prepare('UPDATE zalo_templates SET share_req = 0 WHERE id = ?').bind(t.id)];
+  if (b.ok) {
+    const dup = await c.env.DB.prepare("SELECT id FROM zalo_templates WHERE owner_id = '' AND code = ?").bind(t.code).first();
+    if (dup) throw badRequest('DUP', `Tin mẫu chung đã có /${t.code}, đổi mã trước khi duyệt`);
+    st.push(c.env.DB.prepare("INSERT INTO zalo_templates (id, owner_id, code, text, img_id, updated_by, updated_at) VALUES (?, '', ?, ?, ?, ?, ?)").bind(newId(), t.code, t.text, t.img_id, v.id, nowIso()));
+  }
+  await c.env.DB.batch(st);
+  return ok(c, { ok: true });
+});
+/** Ảnh tin mẫu (xem trước trên web). */
+zaloRoutes.get('/tpl-img/:id', async (c) => {
+  await viewer(c);
+  const f = await c.env.DB.prepare('SELECT mime, data FROM zalo_tpl_imgs WHERE id = ?').bind(c.req.param('id')).first<{ mime: string; data: ArrayBuffer | Uint8Array | number[] }>();
+  if (!f) throw notFound();
+  const bytes = f.data instanceof Uint8Array ? f.data : Array.isArray(f.data) ? new Uint8Array(f.data) : new Uint8Array(f.data);
+  return new Response(bytes as unknown as BodyInit, { headers: { 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=86400' } });
 });
 
 /* ================================================================== VPS */
@@ -1030,7 +1226,11 @@ zaloNickRelayRoutes.post('/cmd/:id/done', async (c) => {
   } catch {
     /* bỏ */
   }
-  if (pl.file) await db.prepare('UPDATE zalo_files SET data = NULL, sent_at = ? WHERE id = ?').bind(now, pl.file.id).run();
+  if (pl.file) {
+    await db.batch([db.prepare('UPDATE zalo_files SET data = NULL, sent_at = ? WHERE id = ?').bind(now, pl.file.id), db.prepare('DELETE FROM zalo_file_parts WHERE file_id = ?').bind(pl.file.id)]);
+    const th = (pl as { video?: { thumb_id?: string } }).video?.thumb_id;
+    if (th) await db.prepare('UPDATE zalo_files SET data = NULL, sent_at = ? WHERE id = ?').bind(now, th).run();
+  }
   if (!b.ok) {
     await db.prepare("UPDATE zalo_cmds SET status = 'FAILED', error = ?, done_at = ? WHERE id = ?").bind(str(b.error, 300) || 'Lỗi', now, cmd.id).run();
     return ok(c, { ok: true });
@@ -1113,6 +1313,17 @@ zaloNickRelayRoutes.get('/agent-ctx/:id', async (c) => {
 zaloNickRelayRoutes.get('/file/:id', async (c) => {
   const f = await c.env.DB.prepare('SELECT name, mime, data FROM zalo_files WHERE id = ?').bind(c.req.param('id')).first<{ name: string; mime: string; data: ArrayBuffer | Uint8Array | number[] | null }>();
   if (!f || !f.data) throw notFound('Tệp đã gửi hoặc không còn');
-  const bytes = f.data instanceof Uint8Array ? f.data : Array.isArray(f.data) ? new Uint8Array(f.data) : new Uint8Array(f.data);
+  const toU8 = (d: ArrayBuffer | Uint8Array | number[]) => (d instanceof Uint8Array ? d : Array.isArray(d) ? new Uint8Array(d) : new Uint8Array(d));
+  const first = toU8(f.data);
+  const rest = ((await c.env.DB.prepare('SELECT data FROM zalo_file_parts WHERE file_id = ? ORDER BY idx').bind(c.req.param('id')).all<{ data: ArrayBuffer | Uint8Array | number[] }>()).results ?? []).map((p) => toU8(p.data));
+  let bytes = first;
+  if (rest.length) {
+    bytes = new Uint8Array(first.length + rest.reduce((a, p) => a + p.length, 0));
+    let o = 0;
+    for (const p of [first, ...rest]) {
+      bytes.set(p, o);
+      o += p.length;
+    }
+  }
   return new Response(bytes as unknown as BodyInit, { headers: { 'Content-Type': f.mime, 'X-File-Name': encodeURIComponent(f.name) } });
 });
