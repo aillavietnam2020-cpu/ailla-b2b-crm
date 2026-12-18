@@ -563,6 +563,18 @@ cskhRoutes.get('/orders', async (c) => {
   const rows = r.results ?? [];
   const ids = rows.map((x) => String(x.pos_id ?? '')).filter(Boolean);
   const st = ids.length ? await posStatuses(c.env.DB, c.env.INGEST_KEY, httpFetch, ids) : {};
+  // Tiền ghi nhận = giá bán thực tế trên Poscake (giá lúc tạo trên web thường đẩy cao, sửa lại trên Poscake) — CEO 18/12.
+  const today = vnDate();
+  const mDays: string[] = [];
+  for (let d = m + '-01'; d.startsWith(m) && d <= today; d = addDays(d, 1)) mDays.push(d);
+  const posById = new Map((ids.length ? await chotPosDays(c.env.DB, c.env.INGEST_KEY, httpFetch, mDays, today) : []).map((o) => [o.id, o]));
+  for (const x of rows) {
+    const pc = posById.get(String(x.pos_id ?? ''));
+    if (pc) {
+      x.total = pc.total;
+      x.items = JSON.stringify(pc.items.map((i) => ({ n: i.n, q: i.q, price: i.q ? Math.round(i.p / i.q) : i.p })));
+    }
+  }
   return ok(
     c,
     rows.map((x) => {
