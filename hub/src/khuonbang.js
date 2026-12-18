@@ -119,7 +119,9 @@ function khbChay(){
   let q=0;const hen=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;khbChay()})};
   new MutationObserver(hen).observe(document.body,{childList:true,subtree:true});
   addEventListener("resize",()=>{document.querySelectorAll(".khb").forEach(w=>delete w.dataset.khb);hen()});
-  document.addEventListener("dblclick",()=>setTimeout(hen,0));/* bấm đúp mép cột (keocot.js) trả về độ rộng tự động */
+  document.addEventListener("dblclick",()=>setTimeout(hen,0));
+  /* chữ trong bảng (Roboto, 18/12) tải xong sau lần đo đầu: đo lại cho đúng độ rộng */
+  if(document.fonts)document.fonts.addEventListener("loadingdone",()=>{document.querySelectorAll(".khb").forEach(w=>delete w.dataset.khb);hen()});/* bấm đúp mép cột (keocot.js) trả về độ rộng tự động */
   /* cột bị gập: bấm vào dòng mở một dòng nhỏ hiện các cột đó */
   document.addEventListener("click",e=>{const r=e.target.closest(".khb tr.mo");if(!r||e.target.closest("a,button,select,input"))return;
     const nx=r.nextElementSibling;if(nx&&nx.classList.contains("ct")){nx.remove();r.classList.remove("ra");return}
