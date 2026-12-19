@@ -91,7 +91,8 @@ function zlCss(){if(document.getElementById("zlcss"))return;const s=document.cre
 .zk-it .dur{position:absolute;right:5px;top:68px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:4px;padding:0 4px}
 .zk-ed{margin-left:auto;border:0;background:none;cursor:pointer;color:#4b54d1;font-size:13px;padding:0 2px}
 .zk-f{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--line,#eef0f5)}
-@media(max-width:760px){.zl-kho{position:fixed;inset:8px;height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);z-index:70}.zk-fd{display:flex;gap:4px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line,#eef0f5);padding:6px}.zk-fd h5{display:none}.zk-fd button{width:auto;white-space:nowrap}.zk-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zl-kho.fx{position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(880px,calc(100vw - 24px));height:min(540px,calc(100vh - 40px));z-index:1000}
+@media(max-width:760px){.zl-kho.fx{inset:8px;transform:none;width:auto;height:auto}.zl-kho{position:fixed;inset:8px;height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);z-index:70}.zk-fd{display:flex;gap:4px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line,#eef0f5);padding:6px}.zk-fd h5{display:none}.zk-fd button{width:auto;white-space:nowrap}.zk-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .zl-tthumb{width:28px;height:28px;border-radius:5px;object-fit:cover;vertical-align:middle}
 .zl-tpl button:hover,.zl-tpl button.on{background:#eceaff}
 .zl-rp{border-left:1px solid var(--line,#e6e8f0);min-width:0;overflow:auto}
@@ -178,7 +179,7 @@ function zlMsgsHtml(L,lead,showNick,pend,menu){let last="",h="";(L||[]).forEach(
 /* ---------- ô nhắn: Enter gửi, Shift+Enter xuống dòng, "/" mở tin mẫu ---------- */
 /* Mã ô kết thúc "-q": phần tự lưu nháp phiếu (nhapdo.js) và cờ "đang gõ" coi như ô tìm, không bắt ô nhắn Zalo. */
 let ZL_CN=0;
-function zlComposer(extra,tools){return `<div class="zl-comp"><div class="zl-tpl" hidden></div>${extra||""}${tools?`<button type="button" class="zl-ib2" data-zlatt title="Gửi ảnh, video, tệp (tối đa 50 MB)" aria-label="Gửi ảnh, video, tệp">📎</button><input type="file" data-zlfile hidden><button type="button" class="zl-ib2" data-zlkho title="Kho ảnh, video mẫu" aria-label="Kho ảnh, video mẫu">📁</button><button type="button" class="zl-ib2" data-zlstk title="Nhãn dán" aria-label="Nhãn dán">🙂</button>`:""}<button type="button" class="zl-ib2" data-zltplb title="Tin mẫu (hoặc gõ / trong ô nhắn)" aria-label="Tin mẫu">⚡</button><span class="zl-timg" hidden></span><textarea id="zlc${++ZL_CN}-q" rows="1" placeholder="Nhắn Zalo… gõ / để chọn tin mẫu" autocomplete="off"></textarea><button type="button" class="btn pri" data-zlsend="1">Gửi</button>${tools?`<button type="button" class="zl-ib2" data-zlpol title="AI sửa câu đang gõ cho gọn, lễ phép" aria-label="AI sửa câu">✦</button><button type="button" class="zl-ib2" data-zlcfg title="Cài AI soạn sẵn: bật/tắt, khung giờ, từ khóa để người thật xử lý, lời dặn, kho kịch bản bán hàng" aria-label="Cài AI soạn sẵn">⚙</button>`:""}</div>`}
+function zlComposer(extra,tools,media){return `<div class="zl-comp"><div class="zl-tpl" hidden></div>${extra||""}${!tools&&media?`<button type="button" class="zl-ib2" data-zlatt title="Gửi ảnh, video, tệp (tối đa 50 MB)" aria-label="Gửi ảnh, video, tệp">📎</button><input type="file" data-zlfile hidden><button type="button" class="zl-ib2" data-zlkho title="Kho ảnh, video mẫu" aria-label="Kho ảnh, video mẫu">📁</button>`:""}${tools?`<button type="button" class="zl-ib2" data-zlatt title="Gửi ảnh, video, tệp (tối đa 50 MB)" aria-label="Gửi ảnh, video, tệp">📎</button><input type="file" data-zlfile hidden><button type="button" class="zl-ib2" data-zlkho title="Kho ảnh, video mẫu" aria-label="Kho ảnh, video mẫu">📁</button><button type="button" class="zl-ib2" data-zlstk title="Nhãn dán" aria-label="Nhãn dán">🙂</button>`:""}<button type="button" class="zl-ib2" data-zltplb title="Tin mẫu (hoặc gõ / trong ô nhắn)" aria-label="Tin mẫu">⚡</button><span class="zl-timg" hidden></span><textarea id="zlc${++ZL_CN}-q" rows="1" placeholder="Nhắn Zalo… gõ / để chọn tin mẫu" autocomplete="off"></textarea><button type="button" class="btn pri" data-zlsend="1">Gửi</button>${tools?`<button type="button" class="zl-ib2" data-zlpol title="AI sửa câu đang gõ cho gọn, lễ phép" aria-label="AI sửa câu">✦</button><button type="button" class="zl-ib2" data-zlcfg title="Cài AI soạn sẵn: bật/tắt, khung giờ, từ khóa để người thật xử lý, lời dặn, kho kịch bản bán hàng" aria-label="Cài AI soạn sẵn">⚙</button>`:""}</div>`}
 function zlBindComposer(root,onSend){const box=root.querySelector(".zl-comp");if(!box)return;const ta=box.querySelector("textarea"),tp=box.querySelector(".zl-tpl"),btn=box.querySelector("[data-zlsend]");let sel=0,list=[];
   const fit=()=>{ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px"};
   const ti=box.querySelector(".zl-timg");let img="";
@@ -391,10 +392,17 @@ async function zlThreadBox(el,q,opts){if(!el||!ZL.me||!zlSee())return;zlCss();op
   const wait=convs.find(c=>c.waiting_since);
   el.innerHTML=`<div class="zl-box"><div class="zl-hd">${zlDot}<span>${opts.title||"Tin Zalo"}</span>${convs.map(c=>pill(c.nick_name,"vio")).join("")}${wait?pill("Chờ "+zlAgo(wait.waiting_since),"red"):""}<span class="sp"></span>${convs.length?`<button type="button" class="btn sm" data-zlopen="${convs[0].id}">Mở trong Hộp tin</button>`:""}</div>
    <div class="zl-msgs sm" data-zlmsgs>${convs.length?zlMsgsHtml(D0.msgs,D0.lead,convs.length>1):`<div class="zl-empty">${myOn.length?"Chưa nhắn Zalo với khách này. Gõ tin bên dưới, máy tìm Zalo theo số "+esc(q.phone||"")+" rồi gửi.":"Chưa nhắn Zalo với khách này. Bạn chưa có nick Zalo đang chạy."}</div>`}</div>
-   ${canSend?zlComposer(pick):""}</div>
+   ${canSend?zlComposer(pick,false,convs.length>0):""}</div>
    ${opts.days!==false&&D0.days.length?`<div class="zl-days"><div class="hint"><b>Nhắn Zalo</b> (tự ghi từ tin Zalo)</div>${D0.days.slice(0,10).map(d=>`<div class="zl-dl"><span class="w">${esc(d.day.slice(8,10)+"/"+d.day.slice(5,7))}</span><span><b>Zalo</b> · ${d.in} tin khách, ${d.out} tin gửi · ${esc(d.nick)}${d.last_in?` <span class="hint">· khách: "${esc(d.last_in.slice(0,80))}"</span>`:""}</span></div>`).join("")}</div>`:""}`;
   const ms=el.querySelector("[data-zlmsgs]");ms.scrollTop=ms.scrollHeight;
   el.querySelectorAll("[data-zlopen]").forEach(b=>b.onclick=()=>{closeCM();zlGo("zl_inbox",b.dataset.zlopen)});
+  /* CSKH 19/12: gửi ảnh, video, Kho mẫu ngay trong khung, không phải mở Hộp tin. */
+  const curConv=()=>{const via=el.querySelector("[data-zlvia]"),id=via&&via.value.startsWith("c:")?via.value.slice(2):convs[0]&&convs[0].id;return convs.find(c=>c.id===id)},again=()=>{if(el.isConnected)zlThreadBox(el,q,opts)};
+  const att=el.querySelector("[data-zlatt]"),fi=el.querySelector("[data-zlfile]"),kb=el.querySelector("[data-zlkho]");
+  if(att&&fi){att.onclick=()=>fi.click();fi.onchange=async()=>{const f=fi.files&&fi.files[0],c=curConv();fi.value="";if(!f||!c)return;const ta=el.querySelector(".zl-comp textarea");
+    try{toast("Đang tải "+f.name+"…");const up=await zlFileUp(f,c.nick_id),media=/^(image|video)\//.test(f.type),cap=media&&ta?ta.value.trim():"";
+      const r=await zlPost("/convs/"+c.id+"/send",{text:cap,file_id:up.id,video:up.video});if(cap)ta.value="";toast("Đang gửi "+f.name+"…");zlWaitCmd(r.id,ok=>{again();if(ok)toast("Đã gửi "+f.name)})}catch(e){toast(e.message)}}}
+  if(kb)kb.onclick=()=>{const c=curConv();if(c)zlKhoOpen(el,c.id,again)};
   zlBindComposer(el,async(v,x)=>{const via=el.querySelector("[data-zlvia]"),sel=via?via.value:convs.length?"c:"+convs[0].id:"n:"+(myOn[0]&&myOn[0].id);
     const r=sel.startsWith("c:")?await zlPost("/convs/"+sel.slice(2)+"/send",{text:v,tpl_img:x&&x.tpl_img||undefined}):await zlPost("/send-new",{nick_id:sel.slice(2),phone:q.phone,text:v,customer_id:q.customer_id,cskh_phone:q.cskh_phone});
     ms.insertAdjacentHTML("beforeend",`<div class="zl-m me pend">${esc(v)}<div class="t">Đang gửi…</div></div>`);ms.scrollTop=ms.scrollHeight;
@@ -512,8 +520,8 @@ async function zlVideoMeta(f,nickId){const m=await zlVideoThumb(f);const th=awai
 /* ---------- Kho ảnh, video mẫu (CEO duyệt 18/12) ---------- */
 const ZLK={f:"",k:"",q:"",sel:[],D:null,conv:""};
 async function zlKhoLoad(){try{ZLK.D=await zlApi("/kho")}catch(e){toast(e.message);ZLK.D=ZLK.D||{folders:[],items:[],lead:false}}return ZLK.D}
-async function zlKhoOpen(root,convId){const ch=root.closest(".zl-ch")||root;let p=ch.querySelector(".zl-kho");if(p&&!p.hidden&&ZLK.conv===convId){p.hidden=true;return}
-  if(!p){p=document.createElement("div");p.className="zl-kho";ch.appendChild(p)}ZLK.conv=convId;ZLK.sel=[];p.hidden=false;p.innerHTML=`<p class="hint zl-pad">Đang tải kho…</p>`;await zlKhoLoad();zlKhoDraw(p)}
+async function zlKhoOpen(root,convId,after){const ch=root.closest(".zl-ch")||(after?document.body:root);let p=ch.querySelector(":scope>.zl-kho");if(p&&!p.hidden&&ZLK.conv===convId){p.hidden=true;return}
+  if(!p){p=document.createElement("div");p.className="zl-kho"+(after?" fx":"");ch.appendChild(p)}ZLK.after=after||null;ZLK.conv=convId;ZLK.sel=[];p.hidden=false;p.innerHTML=`<p class="hint zl-pad">Đang tải kho…</p>`;await zlKhoLoad();zlKhoDraw(p)}
 function zlKhoDraw(p){p=p||document.querySelector(".zl-kho");if(!p||!ZLK.D)return;const D=ZLK.D,F=D.folders,q=ZLK.q.toLowerCase();
   const L=D.items.filter(x=>(!ZLK.f||x.folder_id===ZLK.f)&&(!ZLK.k||x.kind===ZLK.k)&&(!q||x.name.toLowerCase().includes(q)));
   const mmss=ms=>{const s=Math.round((ms||0)/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},mb=b=>(b/1048576).toFixed(1).replace(".",",")+" MB";
@@ -536,7 +544,7 @@ function zlKhoDraw(p){p=p||document.querySelector(".zl-kho");if(!p||!ZLK.D)retur
     try{const im=S2.filter(x=>x.kind==="image").map(x=>x.id),vd=S2.filter(x=>x.kind==="video");
       if(im.length)await zlPost("/convs/"+ZLK.conv+"/send",{text:"",kho_ids:im});
       for(const v of vd)await zlPost("/convs/"+ZLK.conv+"/send",{text:"",kho_ids:[v.id]});
-      toast("Đã gửi "+S2.length+" mục từ Kho mẫu");ZLK.sel=[];p.hidden=true;await zlLoadConv(false);zlTick()}catch(er){toast(er.message);e.target.disabled=false}}}
+      toast("Đã gửi "+S2.length+" mục từ Kho mẫu");ZLK.sel=[];p.hidden=true;if(ZLK.after){setTimeout(ZLK.after,2500);return}await zlLoadConv(false);zlTick()}catch(er){toast(er.message);e.target.disabled=false}}}
 /* Lưu vào kho: tệp từ máy hoặc ảnh / video trong tin nhắn. */
 function zlKhoSave(list){const F=(ZLK.D&&ZLK.D.folders)||[];const go=()=>{
   crmModal("Lưu vào Kho mẫu",list.map((x,i)=>`<label class="cs-fl" style="display:block;margin-bottom:8px"><span>Tên ${list.length>1?"mục "+(i+1)+" ":""}(${x.kind==="video"?"video":"ảnh"})</span><input data-kn="${i}" value="${esc(x.name)}" maxlength="120" style="width:100%"></label>`).join("")
