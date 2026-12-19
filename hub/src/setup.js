@@ -99,6 +99,9 @@ function collapseSets(items){const seen=new Set();return items.filter(i=>{const 
 const ADM_ITEM=(k,n)=>{const i=MENU_ADMIN.flatMap(g=>g[1]).find(x=>x[0]===k);return i?[i[0],n||i[1],i[2],i[3]]:null};
 /* Nhóm theo team: mỗi người thuộc một team (content, koc, live, ads), chỉ thấy khu của team mình. Chưa đặt thì suy ra từ vai trò. */
 const userTeam=u=>{if(!u)return "";if(u.team)return u.team;if(u.role==="admin")return "all";if(u.role==="digital")return "ads";if(u.role==="content"||u.role==="lead")return "content";return ""};
+/* Kế toán (phòng KT hoặc chức danh kế toán) chỉ XEM các trang quảng cáo Digital và TikTok Ads (chị Hoa 19/12): không thêm vào dgOk để không mở trang sửa */
+const ktXem=u=>!!u&&u.role!=="admin"&&typeof SV!=="undefined"&&(SV.perms||[]).includes("debt.read.all")&&SV.me&&SV.me.role!=="CEO";
+const dgXem=u=>ktXem(u)||tm("ads",dgOk)(u);
 const dgOk=u=>u.role==="digital"||u.role==="admin"||userTeam(u)==="ads"||tq(u);
 const ordCnt=()=>{try{return D().orders.filter(o=>o.trangThai!=="Xong").length||""}catch(e){return ""}};
 /* Marketing gồm 4 khu: Content & Media, Booking KOC, Livestream, Digital Marketing. Mỗi người chỉ thấy khu của team mình (chưa đặt team thì thấy hết). */
@@ -118,8 +121,8 @@ const MKT_G=()=>{if(typeof cmSetApply==="function")cmSetApply();const cmN=typeof
  ["",[MI("live","Livestream",tm("live"))]],
  /* Website & SEO (CEO duyệt bản mẫu 14/12, trang ở seo.js): hiện chỉ CEO dùng. */
  ["Website & SEO",[["seo_kh","Kế hoạch từ khóa"],["seo_viet","Viết bài"],["seo_duyet","Duyệt & đăng"],["seo_kiem","Kiểm tra web"],["seo_do","Đo lường"]].map(([k,t])=>MI(k,t,u=>u.role==="admin"))],
- ["",[MI("dg_tq","Tổng quan Digital",tm("ads",dgOk)),MI("dg_lib","Thư viện video ads",u=>tm("ads",dgOk)(u)||userTeam(u)==="content"),
-   MI("fb_ads","Báo cáo Ads theo ngày",tm("ads",dgOk)),
+ ["",[MI("dg_tq","Tổng quan Digital",dgXem),MI("dg_lib","Thư viện video ads",u=>tm("ads",dgOk)(u)||userTeam(u)==="content"),
+   MI("fb_ads","Báo cáo Ads theo ngày",dgXem),
    MI("order","Order cho Content",tm("ads",u=>dgOk(u)||can(u,"order.xem")),ordCnt),
    /* Chị Hoa 02/11: team Digital xem thêm hiệu quả Sale B2C, kho video, video win (trang dùng chung với Kinh doanh / Content, chỉ hiện ở đây cho người team Digital). */
    MI("dg_sale","Hiệu quả Sale B2C",u=>userTeam(u)==="ads"),MI("dg_kho","Kho video",u=>userTeam(u)==="ads"),MI("dg_win","Video win",u=>userTeam(u)==="ads"&&can(u,"win.xem")),MI("nhaplieu_ads","Nhập báo cáo Ads",u=>userTeam(u)==="ads"&&(can(u,"baocao.ads")||u.role==="digital"))].filter(Boolean)]]};

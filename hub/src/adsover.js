@@ -178,7 +178,7 @@ function adfOverview(){
 /* cửa sổ chi tiết của một ý nhận định / đề xuất */
 function adqOpen(k,i){const x=(ADQ[k]||[])[i];if(!x)return;const todo=x.todo||"";
   openPop(`<h2 style="margin:0 30px 6px 0">${x.t}</h2>${x.who?`<p class="hint" style="margin:0 0 8px">Người làm: ${esc(x.who)}</p>`:""}<div style="line-height:1.55">${x.b||""}</div>${todo?`<p style="margin:12px 0 0"><b>Việc nên làm:</b> ${todo}</p>`:""}
-   <div class="acts" style="justify-content:flex-end;margin-top:14px;border-top:1px solid var(--line,#edf0f3);padding-top:12px"><button class="btn pri" id="adq-gv">Giao việc</button></div>`);
+   <div class="acts" style="justify-content:flex-end;margin-top:14px;border-top:1px solid var(--line,#edf0f3);padding-top:12px">${typeof ktXem==="function"&&ktXem(ME)?"":'<button class="btn pri" id="adq-gv">Giao việc</button>'}</div>`);
   const b=document.getElementById("adq-gv");if(b)b.onclick=()=>{const tx=s=>String(s||"").replace(/<br\s*\/?>/g,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").trim();closePop(true);
     if(typeof ccGive!=="function"){toast("Chưa mở được khung giao việc");return}
     let uid0="";try{const U=(D().users||[]).filter(u=>u.active!==false&&u.name),u=x.who?U.find(u=>u.name===x.who||u.name.endsWith(" "+x.who)):null;uid0=u?u.id:""}catch(e){}

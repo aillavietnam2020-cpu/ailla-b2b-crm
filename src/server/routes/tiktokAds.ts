@@ -19,6 +19,9 @@ const isCeo = (c: Context<AppEnv>) => c.get('auth').user.role === 'CEO' && !c.ge
 const guard = (c: Context<AppEnv>) => {
   if (!isCeo(c)) throw forbidden('Chỉ CEO được thao tác phần TikTok Ads');
 };
+/** Kế toán (quyền debt.read.all, không phải CEO): chỉ XEM số và tiền quảng cáo, mọi đường ghi vẫn chỉ CEO (chị Hoa 19/12). */
+const isAccountant = (c: Context<AppEnv>) =>
+  !c.get('auth').delegation && c.get('auth').user.role !== 'CEO' && c.get('auth').permissions.includes('debt.read.all');
 async function isContentLead(c: Context<AppEnv>) {
   if (c.get('auth').delegation) return false;
   const p = (await hubPeople(c.env.DB)).get(c.get('auth').user.id);
@@ -35,12 +38,13 @@ tiktokAdsRoutes.get('/status', async (c) => {
 
 tiktokAdsRoutes.get('/data', async (c) => {
   const ceo = isCeo(c);
-  if (!ceo && !(await isContentLead(c))) throw forbidden('Bạn không xem được phần TikTok Ads');
+  const acct = isAccountant(c);
+  if (!ceo && !acct && !(await isContentLead(c))) throw forbidden('Bạn không xem được phần TikTok Ads');
   const from = c.req.query('from') ?? '';
   const to = c.req.query('to') ?? '';
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (!re.test(from) || !re.test(to) || from > to) throw badRequest('BAD_RANGE', 'Khoảng thời gian không hợp lệ');
-  return ok(c, await tiktokAdsData(c.env.DB, from, to, !ceo));
+  return ok(c, await tiktokAdsData(c.env.DB, from, to, !ceo && !acct));
 });
 
 /** Tiền quảng cáo theo ngày (chỉ tổng tiền, không chi tiết chiến dịch): sổ chi phí, lãi lỗ, tổng quan dùng chung. */
@@ -58,7 +62,7 @@ tiktokAdsRoutes.get('/daily', async (c) => {
 });
 
 tiktokAdsRoutes.get('/money', async (c) => {
-  guard(c);
+  if (!isAccountant(c)) guard(c);
   const from = c.req.query('from') ?? '';
   const to = c.req.query('to') ?? '';
   const re = /^\d{4}-\d{2}-\d{2}$/;
