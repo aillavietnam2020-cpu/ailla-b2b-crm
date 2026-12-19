@@ -79,7 +79,8 @@ def thu_muc():
             fid = f["id"]
             break
     else:
-        fid = gog("mkdir", "Sao lưu web ABOS", "--parent", O5)["file"]["id"]
+        r = gog("mkdir", "Sao lưu web ABOS", "--parent", O5)
+        fid = (r.get("file") or r.get("folder") or r)["id"]
     json.dump({"folder": fid}, open(STATE, "w"))
     return fid
 
