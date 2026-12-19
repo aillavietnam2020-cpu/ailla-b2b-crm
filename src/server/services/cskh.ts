@@ -494,7 +494,8 @@ export interface CskhCombo {
 }
 export async function loadPosCombos(db: D1Database, secret: string | undefined, fetchFn: FetchFn, force = false): Promise<{ list: CskhCombo[]; at: string; error?: string }> {
   const cached = await getSetting<{ list: CskhCombo[]; at: string }>(db, 'pos_combos');
-  if (cached && !force && Date.now() - Date.parse(cached.at) < 86_400_000) return cached;
+  // CEO 19/12: combo mới tạo trên Poscake tự lên web trong vòng 1 giờ (trước là 24 giờ).
+  if (cached && !force && Date.now() - Date.parse(cached.at) < 3_600_000) return cached;
   try {
     const { shop, key } = await openFacebook(db, secret);
     const base = `${API}/shops/${encodeURIComponent(shop)}`;
