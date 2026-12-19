@@ -23,7 +23,15 @@ const kblDv=c=>{const i=(typeof KHO!=="undefined"&&KHO.items&&KHO.items.get(c))|
 const kblTon=c=>{const r=typeof ktonRow==="function"?ktonRow(c):null;return r?r.ton:null};
 /* Gõ mã (không phân biệt hoa thường) hoặc đúng tên hàng đều nhận ra mã trong danh mục. */
 const kblMa=v=>{const s=String(v||"").trim();if(!s||typeof KHO==="undefined"||!KHO.items)return s;if(KHO.items.has(s))return s;const f=s.toLowerCase();
-  const i=[...KHO.items.values()].find(x=>String(x.code).toLowerCase()===f)||[...KHO.items.values()].find(x=>String(x.name||"").trim().toLowerCase()===f);return i?i.code:s};
+  const i=[...KHO.items.values()].find(x=>String(x.code).toLowerCase()===f)||[...KHO.items.values()].find(x=>String(x.name||"").trim().toLowerCase()===f);if(i)return i.code;
+  const L=kblHang().filter(x=>String(x.name||"").toLowerCase().includes(f));return L.length===1?L[0].code:s};
+/* 19/12 CEO: ô chọn mã chỉ hiện hàng của Ailla: thành phẩm, hàng hóa; không combo, không hàng gia công (cùng nhãn gia công với sanxuat.js SX_GIACONG). Tìm theo tên. */
+const KBL_GC=/azzen|metis|camila|della|mesy|nitat|dossy|kosha|ecohala|luxi/i;
+const kblHang=()=>[...((typeof KHO!=="undefined"&&KHO.items)||new Map()).values()].filter(i=>i.active!==0&&i.active!==false&&(i.cls==="TP"||(i.cls==="HH"&&(/ailla|aibio|tặng/i.test(i.name)||/^QUA-/i.test(i.code))&&!/^túi đóng/i.test(i.name)))&&i.grp!=="Gia công"&&!KBL_GC.test(i.name+" "+i.code));
+/* Nhập – xuất – tồn Kho bán lẻ (chạy thử): nhập = số kho bán lẻ đã nhận theo ngày nhận; xuất bán chưa trừ đến 01/01/2027. */
+function kblNxt(from,to){const M=new Map(),g=c=>M.get(c)||(M.set(c,{code:c,opening:0,qty_in:0,qty_out:0,closing:0}),M.get(c));
+  kblDon().forEach(o=>{if(!o.nhanNgay)return;const n=String(o.nhanNgay).slice(0,10);if(n>to)return;(o.lines||[]).forEach(l=>{const q=+l.nhan||0;if(!q)return;const r=g(l.m);if(n<from)r.opening+=q;else r.qty_in+=q})});
+  return [...M.values()].map(r=>(r.closing=r.opening+r.qty_in-r.qty_out,r))}
 const kblSum=(o,f)=>(o.lines||[]).reduce((a,l)=>a+(+l[f]||0),0);
 const KBL_NOTE=`<div class="note" style="margin-bottom:12px"><b>Đang chạy thử đến hết 31/12/2026.</b> Đơn ở đây chưa cộng trừ tồn kho thật; tồn kho, lãi lỗ, giá thành vẫn tính một kho chung như cũ. Từ 01/01/2027 mới trừ kho bán lẻ thật.</div>`;
 
@@ -56,9 +64,8 @@ function kblBind(m,back){m.querySelectorAll("[data-kblo]").forEach(b=>b.onclick=
 
 /* ---------- Form đặt hàng: chọn mã bất kỳ (thành phẩm, quà tặng, cọ nhám, vòi, vỏ thùng…), không có hàng tự đi kèm ---------- */
 function kblForm(){
-  const items=[...((typeof KHO!=="undefined"&&KHO.items)||new Map()).values()].filter(i=>i.active!==0&&i.active!==false);
-  const dl=items.map(i=>`<option value="${esc(i.code)}">${esc(i.name)}</option>`).join("");
-  const rows=KBL.tao.map((l,i)=>`<tr><td><input list="kbl-dl" data-kc="${i}" value="${esc(l.m)}" placeholder="Gõ mã hoặc tên" style="width:100%;min-width:220px"><br><small class="muted">${l.m?esc(kblTen(l.m)):""}</small></td>
+  const dl=kblHang().map(i=>`<option value="${esc(i.name)}">${esc(i.code)}</option>`).join("");
+  const rows=KBL.tao.map((l,i)=>`<tr><td><input list="kbl-dl" data-kc="${i}" value="${esc(l.m?kblTen(l.m):"")}" placeholder="Gõ tên hàng" style="width:100%;min-width:220px"><br><small class="muted">${l.m&&KHO.items.has(l.m)?esc(l.m):""}</small></td>
     <td class="n">${l.m&&kblTon(l.m)!=null?nf(kblTon(l.m)):"–"}</td>
     <td><select data-kdv="${i}"><option value="sp"${l.dv!=="thung"?" selected":""}>Sản phẩm</option><option value="thung"${l.dv==="thung"?" selected":""}>Thùng</option></select>
       ${l.dv==="thung"?`<input type="number" min="1" data-kqc="${i}" value="${l.qc||""}" placeholder="sp/thùng" style="width:80px">`:""}</td>
@@ -66,9 +73,9 @@ function kblForm(){
     <td><button class="btn sm" data-kxo="${i}">✕</button></td></tr>`).join("");
   return `<section class="card"><div class="card-h"><h2>Đặt hàng kho thành phẩm</h2></div><datalist id="kbl-dl">${dl}</datalist>
     <div class="tbl"><table><thead><tr><th>Mã hàng</th><th class="n">Tồn kho chung hiện nay</th><th>Đơn vị</th><th class="n">Số đặt</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="pad" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn sm" id="kbl-them">＋ Thêm dòng</button><input id="kbl-gc" placeholder="Ghi chú" style="flex:1;min-width:200px" value="${esc(KBL.gc||"")}">
+    <div class="pad" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn sm" id="kbl-them" title="Thêm dòng" aria-label="Thêm dòng">＋</button><input id="kbl-gc" placeholder="Ghi chú" style="flex:1;min-width:200px" value="${esc(KBL.gc||"")}">
       <button class="btn" id="kbl-bo">Bỏ</button><button class="btn pri" id="kbl-gui">Gửi đơn</button></div>
-    <p class="hint pad">Cọ nhám, vòi, vỏ thùng, quà tặng… đặt thành dòng riêng với số thật cần, không tự đi kèm sản phẩm nào.</p></section>`;
+    <p class="hint pad">Gõ tên hàng để tìm. Chỉ hiện thành phẩm, hàng hóa và quà tặng của Ailla; không có combo, hàng gia công.</p></section>`;
 }
 function kblFormBind(m){
   const keep=()=>{m.querySelectorAll("[data-kc]").forEach(x=>KBL.tao[+x.dataset.kc].m=kblMa(x.value));
@@ -81,7 +88,7 @@ function kblFormBind(m){
   const t=m.querySelector("#kbl-them");if(t)t.onclick=()=>{keep();KBL.tao.push({m:"",sl:0,dv:"sp"});renderMain()};
   const bo=m.querySelector("#kbl-bo");if(bo)bo.onclick=()=>{KBL.tao=null;KBL.gc="";renderMain()};
   const g=m.querySelector("#kbl-gui");if(g)g.onclick=()=>{keep();
-    const bad=KBL.tao.find(l=>l.m&&!KHO.items.has(l.m));if(bad){toast("Không có mã "+bad.m+" trong danh mục");return}
+    const bad=KBL.tao.find(l=>l.m&&!KHO.items.has(l.m));if(bad){toast("Không tìm thấy hàng \""+bad.m+"\", chọn trong danh sách gợi ý");return}
     const thieuQc=KBL.tao.find(l=>l.m&&l.sl>0&&l.dv==="thung"&&!(l.qc>0));if(thieuQc){toast("Ghi số sản phẩm mỗi thùng cho mã "+thieuQc.m);return}
     const lines=KBL.tao.filter(l=>l.m&&l.sl>0).map(l=>({m:l.m,xin:l.dv==="thung"?l.sl*l.qc:l.sl,thung:l.dv==="thung"?l.sl:0,qc:l.dv==="thung"?l.qc:0,xuat:0,nhan:0}));
     if(!lines.length){toast("Chưa nhập số đặt");return}
