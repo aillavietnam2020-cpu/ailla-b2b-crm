@@ -111,6 +111,10 @@ describe('Agent SEO: lọc gợi ý', () => {
     expect(hopNhom('cách làm sạch gioăng máy giặt bị mốc', maySay)).toBe(true);
     expect(hopNhom('may moc thiet bi chuyen dung', maySay)).toBe(false);
     expect(hopNhom('bột tẩy lồng máy giặt sandokkaebi 450g', maySay)).toBe(false);
-    expect(hopNhom('doanh nghiệp nước ngoài tại việt nam', NHOM.find((n) => n.ten === 'Làm đại lý')!.nhan)).toBe(false);
+    const daiLy = NHOM.find((n) => n.ten === 'Làm đại lý')!.nhan;
+    expect(hopNhom('doanh nghiệp nước ngoài tại việt nam', daiLy)).toBe(false);
+    expect(hopNhom('giám đốc kinh doanh', daiLy)).toBe(false);
+    expect(hopNhom('có nên kinh doanh nước giặt', daiLy)).toBe(true);
+    expect(hopNhom('nhập nước giặt giá sỉ', daiLy)).toBe(true);
   });
 });

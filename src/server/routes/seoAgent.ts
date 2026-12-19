@@ -31,7 +31,7 @@ export const NHOM: Array<{ ten: string; goc: string[]; nhan: RegExp; web: string
   { ten: 'Giặt giũ', goc: ['quần áo bị hôi', 'quần áo phơi trong nhà', 'nước xả vải', 'giặt đồ em bé', 'quần áo bị ố vàng', 'cách giặt quần áo thơm lâu'], nhan: /quần áo|giặt|xả vải|phơi đồ/, web: 'Bán lẻ', sanPham: 'Nước giặt xả AILLA' },
   { ten: 'Lau sàn, rửa chén', goc: ['nước lau sàn', 'lau nhà sạch', 'sàn nhà bị dính', 'nước rửa chén', 'rửa bát bị nhờn', 'tẩy bồn cầu'], nhan: /lau sàn|lau nhà|sàn nhà|rửa chén|rửa bát|bồn cầu/, web: 'Bán lẻ', sanPham: 'Nước lau sàn bệnh viện AILLA' },
   { ten: 'Côn trùng (AiBio)', goc: ['đuổi muỗi', 'xịt muỗi', 'nhà nhiều muỗi', 'đuổi ruồi', 'muỗi trong phòng ngủ', 'xịt côn trùng sinh học'], nhan: /muỗi|ruồi|gián|côn trùng/, web: 'Bán lẻ', sanPham: 'Bình xịt muỗi sinh học AiBio' },
-  { ten: 'Làm đại lý', goc: ['làm đại lý nước giặt', 'đại lý hóa phẩm', 'kinh doanh nước giặt', 'nhập sỉ nước giặt', 'phân phối nước lau sàn', 'bán nước giặt online'], nhan: /đại lý|nhập sỉ|giá sỉ|cộng tác viên|phân phối|kinh doanh|nhượng quyền|mở cửa hàng|bán .*online/, web: 'Tuyển đối tác', sanPham: '' },
+  { ten: 'Làm đại lý', goc: ['làm đại lý nước giặt', 'đại lý hóa phẩm', 'kinh doanh nước giặt', 'nhập sỉ nước giặt', 'phân phối nước lau sàn', 'bán nước giặt online'], nhan: /đại lý|sỉ|cộng tác viên|phân phối|nhượng quyền|(kinh doanh|bán|mở cửa hàng).*(nước giặt|nước xả|hóa phẩm|tẩy rửa|lau sàn|gia dụng)/, web: 'Tuyển đối tác', sanPham: '' },
 ];
 const DUOI = ['', ' cách', ' tại sao', ' có nên'];
 // Gợi ý phải đúng chủ đề nhóm, có dấu tiếng Việt (câu không dấu thường là gợi ý lạc), không mang tên hãng khác.
