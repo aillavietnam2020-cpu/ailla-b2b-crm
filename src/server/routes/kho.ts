@@ -1579,6 +1579,18 @@ async function khoSetMoc(c: Context<AppEnv>, date: string, no: string) {
   ]);
 }
 
+/** Tồn hiện tại của một mã, bỏ phiếu kiểm kê cùng lô (lô làm lại sẽ thay phiếu cũ, không tính trừ đôi). */
+async function khoTonTruLo(db: D1Database, item: string, lot: string): Promise<number> {
+  const r = await db
+    .prepare(
+      `SELECT COALESCE(SUM(qty), 0) AS q FROM kho_ledger WHERE item = ?1
+       AND (?2 = '' OR doc_id NOT IN (SELECT id FROM kho_docs WHERE type = 'KS' AND status = 'OK' AND json_extract(extra, '$.lot') = ?2))`,
+    )
+    .bind(item, lot)
+    .first<{ q: number }>();
+  return Number(r?.q ?? 0);
+}
+
 khoRoutes.post('/docs', async (c) => {
   const auth = c.get('auth');
   const b = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -1808,9 +1820,9 @@ khoRoutes.post('/docs', async (c) => {
       // Thành phẩm chỉ cộng phần ĐẠT; vỏ, tem, BTP trừ theo TỔNG đã đóng (hàng lỗi vẫn tốn vật tư).
       if (good > 0) moves.push({ item: code, qty: good, std_qty: qty, price: null, role: 'PRODUCT', note: String(l.note ?? '') });
       const bom = (
-        await c.env.DB.prepare('SELECT item, qty FROM kho_bom WHERE product = ? ORDER BY sort')
+        await c.env.DB.prepare('SELECT item, qty, note FROM kho_bom WHERE product = ? ORDER BY sort')
           .bind(code)
-          .all<{ item: string; qty: number }>()
+          .all<{ item: string; qty: number; note: string | null }>()
       ).results;
       if (!bom.length) {
         warnings.push(`${code} (${it.name}) chưa có định mức nên chưa tự trừ vỏ, tem, BTP. Đã báo kế toán khai định mức; khai xong web tự trừ bù cho lô này.`);
@@ -1821,6 +1833,15 @@ khoRoutes.post('/docs', async (c) => {
       }
       for (const r2 of bom) {
         const use = round(r2.qty * qty);
+        // 19/12 chị Hoa (màng seal 26.7 / 26.5): ghi chú định mức "Hết thì dùng: MÃ" → trừ mã chính đến hết tồn, phần thiếu trừ sang mã thay.
+        const alt = /hết thì dùng\s*:?\s*([^\s,;]+)/i.exec(r2.note ?? '')?.[1];
+        if (alt && alt !== r2.item && items.has(alt)) {
+          const have = round((await khoTonTruLo(c.env.DB, r2.item, String(b.lot ?? '').trim())) + moves.filter((m) => m.item === r2.item).reduce((s, m) => s + m.qty, 0));
+          const take = round(Math.max(0, Math.min(use, have)));
+          if (take > 0) moves.push({ item: r2.item, qty: -take, std_qty: take, price: null, role: 'AUTO', note: `ĐM ${r2.qty} × ${qty}${take < use ? ` (còn ${take})` : ''}` });
+          if (use - take > 0) moves.push({ item: alt, qty: -round(use - take), std_qty: round(use - take), price: null, role: 'AUTO', note: `ĐM ${r2.qty} × ${qty}: hết ${r2.item}, dùng ${alt}` });
+          continue;
+        }
         moves.push({ item: r2.item, qty: -use, std_qty: use, price: null, role: 'AUTO', note: `ĐM ${r2.qty} × ${qty}` });
       }
     }
