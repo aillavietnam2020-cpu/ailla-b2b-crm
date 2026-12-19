@@ -8,6 +8,8 @@ import { badRequest, conflict, forbidden, ok, unprocessable } from '../lib/http'
 import { newId } from '../lib/ids';
 import { pack, unpack } from '../lib/pack';
 import { neutralizeTags } from '../lib/stateGuard';
+import { bellTo } from '../lib/hubBell';
+import { nhanBao } from '../lib/nhanBao';
 import { agentSpendGuard, type SpendRow } from '../services/agentSpend';
 
 /**
@@ -116,6 +118,8 @@ soChiRoutes.post('/phieu-chi', async (c) => {
       requestId: c.get('requestId'),
       ip: clientIp(c.req.raw.headers),
     }).run();
+    // CEO 19/12: phiếu chi chờ duyệt báo Quản lý (lib/nhanBao).
+    await bellTo(c.env.DB, await nhanBao(c.env.DB, 'quanly'), `Phiếu chi chờ duyệt: ${String(b.note || b.payee || ct).slice(0, 80)} · ${Math.round(b.amount).toLocaleString('vi-VN')}đ`, 'page:pheduyet').catch(() => 0);
     return ok(c, { id: row.id, ct, st: 'Chờ duyệt' });
   }
   throw conflict('VERSION_CONFLICT', 'Có người vừa sửa trước, thử lại sau ít giây');

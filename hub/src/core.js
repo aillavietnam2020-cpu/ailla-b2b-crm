@@ -116,6 +116,14 @@ const ROLE_PRESET={
    Không ai giữ chức vụ thì báo CEO. Máy chủ dùng cùng bảng: src/server/lib/nhanBao.ts. */
 const NB_CHUC={kho:["Quản đốc","Kế toán kho","Quản lý"],phache:["Trưởng kỹ thuật","Kỹ thuật sản xuất"],truongkt:["Trưởng kỹ thuật"],quanly:["Quản lý"],tienve:["Kế toán trưởng"],ceo:["CEO"]};
 function nbUsers(viec){const U=((typeof D==="function"&&D()&&D().users)||[]).filter(u=>u&&u.active!==false),C=NB_CHUC[viec]||[],L=U.filter(u=>C.includes(String(u.title||"").trim()));return L.length?L:U.filter(u=>String(u.title||"").trim()==="CEO"||u.role==="admin")}
+/* CEO 19/12: phiếu chi mới chờ duyệt báo Quản lý; phiếu chi chuyển chờ CEO (từ ngưỡng 5 triệu) báo CEO; phiếu thu tiền về chờ xác nhận báo Kế toán trưởng.
+   Chạy trong DB.mutate nên mọi chỗ ghi phiếu (Sổ chi phí, đồ dùng, tạm ứng...) đều báo. Phiếu agent ghi từ máy chủ báo ở routes/soChi.ts. */
+function nbSnap(d){return {pc:new Map((d.pcCho||[]).map(x=>[x.id,!!x.ceoCho])),th:new Set((d.thuCho||[]).map(x=>x.id))}}
+function nbPhieu(d,s){if(typeof notifyU!=="function")return;const vn=n=>Math.round(+n||0).toLocaleString("vi-VN"),ids=v=>nbUsers(v).map(u=>u.id);
+  (d.pcCho||[]).forEach(x=>{const had=s.pc.has(x.id),nd=String(x.dg||x.gc||x.ct||"").slice(0,80);
+    if(!had)notifyU(d,ids("quanly"),`Phiếu chi chờ duyệt: ${nd} · ${vn(x.t)}đ`,"page:pheduyet");
+    if(x.ceoCho&&!(had&&s.pc.get(x.id)))notifyU(d,ids("ceo"),`Phiếu chi từ 5 triệu chờ CEO duyệt: ${nd} · ${vn(x.t)}đ`,"page:pheduyet")});
+  (d.thuCho||[]).forEach(x=>{if(!s.th.has(x.id))notifyU(d,ids("tienve"),`Tiền về chờ xác nhận: ${String(x.note||x.acct||"").slice(0,80)} · ${vn(x.tien)}đ`,"page:pheduyet")})}
 const ROLES={admin:"Quản trị (CEO)",lead:"Trưởng nhóm",content:"Nhân viên content",digital:"Team Digital",truongphong:"Trưởng phòng",nhanvien:"Nhân viên"};
 
 /* ---------- Tiện ích ---------- */
@@ -148,7 +156,7 @@ const DB={
   data:null,
   async load(){try{const s=localStorage.getItem(STORE_KEY);if(s){const d=JSON.parse(s);if(d&&d.version==="2.3.0"){(d.products||[]).forEach(p=>{if(p.k==="TD"&&p.huong==="Giữ")p.huong="Đẩy mạnh";if(p.k==="SAP"&&p.huong==="Giữ nhẹ")p.huong="Đẩy nhẹ"});d.version=APP_VERSION;this.data=ensureShape(d);this.save();return}if(d&&d.version==="2.1.0"){d.catalog=catalog0();d.products.forEach(p=>{const c=d.catalog.find(x=>x.k===p.k);if(c)Object.assign(c,{n:p.n,gia:p.gia,mo:p.mo,pain:p.pain,claim:p.claim})});d.version=APP_VERSION;this.data=ensureShape(d);this.save();return}if(d&&d.version===APP_VERSION){this.data=ensureShape(d);this.save();return}}}catch(e){}this.data=ensureShape(seedData());for(const u of this.data.users)u.pw=await hashPw(u.username,DEMO_PASSWORD);this.save()},
   save(){this.data.updatedAt=Date.now();try{localStorage.setItem(STORE_KEY,JSON.stringify(this.data))}catch(e){toast("Không lưu được trên trình duyệt này")}},
-  mutate(who,msg,fn){fn(this.data);if(typeof maVideoAssign==="function")maVideoAssign(this.data);this.data.activity.unshift({t:nowHM(),d:today(),who,msg});this.data.activity=this.data.activity.slice(0,400);this.save()},
+  mutate(who,msg,fn){const nbS=typeof nbSnap==="function"?nbSnap(this.data):null;fn(this.data);if(nbS)try{nbPhieu(this.data,nbS)}catch(e){}if(typeof maVideoAssign==="function")maVideoAssign(this.data);this.data.activity.unshift({t:nowHM(),d:today(),who,msg});this.data.activity=this.data.activity.slice(0,400);this.save()},
   async reset(){try{localStorage.removeItem(STORE_KEY)}catch(e){}this.data=null;await this.load()},
 };
 const D=()=>DB.data;
