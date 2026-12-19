@@ -667,7 +667,8 @@ export async function sendOrderToPoscake(
       shipping_address: { full_name: od.recv_name, phone_number: od.recv_phone, address: od.recv_addr, full_address: od.recv_addr },
       items: od.items.map((i) => ({ variation_id: i.vid, quantity: i.q })),
       shipping_fee: od.ship,
-      total_discount: posDiscount(od.items, od.discount, niemYet),
+      // Ô Giảm giá của đơn trên Poscake là "discount"; "total_discount" do Poscake tự tính, gửi vào bị bỏ qua (thử đơn 94723, 19/12).
+      discount: posDiscount(od.items, od.discount, niemYet),
       note: [`CSKH ${od.ref}`, od.paid ? `Khách đã chuyển khoản ${od.paid}` : '', od.note].filter(Boolean).join(' · '),
       note_print: od.note_print ?? '',
       transfer_money: od.paid ?? 0,
