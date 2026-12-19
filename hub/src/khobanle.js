@@ -35,8 +35,9 @@ function kblViec(dt,o,to,ten,pg){if(!to||!dt.tasks)return;const u=kblU().find(x=
   if(typeof tkLog==="function")tkLog(x,"Web tự giao từ đơn "+o.id);dt.tasks.push(x);o.viec=id}
 function kblXongViec(dt,o){if(!o.viec||!dt.tasks)return;const t=dt.tasks.find(x=>x.id===o.viec);if(t&&t.st!=="done"){t.st="done";if(typeof tkLog==="function")tkLog(t,"Xong bước trên đơn "+o.id)}o.viec=""}
 /* Chỉ báo người phòng Sản xuất, Kho, Kế toán có quyền xuất (CEO 19/12: không báo người phòng khác dù có quyền kho). */
-const kblNguoiXuat=()=>kblU().filter(u=>u.role!=="admin"&&["SX","KHO","KT"].includes(u.phongBan)&&KBL_XUAT.some(p=>can(u,p)));
-const kblQuanDoc=()=>{const U=kblNguoiXuat();return (U.find(u=>can(u,"sx.dieuphoi"))||U.find(u=>can(u,"sx.xuong"))||U[0]||{}).id};
+/* 19/12 CEO chốt: đơn kho bán lẻ báo Quản đốc (hiện kiêm kế toán kho) theo chức vụ, không theo quyền (core.js nbUsers). */
+const kblNguoiXuat=()=>nbUsers("kho");
+const kblQuanDoc=()=>{const U=kblNguoiXuat();return (U.find(u=>String(u.title||"").trim()==="Quản đốc")||U[0]||{}).id};
 
 /* ---------- Danh sách đơn: một danh sách chung, kho bán lẻ xem ở Đơn đặt hàng, kho thành phẩm xem ở Xuất cho kho bán lẻ ---------- */
 function kblList(side){

@@ -49,8 +49,9 @@ function pchCt(btp){return (PCH.ct||[]).find(r=>r.btp===btp&&r.status==="OK")||n
 /* ---------- Người nhận việc ---------- */
 const pchUsers=()=>{try{return (D().users||[]).filter(u=>u&&u.active!==false)}catch(e){return []}};
 /* Kỹ thuật pha chế: có quyền sx.kythuat, không phải điều phối / kế toán kho (CEO, kế toán cũng có sẵn quyền này). Người làm chính trước, Trưởng kỹ thuật sau. */
-function pchKyThuat(){return pchUsers().filter(u=>u.role!=="admin"&&can(u,"sx.kythuat")&&!can(u,"sx.dieuphoi")&&!can(u,"sx.kiemke")).sort((a,b)=>can(a,"sx.congthuc")-can(b,"sx.congthuc"))}
-function pchTruongKT(){const L=pchUsers().filter(u=>u.role!=="admin"&&can(u,"sx.congthuc"));return L.length?L:pchUsers().filter(u=>u.role==="admin")}
+/* 19/12 CEO chốt: báo theo chức vụ (core.js nbUsers), không theo quyền. Kỹ thuật sản xuất làm chính trước, Trưởng kỹ thuật sau. */
+function pchKyThuat(){return nbUsers("phache").filter(u=>u.role!=="admin").sort((a,b)=>(String(a.title).trim()==="Trưởng kỹ thuật")-(String(b.title).trim()==="Trưởng kỹ thuật"))}
+function pchTruongKT(){return nbUsers("truongkt")}
 /* Quản lý mua hàng: người duyệt đơn / mua hàng ở máy chủ (không tính CEO), đổi sang người dùng web chung qua users[].crm. Chưa có ai thì về CEO. */
 function pchLoadNguoi(){if(PCH.ng)return Promise.resolve(PCH.ng);return pApi("/nguoi").then(r=>{PCH.ng=r||{};return PCH.ng})}
 function pchMuaHang(){const ids=new Set((PCH.ng&&PCH.ng.mua_hang)||[]);const L=pchUsers().filter(u=>u.role!=="admin"&&u.crm&&ids.has(u.crm));return L.length?L:pchUsers().filter(u=>u.role==="admin")}

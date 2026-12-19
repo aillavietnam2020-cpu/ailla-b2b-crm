@@ -10,9 +10,9 @@ import { unpack } from '../lib/pack';
  */
 export const DT_MEMBERS_KEY = 'dt_members';
 
-type HubUser = { id?: string; crm?: string; name?: string; active?: boolean; role?: string; phongBan?: string; perms?: string[] };
+type HubUser = { id?: string; crm?: string; name?: string; active?: boolean; role?: string; phongBan?: string; perms?: string[]; title?: string };
 type HubDep = { k?: string; n?: string };
-export type Member = { name: string; pb: string; role: string; hr: boolean };
+export type Member = { name: string; pb: string; role: string; hr: boolean; cv?: string };
 export type Members = { users: Record<string, Member>; deps: { k: string; n: string }[] };
 
 /** Vai trò trên web vận hành được coi là quản lý của phòng mình. */
@@ -26,6 +26,7 @@ export function membersFromHub(data: { users?: HubUser[]; departments?: HubDep[]
       name: String(u.name ?? ''),
       pb: String(u.phongBan ?? ''),
       role: String(u.role ?? ''),
+      cv: String(u.title ?? ''),
       hr: u.role === 'admin' || u.phongBan === 'HCNS' || !!u.perms?.includes('nhansu.quanly'),
     };
   }

@@ -37,8 +37,8 @@ import {
 import { khoDoiChieu, khoMocMap, khoTonRows, type KhoTonRow } from '../services/khoTon';
 import { accountantIds, approverIds, taskStatements } from '../lib/notifyTasks';
 import { bellTo } from '../lib/hubBell';
+import { nhanBao } from '../lib/nhanBao';
 import { loadAccRules } from './accRules';
-import { unpack } from '../lib/pack';
 import { withQuanDoc } from '../lib/khoKiem';
 import { loadLichSx } from '../services/lichSx';
 import { STORE_RE, fetchStoreName, listStores, phieuCd, saveStore, shopName, shopRefs, storeAccounts, storeApiKey } from '../services/posStores';
@@ -1103,14 +1103,9 @@ khoRoutes.post('/items/:code/merge', async (c) => {
 /** Yêu cầu pha chế mới (chị Hoa 06/11, pha theo bồn, riêng với phiếu sản xuất): sinh việc + chuông cho kỹ thuật pha chế.
  * Việc tự xong khi kỹ thuật ghi phiếu pha chế gắn mã yêu cầu đó. */
 /** Tài khoản kỹ thuật pha chế (anh Hội): việc về pha chế, kỹ thuật, nguyên vật liệu đều nhắc người này (chị Hoa 07/11). */
+// 19/12 CEO chốt: báo theo chức vụ (Trưởng kỹ thuật, Kỹ thuật sản xuất), không theo quyền sx.kythuat (lib/nhanBao).
 export async function kyThuatIds(db: D1Database): Promise<string[]> {
-  try {
-    const row = await db.prepare("SELECT data FROM hub_state WHERE id = 'main'").first<{ data: string }>();
-    const d = row ? (JSON.parse(await unpack(row.data)) as { users?: Array<{ crm?: string; perms?: string[]; active?: boolean }> }) : {};
-    return [...new Set((d.users ?? []).filter((u) => u.active !== false && u.crm && (u.perms ?? []).includes('sx.kythuat') && !(u.perms ?? []).includes('sx.dieuphoi') && !(u.perms ?? []).includes('sx.kiemke')).map((u) => u.crm as string))];
-  } catch {
-    return [];
-  }
+  return nhanBao(db, 'phache');
 }
 
 khoRoutes.post('/pc-notify', async (c) => {

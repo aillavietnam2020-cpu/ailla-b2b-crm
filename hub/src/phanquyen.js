@@ -31,7 +31,13 @@ const pqMod=k=>{const i=pqItem(k);return i?i[5]:""};
 const pqKey=p=>p.k==="KTK"||/kế toán kho/i.test(p.n||"")?"KTK":p.k;
 function pqDeptQ(p){if(!p)return [];if(Array.isArray(p.quyen))return p.quyen;const k=pqKey(p);return PQ_CAT.filter(x=>x[3]===k).map(x=>({k:x[0],tp:!!x[4]}))}
 const pqBDH=p=>p&&p.k==="BDH";
-const pqTp=u=>["truongphong","lead"].includes(u.role)||/^(Trưởng|Kế toán trưởng)/.test(u.title||"");
+const pqTp=u=>["truongphong","lead"].includes(u.role)||/^(Trưởng|Kế toán trưởng|Quản đốc|Quản lý)/.test(u.title||"");
+/* Quyền mặc định của một người (CEO chốt 19/12, theo bản duyệt 03/12): chỉ quyền của PHÒNG MÌNH; quyền "chỉ trưởng phòng" khi là trưởng nhóm,
+   trưởng phòng; cộng phần giao thoa phòng (PQ_GIAO). Không còn bộ "Trưởng nhóm có mọi quyền". CEO (admin): mọi quyền.
+   Quyền riêng từng người (kiêm nhiệm, giao thoa thêm) thì tick ở Phân quyền › + Thêm quyền. */
+const PQ_GIAO={ADS:["win.xem","kho.xem","lich.xem"]};
+function pqMacDinh(u){if(!u)return ["cv.xem"];if(u.role==="admin")return ALL_PERMS.slice();const p=((typeof D==="function"&&D()&&D().departments)||[]).find(x=>x.k===u.phongBan),tp=pqTp(u);
+  return [...new Set(["cv.xem",...pqDeptQ(p).filter(q=>tp||!q.tp).map(q=>q.k).filter(k=>!/^g\./.test(k)),...(p?PQ_GIAO[pqKey(p)]||[]:[])])]}
 const PQ_CSS=`<style>
 .pq-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:12px 0}
 .pq-tabs button{font:inherit;font-size:14px;border:0;background:none;padding:9px 12px;color:var(--mut,#667);cursor:pointer;border-bottom:3px solid transparent;min-height:42px}

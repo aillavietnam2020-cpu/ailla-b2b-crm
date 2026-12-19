@@ -112,6 +112,10 @@ const ROLE_PRESET={
  truongphong:["cv.xem","viec.giao","viec.duyet","tongquan.xem","sx.xuong"],
  nhanvien:["cv.xem"],
 };
+/* Ai nhận báo việc gì (CEO chốt 19/12/2026): theo CHỨC VỤ người phụ trách, không theo quyền xem. Được xem rộng không có nghĩa là bị báo.
+   Không ai giữ chức vụ thì báo CEO. Máy chủ dùng cùng bảng: src/server/lib/nhanBao.ts. */
+const NB_CHUC={kho:["Quản đốc","Kế toán kho"],phache:["Trưởng kỹ thuật","Kỹ thuật sản xuất"],truongkt:["Trưởng kỹ thuật"],quanly:["Quản lý"],tienve:["Kế toán trưởng"],ceo:["CEO"]};
+function nbUsers(viec){const U=((typeof D==="function"&&D()&&D().users)||[]).filter(u=>u&&u.active!==false),C=NB_CHUC[viec]||[],L=U.filter(u=>C.includes(String(u.title||"").trim()));return L.length?L:U.filter(u=>String(u.title||"").trim()==="CEO"||u.role==="admin")}
 const ROLES={admin:"Quản trị (CEO)",lead:"Trưởng nhóm",content:"Nhân viên content",digital:"Team Digital",truongphong:"Trưởng phòng",nhanvien:"Nhân viên"};
 
 /* ---------- Tiện ích ---------- */

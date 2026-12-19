@@ -118,7 +118,7 @@ function qpLock(id){
     closeDrawer();toast("Đã khóa "+u.name+(open.length?" và chuyển việc":""));renderMain()};
 }
 /* Phân quyền: mẫu theo chức vụ hoặc quyền riêng từng người. */
-function qpTpl(title){const t=(qpDeptCfg(qpD()).tpl||{})[title];if(Array.isArray(t))return t;const cv=SV_CV.find(x=>x[0]===title);return ((cv&&ROLE_PRESET[cv[1]])||[]).filter(qpGrant)}
+function qpTpl(title){const t=(qpDeptCfg(qpD()).tpl||{})[title];if(Array.isArray(t))return t;const cv=SV_CV.find(x=>x[0]===title);return (cv?pqMacDinh({role:cv[1],title,phongBan:qpD()}):[]).filter(qpGrant)}
 function qpTabQuyen(s){
   const M=D().users.filter(u=>qpManaged(u)&&u.active!==false);
   const titles=[...new Set(M.map(u=>u.title).filter(Boolean).concat(Object.keys(qpDeptCfg(qpD()).tpl||{})))];

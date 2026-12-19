@@ -11,6 +11,7 @@ import { nowIso, vnDate } from '@shared/datetime';
 import type { AppEnv, AuthContext } from '../env';
 import { badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { bellTo } from '../lib/hubBell';
+import { nhanBao } from '../lib/nhanBao';
 import { unpack } from '../lib/pack';
 import { approverIds } from '../lib/notifyTasks';
 import { loadCeoSpend } from './ceoSpend';
@@ -71,9 +72,9 @@ export const hrIds = (m: Members) => {
   const L = Object.entries(m.users).filter(([, u]) => u.hr && u.role !== 'admin').map(([id]) => id);
   return L.length ? L : Object.entries(m.users).filter(([, u]) => u.role === 'admin').map(([id]) => id);
 };
+// 19/12 CEO chốt: xuất hàng mẫu báo Quản đốc (kiêm kế toán kho) theo chức vụ (lib/nhanBao).
 async function khoIds(db: D1Database): Promise<string[]> {
-  const r = await db.prepare("SELECT DISTINCT user_id AS id FROM user_permissions WHERE permission = 'sx.kiemke'").all<{ id: string }>();
-  return (r.results ?? []).map((x) => x.id);
+  return nhanBao(db, 'kho');
 }
 async function qlIds(db: D1Database): Promise<string[]> {
   const all = await approverIds(db);

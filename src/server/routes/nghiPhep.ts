@@ -71,7 +71,10 @@ const donView = (m: Members, d: DonRow) => ({
 /** Người duyệt bước đầu: Lead phòng; phòng chưa có Lead (hoặc Lead tự gửi) thì CEO duyệt (CEO chốt 14/12). CEO tự gửi thì lên HCNS. */
 function leadHoacCeo(m: Members, pb: string, tru: string): string[] {
   const leads = leadsCuaPhong(m.users, pb, tru);
-  return leads.length ? leads : Object.entries(m.users).filter(([id, u]) => u.role === 'admin' && id !== tru).map(([id]) => id);
+  if (leads.length) return leads;
+  // 19/12 CEO chốt: người phòng Hành chính nhân sự xin nghỉ thì Quản lý duyệt; phòng khác chưa có trưởng nhóm, trưởng phòng thì CEO.
+  const ql = pb === 'HCNS' ? Object.entries(m.users).filter(([id, u]) => u.cv === 'Quản lý' && id !== tru).map(([id]) => id) : [];
+  return ql.length ? ql : Object.entries(m.users).filter(([id, u]) => u.role === 'admin' && id !== tru).map(([id]) => id);
 }
 function hcnsIds(m: Members): string[] {
   const hr = Object.entries(m.users).filter(([, u]) => u.hr && u.role !== 'admin').map(([id]) => id);

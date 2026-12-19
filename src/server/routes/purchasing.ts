@@ -10,6 +10,7 @@ import { agentSpendGuard, realCeo, withSource } from '../services/agentSpend';
 import { addPayFile, deletePayFile, getPayFile, listPayFiles, readPayMethod } from '../lib/payFiles';
 import { khoMocMap } from '../services/khoTon';
 import { bellTo } from '../lib/hubBell';
+import { nhanBao } from '../lib/nhanBao';
 import { ddTuNhanHang } from './doDung';
 
 /**
@@ -226,15 +227,9 @@ async function buyerIds(db: D1Database): Promise<string[]> {
   const ids = await q("u.role <> 'CEO' AND EXISTS (SELECT 1 FROM user_permissions p WHERE p.user_id = u.id AND p.permission = 'order.approve.normal')");
   return ids.length ? ids : q("u.role = 'CEO'");
 }
+// 19/12 CEO chốt: hàng mua về báo Quản đốc (kiêm kế toán kho) theo chức vụ, không theo quyền (lib/nhanBao).
 async function khoIds(db: D1Database): Promise<string[]> {
-  return (
-    await db
-      .prepare(
-        `SELECT DISTINCT u.id FROM users u JOIN user_permissions p ON p.user_id = u.id AND p.permission IN ('order.kho.process', 'sx.kiemke')
-         WHERE u.status = 'ACTIVE' AND u.deleted_at IS NULL AND u.kind = 'HUMAN'`,
-      )
-      .all<{ id: string }>()
-  ).results.map((x) => x.id);
+  return nhanBao(db, 'kho');
 }
 
 /** Tạo / cập nhật / xóa dòng lệch của một đơn theo số thực nhận hiện tại. Dòng mới hoặc số lệch đổi thì về chờ chốt và báo chuông. */

@@ -34,7 +34,7 @@ beforeEach(async () => {
       { id: 'u_hcns', crm: 'user-hcns', name: 'HCNS', role: 'nhanvien', phongBan: 'HCNS' },
       { id: 'u_nv', crm: 'user-nv', name: 'NV Content', role: 'content', phongBan: 'CONTENT' },
       { id: 'u_lead', crm: 'user-lead', name: 'Lead Content', role: 'lead', phongBan: 'CONTENT' },
-      { id: 'u_kho', crm: 'user-kho', name: 'Kho', role: 'nhanvien', phongBan: 'KHO' },
+      { id: 'u_kho', crm: 'user-kho', name: 'Kho', role: 'nhanvien', phongBan: 'KHO', title: 'Kế toán kho' },
       { id: 'u_ql', crm: 'user-ql', name: 'QLMH', role: 'nhanvien', phongBan: 'SX' },
     ],
     notifs: [],
