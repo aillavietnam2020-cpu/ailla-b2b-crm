@@ -354,6 +354,7 @@ function svAllowedMods(){
   if(["sx.dieuphoi","sx.xuong","sx.kiemke","sx.kythuat","sx.congthuc"].some(k=>can(ME,k))||ME.phongBan==="KT")s.add("sx");if(s.has("b2b")||s.has("b2c"))s.add("b2blink");
   // Ai được cấp quyền nhắn agent (Tài khoản › Quyền agent) thì thấy mục AI Agent (chị Hoa 02/11: Uyên có quyền mà không thấy menu).
   if(SV.agentChat&&SV.agentChat.length)s.add("agt");
+  if(typeof ktXem==="function"&&ktXem(ME))s.add("mkt");/* kế toán: vào khu Marketing chỉ để xem các trang quảng cáo (lọc ở modGroups) */
   // Quyền kiêm nhiệm CEO thêm cho người này (phanquyen.js) thì mở thêm khu của phòng kia trên menu.
   if(typeof pqMod==="function")(ME.kiem||[]).forEach(k=>{const mo=pqMod(k);if(mo)s.add(mo)});return s;
 }

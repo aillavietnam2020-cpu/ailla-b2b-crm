@@ -157,6 +157,8 @@ let MOD="";
 /* Hai địa chỉ: quản trị (chỉ Cài đặt + Tài chính) và vận hành (mọi thứ còn lại; Cài đặt chỉ còn Quy chuẩn). Chưa cấu hình địa chỉ quản trị thì giữ như cũ. */
 const modGroups=mo=>{
   let G=mo.groups().map(([g,items])=>[g,items.filter(i=>i[2](ME))]).filter(g=>g[1].length);
+  /* Kế toán chỉ thấy các trang số liệu quảng cáo trong khu Marketing, không thấy trang Content, Booking, Livestream... */
+  if(mo.k==="mkt"&&ktXem(ME)){const KT_ADS=["dg_tq","fb_ads","fb_gd","tta_tq","tta_gd","tta_mt"];G=G.map(([g,items])=>[g,items.filter(i=>KT_ADS.includes(i[0]))]).filter(g=>g[1].length)}
   if(mo.k==="hr"&&typeof hrOrder==="function")G=hrOrder(G); /* menubang.js: Nhân sự xếp theo luồng */
   if(HOST_MODE==="admin")return mo.adm?G:[];
   if(mo.adm)return [];
