@@ -3,13 +3,13 @@
    Sức khỏe web và Đo lường dùng trang có sẵn ở seo.js. Số Google (hạng, lượt hiện, lượt bấm) chưa nối nên ghi "Chưa nối Google", không đặt số mẫu.
    Dữ liệu ở /api/hub/seo/agent (seoAgent.ts) và /api/hub/seo/bai/:ten (seo.ts). */
 (()=>{
-let A=null,DANG=false,BAN="",LUC=0,CT=null,CTT="",TAB="diem",TICK=[0,0,0],BACK="seo_bv",VIEW="bang",LOCB="",LOCBN="",TIM="",LOCTT="cho",LOCCL="",LOCK="",XEMCU=false,GIAO=false;
+let A=null,DANG=false,BAN="",LUC=0,CT=null,CTT="",TAB="diem",TICK=[0,0,0],BACK="seo_bv",VIEW="bang",LOCB="",LOCBN="",TIM="",LOCTT="cho",LOCCL="",LOCK="",XEMCU=false,GIAO=false,BCI=99,GYDX="";
 const SEL=new Set(),MOCUM=new Set();
-const PG=["seo_tt","seo_tk","seo_bv","seo_dy","seo_ct","seo_cd"];
+const PG=["seo_tt","seo_bc","seo_tk","seo_bv","seo_dy","seo_ct","seo_cd"];
 const api=(p,m,b)=>svApi("/api/hub/seo/agent"+p,m?{method:m,body:JSON.stringify(b||{})}:{});
 const ve=()=>{if(PG.includes(PAGE))render()};
 const di=p=>{PAGE=p;render();window.scrollTo(0,0)};
-const demCho=()=>{window.SEO_CHO=A.bai.filter(b=>b.tt==="Chờ duyệt"&&!b.sua).length};
+const demCho=()=>{window.SEO_CHO=A.bai.filter(b=>b.tt==="Chờ duyệt"&&!b.sua).length;demDX()};
 const tai=()=>{if(DANG)return;DANG=true;LUC=Date.now();api("").then(d=>{A=d;demCho();DANG=false;ve()},e=>{DANG=false;BAN="Lỗi: "+e.message;ve()})};
 async function lam(chu,viec){if(BAN)return toast("Đang làm việc trước, chờ xong đã");BAN=chu;ve();try{await viec();BAN="";A=await api("");LUC=Date.now();demCho()}catch(e){BAN="";toast("Lỗi: "+e.message)}ve()}
 
@@ -201,11 +201,54 @@ function pCD(){
    <div><div><b>Sửa bài theo góp ý</b><div class="sx-mut sx-sm">Chị góp ý xong, agent sửa ở lượt 15 phút kế tiếp, cả ngày.</div></div><b>Trong 15 phút</b></div>
    <div><div><b>Nguồn tìm từ khóa</b><div class="sx-mut sx-sm">Gợi ý tìm kiếm Google và câu khách hỏi qua Zalo 7 ngày gần nhất. Bỏ từ không dấu, lạc chủ đề, tên hãng khác.</div></div><b>Miễn phí</b></div>
    <div><div><b>Luật cứng khi viết</b><div class="sx-mut sx-sm">Viết theo DNA AILLA. Còn từ cấm thì không duyệt được. Phải tích đủ 3 câu kiểm tra TAKI. Không tự đăng lên web.</div></div><b>Luôn bật</b></div>
-  </div>`;
+   <div><div><b>Báo cáo tuần</b><div class="sx-mut sx-sm">Sáng thứ Hai 8:00 agent lập báo cáo, kèm đề xuất, nhắn chị qua trợ lý trên web.</div></div><b>Thứ Hai 8:00</b></div>
+  </div>${oAnh()}`;
+}
+
+/* ---------- Báo cáo tuần (chị Hoa duyệt demo 19/12): số thật trên web, số Google chưa nối thì ghi "Chưa nối Google" ---------- */
+const dm=s=>s?s.slice(8,10)+"/"+s.slice(5,7):"";
+const LOAI_ANH=[["chung","Bối cảnh chung (mọi ảnh)"],["aibio","Bài côn trùng, sản phẩm AiBio"],["kienThuc","Bài chia sẻ kiến thức"],["daiLy","Bài tuyển đại lý, NPP"],["banLe","Bài bán lẻ"]];
+const demDX=()=>{const b=A&&A.bc&&A.bc[A.bc.length-1];window.SEO_DX=b?b.dx.filter(d=>d.tt==="cho").length:0};
+function pBC(){
+  const ds=A.bc||[],i=Math.min(BCI,ds.length-1),b=ds[i<0?ds.length-1:i];
+  const nut=`<div class="sx-row">${ds.length>1?`<select id="sxBcTuan" style="width:auto">${ds.map((x,k)=>`<option value="${k}"${x===b?" selected":""}>Tuần ${dm(x.tu)} đến ${dm(x.den)}</option>`).reverse().join("")}</select>`:""}<button class="btn" data-sx="lapBC">Lập báo cáo ngay</button></div>`;
+  const kn=A.ketNoi||{},cn='<span class="sx-mut">Chưa nối Google</span>';
+  const quyen=`<div class="card"><h2 style="margin-bottom:8px">Việc cần chị cấp quyền (làm một lần)</h2><table class="sx-bct"><tr><th>Việc</th><th>Để làm gì</th><th></th></tr>
+   ${[["Tài khoản Biên tập trên ailla.vn","Agent đăng bài chị đã duyệt",kn.aillaVn],["Google Search Console","Biết hạng, lượt hiện, lượt bấm thật",kn.google],["Hồ sơ Google Maps","Đăng tin, trả lời đánh giá (chị duyệt lời đáp)",kn.maps],["Tài khoản vẽ ảnh ChatGPT","Vẽ ảnh bìa theo bối cảnh ở Cài đặt agent",kn.chatgpt]].map(([a,c,x])=>`<tr><td>${a}</td><td class="sx-mut">${c}</td><td>${x?tag("Đã nối",["#e8f7ee","#15803d"]):tag("Chưa nối",["#eef0ff","#4338ca"])}</td></tr>`).join("")}</table></div>`;
+  const dan=`<div class="card"><h2 style="margin-bottom:8px">Trao đổi với agent</h2><p class="sx-sm sx-mut" style="margin:0 0 8px">Chị dặn gì chung (giọng văn, điều nên tránh, hướng làm), agent làm theo ở mọi bài sau.</p>
+   <div class="sx-row"><input id="sxDan" style="flex:1;min-width:200px" placeholder="Chị ghi lời dặn hoặc giao thêm việc…"><button class="btn pri" data-sx="dan">Gửi</button></div>
+   ${(A.dan||[]).length?`<div class="sx-sm" style="margin-top:10px">${A.dan.slice(-5).reverse().map(d=>`<div style="padding:5px 0;border-top:1px solid #f2f2f6"><span class="sx-mut">${gio(d.luc)}</span> · ${esc(d.chu)}</div>`).join("")}</div>`:""}</div>`;
+  if(!b)return `<div class="sx-hd"><div><h1>Báo cáo tuần</h1><div class="sx-mut sx-sm">Agent tự lập sáng thứ Hai 8:00 và nhắn chị qua trợ lý trên web.</div></div>${nut}</div>
+   <div class="card"><p style="margin:0">Chưa có báo cáo nào. Sáng thứ Hai tới agent lập báo cáo đầu tiên; chị muốn xem ngay thì bấm "Lập báo cáo ngay".</p></div><div class="sx-two">${quyen}${dan}</div>`;
+  const s=b.so,cho=b.dx.filter(d=>d.tt==="cho").length;
+  const kpi=(t,v,g)=>`<div class="sx-bck"><span class="sx-mut sx-sm">${t}</span><b>${v}</b><span class="sx-sm sx-mut">${g||""}</span></div>`;
+  return `<div class="sx-hd"><div><h1>Báo cáo tuần ${dm(b.tu)} đến ${dm(b.den)}</h1><div class="sx-mut sx-sm">Agent lập lúc ${gio(b.luc)} · tự lập sáng thứ Hai 8:00 và nhắn chị qua trợ lý trên web.</div></div><div class="sx-row">${cho?tag(`Chờ chị bấm ${cho} đề xuất`,["#fff4e0","#b45309"]):""}${nut}</div></div>
+  <div class="sx-bc4">${kpi("Bài agent viết",s.viet,`chị duyệt ${s.duyet}, ${s.lanDau} bài duyệt ngay lần đầu`)}${kpi("Bài ghi đã đăng",s.dang,"lên ailla.vn")}${kpi("Lượt hiện trên Google",cn)}${kpi("Lượt bấm vào web",cn)}</div>
+  <div class="sx-two">
+   <div class="card"><h2 style="margin-bottom:8px">Tuần này agent đã làm</h2><table class="sx-bct"><tr><th>Việc</th><th>Kết quả</th></tr>
+    <tr><td>Viết bài</td><td>${s.viet} bài; chị duyệt ${s.duyet}; ${s.dangSua} bài đang sửa theo góp ý</td></tr>
+    <tr><td>Chờ chị duyệt</td><td>${s.choDuyet} bài${s.choDuyet?` · <button class="sx-lnk" data-sx="di" data-p="seo_dy">Mở Duyệt bài</button>`:""}</td></tr>
+    <tr><td>Tìm từ khóa mới</td><td>${s.tuMoi} từ, gắn vào ${s.cumTuMoi} cụm; còn ${s.cumChuaViet} cụm chưa viết</td></tr>
+    <tr><td>Số bài mỗi ngày</td><td>${s.baiNgay} bài/ngày</td></tr>
+    <tr><td>Google Maps</td><td class="sx-mut">Chưa nối</td></tr></table></div>
+   <div class="card"><h2 style="margin-bottom:8px">Bài nào đang lên</h2><p class="sx-mut" style="margin:0">Hạng trên Google, lượt hiện và lượt bấm của từng bài sẽ hiện ở đây khi nối Google Search Console. Em không đặt số mẫu.</p></div>
+  </div>
+  <div class="card"><h2 style="margin-bottom:10px">Agent đề xuất tuần sau (chị chỉ cần bấm)</h2>
+   ${b.dx.length?b.dx.map((d,k)=>`<div class="sx-dx"><div class="sx-dxs">${k+1}</div><div style="flex:1;min-width:0"><b>${esc(d.tieu)}</b><div class="sx-mut sx-sm" style="margin-top:3px">Lý do: ${esc(d.lyDo)}</div>${d.tt==="gop_y"?`<div class="sx-sm" style="margin-top:4px">Chị góp ý: ${esc(d.gopY)}</div>`:""}
+     ${d.tt==="cho"&&GYDX===d.id?`<div class="sx-row" style="margin-top:8px"><input id="sxGyDx" style="flex:1" placeholder="Chị muốn đổi thế nào?"><button class="btn pri sm" data-sx="dxGui" data-id="${esc(d.id)}">Gửi</button></div>`:""}</div>
+     <div class="sx-row" style="flex:none">${d.tt==="cho"?`<button class="btn pri sm" data-sx="dxOk" data-id="${esc(d.id)}">Đồng ý</button><button class="btn sm" data-sx="dxGy" data-id="${esc(d.id)}">Góp ý</button>`:tag(d.tt==="dong_y"?"Đã đồng ý":"Đã góp ý",d.tt==="dong_y"?["#e8f7ee","#15803d"]:["#eef0ff","#4338ca"])}</div></div>`).join(""):`<p class="sx-mut" style="margin:0">Tuần này agent không đề xuất đổi gì: giữ ${s.baiNgay} bài/ngày, viết tiếp các cụm chị đã duyệt.</p>`}</div>
+  <div class="sx-two">${quyen}${dan}</div>`;
+}
+function oAnh(){
+  const v=A.anh||{};
+  return `<div class="card sx-anh" style="margin-top:14px"><h2>Bối cảnh ảnh bìa cho ChatGPT</h2>
+   <p class="sx-sm sx-mut" style="margin:4px 0 10px">Agent viết xong bài sẽ gửi ChatGPT: bối cảnh chung + bối cảnh theo loại bài + tiêu đề, tóm tắt bài + file logo thật. ChatGPT tự sáng tạo bố cục, màu, hình. Ảnh hiện cùng bài để chị duyệt. ${A.ketNoi&&A.ketNoi.chatgpt?"":"<b>Chưa nối tài khoản ChatGPT</b>, nối xong agent mới vẽ được."}</p>
+   ${LOAI_ANH.map(([k,t])=>`<label class="sx-sm"><b>${t}</b></label><textarea id="sxAnh_${k}" rows="3">${esc(v[k]||"")}</textarea>`).join("")}
+   <div class="sx-row" style="margin-top:8px"><button class="btn pri" data-sx="luuAnh">Lưu bối cảnh</button><span class="sx-mut sx-sm">Xóa trống một ô rồi lưu là quay về mặc định.</span></div></div>`;
 }
 
 /* ---------- Gắn trang ---------- */
-const VE={seo_tt:pTQ,seo_tk:pTK,seo_bv:pBV,seo_dy:pDY,seo_ct:pCT,seo_cd:pCD};
+const VE={seo_tt:pTQ,seo_bc:pBC,seo_tk:pTK,seo_bv:pBV,seo_dy:pDY,seo_ct:pCT,seo_cd:pCD};
 function trang(m){
   if(A&&!BAN&&Date.now()-LUC>30000)tai();
   if(!A){tai();m.innerHTML=`<p class="sx-mut">${esc(BAN)||"Đang tải…"}</p>`;return}
@@ -216,6 +259,7 @@ function trang(m){
   m.querySelectorAll("[data-tick]").forEach(x=>x.onchange=()=>{TICK[+x.dataset.tick]=x.checked?1:0;ve()});
   const on=(id,f)=>{const x=m.querySelector("#"+id);if(x)x.onchange=()=>f(x.value)};
   on("sxLocTT",v=>{LOCTT=v;SEL.clear();ve()});on("sxLocCL",v=>{LOCCL=v;SEL.clear();ve()});on("sxLocK",v=>{LOCK=v;SEL.clear();ve()});on("sxLocB",v=>{LOCB=v;ve()});on("sxLocBN",v=>{LOCBN=v;ve()});
+  on("sxBcTuan",v=>{BCI=+v;ve()});
   on("sxBaiNgay",v=>lam("Đang lưu…",async()=>{await api("/cai-dat","PUT",{baiNgay:+v});toast("Đã đổi: "+v+" bài/ngày")}));
   const ti=m.querySelector("#sxTim");if(ti)ti.oninput=()=>{TIM=ti.value;clearTimeout(window._sxTi);window._sxTi=setTimeout(()=>{ve();const x=$("#sxTim");if(x){x.focus();x.setSelectionRange(TIM.length,TIM.length)}},350)};
 }
@@ -223,6 +267,12 @@ const duyetTu=(ids,tt)=>lam("Đang lưu…",async()=>{const r=await api("/duyet"
 const gopY=(ten,gy)=>lam("Đang gửi agent…",async()=>{await api("/gop-y","POST",{ten,gopY:gy});if(ten===CTT){CT=null;TAB="gy"}toast("Đã gửi. Agent sửa trong khoảng 15 phút")});
 const VIEC={
   di:x=>di(x.dataset.p),
+  lapBC:()=>lam("Agent đang lập báo cáo…",async()=>{await api("/bao-cao","POST");BCI=99;toast("Đã lập báo cáo")}),
+  dxOk:x=>{const b=A.bc[Math.min(BCI,A.bc.length-1)];lam("Đang lưu…",async()=>{await api("/de-xuat","POST",{tuan:b.tuan,id:x.dataset.id,viec:"dong_y"});toast("Đã đồng ý, agent làm từ lượt sau")})},
+  dxGy:x=>{GYDX=GYDX===x.dataset.id?"":x.dataset.id;ve();const i=$("#sxGyDx");if(i)i.focus()},
+  dxGui:x=>{const v=$("#sxGyDx").value.trim();if(!v)return toast("Ghi góp ý trước đã");const b=A.bc[Math.min(BCI,A.bc.length-1)];lam("Đang gửi…",async()=>{await api("/de-xuat","POST",{tuan:b.tuan,id:x.dataset.id,viec:"gop_y",gopY:v});GYDX="";toast("Đã gửi góp ý cho agent")})},
+  dan:()=>{const v=$("#sxDan").value.trim();if(!v)return toast("Ghi lời dặn trước đã");lam("Đang gửi…",async()=>{await api("/dan","POST",{chu:v});toast("Agent đã ghi nhận, làm theo ở các bài sau")})},
+  luuAnh:()=>{const b={};LOAI_ANH.forEach(([k])=>b[k]=$("#sxAnh_"+k).value);lam("Đang lưu…",async()=>{await api("/anh","PUT",b);toast("Đã lưu bối cảnh ảnh bìa")})},
   mo:x=>moBai(x.dataset.ten),
   giao:()=>{GIAO=!GIAO;ve()},
   dung:()=>lam("Đang lưu…",async()=>{const r=await api("/cai-dat","PUT",{tamDung:!A.tamDung});toast(r.tamDung?"Đã tạm dừng agent":"Agent chạy lại")}),
@@ -293,8 +343,8 @@ const st=document.createElement("style");st.textContent=`
 .sx-side textarea{width:100%;box-sizing:border-box}
 .sx-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.sx-do{color:#b91c1c}
 .sx-set>div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid #f2f2f6}
-.sx td .sx-t1{display:flex!important}.sx-lnk{border:0;background:none;padding:0;font:inherit;color:var(--sxp);cursor:pointer;text-decoration:underline}.sx-phu td{background:#fafaff;white-space:normal!important}.sx-chip{display:inline-block;border:1px solid #e3e1fb;background:#fff;border-radius:99px;padding:2px 10px;font-size:12.5px;margin:0 4px 4px 0}.sx-chip.moi{border-color:#22c55e;background:#f0fdf4}.sx-cls{grid-template-columns:repeat(6,minmax(0,1fr))}.sx .sx-dd select{width:auto;min-width:0}.sx .sx-dd span{white-space:nowrap}.sx #sxTim{width:220px}.sx .sx-dd{width:auto}
-@media(max-width:1100px){.sx-flow{grid-template-columns:repeat(3,minmax(0,1fr))}.sx-two,.sx-rv,.sx-g3,.sx-cho{grid-template-columns:minmax(0,1fr)}.sx-cls{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-info,.sx-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-side{position:static}.sx-eqh>.card{height:340px}}`;
+.sx td .sx-t1{display:flex!important}.sx-bc4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.sx-bck{background:#fff;border:1px solid var(--line,#ebeaf5);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.sx-bck b{font-size:22px}.sx-bct{width:100%;border-collapse:collapse}.sx-bct th,.sx-bct td{text-align:left;padding:8px 8px;border-bottom:1px solid #f2f2f6;font-size:13.5px;vertical-align:top;white-space:normal}.sx-bct th{color:var(--muted);font-weight:500}.sx-dx{display:flex;gap:12px;align-items:flex-start;border:1px solid #ebeaf5;border-radius:12px;padding:12px 14px;margin-bottom:10px}.sx-dxs{flex:0 0 28px;height:28px;border-radius:50%;background:#eef0ff;color:var(--sxp);font-weight:700;display:grid;place-items:center}.sx-anh textarea{width:100%;margin:4px 0 10px;font:inherit;font-size:13.5px}.sx-lnk{border:0;background:none;padding:0;font:inherit;color:var(--sxp);cursor:pointer;text-decoration:underline}.sx-phu td{background:#fafaff;white-space:normal!important}.sx-chip{display:inline-block;border:1px solid #e3e1fb;background:#fff;border-radius:99px;padding:2px 10px;font-size:12.5px;margin:0 4px 4px 0}.sx-chip.moi{border-color:#22c55e;background:#f0fdf4}.sx-cls{grid-template-columns:repeat(6,minmax(0,1fr))}.sx .sx-dd select{width:auto;min-width:0}.sx .sx-dd span{white-space:nowrap}.sx #sxTim{width:220px}.sx .sx-dd{width:auto}
+@media(max-width:1100px){.sx-bc4{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-flow{grid-template-columns:repeat(3,minmax(0,1fr))}.sx-two,.sx-rv,.sx-g3,.sx-cho{grid-template-columns:minmax(0,1fr)}.sx-cls{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-info,.sx-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-side{position:static}.sx-eqh>.card{height:340px}}`;
 document.head.appendChild(st);
 window.NO_PP=window.NO_PP||new Set();PG.forEach(k=>NO_PP.add(k));
 if(typeof NAV_AN_MO!=="undefined")["seo_ct","seo_kh","seo_viet","seo_duyet"].forEach(k=>NAV_AN_MO.add(k));

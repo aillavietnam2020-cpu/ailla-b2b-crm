@@ -172,6 +172,48 @@ describe('Agent SEO: bảng khảo sát từ khóa', () => {
   });
 });
 
+describe('Agent SEO: báo cáo tuần', () => {
+  it('lập báo cáo từ số thật, đề xuất cụm và tăng bài/ngày; chị đồng ý thì agent làm; thứ Hai 8:00 nhắn chị', async () => {
+    const r = (p: string, body: unknown = {}, method = 'POST') => ctx.request('/api/hub/seo/agent' + p, { as: USERS.ceo, method, body });
+    await r('/nap-khao-sat');
+    // 5 bài agent viết, chị duyệt ngay lần đầu.
+    for (let i = 0; i < 5; i++) {
+      const v = await ctx.request('/api/hub/seo/viet', { as: USERS.ceo, body: { web: 'Bán lẻ', tuKhoa: 'máy giặt có mùi hôi ' + i, sanPham: 'Bột tẩy lồng máy giặt AILLA 300g' } });
+      expect((await r('/bai', { ten: v.body.data.ten, viec: 'duyet', cong: [true, true, true] })).status).toBe(200);
+    }
+    const { lapBaoCao, cronSeo } = await import('../../src/server/routes/seoAgent');
+    const bc = await lapBaoCao(ctx.env.DB); // chị bấm "Lập báo cáo ngay": tuần này đến lúc bấm
+    expect(bc.so).toMatchObject({ duyet: 5, lanDau: 5, cumChuaViet: 31, baiNgay: 1 });
+    expect(bc.dx.map((d) => d.loai)).toEqual(['baiNgay', 'cum']);
+    expect(bc.dx[0]!.gt).toBe(2);
+
+    expect((await r('/de-xuat', { tuan: bc.tuan, id: 'bai-ngay', viec: 'dong_y' })).status).toBe(200);
+    expect((await r('/de-xuat', { tuan: bc.tuan, id: 'bai-ngay', viec: 'dong_y' })).status).toBe(400); // bấm rồi
+    expect((await r('/de-xuat', { tuan: bc.tuan, id: 'cum', viec: 'dong_y' })).status).toBe(200);
+    let a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.baiNgay).toBe(2);
+    const ids = bc.dx[1]!.gt as string[];
+    expect(a.tk.filter((t: { id: string; tt: string }) => ids.includes(t.id) && t.tt === 'duyet')).toHaveLength(ids.length);
+
+    // Dặn chung, bối cảnh ảnh (để trống thì về mặc định).
+    expect((await r('/dan', { chu: 'Viết ngắn gọn, nhiều ví dụ đời thường' })).status).toBe(200);
+    const anh = (await r('/anh', { aibio: 'Ảnh tông xanh lá', chung: '' }, 'PUT')).body.data;
+    expect(anh.aibio).toBe('Ảnh tông xanh lá');
+    expect(anh.chung).toContain('AILLA Việt Nam');
+    a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.dan.at(-1).chu).toContain('ví dụ đời thường');
+    expect(a.ketNoi.google).toBe(false);
+
+    // Thứ Hai 8:00 VN = 01:00 UTC thứ Hai: lập báo cáo, nhắn chị một lần.
+    const thu2 = Date.parse('2026-12-21T01:00:00Z');
+    expect(await cronSeo(ctx.env, thu2)).toBe('bao cao 2026-12-14');
+    await cronSeo(ctx.env, thu2 + 5 * 60_000);
+    const tin = await ctx.db.prepare(`SELECT body FROM agent_chat WHERE agent = 'main' AND source = 'NOTICE'`).all<{ body: string }>();
+    expect(tin.results).toHaveLength(1);
+    expect(tin.results![0]!.body).toContain('Báo cáo tuần');
+  });
+});
+
 describe('Agent SEO: lọc gợi ý', () => {
   it('bỏ gợi ý lạc chủ đề, không dấu, tên hãng khác', async () => {
     const { hopNhom, NHOM } = await import('../../src/server/routes/seoAgent');
