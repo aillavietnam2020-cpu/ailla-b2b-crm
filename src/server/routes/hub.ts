@@ -4,6 +4,7 @@ import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { luuThang, themNgayTuKho } from '../lib/khoThang';
+import { docSaoLuu } from '../services/saoLuuKiem';
 import { catPhanBot } from '../lib/khoHub';
 import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { auditStatement } from '../lib/audit';
@@ -536,7 +537,8 @@ hubRoutes.get('/kho-luu-tru', adminOnlyEndpoint, async (c) => {
     if (u) names.set(id, u.display_name);
   }
   const bang = await c.env.DB.prepare('SELECT path, COUNT(*) AS n, MAX(at) AS at FROM kho_hub GROUP BY path ORDER BY path').all<{ path: string; n: number; at: string }>();
-  return ok(c, { kho, banCu: banCu.map((b) => ({ ...b, by: names.get(b.by) ?? '' })), bot: bang.results ?? [] });
+  const saoLuu = (await docSaoLuu(c.env.DB)).slice(-30).reverse();
+  return ok(c, { kho, banCu: banCu.map((b) => ({ ...b, by: names.get(b.by) ?? '' })), bot: bang.results ?? [], saoLuu });
 });
 hubRoutes.get('/kho-luu-tru/tai', adminOnlyEndpoint, async (c) => {
   if (!canKho(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán tải kho lưu trữ');

@@ -11,7 +11,7 @@ const kltThang=k=>{const m=String(k).split("@")[1]||"";return m.slice(5,7)+"/"+m
 const kltLuc=s=>{const d=new Date(s);return isNaN(d)?String(s||""):d.toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"})};
 const kltKb=n=>n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";
 function kltLoad(){if(KLT.busy)return;KLT.busy=true;KLT.err="";
-  Promise.all([svApi("/api/hub/kho-luu-tru"),svApi("/api/hub/bc-file?kenh=luu")]).then(([a,b])=>{KLT.kho=a.kho||[];KLT.banCu=a.banCu||[];KLT.bot=a.bot||[];KLT.files=b.files||[];KLT.ready=!!b.ready})
+  Promise.all([svApi("/api/hub/kho-luu-tru"),svApi("/api/hub/bc-file?kenh=luu")]).then(([a,b])=>{KLT.kho=a.kho||[];KLT.banCu=a.banCu||[];KLT.bot=a.bot||[];KLT.sl=a.saoLuu||[];KLT.files=b.files||[];KLT.ready=!!b.ready})
     .catch(e=>{KLT.err=e.message}).finally(()=>{KLT.busy=false;KLT.at=Date.now();if(PAGE==="kho_luu_tru")renderMain()})}
 async function kltTai(key,bot){try{const r=await fetch("/api/hub/kho-luu-tru/tai?"+(bot?"bot=":"key=")+encodeURIComponent(key),{credentials:"same-origin"});if(!r.ok)throw new Error("Lỗi "+r.status);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([await r.text()],{type:"application/json"}));a.download=key.replace(/[^\w@.-]/g,"_")+".json";document.body.appendChild(a);a.click();a.remove()}catch(e){toast("Chưa tải được: "+e.message)}}
 function pKhoLuuTru(m){
@@ -26,9 +26,14 @@ function pKhoLuuTru(m){
   const banRows=KLT.banCu.map(b=>`<tr><td>${esc(kltLuc(b.at))}</td><td>${esc(b.what)}</td><td>${esc(b.by)}</td><td><button class="btn sm" data-klt="${esc(b.key)}">Tải về</button></td></tr>`);
   const bang=(h,rows,trong)=>rows.length?`<div class="tbl"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`:`<div class="note">${trong}</div>`;
   const botRows=KLT.bot.map(b=>`<tr><td>${esc(kltBotTen(b.path))}</td><td class="n">${nf(b.n)}</td><td>${esc(kltLuc(b.at))}</td><td><button class="btn sm" data-kltb="${esc(b.path)}">Tải về</button></td></tr>`);
+  const sl=KLT.sl||[],slOk=sl.find(x=>x.ok),slTre=!slOk||Date.now()-Date.parse(slOk.at)>8*864e5;
+  const slRows=sl.map(x=>`<tr><td>${esc(kltLuc(x.at))}</td><td>${x.ok?`<span class="t-grn">✓ Đã lên Drive</span>`:`<span class="t-red">✗ Lỗi</span>`}</td><td>${x.ok?(x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.file)}</a>`:esc(x.file)):esc(x.loi||"")}</td><td class="n">${x.bytes?kltKb(x.bytes):""}</td><td class="n">${x.rows?nf(x.rows):""}</td></tr>`);
   m.innerHTML=H("Kho lưu trữ","Số cũ của web không bị xóa: số theo tháng, báo cáo tháng trên Drive và bản cũ trước khi thay cả bộ")+
   (KLT.err?`<div class="note">Chưa tải được kho lưu trữ: ${esc(KLT.err)}</div>`:"")+(KLT.busy&&!KLT.at?`<div class="note">Đang tải…</div>`:"")+
-  `<section class="card"><div class="card-h"><h2>Báo cáo tháng trên Drive</h2><span class="hint">9 giờ sáng ngày 2 hằng tháng web tự lưu 3 file của tháng trước</span></div>
+  `<section class="card"><div class="card-h"><h2>Sao lưu cả web lên Drive</h2><span class="hint">0 giờ 30 đêm thứ Bảy rạng sáng Chủ nhật, cất vào Drive ổ 05 › Sao lưu web ABOS, giữ mãi; Ailla Center nhắc trước và báo chị nếu lỗi</span></div>
+    ${slTre?`<div class="note red">${slOk?"Đã quá 8 ngày chưa có bản sao lưu mới (lần xong gần nhất "+esc(kltLuc(slOk.at))+").":"Chưa có bản sao lưu nào lên Drive."}</div>`:""}
+    ${bang(["Lúc","Kết quả","File","Dung lượng","Số dòng"],slRows,"Chưa chạy lần nào.")}</section>
+  <section class="card"><div class="card-h"><h2>Báo cáo tháng trên Drive</h2><span class="hint">9 giờ sáng ngày 2 hằng tháng web tự lưu 3 file của tháng trước</span></div>
     ${isCeo()?`<div class="acts"><select id="klt-ky">${opt.map(k=>`<option value="${k}">Tháng ${k.slice(5,7)}/${k.slice(0,4)}</option>`).join("")}</select> <button class="btn" id="klt-luu" ${KLT.luu?"disabled":""}>${KLT.luu?"Đang lưu "+esc(KLT.luu)+"…":"Lưu tháng này lên Drive"}</button>${KLT.ready?"":` <span class="hint">Web chưa nối Drive</span>`}</div>`:""}
     ${bang(["Tháng","File","Thư mục"],fileRows,"Chưa có báo cáo tháng nào trên Drive.")}</section>
   <section class="card"><div class="card-h"><h2>Bản cũ trước khi thay cả bộ</h2><span class="hint">khôi phục file sao lưu, nạp file nhân sự kiểu cũ, mở lại kỳ lương, thay bảng giá sàn</span></div>

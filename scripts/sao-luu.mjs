@@ -13,8 +13,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const OUT = process.env.SAO_LUU_DIR || 'F:\\SAO-LUU-WEB-AILLA';
-const KEEP_DAYS = 60;
-const cfg = JSON.parse(readFileSync(join(homedir(), '.ailla-sao-luu.json'), 'utf8'));
+// VPS (bản hằng tuần lên Drive, chị Hoa duyệt 19/12/2026) giữ ít bản trên máy: SAO_LUU_GIU_NGAY.
+const KEEP_DAYS = Number(process.env.SAO_LUU_GIU_NGAY) || 60;
+const cfg = JSON.parse(readFileSync(process.env.SAO_LUU_CFG || join(homedir(), '.ailla-sao-luu.json'), 'utf8'));
 
 if (!existsSync(OUT)) mkdirSync(OUT, { recursive: true });
 const log = (msg) => {

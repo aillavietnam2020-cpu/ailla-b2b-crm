@@ -201,3 +201,29 @@ describe('Dòng bị bớt khỏi dữ liệu chung được cất vào kho', ()
     expect((await blob(k!.key)).tabs).toEqual({ a: [[1]] });
   });
 });
+
+describe('Sao lưu cả web hằng tuần lên Drive', () => {
+  const goi = (path: string, init: RequestInit, key = 'khoa-sl') =>
+    ctx.app.fetch(
+      new Request('http://localhost/api/backup' + path, { ...init, headers: { 'X-Backup-Key': key, 'Content-Type': 'application/json' } }),
+      { ...ctx.env, BACKUP_KEY: 'khoa-sl' },
+      { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext,
+    );
+  it('VPS báo kết quả bằng khoá sao lưu; trang Kho lưu trữ hiện lịch sử; quá 8 ngày thì web tự báo', async () => {
+    expect((await goi('/ket-qua', { method: 'POST', body: '{}' }, 'sai-khoa-xx')).status).toBe(401);
+    const { cronKiemSaoLuu } = await import('../../src/server/services/saoLuuKiem');
+    const env = ctx.env as never;
+    const luc = (s: string) => Date.parse(s);
+    // chưa có lần nào xong: 9 giờ sáng VN (2 giờ UTC) báo, giờ khác không chạy
+    expect(await cronKiemSaoLuu(env, luc('2026-12-20T05:00:00Z'))).toBeNull();
+    expect(await cronKiemSaoLuu(env, luc('2026-12-20T02:00:00Z'))).not.toBeNull();
+    const r = await goi('/ket-qua', { method: 'POST', body: JSON.stringify({ ok: true, file: 'ailla-2026-12-20.sql.gz', bytes: 1000, tables: 207, rows: 332077, link: 'https://drive' }) });
+    expect(r.status).toBe(200);
+    await goi('/ket-qua', { method: 'POST', body: JSON.stringify({ ok: false, loi: 'Drive từ chối' }) });
+    const k = await ctx.request('/api/hub/kho-luu-tru', { as: USERS.ceo });
+    expect(k.body.data.saoLuu.map((x: { ok: boolean }) => x.ok)).toEqual([false, true]);
+    const at = Date.parse(k.body.data.saoLuu[1].at);
+    expect(await cronKiemSaoLuu(env, Math.floor(at / 864e5 + 3) * 864e5 + 2 * 36e5)).toBeNull();
+    expect(await cronKiemSaoLuu(env, Math.floor(at / 864e5 + 10) * 864e5 + 2 * 36e5)).not.toBeNull();
+  });
+});

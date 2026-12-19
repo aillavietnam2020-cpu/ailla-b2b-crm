@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import { ok, unauthorized } from '../lib/http';
+import { docSaoLuu, ghiSaoLuu, type KetQua } from '../services/saoLuuKiem';
 
 /**
  * Sao lưu: máy văn phòng gọi mỗi đêm (scripts/sao-luu.mjs) để giữ một bản toàn bộ database ngoài Cloudflare.
@@ -44,3 +45,7 @@ backupRoutes.get('/table/:name', async (c) => {
   const list = rows.results ?? [];
   return ok(c, { rows: list, next: list.length === limit ? offset + limit : null });
 });
+
+/** VPS báo kết quả một lần sao lưu hằng tuần lên Drive (xong hay lỗi); giữ hết, không cắt (chị Hoa duyệt 19/12/2026). */
+backupRoutes.post('/ket-qua', async (c) => ok(c, await ghiSaoLuu(c.env.DB, (await c.req.json()) as Partial<KetQua>)));
+backupRoutes.get('/ket-qua', async (c) => ok(c, (await docSaoLuu(c.env.DB)).slice(-10)));
