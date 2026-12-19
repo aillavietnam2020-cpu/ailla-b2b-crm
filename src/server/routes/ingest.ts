@@ -4,7 +4,7 @@ import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { adsCaps, adsPlans } from '../lib/adsCap';
 import { saveAdsVideo } from '../lib/adsVideo';
-import { cleanKeepAccounts, keepAccountRows, keepOldDays } from '../lib/adsFbKeep';
+import { cleanKeepAccounts, keepAccountRows, keepOldDays, mergeKenhFbPages } from '../lib/adsFbKeep';
 import { badRequest, ok, unauthorized } from '../lib/http';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
@@ -136,6 +136,14 @@ ingestRoutes.post('/kenh-fb', async (c) => {
   const body = JSON.parse(raw) as { pages?: Record<string, unknown>; metrics?: unknown };
   if (!body.pages || typeof body.pages !== 'object' || Array.isArray(body.pages)) throw badRequest('BAD_DATA', 'Thiếu danh sách page');
   if (Object.keys(body.pages).length > 100) throw badRequest('BAD_DATA', 'Quá nhiều page');
+  // Chị Hoa 19/12/2026: không xóa số cũ. VPS gửi 89 ngày gần nhất: gộp với số đã có, ngày cũ và page cũ giữ nguyên.
+  try {
+    const prevRow = await c.env.DB.prepare("SELECT data FROM hub_blobs WHERE key = 'kenh_fb'").first<{ data: string }>();
+    const prev = prevRow ? (JSON.parse(await unpack(prevRow.data)) as { pages?: Record<string, unknown> }) : null;
+    mergeKenhFbPages(prev?.pages, body.pages as Record<string, unknown>);
+  } catch {
+    /* đọc số cũ lỗi thì vẫn lưu số mới */
+  }
   const data = { at: nowIso(), metrics: Array.isArray(body.metrics) ? body.metrics.slice(0, 20) : [], pages: body.pages };
   await c.env.DB.prepare(
     `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('kenh_fb', ?, 0, ?, NULL)

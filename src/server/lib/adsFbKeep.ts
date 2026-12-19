@@ -49,3 +49,26 @@ export function keepOldDays(prev: Days | undefined, next: Days): number {
   }
   return kept;
 }
+
+/** Số liệu page Facebook (kenh_fb): giữ ngày cũ của từng page và page không còn trong lần gửi mới (chị Hoa 19/12/2026). */
+export function mergeKenhFbPages(prev: Record<string, unknown> | undefined, next: Record<string, unknown>): number {
+  if (!prev) return 0;
+  let kept = 0;
+  for (const [id, p] of Object.entries(prev)) {
+    const o = p as { days?: Record<string, unknown> };
+    const n = next[id] as { days?: Record<string, unknown> } | undefined;
+    if (!n) {
+      next[id] = p;
+      kept++;
+      continue;
+    }
+    if (o?.days && typeof o.days === 'object') {
+      n.days = n.days && typeof n.days === 'object' ? n.days : {};
+      for (const [d, v] of Object.entries(o.days)) if (!(d in n.days)) {
+        n.days[d] = v;
+        kept++;
+      }
+    }
+  }
+  return kept;
+}

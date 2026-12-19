@@ -38,6 +38,8 @@ export interface AdsVideoBlob {
   orders_total: number;
   /** Lần thử gần nhất (kể cả lỗi). */
   status: { at: string; ok: boolean; errors: string[] };
+  /** Ngày vừa rời khỏi 120 ngày: lưu sang kho theo tháng (ads_video@YYYY-MM), không ghi vào blob chính. */
+  archive?: { days: Record<string, AdsVideoRow[]>; ads: AdsVideoAd[] };
 }
 
 const KEEP_DAYS = 120;
@@ -97,7 +99,10 @@ export function mergeAdsVideo(prev: AdsVideoBlob | null, body: AdsVideoBody, now
     const dates = Object.keys(merged).sort();
     const cut = dates.length ? dates[dates.length - 1] : '';
     const keepFrom = cut ? new Date(new Date(cut).getTime() - KEEP_DAYS * 864e5).toISOString().slice(0, 10) : '';
-    for (const d of dates) if (d < keepFrom) delete merged[d];
+    // Chị Hoa 19/12/2026: không xóa số cũ. Ngày quá 120 ngày chuyển sang kho lưu theo tháng (archive), không bỏ đi.
+    const archive: Record<string, AdsVideoRow[]> = {};
+    for (const d of dates) if (d < keepFrom) { archive[d] = merged[d]; delete merged[d]; }
+    const allAds = new Map<string, AdsVideoAd>();
     const used = new Set<string>();
     for (const rows of Object.values(merged)) for (const r of rows) used.add(r[0]);
     const old = new Map((base.ads ?? []).map((a) => [a.ad_id, a]));
@@ -106,11 +111,13 @@ export function mergeAdsVideo(prev: AdsVideoBlob | null, body: AdsVideoBody, now
       const prevAd = old.get(a.ad_id);
       byId.set(a.ad_id, { ...a, thumb: a.thumb || prevAd?.thumb || '' });
     }
+    for (const [k, a] of byId) allAds.set(k, a);
     return {
       at: now, since: Object.keys(merged).sort()[0] ?? since, until: Object.keys(merged).sort().pop() ?? until,
       ads: [...byId.values()].filter((a) => used.has(a.ad_id)), days: merged,
       orders_total: Math.max(0, Math.round(n(body.orders_total))),
       status: { at: now, ok: true, errors },
+      archive: Object.keys(archive).length ? { days: archive, ads: [...allAds.values()].filter((a) => Object.values(archive).some((rows) => rows.some((r) => r[0] === a.ad_id))).map((a) => ({ ...a, thumb: '' })) } : undefined,
     };
   }
   return { ...base, status: { at: now, ok: false, errors: errors.length ? errors : ['Lần lấy này không đủ số liệu, đang dùng số lần trước'] } };
@@ -126,6 +133,9 @@ export async function saveAdsVideo(db: D1Database, body: AdsVideoBody) {
     prev = null;
   }
   const data = mergeAdsVideo(prev, body, nowIso());
+  const arch = data.archive;
+  delete data.archive;
+  if (arch) await archiveMonths(db, 'ads_video', arch.days, arch.ads);
   await db
     .prepare(
       `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('ads_video', ?, 0, ?, NULL)
@@ -134,4 +144,32 @@ export async function saveAdsVideo(db: D1Database, body: AdsVideoBody) {
     .bind(await pack(JSON.stringify(data)), data.status.at)
     .run();
   return data;
+}
+
+/** Kho lưu trữ theo tháng (chị Hoa 19/12/2026: dữ liệu web lưu năm này qua năm khác, không xóa).
+ *  Mỗi tháng một dòng hub_blobs key `<key>@YYYY-MM`, gộp thêm vào số đã có, không bao giờ xóa. */
+export async function archiveMonths(db: D1Database, key: string, days: Record<string, unknown>, ads: AdsVideoAd[] = []) {
+  const byMonth: Record<string, Record<string, unknown>> = {};
+  for (const [d, v] of Object.entries(days)) (byMonth[d.slice(0, 7)] ??= {})[d] = v;
+  for (const [m, md] of Object.entries(byMonth)) {
+    const k = `${key}@${m}`;
+    const row = await db.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(k).first<{ data: string }>();
+    let old: { days?: Record<string, unknown>; ads?: AdsVideoAd[] } = {};
+    try {
+      old = row ? JSON.parse(await unpack(row.data)) : {};
+    } catch {
+      old = {};
+    }
+    const ids = new Set(Object.values(md).flatMap((rows) => (Array.isArray(rows) ? rows.map((r) => (Array.isArray(r) ? r[0] : '')) : [])));
+    const adMap = new Map((old.ads ?? []).map((a) => [a.ad_id, a]));
+    for (const a of ads) if (ids.has(a.ad_id)) adMap.set(a.ad_id, a);
+    const data = { at: nowIso(), days: { ...(old.days ?? {}), ...md }, ads: [...adMap.values()] };
+    await db
+      .prepare(
+        `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 0, ?, NULL)
+         ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+      )
+      .bind(k, await pack(JSON.stringify(data)), data.at)
+      .run();
+  }
 }

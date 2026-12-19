@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanKeepAccounts, keepAccountRows, keepOldDays } from '../../src/server/lib/adsFbKeep';
+import { cleanKeepAccounts, keepAccountRows, keepOldDays, mergeKenhFbPages } from '../../src/server/lib/adsFbKeep';
 
 const rowA = { account: '111', campaign_id: 'a', spend: 1000 };
 const rowB = { account: '222', campaign_id: 'b', spend: 500 };
@@ -42,5 +42,15 @@ describe('keepOldDays', () => {
   it('không có số cũ hoặc lần gửi trống thì không làm gì', () => {
     expect(keepOldDays(undefined, { d: { fb: [] } })).toBe(0);
     expect(keepOldDays({ a: { fb: [] } }, {})).toBe(0);
+  });
+});
+
+describe('mergeKenhFbPages', () => {
+  it('giữ ngày cũ và page cũ, ngày mới lấy số mới', () => {
+    const prev = { p1: { name: 'A', days: { '2026-09-01': [1], '2026-10-01': [2] } }, p2: { name: 'B', days: { '2026-09-01': [5] } } };
+    const next: Record<string, unknown> = { p1: { name: 'A', days: { '2026-10-01': [9] } } };
+    mergeKenhFbPages(prev, next);
+    expect((next.p1 as { days: Record<string, number[]> }).days).toEqual({ '2026-10-01': [9], '2026-09-01': [1] });
+    expect(next.p2).toEqual(prev.p2);
   });
 });
