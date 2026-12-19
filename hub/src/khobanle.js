@@ -34,7 +34,8 @@ function kblViec(dt,o,to,ten,pg){if(!to||!dt.tasks)return;const u=kblU().find(x=
   const x={id,ten,moTa:"Đơn "+o.id+" (chạy thử kho bán lẻ)",team,da:"",nguoi:to,phoi:[],han:(dt.settings&&dt.settings.today||0)+1,bd:0,uu:"Cao",st:"todo",checklist:[],files:[],loai:"Việc",v2:false,tao:ME.id,log:[],go:pg};
   if(typeof tkLog==="function")tkLog(x,"Web tự giao từ đơn "+o.id);dt.tasks.push(x);o.viec=id}
 function kblXongViec(dt,o){if(!o.viec||!dt.tasks)return;const t=dt.tasks.find(x=>x.id===o.viec);if(t&&t.st!=="done"){t.st="done";if(typeof tkLog==="function")tkLog(t,"Xong bước trên đơn "+o.id)}o.viec=""}
-const kblNguoiXuat=()=>kblU().filter(u=>u.role!=="admin"&&KBL_XUAT.some(p=>can(u,p)));
+/* Chỉ báo người phòng Sản xuất, Kho, Kế toán có quyền xuất (CEO 19/12: không báo người phòng khác dù có quyền kho). */
+const kblNguoiXuat=()=>kblU().filter(u=>u.role!=="admin"&&["SX","KHO","KT"].includes(u.phongBan)&&KBL_XUAT.some(p=>can(u,p)));
 const kblQuanDoc=()=>{const U=kblNguoiXuat();return (U.find(u=>can(u,"sx.dieuphoi"))||U.find(u=>can(u,"sx.xuong"))||U[0]||{}).id};
 
 /* ---------- Danh sách đơn: một danh sách chung, kho bán lẻ xem ở Đơn đặt hàng, kho thành phẩm xem ở Xuất cho kho bán lẻ ---------- */
