@@ -12,7 +12,7 @@ const U = [
 ];
 
 describe('ai nhận báo theo chức vụ (CEO chốt 19/12)', () => {
-  it('kho báo Quản đốc, không báo người nghỉ', () => expect(chonNhanBao(U, 'kho')).toEqual(['ha']));
+  it('kho báo Quản đốc và Quản lý, không báo người nghỉ', () => expect(chonNhanBao(U, 'kho').sort()).toEqual(['ha', 'thao']));
   it('pha chế báo Trưởng kỹ thuật và Kỹ thuật sản xuất', () => expect(chonNhanBao(U, 'phache').sort()).toEqual(['duc', 'hoi']));
   it('không ai giữ chức vụ thì báo CEO', () => expect(chonNhanBao(U, 'tienve')).toEqual(['ceo']));
   it('trưởng nhóm phòng khác không bị báo việc kho', () => expect(chonNhanBao(U, 'kho')).not.toContain('uyen'));

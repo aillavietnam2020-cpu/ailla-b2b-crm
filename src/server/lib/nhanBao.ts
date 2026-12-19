@@ -6,8 +6,9 @@ import { unpack } from './pack';
  * Bản trình duyệt cùng bảng: hub/src/core.js (NB_CHUC).
  */
 export const NB_CHUC = {
-  /** Hàng mua về, đơn nhà phân phối chờ xuất, đơn kho bán lẻ, kiểm kê, xuất hàng mẫu. Quản đốc hiện kiêm kế toán kho. */
-  kho: ['Quản đốc', 'Kế toán kho'],
+  /** Hàng mua về, đơn nhà phân phối chờ xuất, đơn kho bán lẻ, kiểm kê, xuất hàng mẫu. Quản đốc hiện kiêm kế toán kho.
+   *  CEO 19/12: chưa có kế toán kho thì báo cả Quản lý (đang làm phần này). */
+  kho: ['Quản đốc', 'Kế toán kho', 'Quản lý'],
   /** Lệnh sản xuất, pha chế, công thức, định mức, thiếu nguyên vật liệu. */
   phache: ['Trưởng kỹ thuật', 'Kỹ thuật sản xuất'],
   /** Phiếu chi dưới 5 triệu; đơn nghỉ của người phòng Hành chính nhân sự. */
