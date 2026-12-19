@@ -38,6 +38,7 @@ import { importRoutes } from './routes/imports';
 import { dashboardRoutes } from './routes/dashboards';
 import { hubRoutes } from './routes/hub';
 import { seoRoutes } from './routes/seo';
+import { seoAgentRoutes } from './routes/seoAgent';
 import { qtpbRoutes } from './routes/qtpb';
 import { luongRoutes } from './routes/luong';
 import { luongPhieuRoutes } from './routes/luongPhieu';
@@ -213,6 +214,7 @@ export function createApp() {
   app.route('/api/hub/chat', chatRoutes);
   app.route('/api/zalo', zaloRoutes);
   app.route('/api/zalo', zaloInsightRoutes);
+  app.route('/api/hub/seo/agent', seoAgentRoutes);
   app.route('/api/hub/seo', seoRoutes);
   app.route('/api/hub', hubRoutes);
   app.route('/api/drive', driveRoutes);

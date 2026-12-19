@@ -47,7 +47,7 @@ const WEB: Record<string, string> = {
 const KHUON = `{"y_dinh":"","goc_tiep_can":"","insight":{"nguoi_doc":"","tinh_huong":"","noi_lo":"","e_ngai":""},"tu_khoa_phu":[""],"dan_y":[""],"tieu_de":"","mo_ta":"","duong_dan":"","bai_viet":"toàn bài dạng Markdown, mở đầu bằng # tiêu đề lớn, không kèm mục câu hỏi thường gặp","cau_hoi":[{"hoi":"","dap":""}],"lien_ket":[{"chu_gan_link":"","trang_dich":""}],"anh":[{"ten_file":"","mo_ta":""}],"bai_nen_viet_tiep":[""],"can_kiem_tra":[""],"loai_y_dinh":"Tìm hiểu | So sánh | Giao dịch | Điều hướng | Hỗ trợ sau mua","loai_trang":"","hanh_dong":"","chuyen_muc":"","chu_de_cum":"","nguon":[{"khang_dinh":"","nguon":""}]}`;
 
 // Gợi ý tìm kiếm thật (không cần khóa). Google bỏ trống nhiều cụm từ, khi đó hỏi DuckDuckGo.
-async function goiY(cau: string): Promise<string[]> {
+export async function goiY(cau: string): Promise<string[]> {
   for (const url of [
     'https://suggestqueries.google.com/complete/search?client=firefox&hl=vi&gl=vn&ie=utf-8&oe=utf-8&q=',
     'https://duckduckgo.com/ac/?type=list&kl=vn-vi&q=',
@@ -118,7 +118,7 @@ export function docBaiAI(text: string): SeoBai {
   return bai as unknown as SeoBai;
 }
 
-async function moiBai(db: D1Database): Promise<Array<Bai & { ten: string; coAnh: boolean }>> {
+export async function moiBai(db: D1Database): Promise<Array<Bai & { ten: string; coAnh: boolean }>> {
   const rows = await db.prepare('SELECT id, data, anh IS NOT NULL AS co_anh FROM seo_bai ORDER BY created_at DESC LIMIT 300').all<Row>();
   return (rows.results ?? []).map((r) => ({ ...(JSON.parse(r.data) as Bai), ten: r.id, coAnh: !!r.co_anh }));
 }
@@ -167,7 +167,16 @@ seoRoutes.post('/tu-khoa', async (c) => {
 });
 
 seoRoutes.post('/viet', async (c) => {
-  const b = (await c.req.json().catch(() => ({}))) as { tuKhoa?: string; sanPham?: string; ghiChu?: string; trang?: string; web?: string };
+  const b = (await c.req.json().catch(() => ({}))) as DeBai;
+  const kq = await vietBai(c.env, b);
+  return ok(c, kem15({ ...kq, coAnh: false }));
+});
+
+export type DeBai = { tuKhoa?: string; sanPham?: string; ghiChu?: string; trang?: string; web?: string; quan_ly?: SeoQuanLy };
+
+/** Viết một bài theo DNA rồi lưu (trang Viết bài và agent SEO cùng dùng). */
+export async function vietBai(env: Env, b: DeBai): Promise<Bai & { ten: string }> {
+  const db = env.DB;
   const tuKhoa = String(b.tuKhoa ?? '').trim().slice(0, 120);
   const web = String(b.web ?? '');
   const sanPham = String(b.sanPham ?? '');
@@ -176,11 +185,11 @@ seoRoutes.post('/viet', async (c) => {
   if (sanPham && !SP[sanPham]) throw badRequest('BAD_SP', 'Không thấy sản phẩm này trong DNA');
   const goi = await goiY(tuKhoa);
   // Slide 13 và 17: biết bài nào đã có để khỏi viết trùng, và chỉ gắn link tới địa chỉ thật.
-  const cu = await moiBai(c.env.DB);
+  const cu = await moiBai(db);
   const daDang = cu.filter((x) => x.quan_ly?.url && x.web === web).map((x) => `${x.bai.tieu_de}: ${x.quan_ly!.url}`);
   const trang = [String(b.trang ?? '').trim().slice(0, 3000), ...daDang].filter(Boolean).join('\n');
   const daViet = cu.filter((x) => x.web === web).map((x) => x.bai.tieu_de).slice(0, 40);
-  const bai = await goiAI(c.env, `Viết 1 bài SEO.
+  const bai = await goiAI(env, `Viết 1 bài SEO.
 Từ khóa chính: ${tuKhoa}
 Viết cho: ${WEB[web]}
 Đây là bài công khai: không đưa thông tin nội bộ trong DNA lên bài (số nhân sự từng khối, vai trò, quy mô đơn, mục tiêu và ưu tiên nội bộ, triết lý quản trị).
@@ -205,11 +214,11 @@ ${sanPham ? SP[sanPham] : ''}
 ${dna.thayDoi}`);
   const trangSp = web === 'Bán lẻ' ? TRANG_SP[sanPham] : undefined;
   bai.bai_viet += `\n\n## Xem thêm từ AILLA\n\n- ${trangSp ? `[Đặt mua ${sanPham}](${trangSp})` : `[Tìm hiểu về AILLA Việt Nam](${TRANG_CHU})`}\n- [Kênh TikTok của Ailla](${TIKTOK})`;
-  const kq: Bai = { web, tuKhoa, sanPham, luc: nowIso(), bai, cham: chamDiem(tuKhoa, bai) };
+  const kq: Bai = { web, tuKhoa, sanPham, luc: nowIso(), bai, cham: chamDiem(tuKhoa, bai), ...(b.quan_ly ? { quan_ly: b.quan_ly } : {}) };
   const id = crypto.randomUUID();
-  await c.env.DB.prepare('INSERT INTO seo_bai (id, data, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, JSON.stringify(kq), kq.luc, kq.luc).run();
-  return ok(c, kem15({ ...kq, ten: id, coAnh: false }));
-});
+  await db.prepare('INSERT INTO seo_bai (id, data, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, JSON.stringify(kq), kq.luc, kq.luc).run();
+  return { ...kq, ten: id };
+}
 
 // Người duyệt sửa bài và đổi trạng thái. Sửa nội dung bài đã duyệt thì phải duyệt lại.
 seoRoutes.put('/bai/:id', async (c) => {

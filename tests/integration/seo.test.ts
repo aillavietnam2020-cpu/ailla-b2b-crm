@@ -57,3 +57,60 @@ describe('Website & SEO: ảnh bìa', () => {
     expect(p.body.data.quan_ly).toMatchObject({ anh_cho: 5, trang_thai: 'Nháp' });
   });
 });
+
+describe('Agent SEO (Tiến trình SEO)', () => {
+  // 7:15 sáng giờ Việt Nam = 00:15 giờ quốc tế.
+  const bayGio15 = Date.parse('2026-12-20T00:15:00Z');
+  beforeEach(() => {
+    // Gợi ý tìm kiếm giả: trả lại đúng câu hỏi + " tại nhà"; 9router giữ như trên.
+    const goc = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(String(url));
+      if (u.hostname === 'suggestqueries.google.com') return new Response(JSON.stringify([u.searchParams.get('q'), [u.searchParams.get('q') + ' tại nhà']]));
+      return goc(url, init);
+    }));
+  });
+
+  it('chỉ CEO xem được', async () => {
+    expect((await ctx.request('/api/hub/seo/agent', { as: USERS.manager })).status).toBe(403);
+  });
+
+  it('tìm từ khóa vào Chờ duyệt, duyệt rồi 7:15 viết 1 bài Chờ duyệt, không bịa lượt tìm', async () => {
+    const tim = await ctx.request('/api/hub/seo/agent/tim', { as: USERS.ceo, method: 'POST', body: {} });
+    expect(tim.status).toBe(200);
+    expect(tim.body.data.them).toBe(30); // 5 nhóm, mỗi nhóm tối đa 6 từ mới
+    const a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.tk.every((t: { tt: string; luot?: number }) => t.tt === 'cho' && t.luot === undefined)).toBe(true);
+
+    const ids = a.tk.slice(0, 2).map((t: { id: string }) => t.id);
+    expect((await ctx.request('/api/hub/seo/agent/duyet', { as: USERS.ceo, method: 'POST', body: { ids, tt: 'duyet' } })).body.data.n).toBe(2);
+
+    const { cronSeo } = await import('../../src/server/routes/seoAgent');
+    expect(await cronSeo(ctx.env, bayGio15 - 15 * 60_000)).toBeNull(); // 7:00 không chạy
+    await cronSeo(ctx.env, bayGio15);
+    const b = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(b.tk.filter((t: { tt: string }) => t.tt === 'bai')).toHaveLength(1); // mặc định 1 bài/ngày
+    expect(b.tk.filter((t: { tt: string }) => t.tt === 'duyet')).toHaveLength(1);
+    expect(b.bai[0]).toMatchObject({ tt: 'Chờ duyệt', agent: true });
+  });
+
+  it('tạm dừng thì 7:15 không làm gì; đổi số bài/ngày', async () => {
+    await ctx.request('/api/hub/seo/agent/cai-dat', { as: USERS.ceo, method: 'PUT', body: { tamDung: true, baiNgay: 2 } });
+    const { cronSeo } = await import('../../src/server/routes/seoAgent');
+    expect(await cronSeo(ctx.env, bayGio15)).toBe('tam dung');
+    const a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a).toMatchObject({ tamDung: true, baiNgay: 2, tk: [] });
+    expect((await ctx.request('/api/hub/seo/agent/cai-dat', { as: USERS.ceo, method: 'PUT', body: { baiNgay: 9 } })).status).toBe(400);
+  });
+});
+
+describe('Agent SEO: lọc gợi ý', () => {
+  it('bỏ gợi ý lạc chủ đề, không dấu, tên hãng khác', async () => {
+    const { hopNhom, NHOM } = await import('../../src/server/routes/seoAgent');
+    const maySay = NHOM.find((n) => n.ten === 'Vệ sinh máy giặt')!.nhan;
+    expect(hopNhom('cách làm sạch gioăng máy giặt bị mốc', maySay)).toBe(true);
+    expect(hopNhom('may moc thiet bi chuyen dung', maySay)).toBe(false);
+    expect(hopNhom('bột tẩy lồng máy giặt sandokkaebi 450g', maySay)).toBe(false);
+    expect(hopNhom('doanh nghiệp nước ngoài tại việt nam', NHOM.find((n) => n.ten === 'Làm đại lý')!.nhan)).toBe(false);
+  });
+});
