@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/
 import { auditStatement } from '../lib/audit';
 import type { AuthContext } from '../env';
 import { requirePermission } from '../middleware/rbac';
+import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { bacDuyetFromUsers, canHr, dropHrGrant, hrGrantFromUsers, saveBacDuyet, saveHrGrant, saveTdGrant, setAccountStatus, tdGrantFromUsers } from '../lib/hrAccess';
 import { membersFromHub, saveMembers } from '../services/daoTao';
 import { accountChanges, neutralizeTags, protectStaff, protectUsers, type GuardUser } from '../lib/stateGuard';
@@ -477,6 +478,51 @@ hubRoutes.post('/luu-tru-ban-cu', async (c) => {
     .bind(key, await pack(JSON.stringify({ at, what, by, data: body.data })), at, by)
     .run();
   return ok(c, { key, at });
+});
+
+/**
+ * Trang Kho lưu trữ (quản trị, chỉ CEO và kế toán): danh sách ngăn kho theo tháng `<tên>@YYYY-MM` và bản cũ `ban_cu@...`,
+ * tải nguyên nội dung một ngăn về máy. Chỉ đọc.
+ */
+const canKho = (a: AuthContext) => a.user.role === 'CEO' || a.permissions.includes('debt.read.all');
+hubRoutes.get('/kho-luu-tru', adminOnlyEndpoint, async (c) => {
+  if (!canKho(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem kho lưu trữ');
+  const r = await c.env.DB.prepare(
+    `SELECT key, LENGTH(data) AS size, updated_at FROM hub_blobs WHERE key LIKE '%@____-__' OR key LIKE 'ban_cu@%' ORDER BY key DESC LIMIT 1000`,
+  ).all<{ key: string; size: number; updated_at: string }>();
+  const kho: Array<{ key: string; size: number; at: string }> = [];
+  const banCu: Array<{ key: string; at: string; what: string; by: string }> = [];
+  for (const x of r.results ?? []) {
+    if (!x.key.startsWith('ban_cu@')) {
+      kho.push({ key: x.key, size: x.size, at: x.updated_at });
+      continue;
+    }
+    if (banCu.length >= 300) continue;
+    const row = await c.env.DB.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(x.key).first<{ data: string }>();
+    try {
+      const v = JSON.parse(await unpack(row!.data)) as { what?: string; by?: string };
+      banCu.push({ key: x.key, at: x.updated_at, what: v.what ?? '', by: v.by ?? '' });
+    } catch {
+      banCu.push({ key: x.key, at: x.updated_at, what: '(không đọc được)', by: '' });
+    }
+  }
+  const ids = [...new Set(banCu.map((b) => b.by).filter(Boolean))];
+  const names = new Map<string, string>();
+  for (const id of ids) {
+    const u = await c.env.DB.prepare('SELECT display_name FROM users WHERE id = ?').bind(id).first<{ display_name: string }>();
+    if (u) names.set(id, u.display_name);
+  }
+  return ok(c, { kho, banCu: banCu.map((b) => ({ ...b, by: names.get(b.by) ?? '' })) });
+});
+hubRoutes.get('/kho-luu-tru/tai', adminOnlyEndpoint, async (c) => {
+  if (!canKho(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán tải kho lưu trữ');
+  const key = c.req.query('key') ?? '';
+  if (!/@\d{4}-\d{2}$/.test(key) && !key.startsWith('ban_cu@')) throw notFound();
+  const row = await c.env.DB.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(key).first<{ data: string }>();
+  if (!row) throw notFound();
+  return new Response(await unpack(row.data), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${key.replace(/[^\w@.-]/g, '_')}.json"`, 'Cache-Control': 'private, no-store' },
+  });
 });
 
 /** CEO nạp file số quảng cáo theo video (cùng dạng VPS gửi). Đi qua cùng luật "giữ số tốt gần nhất". */

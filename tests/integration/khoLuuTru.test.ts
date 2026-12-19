@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestContext, seedUsers, USERS, type TestContext } from '../helpers/app';
 import { addDays, chuyenNgayCuVaoKho, themNgayTuKho } from '../../src/server/lib/khoThang';
 import { pack, unpack } from '../../src/server/lib/pack';
@@ -105,5 +105,68 @@ describe('Lấy số bị lỗi thì giữ số cũ', () => {
     await imp([]);
     const r = await ctx.db.prepare("SELECT qty FROM channel_out WHERE channel = 'SHOPEE' AND day = '2026-12-01'").first<{ qty: number }>();
     expect(r?.qty).toBe(3);
+  });
+});
+
+describe('Báo cáo tháng lên Drive', () => {
+  const seed = async () => {
+    await putBlob('kenh_fb', { pages: { p1: { name: 'Ailla', days: { '2026-11-03': [100, 20, 120000, 5, 2, 1, 9], '2026-12-01': [1, 1, 1, 1, 1, 1, 1] } } } });
+    await putBlob('ads_fb', { acc_info: [{ account: 'a1', name: 'TK 1' }], days: { '2026-11-03': { fb: [{ account: 'a1', campaign: 'C', spend: 1000 }] } } });
+    await putBlob('ads_video', { ads: [], days: {} });
+    await putBlob('ads_video@2026-11', { ads: [{ ad_id: 'x', ad: 'Video X', acc: 'a1' }], days: { '2026-11-04': [['x', 500, 2, 3000]] } });
+  };
+
+  it('lập đúng 3 file của tháng, kể cả số đã vào kho tháng', async () => {
+    await seed();
+    const { lapBaoCaoThang } = await import('../../src/server/services/baoCaoThang');
+    const XLSX = await import('xlsx');
+    const f = await lapBaoCaoThang(db(), '2026-11', '2026-12-02');
+    expect(f.map((x) => x.name)).toEqual(['2026-11 So lieu trang Facebook.xlsx', '2026-11 Chi phi quang cao Facebook.xlsx', '2026-11 Quang cao theo video.xlsx']);
+    const rows = (i: number, s = 0) => {
+      const wb = XLSX.read(f[i].data, { type: 'base64' });
+      return XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[s]], { header: 1 });
+    };
+    expect(rows(0)[4]).toEqual(['Ailla', 100, 20, 2, 5, 2, 1, 9]);
+    expect(rows(1).at(-1)).toEqual(['Cộng', 1000, 1100]);
+    expect(rows(2)[4]).toEqual(['Video X', '', 'TK 1', '', 500, 2, 3000, '17%']);
+    expect(await lapBaoCaoThang(db(), '2026-08', '2026-09-02')).toEqual([]);
+  });
+
+  it('9 giờ ngày 2 tự lưu tháng trước một lần, không lưu lại lần hai', async () => {
+    await seed();
+    const { cronBaoCaoThang } = await import('../../src/server/services/baoCaoThang');
+    const goi: string[] = [];
+    vi.stubGlobal('fetch', async (_u: string, i: RequestInit) => {
+      const b = JSON.parse(String(i.body));
+      goi.push(`${b.path.join('/')}/${b.name}`);
+      return new Response(JSON.stringify({ id: `id${goi.length}`, url: 'u' }));
+    });
+    const env = { ...ctx.env, BC_DRIVE_URL: 'https://cau-noi', BC_DRIVE_KEY: 'k' } as never;
+    const luc = (s: string) => Date.parse(s) - 7 * 3_600_000;
+    expect(await cronBaoCaoThang(env, luc('2026-12-02T08:00:00Z'))).toBe('');
+    expect(await cronBaoCaoThang(env, luc('2026-12-02T09:00:00Z'))).toBe('2026-11: 3 file');
+    expect(goi[0]).toBe('2026-11/Số liệu web ABOS/2. File tính toán/2026-11 So lieu trang Facebook.xlsx');
+    expect(await cronBaoCaoThang(env, luc('2026-12-03T09:00:00Z'))).toBe('');
+    expect(goi).toHaveLength(3);
+    const list = await ctx.request('/api/hub/bc-file?kenh=luu', { as: USERS.ceo });
+    expect(list.body.data.files).toHaveLength(3);
+    expect((await ctx.request('/api/hub/bc-file', { as: USERS.ceo })).body.data.files).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('Trang Kho lưu trữ', () => {
+  it('CEO thấy ngăn tháng và bản cũ, tải về được; người khác không xem được', async () => {
+    await putBlob('ads_fb@2026-06', { days: { '2026-06-01': 1 } });
+    await putBlob('ads_fb', { days: {} });
+    await ctx.request('/api/hub/luu-tru-ban-cu', { as: USERS.ceo, body: { what: 'Bảng giá Shopee trước khi tải file', data: { a: 1 } } });
+    const r = await ctx.request('/api/hub/kho-luu-tru', { as: USERS.ceo });
+    expect(r.status).toBe(200);
+    expect(r.body.data.kho.map((k: { key: string }) => k.key)).toEqual(['ads_fb@2026-06']);
+    expect(r.body.data.banCu[0].what).toBe('Bảng giá Shopee trước khi tải file');
+    const t = await ctx.request(`/api/hub/kho-luu-tru/tai?key=${encodeURIComponent(r.body.data.banCu[0].key)}`, { as: USERS.ceo });
+    expect(t.status).toBe(200);
+    expect((await ctx.request('/api/hub/kho-luu-tru/tai?key=main', { as: USERS.ceo })).status).toBe(404);
+    expect((await ctx.request('/api/hub/kho-luu-tru', { as: USERS.huyen })).status).toBe(403);
   });
 });

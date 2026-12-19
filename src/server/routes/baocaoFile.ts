@@ -10,6 +10,7 @@ import { AGENT_SCOPE_PREFIX } from '@shared/agent';
 import { download, saKey } from '../services/gdrive';
 import { KENH, KY, checkShops, loadFiles, loadShops, saveFile, shopsForRead, saveShops, setNap, setShopPos, type BcFile } from '../services/bcFiles';
 import { STORE_RE, listStores } from '../services/posStores';
+import { luuBaoCaoThang } from '../services/baoCaoThang';
 
 /**
  * Lưu file báo cáo tháng lên Drive (chị Hoa duyệt 16/11/2026): mỗi lần kế toán tải báo cáo kênh lên trang quản trị,
@@ -28,9 +29,9 @@ const loadList = loadFiles;
 baocaoFileRoutes.get('/', async (c) => {
   if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem file báo cáo');
   const ky = c.req.query('ky');
-  /* File giá thành (kenh 'gt') chỉ trả khi trang Giá thành hỏi, không lẫn vào lịch sử Nạp báo cáo kênh */
-  const gt = c.req.query('kenh') === 'gt';
-  const list = (await loadList(c.env.DB)).filter((f) => (f.kenh === 'gt') === gt);
+  /* File giá thành (kenh 'gt') và báo cáo tháng web tự lưu ('luu') chỉ trả khi trang đó hỏi, không lẫn vào lịch sử Nạp báo cáo kênh */
+  const k = c.req.query('kenh');
+  const list = (await loadList(c.env.DB)).filter((f) => (k === 'gt' || k === 'luu' ? f.kenh === k : f.kenh !== 'gt' && f.kenh !== 'luu'));
   return ok(c, { ready: !!(c.env.BC_DRIVE_URL && c.env.BC_DRIVE_KEY), files: ky && KY.test(ky) ? list.filter((f) => f.ky === ky) : list });
 });
 
@@ -148,6 +149,18 @@ baocaoFileRoutes.post('/', async (c) => {
   if (raw.length > 28 * 1024 * 1024 + 4096) throw badRequest('TOO_LARGE', 'File quá lớn (tối đa khoảng 20 MB)');
   const vai = auth.user.role === 'CEO' ? 'CEO' : 'Kế toán';
   return ok(c, await saveFile(c.env, JSON.parse(raw) as Record<string, unknown>, auth.user.display_name, vai, auth.user.id));
+});
+
+/** CEO lưu lại báo cáo tháng lên Drive ngay (lưu bù tháng cũ, hoặc lưu lại sau khi số được bổ sung): thêm bản mới, không ghi đè. */
+baocaoFileRoutes.post('/luu-thang', async (c) => {
+  const auth = c.get('auth');
+  if (auth.user.role !== 'CEO') throw forbidden('Chỉ CEO lưu báo cáo tháng lên Drive');
+  const b = (await c.req.json().catch(() => ({}))) as { ky?: unknown };
+  const ky = String(b.ky ?? '');
+  if (!KY.test(ky)) throw badRequest('BAD_KY', 'Chọn tháng');
+  const files = await luuBaoCaoThang(c.env, ky, auth.user.display_name, 'CEO', auth.user.id);
+  if (!files.length) throw badRequest('NO_DATA', 'Tháng này web chưa có số để lưu');
+  return ok(c, files);
 });
 
 /**

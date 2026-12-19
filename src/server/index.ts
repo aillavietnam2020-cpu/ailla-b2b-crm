@@ -25,6 +25,7 @@ import { syncFbSaleDays } from './services/fbSales';
 import { backfillStep, syncCskhDays } from './services/cskh';
 import { autoSyncEnabled, syncDrivePermissions } from './services/driveSync';
 import { cronRefreshOne } from './services/driveIndex';
+import { cronBaoCaoThang } from './services/baoCaoThang';
 import { isAdminHost } from './lib/host';
 import { syncAccessEmails } from './lib/access-sync';
 import { readSessionCookie, resolveSession } from './lib/session';
@@ -112,6 +113,13 @@ export default {
           if (r) console.info('[cron] muc luc drive', JSON.stringify(r));
         } catch (error) {
           console.error('[cron] muc luc drive loi', error);
+        }
+        // Báo cáo tháng trước lên Drive: 9 giờ sáng ngày 2 (chị Hoa duyệt 19/12/2026).
+        try {
+          const r = await cronBaoCaoThang(env, event.scheduledTime);
+          if (r) console.info('[cron] bao cao thang len drive', r);
+        } catch (error) {
+          console.error('[cron] bao cao thang len drive loi', error);
         }
         if (new Date(event.scheduledTime).getUTCMinutes() >= 15) return;
         const config = await loadConfig(env.DB);
