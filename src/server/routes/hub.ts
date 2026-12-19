@@ -3,10 +3,14 @@ import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
+import { luuThang, themNgayTuKho } from '../lib/khoThang';
+import { docSaoLuu } from '../services/saoLuuKiem';
+import { catPhanBot } from '../lib/khoHub';
 import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { auditStatement } from '../lib/audit';
 import type { AuthContext } from '../env';
 import { requirePermission } from '../middleware/rbac';
+import { adminOnlyEndpoint } from '../middleware/adminHost';
 import { bacDuyetFromUsers, canHr, dropHrGrant, hrGrantFromUsers, saveBacDuyet, saveHrGrant, saveTdGrant, setAccountStatus, tdGrantFromUsers } from '../lib/hrAccess';
 import { membersFromHub, saveMembers } from '../services/daoTao';
 import { accountChanges, neutralizeTags, protectStaff, protectUsers, type GuardUser } from '../lib/stateGuard';
@@ -23,6 +27,23 @@ import { pushFromHub } from '../services/pushDispatch';
  * ai ghi sau mà cầm số cũ thì nhận 409, trình duyệt tự tải bản mới, áp lại thao tác rồi ghi lại.
  */
 export const hubRoutes = new Hono<AppEnv>();
+
+/**
+ * Không xóa dữ liệu (chị Hoa 19/12/2026): trước khi ghi đè một ngăn, đọc bản đang có; ghi xong thì cất mọi dòng bị bớt vào kho_hub (chạy nền).
+ */
+async function docBanCu(db: D1Database, id: string, version: number): Promise<string | null> {
+  const r = await db.prepare('SELECT data FROM hub_state WHERE id = ? AND version = ?').bind(id, version).first<{ data: string }>();
+  return r?.data ?? null;
+}
+function catNen(c: { env: { DB: D1Database }; executionCtx: { waitUntil(p: Promise<unknown>): void } }, ngan: string, cuPacked: string | null, moi: unknown) {
+  if (!cuPacked) return;
+  const job = (async () => catPhanBot(c.env.DB, ngan, JSON.parse(await unpack(cuPacked)), moi))().catch((e) => console.error('[kho_hub]', ngan, e));
+  try {
+    c.executionCtx.waitUntil(job);
+  } catch {
+    /* chạy thử không có executionCtx */
+  }
+}
 
 const STATE_ID = 'main';
 const MAX_JSON = 8 * 1024 * 1024; // 8 MB JSON gốc (nén xong còn khoảng 1/8)
@@ -229,6 +250,7 @@ hubRoutes.put('/state', async (c) => {
     // Đã trả lương cho ai thì chấm công chốt, KPI, phiếu lương tháng đó của người đó không đổi được nữa (CEO 05/12).
     const cuHr = await c.env.DB.prepare('SELECT data FROM hub_state WHERE id = ?').bind(HR_ID).first<{ data: string }>();
     if (cuHr) giuKyDaTra(JSON.parse(await unpack(cuHr.data)) as HrNgan, hrSec as HrNgan);
+    catNen(c, 'hr', cuHr?.data ?? null, hrSec);
     await c.env.DB.prepare(
       `INSERT INTO hub_state (id, version, data, updated_at, updated_by) VALUES (?, 1, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET version = hub_state.version + 1, data = excluded.data,
@@ -270,6 +292,7 @@ hubRoutes.put('/state', async (c) => {
     return ok(c, { version: 1, updated_at: now });
   }
 
+  const cuMain = await docBanCu(c.env.DB, STATE_ID, base);
   const res = await c.env.DB.prepare(
     `UPDATE hub_state SET version = version + 1, data = ?, updated_at = ?, updated_by = ?
      WHERE id = ? AND version = ?`,
@@ -277,6 +300,7 @@ hubRoutes.put('/state', async (c) => {
     .bind(packed, now, auth.user.id, STATE_ID, base)
     .run();
   if (!res.meta.changes) throw conflict('VERSION_CONFLICT', 'Có người vừa sửa trước, đang tải bản mới');
+  catNen(c, 'main', cuMain, data);
   await saveSecure();
   await saveHr();
   if (isCeo && Array.isArray(data.users)) await saveHrGrant(c.env.DB, hrGrantFromUsers(data.users as never), auth.user.id);
@@ -356,6 +380,7 @@ hubRoutes.put('/sx', async (c) => {
     if (!res.meta.changes) throw conflict('VERSION_CONFLICT', 'Đã có người khởi tạo trước, đang tải bản mới');
     return ok(c, { version: 1, updated_at: now });
   }
+  const cuSx = await docBanCu(c.env.DB, SX_ID, base);
   const res = await c.env.DB.prepare(
     `UPDATE hub_state SET version = version + 1, data = ?, updated_at = ?, updated_by = ?
      WHERE id = ? AND version = ?`,
@@ -363,6 +388,7 @@ hubRoutes.put('/sx', async (c) => {
     .bind(packed, now, auth.user.id, SX_ID, base)
     .run();
   if (!res.meta.changes) throw conflict('VERSION_CONFLICT', 'Có người vừa sửa trước, đang tải bản mới');
+  catNen(c, 'sx', cuSx, body.data);
   return ok(c, { version: base + 1, updated_at: now });
 });
 
@@ -411,7 +437,126 @@ hubRoutes.get('/blob/:key', async (c) => {
     ip: c.req.header('CF-Connecting-IP') ?? null,
     requestId: c.get('requestId'),
   }).run();
-  return ok(c, JSON.parse(await unpack(row.data)));
+  const data = JSON.parse(await unpack(row.data)) as { days?: Record<string, unknown>; ads?: Array<{ ad_id?: string }> } | null;
+  // Kỳ đang xem cũ hơn khối đang dùng: lấy thêm các ngày từ kho tháng `<key>@YYYY-MM` (chị Hoa 19/12/2026, không xóa số cũ).
+  const tu = c.req.query('tu') ?? '';
+  if (tu && (key === 'ads_fb' || key === 'ads_video') && data?.days) {
+    const { khos } = await themNgayTuKho(c.env.DB, key, data.days, tu);
+    if (key === 'ads_video' && Array.isArray(data.ads)) {
+      const have = new Set(data.ads.map((a) => a.ad_id));
+      for (const k of khos) for (const a of (k.ads as Array<{ ad_id?: string }> | undefined) ?? []) if (!have.has(a.ad_id)) {
+        have.add(a.ad_id);
+        data.ads.push(a);
+      }
+    }
+  }
+  return ok(c, data);
+});
+
+/**
+ * Kho lưu trữ cho phần trang hub phải bớt khỏi dữ liệu chung (chị Hoa 19/12/2026: không xóa).
+ * Video KOC xếp sau top 400 bị đẩy ra khỏi trang thì cất vào `koc_videos@YYYY-MM` (tháng cất), gộp theo mã video.
+ */
+const LUU_TRU_KEYS = ['koc_videos'] as const;
+hubRoutes.post('/luu-tru/:key', async (c) => {
+  const key = c.req.param('key');
+  if (!(LUU_TRU_KEYS as readonly string[]).includes(key)) throw notFound();
+  const raw = await c.req.text();
+  if (raw.length > 1_500_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: { items?: unknown };
+  try {
+    body = JSON.parse(raw) as { items?: unknown };
+  } catch {
+    throw badRequest('BAD_JSON', 'Dữ liệu gửi lên không đúng định dạng');
+  }
+  const items = Array.isArray(body.items) ? body.items.filter((x): x is { id: string } => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string').slice(0, 2000) : [];
+  if (!items.length) return ok(c, { saved: 0 });
+  const month = nowIso().slice(0, 7);
+  await luuThang<{ items: Record<string, unknown> }>(c.env.DB, key, month, (old) => {
+    const m = { ...(old.items ?? {}) };
+    for (const x of items) m[x.id] = x;
+    return { items: m };
+  });
+  return ok(c, { saved: items.length, month });
+});
+
+/**
+ * Bản cũ trước khi một nút thay cả bộ chạy (khôi phục file sao lưu, nạp file nhân sự, mở lại kỳ lương, thay bảng giá sàn...).
+ * Mỗi lần một dòng riêng `ban_cu@<thời điểm>`, chỉ CEO và kế toán mở lại được (trang Kho lưu trữ). Không bao giờ xóa.
+ */
+hubRoutes.post('/luu-tru-ban-cu', async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > MAX_JSON) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: { what?: unknown; data?: unknown };
+  try {
+    body = JSON.parse(raw) as { what?: unknown; data?: unknown };
+  } catch {
+    throw badRequest('BAD_JSON', 'Dữ liệu gửi lên không đúng định dạng');
+  }
+  const what = typeof body.what === 'string' ? body.what.trim().slice(0, 200) : '';
+  if (!what || body.data === undefined) throw badRequest('BAD_DATA', 'Thiếu nội dung bản cũ');
+  const at = nowIso();
+  const key = `ban_cu@${at}-${Math.random().toString(36).slice(2, 6)}`;
+  const by = c.get('auth').user.id;
+  await c.env.DB.prepare('INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)')
+    .bind(key, await pack(JSON.stringify({ at, what, by, data: body.data })), at, by)
+    .run();
+  return ok(c, { key, at });
+});
+
+/**
+ * Trang Kho lưu trữ (quản trị, chỉ CEO và kế toán): danh sách ngăn kho theo tháng `<tên>@YYYY-MM` và bản cũ `ban_cu@...`,
+ * tải nguyên nội dung một ngăn về máy. Chỉ đọc.
+ */
+const canKho = (a: AuthContext) => a.user.role === 'CEO' || a.permissions.includes('debt.read.all');
+hubRoutes.get('/kho-luu-tru', adminOnlyEndpoint, async (c) => {
+  if (!canKho(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem kho lưu trữ');
+  const r = await c.env.DB.prepare(
+    `SELECT key, LENGTH(data) AS size, updated_at FROM hub_blobs WHERE key LIKE '%@____-__' OR key LIKE 'ban_cu@%' ORDER BY key DESC LIMIT 1000`,
+  ).all<{ key: string; size: number; updated_at: string }>();
+  const kho: Array<{ key: string; size: number; at: string }> = [];
+  const banCu: Array<{ key: string; at: string; what: string; by: string }> = [];
+  for (const x of r.results ?? []) {
+    if (!x.key.startsWith('ban_cu@')) {
+      kho.push({ key: x.key, size: x.size, at: x.updated_at });
+      continue;
+    }
+    if (banCu.length >= 300) continue;
+    const row = await c.env.DB.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(x.key).first<{ data: string }>();
+    try {
+      const v = JSON.parse(await unpack(row!.data)) as { what?: string; by?: string };
+      banCu.push({ key: x.key, at: x.updated_at, what: v.what ?? '', by: v.by ?? '' });
+    } catch {
+      banCu.push({ key: x.key, at: x.updated_at, what: '(không đọc được)', by: '' });
+    }
+  }
+  const ids = [...new Set(banCu.map((b) => b.by).filter(Boolean))];
+  const names = new Map<string, string>();
+  for (const id of ids) {
+    const u = await c.env.DB.prepare('SELECT display_name FROM users WHERE id = ?').bind(id).first<{ display_name: string }>();
+    if (u) names.set(id, u.display_name);
+  }
+  const bang = await c.env.DB.prepare('SELECT path, COUNT(*) AS n, MAX(at) AS at FROM kho_hub GROUP BY path ORDER BY path').all<{ path: string; n: number; at: string }>();
+  const saoLuu = (await docSaoLuu(c.env.DB)).slice(-30).reverse();
+  return ok(c, { kho, banCu: banCu.map((b) => ({ ...b, by: names.get(b.by) ?? '' })), bot: bang.results ?? [], saoLuu });
+});
+hubRoutes.get('/kho-luu-tru/tai', adminOnlyEndpoint, async (c) => {
+  if (!canKho(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán tải kho lưu trữ');
+  const bot = c.req.query('bot');
+  if (bot) {
+    const r = await c.env.DB.prepare('SELECT at, data FROM kho_hub WHERE path = ? ORDER BY at').bind(bot).all<{ at: string; data: string }>();
+    const rows = (r.results ?? []).map((x) => ({ luc_cat: x.at, dong: JSON.parse(x.data) as unknown }));
+    return new Response(JSON.stringify(rows, null, 1), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${bot.replace(/[^\w.-]/g, '_')}.json"`, 'Cache-Control': 'private, no-store' },
+    });
+  }
+  const key = c.req.query('key') ?? '';
+  if (!/@\d{4}-\d{2}$/.test(key) && !key.startsWith('ban_cu@')) throw notFound();
+  const row = await c.env.DB.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(key).first<{ data: string }>();
+  if (!row) throw notFound();
+  return new Response(await unpack(row.data), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${key.replace(/[^\w@.-]/g, '_')}.json"`, 'Cache-Control': 'private, no-store' },
+  });
 });
 
 /** CEO nạp file số quảng cáo theo video (cùng dạng VPS gửi). Đi qua cùng luật "giữ số tốt gần nhất". */

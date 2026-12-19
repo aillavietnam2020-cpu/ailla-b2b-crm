@@ -93,9 +93,12 @@ function adfBoTk(r){
   if(r.acc_info)r.acc_info=r.acc_info.filter(i=>!ADF_BO[i.account]);
   return r;
 }
+/* ngày đầu cần số: đầu kỳ đang xem lùi 62 ngày (để so kỳ trước); ngày cũ hơn khối đang dùng máy chủ lấy thêm từ kho tháng (chị Hoa 19/12/2026) */
+const adfTu=()=>{try{return typeof PERIOD!=="undefined"&&PERIOD&&PERIOD.from?iso(addD(pdate(PERIOD.from),-62)):""}catch(e){return ""}};
 async function adfLoad(force){
-  if(typeof svApi!=="function"||ADF.busy||(!force&&Date.now()-ADF.at<1800000))return;ADF.busy=true;
-  try{const r=adfBoTk(await svApi("/api/hub/blob/ads_fb"));const ch=JSON.stringify(r)!==JSON.stringify(ADF.raw);ADF.raw=r;ADF.at=Date.now();if(ch&&(PAGE==="fb_ads"||PAGE==="dg_tq"||PAGE==="adshieuqua"||PAGE==="adssp"||PAGE==="bc_fb"||PAGE==="fb_sale"||PAGE==="dg_sale"||PAGE==="kq_kenh")&&!svTyping())renderMain()}catch(e){}finally{ADF.busy=false}
+  const tu=adfTu(),older=!!(tu&&ADF.tu&&tu<ADF.tu);
+  if(typeof svApi!=="function"||ADF.busy||(!force&&!older&&Date.now()-ADF.at<1800000))return;ADF.busy=true;
+  try{const r=adfBoTk(await svApi("/api/hub/blob/ads_fb"+(tu?"?tu="+tu:"")));ADF.tu=tu;const ch=JSON.stringify(r)!==JSON.stringify(ADF.raw);ADF.raw=r;ADF.at=Date.now();if(ch&&(PAGE==="fb_ads"||PAGE==="dg_tq"||PAGE==="adshieuqua"||PAGE==="adssp"||PAGE==="bc_fb"||PAGE==="fb_sale"||PAGE==="dg_sale"||PAGE==="kq_kenh")&&!svTyping())renderMain()}catch(e){}finally{ADF.busy=false}
 }
 /* Trang Facebook (Doanh thu, Hoạt động team Sale): Sheet Pancake chỉ có đến 29/9, nên ngày nào Sheet không có thì dựng từ số tự động (ads_fb).
    Đơn tạo = đơn; hủy = đơn hủy; chốt = đơn − hủy; Pancake chỉ trả doanh số hoàn nên số đơn hoàn là ước lượng (250 nghìn/đơn hoàn, hiệu chỉnh theo 8/8–29/9);

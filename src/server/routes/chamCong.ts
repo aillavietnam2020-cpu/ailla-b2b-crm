@@ -830,7 +830,8 @@ chamCongRoutes.post('/may', async (c) => {
   const tu = String(b.tu ?? '');
   const den = String(b.den ?? '');
   if (!NGAY.test(tu) || !NGAY.test(den) || den < tu || Date.parse(den) - Date.parse(tu) > 62 * 864e5) throw badRequest('KY', 'File chưa đúng kỳ (tối đa 2 tháng một file)');
-  const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 6000).flatMap((r) => {
+  if (Array.isArray(b.rows) && b.rows.length > 6000) throw badRequest('NHIEU', 'File quá 6.000 dòng: chia thành từng tháng rồi nạp từng file');
+  const rows = (Array.isArray(b.rows) ? b.rows : []).flatMap((r) => {
     const ma = String(r.ma ?? '').trim().slice(0, 30);
     const ngay = String(r.ngay ?? '');
     if (!ma || !NGAY.test(ngay) || ngay < tu || ngay > den) return [];

@@ -96,7 +96,7 @@ async function writeBlob(db: D1Database, key: string, v: unknown, by: string) {
       `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
        ON CONFLICT(key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
     )
-    .bind(key, await pack(JSON.stringify(v)), nowIso(), by)
+    .bind(key, await pack(JSON.stringify(v)), nowIso(), by || null)
     .run();
 }
 
@@ -189,8 +189,8 @@ export async function saveFile(env: Bindings, b: Record<string, unknown>, byName
     shop = s.id;
     nhom = s.thumuc;
   }
-  /* kenh 'gt': file giá thành sản xuất tháng (CEO duyệt 12/12), không có shop */
-  if (!KY.test(ky) || !(KENH.test(kenh) || (kenh === 'gt' && !shop)) || !loai || !nhom || !name || !data) throw badRequest('BAD_BODY', 'Thiếu tháng, kênh, loại file hoặc nội dung file');
+  /* kenh 'gt': file giá thành sản xuất tháng (CEO duyệt 12/12); 'luu': báo cáo tháng web tự lưu (19/12). Không có shop */
+  if (!KY.test(ky) || !(KENH.test(kenh) || ((kenh === 'gt' || kenh === 'luu') && !shop)) || !loai || !nhom || !name || !data) throw badRequest('BAD_BODY', 'Thiếu tháng, kênh, loại file hoặc nội dung file');
   const from = DAY.test(String(b.from ?? '')) ? String(b.from) : undefined;
   const to = DAY.test(String(b.to ?? '')) ? String(b.to) : from;
   if (from && to && from > to) throw badRequest('BAD_RANGE', 'Khoảng ngày không hợp lệ');

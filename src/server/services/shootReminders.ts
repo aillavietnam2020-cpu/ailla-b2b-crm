@@ -1,4 +1,5 @@
 import { pack, unpack } from '../lib/pack';
+import { catBotCuoi } from '../lib/khoHub';
 
 /**
  * Nhắc buổi quay của khu Marketing (chạy từ cron mỗi giờ, chỉ làm việc lúc 8 giờ sáng giờ Việt Nam):
@@ -51,7 +52,6 @@ export async function shootReminders(
         if (!to || !active.has(to)) continue;
         d.notifs.push({ id: 'nt' + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 1e3).toString(36), to, text, at, ref: '', by: '', read: false });
       }
-      if (d.notifs.length > NT_KEEP) d.notifs = d.notifs.slice(-NT_KEEP);
     };
 
     for (const s of d.shoots ?? []) {
@@ -70,6 +70,7 @@ export async function shootReminders(
     }
     if (!sentBefore && !sentLate) return { changed: 0 };
 
+    if (d.notifs && d.notifs.length > NT_KEEP) d.notifs = await catBotCuoi(db, 'main.notifs', d.notifs, NT_KEEP);
     const res = await db
       .prepare("UPDATE hub_state SET version = version + 1, data = ?, updated_at = ? WHERE id = 'main' AND version = ?")
       .bind(await pack(JSON.stringify(d)), at, row.version)

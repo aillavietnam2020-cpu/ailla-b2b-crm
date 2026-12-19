@@ -547,7 +547,6 @@ agentTrainRelayRoutes.post('/run', async (c) => {
   return ok(c, { ok: true });
 });
 
-const RETENTION_DAYS = 90;
 type InMsg = { ext_id?: string; who?: string; text?: string; at?: string; flow?: string; version?: number; why?: string; got?: string; images?: string[] };
 
 /**
@@ -631,12 +630,6 @@ agentTrainRelayRoutes.post('/messages', async (c) => {
   for (const t of autoTags) {
     await c.env.DB.prepare('INSERT OR IGNORE INTO agent_train_conv_tags (conv_id, tag_id) VALUES (?, ?)').bind(conv.id, t).run();
   }
-  // Giữ tin tối đa 90 ngày; hội thoại không còn tin nào thì xóa luôn.
-  const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000).toISOString();
-  await c.env.DB.batch([
-    c.env.DB.prepare('DELETE FROM agent_train_msgs WHERE at < ?').bind(cutoff),
-    c.env.DB.prepare(`DELETE FROM agent_train_conv_tags WHERE conv_id IN (SELECT id FROM agent_train_convs WHERE last_at != '' AND last_at < ?)`).bind(cutoff),
-    c.env.DB.prepare(`DELETE FROM agent_train_convs WHERE last_at != '' AND last_at < ?`).bind(cutoff),
-  ]);
+  // Chị Hoa 19/12/2026: tin huấn luyện giữ mãi, không xóa sau 90 ngày nữa.
   return ok(c, { added, conv_id: conv.id, auto_tags: autoTags.size });
 });

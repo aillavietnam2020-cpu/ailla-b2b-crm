@@ -340,9 +340,10 @@ async function allPages(token: string, name: ReadTool, args: Record<string, unkn
   for (let page = 1; page <= 20; page++) {
     const d = (await callTool(token, name, { ...args, page, page_size: 1000 })) as { list?: Item[]; page_info?: { total_page?: number } };
     out.push(...(d.list ?? []));
-    if (page >= (d.page_info?.total_page ?? 1)) break;
+    if (page >= (d.page_info?.total_page ?? 1)) return out;
   }
-  return out;
+  // Quá 20 trang: báo lỗi để không ghi đè số đầy đủ bằng bản bị cắt.
+  throw new Error(`${name}: quá nhiều dòng (hơn 20.000), chưa ghi`);
 }
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -572,8 +573,39 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
   const roi = await kvJson<Record<string, number>>(db, 'ttads_roi', {});
   let sampled = false;
 
-  const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[]) => {
+  /**
+   * Ghi lại số 8 ngày của một tài khoản. Chị Hoa 19/12/2026: lần lấy thiếu thì giữ số cũ, không để mất.
+   *  - TikTok trả rỗng mà web đang có số các ngày này: không ghi, giữ nguyên.
+   *  - keep 'sales': lần này không lấy được đơn/doanh thu → lấy đơn/doanh thu cũ của cùng dòng.
+   *  - keep 'missing': một phần bị lỗi (vd livestream) → dòng cũ không có trong lần này thì giữ lại.
+   */
+  const save = async (advertiser_id: string, source: Row['source'], level: Row['level'], list: Row[], keep?: 'sales' | 'missing') => {
     const at = new Date().toISOString();
+    const oldRows = (
+      await db
+        .prepare('SELECT * FROM ttads_daily WHERE advertiser_id = ? AND source = ? AND level = ? AND day BETWEEN ? AND ?')
+        .bind(advertiser_id, source, level, start_date, end_date)
+        .all<Row>()
+    ).results ?? [];
+    if (!list.length && oldRows.length) {
+      notes.push(`TikTok trả rỗng (${advertiser_id} ${source}/${level}), giữ số cũ`);
+      return;
+    }
+    const k = (r: Row) => `${r.day}|${r.item_key}`;
+    const old = new Map(oldRows.map((r) => [k(r), r]));
+    if (keep === 'sales') {
+      for (const r of list) {
+        const o = old.get(k(r));
+        if (o) {
+          r.orders = o.orders;
+          r.revenue = o.revenue;
+        }
+      }
+    }
+    if (keep === 'missing') {
+      const have = new Set(list.map(k));
+      for (const o of oldRows) if (!have.has(k(o))) list.push(o);
+    }
     const ins = db.prepare(
       'INSERT OR REPLACE INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, item_group_id, video_id, store_id, name, spend, impressions, clicks, orders, revenue, pulled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
@@ -633,14 +665,16 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
           const base = [...nameMetrics, 'spend', 'impressions', 'clicks'];
           try {
             let list: Item[];
+            let noSales = false;
             try {
               list = await allPages(token, 'report_integrated_get', args([...base, ...SALE_METRICS]));
             } catch (e) {
               // Tài khoản không có số bán hàng thì vẫn lấy được tiền chi, hiển thị, bấm.
               errors.push(`${name}: chưa lấy được đơn/doanh thu quảng cáo thường (${msg(e)})`);
               list = await allPages(token, 'report_integrated_get', args(base));
+              noSales = true;
             }
-            await save(advertiser_id, 'ads', level, list.map((x) => toRow(x, advertiser_id, 'ads', level)).filter((x): x is Row => !!x));
+            await save(advertiser_id, 'ads', level, list.map((x) => toRow(x, advertiser_id, 'ads', level)).filter((x): x is Row => !!x), noSales ? 'sales' : undefined);
           } catch (e) {
             errors.push(`${name}: ${msg(e)}`);
           }
@@ -656,6 +690,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
             notes.push(`trạng thái GMV Max ${name}: ${msg(e)}`),
           );
           const campaigns: Row[] = [];
+          let liveFail = false;
           const products: Row[] = [];
           const videos: Row[] = [];
           for (const shop of shops) {
@@ -675,6 +710,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
             const product = await q(['campaign_id', 'stat_time_day'], campMetrics, { gmv_max_promotion_types: ['PRODUCT'] });
             const live = await q(['campaign_id', 'stat_time_day'], campMetrics, { gmv_max_promotion_types: ['LIVE'] }).catch((e) => {
               errors.push(`${name}: GMV Max livestream (${msg(e)})`);
+              liveFail = true;
               return [] as Item[];
             });
             push(campaigns, [...product, ...live], 'campaign');
@@ -714,7 +750,7 @@ export async function pullTiktokAds(db: D1Database, secret: string | undefined, 
               notes.push(`thông tin video: ${msg(e)}`),
             );
           }
-          await save(advertiser_id, 'gmvmax', 'campaign', campaigns);
+          await save(advertiser_id, 'gmvmax', 'campaign', campaigns, liveFail ? 'missing' : undefined); // live lỗi thì giữ dòng livestream cũ
           await save(advertiser_id, 'gmvmax', 'product', products);
           await save(advertiser_id, 'gmvmax', 'video', videos);
         } catch (e) {

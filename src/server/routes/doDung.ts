@@ -13,6 +13,7 @@ import { badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { bellTo } from '../lib/hubBell';
 import { unpack } from '../lib/pack';
 import { approverIds } from '../lib/notifyTasks';
+import { loadCeoSpend } from './ceoSpend';
 import { requirePermission } from '../middleware/rbac';
 import { loadMembers, type Members } from '../services/daoTao';
 import {
@@ -80,6 +81,9 @@ async function qlIds(db: D1Database): Promise<string[]> {
   const L = all.filter((x) => !ceo.has(x));
   return L.length ? L : all;
 }
+async function ceoIds(db: D1Database): Promise<string[]> {
+  return ((await db.prepare("SELECT id FROM users WHERE role = 'CEO'").all<{ id: string }>()).results ?? []).map((x) => x.id);
+}
 export const bell = (db: D1Database, ids: string[], me: string, text: string, page: string) =>
   bellTo(db, ids.filter((x) => x && x !== me), text, 'page:' + page).catch(() => 0);
 
@@ -100,8 +104,8 @@ doDungRoutes.get('/all', async (c) => {
     tonMap(db),
     db.prepare("SELECT * FROM dd_lay WHERE st IN ('cho','dang','tra_cho') OR created_at >= ? ORDER BY created_at DESC LIMIT 400").bind(new Date(Date.now() - 90 * 864e5).toISOString()).all<Record<string, unknown>>(),
     db.prepare("SELECT l.* FROM dd_lay_line l JOIN dd_lay p ON p.id = l.lay_id WHERE p.st IN ('cho','dang','tra_cho') OR p.created_at >= ?").bind(new Date(Date.now() - 90 * 864e5).toISOString()).all<Record<string, unknown>>(),
-    db.prepare("SELECT * FROM dd_mau WHERE st IN ('lead','kho') OR created_at >= ? ORDER BY created_at DESC LIMIT 400").bind(new Date(Date.now() - 120 * 864e5).toISOString()).all<Record<string, unknown>>(),
-    db.prepare("SELECT * FROM dd_mua WHERE st IN ('lead','ql','mua') OR created_at >= ? ORDER BY created_at DESC LIMIT 400").bind(new Date(Date.now() - 120 * 864e5).toISOString()).all<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM dd_mau WHERE st IN ('lead','kho','tl') OR created_at >= ? ORDER BY created_at DESC LIMIT 400").bind(new Date(Date.now() - 120 * 864e5).toISOString()).all<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM dd_mua WHERE st IN ('lead','ql','mua','tl') OR created_at >= ? ORDER BY created_at DESC LIMIT 400").bind(new Date(Date.now() - 120 * 864e5).toISOString()).all<Record<string, unknown>>(),
   ]);
   // Phiếu xuất kho hàng mẫu (XK ref_no = mã yêu cầu) và tên hàng ở kho thành phẩm.
   const mauRows = mau.results ?? [];
@@ -129,6 +133,9 @@ doDungRoutes.get('/all', async (c) => {
     const r = await db.prepare(`SELECT code, name, unit FROM kho_items WHERE code IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ code: string; name: string; unit: string }>();
     for (const x of r.results ?? []) ten.set(x.code, { name: x.name, unit: x.unit });
   }
+  // Đã giao cho người dùng (chị Hoa duyệt demo 19/12): giao_ref = phiếu lấy đồ hoặc 'TB:' + mã máy; người dùng bấm "Đã nhận".
+  const giao = await giaoInfo(db, [...mauRows, ...(mua.results ?? [])].map((x) => String(x.giao_ref ?? '')).filter(Boolean));
+  const gOf = (x: Record<string, unknown>) => (x.giao_ref ? giao.get(String(x.giao_ref)) ?? null : null);
   const now = nowVn();
   const byLay = new Map<string, Record<string, unknown>[]>();
   for (const l of lines.results ?? []) (byLay.get(String(l.lay_id)) ?? byLay.set(String(l.lay_id), []).get(String(l.lay_id))!).push(l);
@@ -138,10 +145,34 @@ doDungRoutes.get('/all', async (c) => {
     // Giá trị tài sản, công cụ chỉ Kế toán / CEO thấy (chị Hoa 02/12); HCNS thấy số lượng, nơi để, người giữ.
     items: (items.results ?? []).map((i) => ({ ...i, gia: i.kt && !v.kt ? null : i.gia, ton: { vp: tonOf(T, i.id, 'vp'), nm: tonOf(T, i.id, 'nm') } })),
     lay: (lay.results ?? []).map((p) => ({ ...p, lines: byLay.get(String(p.id)) ?? [], qua_han: ['dang', 'tra_cho'].includes(String(p.st)) && quaHan(p.han as string, now) })),
-    mau: mauRows.map((x) => ({ ...x, kho_ten: ten.get(String(x.kho_code))?.name ?? '', kho_dvt: ten.get(String(x.kho_code))?.unit ?? '', xk: xk.get(String(x.id)) ?? null })),
-    mua: mua.results ?? [],
+    mau: mauRows.map((x) => ({ ...x, kho_ten: ten.get(String(x.kho_code))?.name ?? '', kho_dvt: ten.get(String(x.kho_code))?.unit ?? '', xk: xk.get(String(x.id)) ?? null, giao: gOf(x) })),
+    mua: (mua.results ?? []).map((x) => ({ ...x, giao: gOf(x) })),
+    nguong: await loadCeoSpend(db),
   });
 });
+
+/** Tình trạng giao cho người dùng: phiếu lấy đồ (đã ký nhận chưa) hoặc máy có mã (người giữ đã bấm nhận chưa). */
+async function giaoInfo(db: D1Database, refs: string[]) {
+  const out = new Map<string, { kind: 'lay' | 'tb'; ids: string[]; ma: string; nhan: boolean; at: string | null }>();
+  const lay = refs.filter((r) => !r.startsWith('TB:'));
+  const tbIds = [...new Set(refs.filter((r) => r.startsWith('TB:')).flatMap((r) => r.slice(3).split(',')))];
+  for (let i = 0; i < lay.length; i += 80) {
+    const part = lay.slice(i, i + 80);
+    const r = await db.prepare(`SELECT id, giao_at, ky_nhan_at FROM dd_lay WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ id: string; giao_at: string | null; ky_nhan_at: string | null }>();
+    for (const x of r.results ?? []) out.set(x.id, { kind: 'lay', ids: [x.id], ma: x.id, nhan: !!x.ky_nhan_at, at: x.giao_at });
+  }
+  const tb = new Map<string, { ma: string; nhan_at: string | null }>();
+  for (let i = 0; i < tbIds.length; i += 80) {
+    const part = tbIds.slice(i, i + 80);
+    const r = await db.prepare(`SELECT id, ma, nhan_at FROM dd_tb WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ id: string; ma: string; nhan_at: string | null }>();
+    for (const x of r.results ?? []) tb.set(x.id, x);
+  }
+  for (const r of refs.filter((x) => x.startsWith('TB:'))) {
+    const ids = r.slice(3).split(',');
+    out.set(r, { kind: 'tb', ids, ma: ids.map((x) => tb.get(x)?.ma ?? '').filter(Boolean).join(', '), nhan: ids.every((x) => !!tb.get(x)?.nhan_at), at: null });
+  }
+  return out;
+}
 
 /** Lịch sử một món đồ (sổ đồ dùng). */
 doDungRoutes.get('/item/:id', async (c) => {
@@ -270,7 +301,10 @@ doDungRoutes.post('/hong', async (c) => {
 
 /* ================= Phiếu lấy đồ ================= */
 type LayRow = { id: string; noi: Noi; user_id: string; user_name: string; st: string; han: string | null };
-type LineRow = { id: number; lay_id: string; item_id: string; sl: number; tra: number | null; dung: number | null; tinh: string | null };
+type LineRow = { id: number; lay_id: string; item_id: string; sl: number; tra: number | null; dung: number | null; tinh: string | null; note?: string | null };
+/** Hàng mẫu trả về chỉ còn vỏ chai (chị Hoa 19/12/2026): số vỏ ghi ở ghi chú dòng "Còn vỏ N", vỏ cất lại kệ hàng mẫu thành món riêng. */
+const voOf = (note: string | null | undefined) => Number(/Còn vỏ ([\d.]+)/.exec(note ?? '')?.[1] ?? 0);
+const voTen = (ten: string) => `Vỏ chai ${ten} (đã dùng)`;
 async function layGet(db: D1Database, id: string) {
   const p = await db.prepare('SELECT * FROM dd_lay WHERE id = ?').bind(id).first<LayRow>();
   if (!p) throw notFound('Không có phiếu này');
@@ -289,6 +323,26 @@ async function giaoStmts(db: D1Database, p: LayRow, lines: Array<LineRow & { ten
   return lines.map((l) =>
     db.prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at) VALUES (?, ?, ?, 'giao', ?, ?, ?, ?, ?, ?)").bind(l.item_id, p.noi, -l.sl, p.id, vnDate(), 'Giao cho ' + p.user_name, v.id, v.name, now),
   );
+}
+
+/** Lập phiếu lấy đồ đã giao luôn (HCNS giao hàng mẫu / đồ mua về cho người dùng); người dùng bấm "Đã nhận đủ" ở phiếu. */
+async function layGiaoLuon(db: D1Database, v: DdViewer, o: { noi: Noi; uid: string; uname: string; item_id: string; ten: string; sl: number; muc_dich: string; shoot_txt: string }) {
+  const ngay = vnDate();
+  const all = ((await db.prepare('SELECT id FROM dd_lay WHERE id LIKE ?').bind('PL' + ngay.slice(2, 4) + ngay.slice(5, 7) + '-%').all<{ id: string }>()).results ?? []).map((x) => x.id);
+  const id = soPhieu('PL', ngay, all);
+  const now = nowIso();
+  const p: LayRow = { id, noi: o.noi, user_id: o.uid, user_name: o.uname, st: 'dang', han: null };
+  const st: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO dd_lay (id, noi, user_id, user_name, shoot_txt, muc_dich, st, giao_by, giao_name, giao_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'dang', ?, ?, ?, ?, ?)`,
+      )
+      .bind(id, o.noi, o.uid, o.uname, o.shoot_txt.slice(0, 200), o.muc_dich, v.id, v.name, now, now, now),
+    db.prepare('INSERT INTO dd_lay_line (lay_id, item_id, sl) VALUES (?, ?, ?)').bind(id, o.item_id, r6(o.sl)),
+    ...(await giaoStmts(db, p, [{ id: 0, lay_id: id, item_id: o.item_id, sl: r6(o.sl), tra: null, dung: null, tinh: null, ten: o.ten }], v, now)),
+  ];
+  return { id, st };
 }
 
 doDungRoutes.post('/lay', async (c) => {
@@ -367,14 +421,18 @@ doDungRoutes.post('/lay/:id/tra', async (c) => {
   if (!chu && !v.hr) throw forbidden('Chỉ người lấy hoặc HCNS ghi trả đồ');
   if (!['dang', 'tra_cho'].includes(p.st)) throw conflict('SAI_BUOC', 'Phiếu chưa giao hoặc đã trả xong');
   if (p.st === 'tra_cho' && !v.hr) throw conflict('DA_KHAI', 'Đã khai trả, chờ HCNS nhận lại');
-  const b = ((await c.req.json().catch(() => null)) ?? {}) as { lines?: Array<{ id?: unknown; tra?: unknown; tinh?: unknown; note?: unknown }> };
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as { lines?: Array<{ id?: unknown; tra?: unknown; tinh?: unknown; note?: unknown; vo?: unknown }> };
   const got = new Map((b.lines ?? []).map((l) => [Number(l.id), l]));
   const kq = lines.map((l) => {
     const g = got.get(l.id);
     const tra = g ? num(g.tra) : l.tra ?? (muonTra(l.loai) ? l.sl : 0);
     const r = traDong(l.loai, l.sl, tra, str(g?.tinh ?? l.tinh ?? '', 20));
     if (r.err) throw badRequest('BAD_TRA', `${l.ten}: ${r.err}`);
-    return { l, r, note: str(g?.note, 200) };
+    // Hàng mẫu: phần không trả nguyên chai có thể còn vỏ (dùng hết ruột); còn lại là hết.
+    const vo = l.loai === 'mau' ? r6(g && 'vo' in g ? num(g.vo) || 0 : voOf(l.note)) : 0;
+    if (vo < 0 || vo > r.dung + 1e-9) throw badRequest('BAD_TRA', `${l.ten}: số vỏ chai không đúng (tối đa ${r.dung})`);
+    const ghi = str(g?.note, 200).replace(/^Còn vỏ [\d.]+( · )?/, '');
+    return { l, r: { ...r, dung: r6(r.dung - vo) }, vo, note: (vo > 0 ? `Còn vỏ ${vo}` + (ghi ? ' · ' : '') : '') + ghi };
   });
   const now = nowIso();
   const xong = v.hr;
@@ -382,6 +440,19 @@ doDungRoutes.post('/lay/:id/tra', async (c) => {
   if (xong) {
     for (const { l, r } of kq)
       if (r.tra > 0) st.push(db.prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at) VALUES (?, ?, ?, 'tra', ?, ?, ?, ?, ?, ?)").bind(l.item_id, p.noi, r.tra, p.id, vnDate(), 'Trả lại từ ' + p.user_name, v.id, v.name, now));
+    const coVo = kq.filter((x) => x.vo > 0);
+    const daCo = coVo.length ? ((await db.prepare('SELECT ma FROM dd_item').all<{ ma: string }>()).results ?? []).map((x) => x.ma) : [];
+    for (const { l, vo } of coVo) {
+      const ten = voTen(l.ten);
+      let it = await db.prepare("SELECT id FROM dd_item WHERE ten = ? AND loai = 'mau'").bind(ten).first<{ id: string }>();
+      if (!it) {
+        it = { id: idNew() };
+        const ma = maMoi('mau', daCo);
+        daCo.push(ma);
+        st.push(db.prepare("INSERT INTO dd_item (id, ma, ten, loai, dvt, gia, created_by, created_at, updated_at) VALUES (?, ?, ?, 'mau', 'vỏ', 0, ?, ?, ?)").bind(it.id, ma, ten, v.id, now, now));
+      }
+      st.push(db.prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at) VALUES (?, ?, ?, 'tra', ?, ?, ?, ?, ?, ?)").bind(it.id, p.noi, vo, p.id, vnDate(), 'Vỏ chai trả lại từ ' + p.user_name, v.id, v.name, now));
+    }
     st.push(db.prepare("UPDATE dd_lay SET st = 'tra', tra_by = ?, tra_name = ?, tra_at = ?, tra_khai_at = COALESCE(tra_khai_at, ?), updated_at = ? WHERE id = ?").bind(v.id, v.name, now, now, now, p.id));
   } else st.push(db.prepare("UPDATE dd_lay SET st = 'tra_cho', tra_khai_at = ?, updated_at = ? WHERE id = ?").bind(now, now, p.id));
   await db.batch(st);
@@ -403,7 +474,7 @@ doDungRoutes.post('/lay/:id/huy', async (c) => {
 });
 
 /* ================= Yêu cầu hàng mẫu từ xưởng ================= */
-type MauRow = { id: string; noi: Noi; user_id: string; user_name: string; pb: string; kho_code: string; sl: number; st: string; wfi?: string | null; created_at?: string };
+type MauRow = { id: string; noi: Noi; user_id: string; user_name: string; pb: string; kho_code: string; sl: number; st: string; wfi?: string | null; created_at?: string; nhan_sl?: number | null; shoot_txt?: string; giao_ref?: string | null };
 const mauGet = async (db: D1Database, id: string) => {
   const x = await db.prepare('SELECT * FROM dd_mau WHERE id = ?').bind(id).first<MauRow>();
   if (!x) throw notFound('Không có yêu cầu này');
@@ -441,7 +512,7 @@ doDungRoutes.post('/mau', async (c) => {
     .bind(id, b.noi, v.id, v.name, v.pb, k.code, r6(sl), str(b.shoot_id, 60) || null, str(b.shoot_txt, 200), isDate(b.can_ngay) ? b.can_ngay : null, str(b.ghi_chu), st0,
       st0 === 'kho' ? v.id : null, st0 === 'kho' ? v.name : null, st0 === 'kho' ? now : null, now, now)
     .run();
-  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} xin hàng mẫu ${r6(sl)} ${k.name} (${id}), cần duyệt`, 'vp_mau');
+  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} xin hàng mẫu ${r6(sl)} ${k.name} (${id}), cần duyệt`, 'vp_duyet');
   else await bell(db, await khoIds(db), v.id, `Yêu cầu hàng mẫu ${id}: xuất ${r6(sl)} ${k.name} về ${DD_NOI[b.noi]}`, 'vp_mau');
   return ok(c, { id, st: st0 });
 });
@@ -499,12 +570,52 @@ doDungRoutes.post('/mau/:id/nhan', async (c) => {
   return ok(c, { id: x.id, sl });
 });
 
+/** HCNS giao hàng mẫu đã nhận về cho người xin (phiếu lấy đồ đã giao); người xin bấm "Đã nhận đủ". */
+doDungRoutes.post('/mau/:id/giao', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  needHr(v);
+  const x = await mauGet(db, c.req.param('id'));
+  if (x.st !== 'xong') throw conflict('SAI_BUOC', 'Hàng mẫu chưa nhận về');
+  if (x.giao_ref) throw conflict('DA_GIAO', 'Đã giao cho người xin rồi');
+  const it = await db.prepare('SELECT id, ten FROM dd_item WHERE kho_code = ?').bind(x.kho_code).first<{ id: string; ten: string }>();
+  if (!it) throw conflict('KHONG_CO', 'Chưa có món hàng mẫu này trong danh mục');
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const sl = num(b.sl) > 0 ? num(b.sl) : Number(x.nhan_sl ?? x.sl);
+  const L = await layGiaoLuon(db, v, { noi: x.noi, uid: x.user_id, uname: x.user_name, item_id: it.id, ten: it.ten, sl, muc_dich: 'Hàng mẫu ' + x.id, shoot_txt: x.shoot_txt ?? '' });
+  await db.batch([...L.st, db.prepare('UPDATE dd_mau SET giao_ref = ?, updated_at = ? WHERE id = ? AND giao_ref IS NULL').bind(L.id, nowIso(), x.id)]);
+  await bell(db, [x.user_id], v.id, `HCNS đã giao hàng mẫu ${x.id} (${r6(sl)} ${it.ten}). Bấm "Đã nhận" khi cầm hàng.`, 'vp_toi');
+  return ok(c, { id: x.id, lay_id: L.id });
+});
+
+/** Gửi lại yêu cầu hàng mẫu bị trả lại (sau khi sửa). */
+doDungRoutes.post('/mau/:id/gui-lai', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  const x = await mauGet(db, c.req.param('id'));
+  if (x.user_id !== v.id) throw forbidden('Chỉ người xin gửi lại');
+  if (x.st !== 'tl') throw conflict('SAI_BUOC', 'Yêu cầu không ở bước bị trả lại');
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const sl = num(b.sl) > 0 ? r6(num(b.sl)) : x.sl;
+  const leads = leadsOf(v.m.users, x.pb, v.id);
+  const st0 = mauDau({ laCeo: v.ceo, laLead: v.lead, coLead: leads.length > 0 });
+  const now = nowIso();
+  const lead = st0 === 'kho';
+  await db
+    .prepare('UPDATE dd_mau SET st = ?, sl = ?, ghi_chu = COALESCE(NULLIF(?, \'\'), ghi_chu), ly_do = NULL, wfi = NULL, lead_by = ?, lead_name = ?, lead_at = ?, updated_at = ? WHERE id = ?')
+    .bind(st0, sl, str(b.ghi_chu), lead ? v.id : null, lead ? v.name : null, lead ? now : null, now, x.id)
+    .run();
+  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} gửi lại yêu cầu hàng mẫu ${x.id}, cần duyệt`, 'vp_duyet');
+  else await bell(db, await khoIds(db), v.id, `Yêu cầu hàng mẫu ${x.id}: xuất ${sl} ${x.kho_code} về ${DD_NOI[x.noi]}`, 'vp_mau');
+  return ok(c, { id: x.id, st: st0 });
+});
+
 doDungRoutes.post('/mau/:id/huy', async (c) => {
   const db = c.env.DB;
   const v = await viewer(db, c.get('auth'));
   const x = await mauGet(db, c.req.param('id'));
   if (x.user_id !== v.id && !v.hr && !v.ceo) throw forbidden('Chỉ người xin hoặc HCNS hủy');
-  if (!['lead', 'kho'].includes(x.st)) throw conflict('SAI_BUOC', 'Yêu cầu đã xong, không hủy được');
+  if (!['lead', 'kho', 'tl'].includes(x.st)) throw conflict('SAI_BUOC', 'Yêu cầu đã xong, không hủy được');
   if ((await xkOf(db, x.id)).length) throw conflict('DA_XUAT', 'Kho đã xuất phiếu cho yêu cầu này: nhờ kho hủy phiếu xuất trước');
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   await db.prepare("UPDATE dd_mau SET st = 'huy', ly_do = ?, updated_at = ? WHERE id = ?").bind(str(b.ly_do) || 'Hủy', nowIso(), x.id).run();
@@ -512,7 +623,11 @@ doDungRoutes.post('/mau/:id/huy', async (c) => {
 });
 
 /* ================= Đề nghị mua đồ dùng ================= */
-type MuaRow = { id: string; noi: Noi; user_id: string; user_name: string; pb: string; item_id: string | null; ten: string; loai: string; sl: number; dvt: string; gia: number; st: string; wfi?: string | null; updated_at?: string };
+type MuaRow = { id: string; noi: Noi; user_id: string; user_name: string; pb: string; item_id: string | null; ten: string; loai: string; sl: number; dvt: string; gia: number; st: string; wfi?: string | null; updated_at?: string; ql_at?: string | null; ceo_at?: string | null; thuc_sl?: number | null; giao_ref?: string | null };
+/** Đề nghị mua từ ngưỡng chi (mặc định 5 triệu) phải CEO duyệt trên phiếu, sau Quản lý mua hàng (chị Hoa duyệt demo 19/12/2026).
+ *  Bảng không có trạng thái riêng: chờ CEO = st 'ql' đã có ql_at mà chưa có ceo_at. */
+export const muaChoCeo = (x: { st: string; ql_at?: string | null; ceo_at?: string | null }) => x.st === 'ql' && !!x.ql_at && !x.ceo_at;
+const canCeo = async (db: D1Database, sl: number, gia: number) => Math.round(r6(sl) * gia) >= (await loadCeoSpend(db));
 const muaGet = async (db: D1Database, id: string) => {
   const x = await db.prepare('SELECT * FROM dd_mua WHERE id = ?').bind(id).first<MuaRow>();
   if (!x) throw notFound('Không có đề nghị này');
@@ -537,7 +652,9 @@ doDungRoutes.post('/mua', async (c) => {
   const ly = str(b.ly_do);
   if (!ly) throw badRequest('NO_REASON', 'Ghi lý do cần mua');
   const leads = leadsOf(v.m.users, v.pb, v.id);
-  const st0 = muaDau({ laCeo: v.ceo, laLead: v.lead, coLead: leads.length > 0, laQl: v.ql });
+  const d0 = muaDau({ laCeo: v.ceo, laLead: v.lead, coLead: leads.length > 0, laQl: v.ql });
+  const qlOk = d0 === 'mua';
+  const st0 = qlOk && !v.ceo && (await canCeo(db, sl, gia)) ? 'ql' : d0;
   const ngay = vnDate();
   const all = ((await db.prepare('SELECT id FROM dd_mua WHERE id LIKE ?').bind('DM' + ngay.slice(2, 4) + ngay.slice(5, 7) + '-%').all<{ id: string }>()).results ?? []).map((x) => x.id);
   const id = soPhieu('DM', ngay, all);
@@ -549,11 +666,12 @@ doDungRoutes.post('/mua', async (c) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(id, b.noi, v.id, v.name, v.pb, it?.id ?? null, ten, loai, r6(sl), it?.dvt ?? (str(b.dvt, 20) || 'cái'), gia, ly, str(b.link, 500), st0,
-      leadOk ? v.id : null, leadOk ? v.name : null, leadOk ? now : null, st0 === 'mua' ? v.id : null, st0 === 'mua' ? v.name : null, st0 === 'mua' ? now : null, now, now)
+      leadOk ? v.id : null, leadOk ? v.name : null, leadOk ? now : null, qlOk ? v.id : null, qlOk ? v.name : null, qlOk ? now : null, now, now)
     .run();
   const tt = Math.round(r6(sl) * gia).toLocaleString('vi-VN');
-  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} đề nghị mua ${ten} (${tt} đ, ${id}), cần duyệt`, 'vp_mua');
-  else if (st0 === 'ql') await bell(db, await qlIds(db), v.id, `Đề nghị mua ${ten} (${tt} đ, ${id}) cần Quản lý mua hàng duyệt`, 'vp_mua');
+  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} đề nghị mua ${ten} (${tt} đ, ${id}), cần duyệt`, 'vp_duyet');
+  else if (st0 === 'ql' && qlOk) await bell(db, await ceoIds(db), v.id, `Đề nghị mua ${ten} (${tt} đ, ${id}) cần CEO duyệt`, 'vp_duyet');
+  else if (st0 === 'ql') await bell(db, await qlIds(db), v.id, `Đề nghị mua ${ten} (${tt} đ, ${id}) cần Quản lý mua hàng duyệt`, 'vp_duyet');
   else await bell(db, hrIds(v.m), v.id, `Đề nghị mua ${ten} (${id}) đã duyệt, chờ mua`, 'vp_mua');
   return ok(c, { id, st: st0 });
 });
@@ -564,34 +682,45 @@ doDungRoutes.post('/mua/:id/duyet', async (c) => {
   const x = await muaGet(db, c.req.param('id'));
   const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const now = nowIso();
-  let next: string;
+  let next: 'ql' | 'mua';
+  let buoc: 'lead' | 'ql' | 'ceo';
   if (x.st === 'lead') {
     const fr: GateRow = { table: 'dd_mua', fid: 'mua', id: x.id, pb: x.pb, owner: x.user_id, wfi: x.wfi ?? null, start: x.updated_at ?? '' };
     const g = await flowGate(db, fr, v.id);
     if (g.act && b.ok !== false && g.pre) return ok(c, { id: x.id, st: x.st, buoc: await flowAdvance(db, fr, g, v.id, `đề nghị mua ${x.ten} (${x.id})`) });
     if (!g.act && !v.ceo && !(v.lead && v.pb === x.pb && v.id !== x.user_id)) throw forbidden('Chỉ Lead phòng của người đề nghị hoặc CEO duyệt');
+    buoc = 'lead';
     next = v.ceo ? 'mua' : muaSauLead(v.ql);
+  } else if (muaChoCeo(x)) {
+    if (!v.ceo) throw forbidden('Khoản này chờ CEO duyệt');
+    buoc = 'ceo';
+    next = 'mua';
   } else if (x.st === 'ql') {
     if (!v.ql) throw forbidden('Chỉ Quản lý mua hàng hoặc CEO duyệt');
+    buoc = 'ql';
     next = 'mua';
   } else throw conflict('SAI_BUOC', 'Đề nghị không ở bước chờ duyệt');
   if (b.ok === false) {
     const ly = str(b.ly_do);
     if (!ly) throw badRequest('NO_REASON', 'Ghi cần sửa gì');
     await db.prepare("UPDATE dd_mua SET st = 'tl', ly_do_tl = ?, updated_at = ? WHERE id = ?").bind(ly, now, x.id).run();
-    await bell(db, [x.user_id], v.id, `Đề nghị mua ${x.id} cần sửa: ${ly}`, 'vp_mua');
+    await bell(db, [x.user_id], v.id, `Đề nghị mua ${x.id} cần sửa: ${ly}`, 'vp_toi');
     return ok(c, { id: x.id, st: 'tl' });
   }
-  const set =
-    x.st === 'lead'
-      ? next === 'mua'
-        ? 'lead_by = ?1, lead_name = ?2, lead_at = ?3, ql_by = ?1, ql_name = ?2, ql_at = ?3'
-        : 'lead_by = ?1, lead_name = ?2, lead_at = ?3'
-      : 'ql_by = ?1, ql_name = ?2, ql_at = ?3';
-  await db.prepare(`UPDATE dd_mua SET ${set}, st = ?4, updated_at = ?3 WHERE id = ?5`).bind(v.id, v.name, now, next, x.id).run();
-  if (next === 'ql') await bell(db, await qlIds(db), v.id, `Đề nghị mua ${x.ten} (${x.id}) Lead đã duyệt, cần Quản lý mua hàng duyệt`, 'vp_mua');
+  // Từ ngưỡng chi: Quản lý mua hàng duyệt xong vẫn chờ CEO duyệt.
+  const choCeo = next === 'mua' && !v.ceo && buoc !== 'ceo' && (await canCeo(db, x.sl, x.gia));
+  const st = choCeo ? 'ql' : next;
+  const cols: string[] = [];
+  if (buoc === 'lead') cols.push('lead');
+  if ((buoc === 'lead' && next === 'mua') || buoc === 'ql') cols.push('ql');
+  if (v.ceo) cols.push('ceo');
+  const set = cols.map((k) => `${k}_by = ?1, ${k}_name = ?2, ${k}_at = ?3`).join(', ');
+  await db.prepare(`UPDATE dd_mua SET ${set}, st = ?4, updated_at = ?3 WHERE id = ?5`).bind(v.id, v.name, now, st, x.id).run();
+  const tt = Math.round(x.sl * x.gia).toLocaleString('vi-VN');
+  if (choCeo) await bell(db, await ceoIds(db), v.id, `Đề nghị mua ${x.ten} (${tt} đ, ${x.id}) cần CEO duyệt`, 'vp_duyet');
+  else if (st === 'ql') await bell(db, await qlIds(db), v.id, `Đề nghị mua ${x.ten} (${x.id}) Lead đã duyệt, cần Quản lý mua hàng duyệt`, 'vp_duyet');
   else await bell(db, [...hrIds(v.m), x.user_id], v.id, `Đề nghị mua ${x.ten} (${x.id}) đã duyệt, chờ mua`, 'vp_mua');
-  return ok(c, { id: x.id, st: next });
+  return ok(c, { id: x.id, st: choCeo ? 'ceo' : st });
 });
 
 /** Mua về: nhập tồn nơi mua cho. Đồ chưa có trong danh mục thì tự thêm. pc_id = mã phiếu chi nháp trình duyệt ghi vào Sổ chi phí. */
@@ -631,6 +760,35 @@ doDungRoutes.post('/mua/:id/xong', async (c) => {
   return ok(c, { id: x.id, item_id: itemId });
 });
 
+/** Giao đồ mua về cho người dùng. Máy có mã riêng: trình duyệt đã thêm máy và cấp phát ở Thiết bị (tb_ids), ở đây chỉ ghi lại;
+ *  đồ đếm số lượng: lập phiếu lấy đồ đã giao. Người dùng bấm "Đã nhận". */
+doDungRoutes.post('/mua/:id/giao', async (c) => {
+  const db = c.env.DB;
+  const v = await viewer(db, c.get('auth'));
+  if (!v.hr && !v.ql) throw forbidden('Chỉ HCNS hoặc Quản lý mua hàng giao');
+  const x = await muaGet(db, c.req.param('id'));
+  if (x.st !== 'xong' || !x.item_id) throw conflict('SAI_BUOC', 'Đồ chưa mua về');
+  if (x.giao_ref) throw conflict('DA_GIAO', 'Đã giao cho người dùng rồi');
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const now = nowIso();
+  const tbIds = Array.isArray(b.tb_ids) ? b.tb_ids.map((t) => str(t, 60)).filter(Boolean) : [];
+  if (tbIds.length) {
+    const r = await db.prepare(`SELECT id FROM dd_tb WHERE id IN (${tbIds.map(() => '?').join(',')})`).bind(...tbIds).all<{ id: string }>();
+    if ((r.results ?? []).length !== tbIds.length) throw badRequest('BAD_TB', 'Không có máy này');
+    await db.prepare('UPDATE dd_mua SET giao_ref = ?, updated_at = ? WHERE id = ? AND giao_ref IS NULL').bind('TB:' + tbIds.join(','), now, x.id).run();
+    return ok(c, { id: x.id });
+  }
+  const it = await db.prepare('SELECT id, ten FROM dd_item WHERE id = ?').bind(x.item_id).first<{ id: string; ten: string }>();
+  if (!it) throw conflict('KHONG_CO', 'Không có món này trong danh mục');
+  const uid = str(b.user_id, 60) || x.user_id;
+  const uname = uid === x.user_id ? x.user_name : v.m.users[uid]?.name || uid;
+  const sl = num(b.sl) > 0 ? num(b.sl) : Number(x.thuc_sl ?? x.sl);
+  const L = await layGiaoLuon(db, v, { noi: x.noi, uid, uname, item_id: it.id, ten: it.ten, sl, muc_dich: 'Đề nghị mua ' + x.id, shoot_txt: '' });
+  await db.batch([...L.st, db.prepare('UPDATE dd_mua SET giao_ref = ?, updated_at = ? WHERE id = ? AND giao_ref IS NULL').bind(L.id, now, x.id)]);
+  await bell(db, [uid], v.id, `HCNS đã giao ${r6(sl)} ${it.ten} (${x.id}). Bấm "Đã nhận" khi cầm đồ.`, 'vp_toi');
+  return ok(c, { id: x.id, lay_id: L.id });
+});
+
 doDungRoutes.post('/mua/:id/huy', async (c) => {
   const db = c.env.DB;
   const v = await viewer(db, c.get('auth'));
@@ -653,10 +811,22 @@ doDungRoutes.post('/mua/:id/gui-lai', async (c) => {
   const sl = Number.isFinite(num(b.sl)) && num(b.sl) > 0 ? r6(num(b.sl)) : x.sl;
   const gia = Number.isFinite(num(b.gia)) && num(b.gia) >= 0 ? Math.round(num(b.gia)) : x.gia;
   const leads = leadsOf(v.m.users, x.pb, v.id);
-  const st0 = muaDau({ laCeo: v.ceo, laLead: v.lead, coLead: leads.length > 0, laQl: v.ql });
-  await db.prepare('UPDATE dd_mua SET st = ?, sl = ?, gia = ?, ly_do = COALESCE(NULLIF(?, \'\'), ly_do), ly_do_tl = NULL, wfi = NULL, updated_at = ? WHERE id = ?').bind(st0, sl, gia, str(b.ly_do), nowIso(), x.id).run();
-  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} gửi lại đề nghị mua ${x.ten} (${x.id})`, 'vp_mua');
-  else if (st0 === 'ql') await bell(db, await qlIds(db), v.id, `Đề nghị mua ${x.ten} (${x.id}) gửi lại, cần Quản lý mua hàng duyệt`, 'vp_mua');
+  const d0 = muaDau({ laCeo: v.ceo, laLead: v.lead, coLead: leads.length > 0, laQl: v.ql });
+  const qlOk = d0 === 'mua';
+  const st0 = qlOk && !v.ceo && (await canCeo(db, sl, gia)) ? 'ql' : d0;
+  const now = nowIso();
+  const L = d0 !== 'lead' ? [v.id, v.name, now] : [null, null, null];
+  const Q = qlOk ? [v.id, v.name, now] : [null, null, null];
+  await db
+    .prepare(
+      `UPDATE dd_mua SET st = ?, sl = ?, gia = ?, ly_do = COALESCE(NULLIF(?, ''), ly_do), ly_do_tl = NULL, wfi = NULL,
+       lead_by = ?, lead_name = ?, lead_at = ?, ql_by = ?, ql_name = ?, ql_at = ?, ceo_by = NULL, ceo_name = NULL, ceo_at = NULL, updated_at = ? WHERE id = ?`,
+    )
+    .bind(st0, sl, gia, str(b.ly_do), ...L, ...Q, now, x.id)
+    .run();
+  if (st0 === 'lead') await bell(db, leads, v.id, `${v.name} gửi lại đề nghị mua ${x.ten} (${x.id})`, 'vp_duyet');
+  else if (st0 === 'ql' && qlOk) await bell(db, await ceoIds(db), v.id, `Đề nghị mua ${x.ten} (${x.id}) gửi lại, cần CEO duyệt`, 'vp_duyet');
+  else if (st0 === 'ql') await bell(db, await qlIds(db), v.id, `Đề nghị mua ${x.ten} (${x.id}) gửi lại, cần Quản lý mua hàng duyệt`, 'vp_duyet');
   return ok(c, { id: x.id, st: st0 });
 });
 
@@ -811,7 +981,9 @@ doDungRoutes.get('/cho', async (c) => {
     v.hr || v.ql ? one("SELECT COUNT(*) AS n FROM dd_mua WHERE st = 'mua'") : 0,
     one("SELECT COUNT(*) AS n FROM dd_lay WHERE user_id = ? AND st IN ('dang','tra_cho')", v.id),
   ]);
-  return ok(c, { lay: layCho + layTra, mau: mauLead + mauKho, mua: muaLead + muaQl + muaMua, toi, me: { hr: v.hr, kho: v.kho, ql: v.ql, lead: v.lead, ceo: v.ceo } });
+  const muaCeo = v.ceo ? await one("SELECT COUNT(*) AS n FROM dd_mua WHERE st = 'ql' AND ql_at IS NOT NULL AND ceo_at IS NULL").catch(() => 0) : 0;
+  const muaQlChua = v.ql ? await one("SELECT COUNT(*) AS n FROM dd_mua WHERE st = 'ql' AND ql_at IS NULL").catch(() => muaQl) : 0;
+  return ok(c, { lay: layCho + layTra, mau: mauLead + mauKho, mua: muaLead + muaQl + muaMua, toi, duyet: mauLead + muaLead + muaQlChua + muaCeo, me: { hr: v.hr, kho: v.kho, ql: v.ql, lead: v.lead, ceo: v.ceo } });
 });
 
 /** Cron 8 giờ sáng: nhắc phiếu lấy đồ quá hạn trả (người lấy + HCNS). Gọi từ index.ts. */

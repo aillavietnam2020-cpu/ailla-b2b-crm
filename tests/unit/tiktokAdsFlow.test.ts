@@ -32,6 +32,8 @@ const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { sta
 const tool = (data: unknown, code = 0) => json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ code, message: code ? 'loi gia' : 'OK', data }) }] } });
 const called: string[] = [];
 let broken = false;
+let emptyReport = false;
+let liveErr = false;
 vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   if (url.endsWith('/oauth/register')) return json({ client_id: 'cli' });
   if (url.endsWith('/oauth/token')) return json({ access_token: 'access!gia', refresh_token: 'refresh!gia', expires_in: 86400 });
@@ -55,9 +57,10 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   if (name === 'store_product_get') return tool({ store_products: [{ item_group_id: 'g', title: 'Tinh dầu giặt' }] });
   if (name === 'gmv_max_identity_get') return tool({ identity_list: [{ identity_type: 'TTS_TT', identity_id: 'i1', product_gmv_max_available: true }] });
   if (name === 'gmv_max_video_get') return tool({ item_list: [{ item_id: 'v1', text: 'Mở đầu', identity_info: { identity_type: 'TTS_TT', user_name: 'shop.ailla' } }] });
+  if (name === 'report_integrated_get' && emptyReport) return tool({ list: [] });
   if (name === 'report_integrated_get')
     return tool({ list: [{ dimensions: { [a.dimensions[0]]: 'x1', stat_time_day: day }, metrics: { campaign_name: 'C', ad_name: 'V', spend: '10', impressions: '5', clicks: '1' } }] });
-  if (a.filtering.gmv_max_promotion_types?.[0] === 'LIVE') return tool({ list: [] });
+  if (a.filtering.gmv_max_promotion_types?.[0] === 'LIVE') return liveErr ? tool({}, 50000) : tool({ list: [] });
   return tool({ list: [{ dimensions: { campaign_id: 'c9', item_group_id: 'g', item_id: 'v1', stat_time_day: day }, metrics: { campaign_name: 'G', cost: '7', orders: '1', gross_revenue: '30', product_impressions: '200', product_clicks: '4' } }] });
 });
 afterAll(() => vi.unstubAllGlobals());
@@ -97,6 +100,23 @@ describe('TikTok Ads: kết nối rồi kéo số', () => {
     const schema = String(sql.prepare("SELECT v FROM app_kv WHERE k = 'ttads_schema2'").get().v);
     expect(schema).toContain('gmv_max_video_get');
     expect(schema).not.toContain('campaign_create');
+  });
+
+  it('TikTok trả rỗng hoặc lỗi livestream: giữ số cũ (chị Hoa 19/12/2026)', async () => {
+    sql
+      .prepare(
+        "INSERT INTO ttads_daily (day, advertiser_id, source, level, item_key, campaign_id, item_group_id, video_id, store_id, name, spend, impressions, clicks, orders, revenue, pulled_at) VALUES ('2026-12-06', '111', 'gmvmax', 'campaign', 'LIVE1', 'LIVE1', '', '', 's1', 'Live', 99, 0, 0, 2, 500, 'x')",
+      )
+      .run();
+    emptyReport = true;
+    liveErr = true;
+    await pullTiktokAds(db, 'k', now);
+    emptyReport = false;
+    liveErr = false;
+    expect(count()).toEqual(['ads/campaign:1', 'ads/video:1', 'gmvmax/campaign:2', 'gmvmax/product:1', 'gmvmax/video:1']);
+    expect(sql.prepare("SELECT spend FROM ttads_daily WHERE item_key = 'LIVE1'").get()).toEqual({ spend: 99 });
+    await pullTiktokAds(db, 'k', now);
+    expect(count()).toContain('gmvmax/campaign:1');
   });
 
   it('TikTok báo lỗi: giữ số cũ, bật nhắc cấp quyền lại', async () => {

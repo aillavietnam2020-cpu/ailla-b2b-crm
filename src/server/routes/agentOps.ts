@@ -15,7 +15,6 @@ import { relayAuth } from './agentChat';
 export const STATES = ['work', 'wait', 'stuck', 'err', 'idle', 'off'] as const;
 const AGENT_RE = /^[a-z0-9][a-z0-9-]{1,59}$/;
 const DEPT_RE = /^[a-z0-9-]{1,24}$/;
-const LOG_DAYS = 14;
 export const DOC_KINDS = ['skill', 'kn'];
 const DOC_MAX = 300_000; // ký tự, D1 giới hạn khoảng 2 MB một giá trị
 const STALE_MS = 20 * 60_000; // máy chủ không gửi trạng thái quá 20 phút thì coi như chưa rõ
@@ -377,7 +376,6 @@ agentRelayOpsRoutes.post('/status', async (c) => {
     db
       .prepare(`INSERT INTO app_kv (k, v, updated_at) VALUES ('agent_ops_seen', ?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`)
       .bind(now, now),
-    db.prepare('DELETE FROM agent_ops_log WHERE at < ?').bind(new Date(Date.now() - LOG_DAYS * 86_400_000).toISOString()),
   );
   await db.batch(stmts);
   return ok(c, { agents: (b.agents ?? []).length, profiles: (b.profiles ?? []).length, logs });

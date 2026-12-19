@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { catBotCuoi } from '../lib/khoHub';
 import { z } from 'zod';
 import { nowIso } from '@shared/datetime';
 import { zodFieldErrors } from '@shared/schemas';
@@ -212,7 +213,7 @@ videoLinkRoutes.post('/', async (c) => {
         } else
           d.notifs.push({ id: 'nt' + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 1e4).toString(36), to, text, at, ref: go[0].to || 'kho', by, read: false, gop: 'duyet', gopN: go.length - nAg });
       }
-    if (d.notifs.length > 600) d.notifs = d.notifs.slice(-600);
+    if (d.notifs.length > 600) d.notifs = await catBotCuoi(c.env.DB, 'main.notifs', d.notifs, 600);
     d.activity = [{ t: hm, d: `${vn.slice(8, 10)}/${vn.slice(5, 7)}/${vn.slice(0, 4)}`, who: by, msg: `nhập nhanh ${go.length} link video, gửi Lead duyệt${viaAgent}` }, ...(d.activity ?? [])].slice(0, 400);
     const res = await c.env.DB.prepare('UPDATE hub_state SET version = version + 1, data = ?, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?')
       .bind(await pack(JSON.stringify(d)), at, auth.user.id, 'main', row.version)
