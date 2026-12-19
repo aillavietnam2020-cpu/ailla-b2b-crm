@@ -129,7 +129,7 @@ async function motBai(db: D1Database, id: string) {
   return { ...(JSON.parse(r.data) as Bai), ten: r.id, coAnh: !!r.co_anh };
 }
 
-const kem15 = <T extends Bai>(b: T) => ({ ...b, muoiLam: cham15(b.tuKhoa, b.bai, b.quan_ly) });
+export const kem15 = <T extends Bai>(b: T) => ({ ...b, muoiLam: cham15(b.tuKhoa, b.bai, b.quan_ly) });
 
 seoRoutes.get('/san-pham', (c) => ok(c, { ngay: dna.ngay, ds: Object.keys(SP) }));
 
@@ -172,7 +172,7 @@ seoRoutes.post('/viet', async (c) => {
   return ok(c, kem15({ ...kq, coAnh: false }));
 });
 
-export type DeBai = { tuKhoa?: string; sanPham?: string; ghiChu?: string; trang?: string; web?: string; quan_ly?: SeoQuanLy };
+export type DeBai = { tuKhoa?: string; sanPham?: string; ghiChu?: string; trang?: string; web?: string; quan_ly?: SeoQuanLy; thay?: string };
 
 /** Viết một bài theo DNA rồi lưu (trang Viết bài và agent SEO cùng dùng). */
 export async function vietBai(env: Env, b: DeBai): Promise<Bai & { ten: string }> {
@@ -188,7 +188,7 @@ export async function vietBai(env: Env, b: DeBai): Promise<Bai & { ten: string }
   const cu = await moiBai(db);
   const daDang = cu.filter((x) => x.quan_ly?.url && x.web === web).map((x) => `${x.bai.tieu_de}: ${x.quan_ly!.url}`);
   const trang = [String(b.trang ?? '').trim().slice(0, 3000), ...daDang].filter(Boolean).join('\n');
-  const daViet = cu.filter((x) => x.web === web).map((x) => x.bai.tieu_de).slice(0, 40);
+  const daViet = cu.filter((x) => x.web === web && x.ten !== b.thay).map((x) => x.bai.tieu_de).slice(0, 40);
   const bai = await goiAI(env, `Viết 1 bài SEO.
 Từ khóa chính: ${tuKhoa}
 Viết cho: ${WEB[web]}
@@ -215,6 +215,14 @@ ${dna.thayDoi}`);
   const trangSp = web === 'Bán lẻ' ? TRANG_SP[sanPham] : undefined;
   bai.bai_viet += `\n\n## Xem thêm từ AILLA\n\n- ${trangSp ? `[Đặt mua ${sanPham}](${trangSp})` : `[Tìm hiểu về AILLA Việt Nam](${TRANG_CHU})`}\n- [Kênh TikTok của Ailla](${TIKTOK})`;
   const kq: Bai = { web, tuKhoa, sanPham, luc: nowIso(), bai, cham: chamDiem(tuKhoa, bai), ...(b.quan_ly ? { quan_ly: b.quan_ly } : {}) };
+  // Agent sửa bài theo góp ý: ghi đè bản cũ ở cùng chỗ (giữ ảnh bìa, giữ ngày viết lần đầu).
+  if (b.thay) {
+    const cu1 = cu.find((x) => x.ten === b.thay);
+    if (!cu1) throw badRequest('NOT_FOUND', 'Không còn bài này');
+    kq.luc = cu1.luc;
+    await db.prepare('UPDATE seo_bai SET data = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(kq), nowIso(), b.thay).run();
+    return { ...kq, ten: b.thay };
+  }
   const id = crypto.randomUUID();
   await db.prepare('INSERT INTO seo_bai (id, data, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, JSON.stringify(kq), kq.luc, kq.luc).run();
   return { ...kq, ten: id };

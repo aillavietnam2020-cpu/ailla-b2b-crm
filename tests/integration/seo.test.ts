@@ -102,6 +102,39 @@ describe('Agent SEO (Tiến trình SEO)', () => {
     expect(a).toMatchObject({ tamDung: true, baiNgay: 2, tk: [] });
     expect((await ctx.request('/api/hub/seo/agent/cai-dat', { as: USERS.ceo, method: 'PUT', body: { baiNgay: 9 } })).status).toBe(400);
   });
+
+  it('chị giao từ khóa, góp ý thì agent sửa ra bản 2, duyệt đủ 3 mục, ghi đã đăng, bỏ bài', async () => {
+    const r = (p: string, body: unknown) => ctx.request('/api/hub/seo/agent' + p, { as: USERS.ceo, method: 'POST', body });
+    expect((await r('/them', { tu: 'abc' })).status).toBe(400);
+    expect((await r('/them', { tu: 'Máy giặt có mùi hôi' })).status).toBe(200);
+    const { cronSeo } = await import('../../src/server/routes/seoAgent');
+    await cronSeo(ctx.env, bayGio15);
+    let a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    const bai = a.bai[0];
+    expect(bai).toMatchObject({ tt: 'Chờ duyệt', nhom: 'Vệ sinh máy giặt', ver: 1 });
+
+    expect((await r('/gop-y', { ten: bai.ten, gopY: 'Viết ngắn lại' })).status).toBe(200);
+    a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.bai[0].sua.gopY).toBe('Viết ngắn lại');
+    expect(await cronSeo(ctx.env, bayGio15 + 60 * 60_000)).toBe('da sua ' + bai.ten); // 8:15, không chờ sáng mai
+    a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.bai).toHaveLength(1);
+    expect(a.bai[0]).toMatchObject({ tt: 'Chờ duyệt', ver: 2, sua: null });
+    const ct = (await ctx.request('/api/hub/seo/bai/' + bai.ten, { as: USERS.ceo })).body.data;
+    expect(ct.quan_ly.ban_truoc).toBeTruthy();
+    expect(ct.quan_ly.lich_su.length).toBe(2);
+
+    expect((await r('/bai', { ten: bai.ten, viec: 'duyet', cong: [true, false, true] })).status).toBe(400);
+    expect((await r('/bai', { ten: bai.ten, viec: 'dang', url: 'https://ailla.vn/x' })).status).toBe(400);
+    expect((await r('/bai', { ten: bai.ten, viec: 'duyet', cong: [true, true, true] })).status).toBe(200);
+    expect((await r('/bai', { ten: bai.ten, viec: 'dang', url: 'https://ailla.vn/x' })).status).toBe(200);
+    a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.bai[0]).toMatchObject({ tt: 'Đã đăng', url: 'https://ailla.vn/x' });
+    expect(a.bai[0].duyetLuc).toBeTruthy();
+
+    expect((await r('/bai', { ten: bai.ten, viec: 'bo' })).status).toBe(200);
+    expect((await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data.bai).toHaveLength(0);
+  });
 });
 
 describe('Agent SEO: lọc gợi ý', () => {
