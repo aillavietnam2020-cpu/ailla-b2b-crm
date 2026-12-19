@@ -248,5 +248,6 @@ const st=document.createElement("style");st.textContent=`
 details.card summary{cursor:pointer;font-weight:700}details.card[open] summary{margin-bottom:10px}`;
 document.head.appendChild(st);
 window.NO_PP=window.NO_PP||new Set();["seo_kh","seo_viet","seo_duyet","seo_kiem","seo_do"].forEach(k=>NO_PP.add(k));
+window.seoMd=md;
 Object.assign(PAGES,{seo_kh:pKeHoach,seo_viet:pViet,seo_duyet:pDuyet,seo_kiem:pKiem,seo_do:pDo});
 })();

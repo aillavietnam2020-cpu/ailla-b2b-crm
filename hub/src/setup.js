@@ -116,8 +116,8 @@ const MKT_G=()=>{if(typeof cmSetApply==="function")cmSetApply();const cmN=typeof
  /* Chị Hoa 02/11: team Content (Lead Content sẽ vận hành cả Booking) xem được Booking KOC và Thư viện video ads của Digital. */
  ["",[MI("bc_koc","Booking KOC",u=>{const T=userTeam(u);return T==="content"||((!T||T==="all"||T==="koc")&&(tq(u)||u.role==="admin"||T==="koc"))})]],
  ["",[MI("live","Livestream",tm("live"))]],
- /* Website & SEO (CEO duyệt bản mẫu 14/12, trang ở seo.js): hiện chỉ CEO dùng. Tiến trình SEO (agent, seott.js) đứng đầu, nhãn MỚI (CEO duyệt 19/12). */
- ["Website & SEO",[["seo_tt","Tiến trình SEO",()=>"MỚI"],["seo_kh","Kế hoạch từ khóa"],["seo_viet","Viết bài"],["seo_duyet","Duyệt & đăng"],["seo_kiem","Kiểm tra web"],["seo_do","Đo lường"]].map(([k,t,c])=>MI(k,t,u=>u.role==="admin",c))],
+ /* Website & SEO: hiện chỉ CEO dùng. Bố cục mới theo agent (seott.js, CEO duyệt bản xem thử 19/12): Bàn điều khiển, Kế hoạch & từ khóa, Bài viết, Duyệt bài, Cài đặt agent; Sức khỏe web và Đo lường là trang cũ ở seo.js. Sổ kế hoạch TAKI, Viết bài tay mở từ nút trong trang. */
+ ["Website & SEO",[["seo_tt","Bàn điều khiển agent",()=>"MỚI"],["seo_tk","Kế hoạch & từ khóa"],["seo_bv","Bài viết"],["seo_dy","Duyệt bài",()=>window.SEO_CHO||""],["seo_kiem","Sức khỏe web"],["seo_do","Đo lường"],["seo_cd","Cài đặt agent"]].map(([k,t,c])=>MI(k,t,u=>u.role==="admin",c))],
  ["",[MI("dg_tq","Tổng quan Digital",tm("ads",dgOk)),MI("dg_lib","Thư viện video ads",u=>tm("ads",dgOk)(u)||userTeam(u)==="content"),
    MI("fb_ads","Báo cáo Ads theo ngày",tm("ads",dgOk)),
    MI("order","Order cho Content",tm("ads",u=>dgOk(u)||can(u,"order.xem")),ordCnt),

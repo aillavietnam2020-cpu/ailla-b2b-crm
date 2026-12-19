@@ -1,141 +1,292 @@
-/* Tiến trình SEO (Marketing › Website & SEO, CEO duyệt bản xem thử 19/12/2026, ảnh ở v18-build/demo/agent-seo-tien-trinh.png).
-   Agent tự tìm từ khóa mỗi sáng, chị duyệt từ khóa, agent viết bài, chị duyệt bài ở trang Duyệt & đăng.
-   Số liệu Google (hạng, lượt hiển thị, lượt bấm, đơn) chưa có nguồn thật nên ghi "Chưa nối Google", không đặt số mẫu.
-   Dữ liệu ở /api/hub/seo/agent (seoAgent.ts). */
+/* Website & SEO bố cục mới (chị Hoa duyệt bản xem thử 19/12/2026, demo-seo/index.html): agent SEO làm, chị duyệt.
+   Trang: Bàn điều khiển agent · Kế hoạch & từ khóa · Bài viết (bảng / theo trạng thái) · Duyệt bài · chi tiết một bài · Cài đặt agent.
+   Sức khỏe web và Đo lường dùng trang có sẵn ở seo.js. Số Google (hạng, lượt hiện, lượt bấm) chưa nối nên ghi "Chưa nối Google", không đặt số mẫu.
+   Dữ liệu ở /api/hub/seo/agent (seoAgent.ts) và /api/hub/seo/bai/:ten (seo.ts). */
 (()=>{
-let A=null,DANG=false,BAN="",LOC="cho",CAI=false,LUC=0;const CHON=new Set();
+let A=null,DANG=false,BAN="",LUC=0,CT=null,CTT="",TAB="diem",TICK=[0,0,0],BACK="seo_bv",VIEW="bang",LOCB="",LOCBN="",TIM="",LOCTT="cho",LOCCL="",XEMCU=false,GIAO=false;
+const SEL=new Set();
+const PG=["seo_tt","seo_tk","seo_bv","seo_dy","seo_ct","seo_cd"];
 const api=(p,m,b)=>svApi("/api/hub/seo/agent"+p,m?{method:m,body:JSON.stringify(b||{})}:{});
-const ve=()=>{if(PAGE==="seo_tt")render()};
-const tai=()=>{if(DANG)return;DANG=true;LUC=Date.now();api("").then(d=>{A=d;DANG=false;ve()},e=>{DANG=false;BAN="Lỗi: "+e.message;ve()})};
-async function lam(chu,viec){if(BAN)return toast("Đang làm việc trước, chờ xong đã");BAN=chu;ve();try{await viec();BAN="";A=await api("")}catch(e){BAN="";toast("Lỗi: "+e.message)}ve()}
+const ve=()=>{if(PG.includes(PAGE))render()};
+const di=p=>{PAGE=p;render();window.scrollTo(0,0)};
+const demCho=()=>{window.SEO_CHO=A.bai.filter(b=>b.tt==="Chờ duyệt"&&!b.sua).length};
+const tai=()=>{if(DANG)return;DANG=true;LUC=Date.now();api("").then(d=>{A=d;demCho();DANG=false;ve()},e=>{DANG=false;BAN="Lỗi: "+e.message;ve()})};
+async function lam(chu,viec){if(BAN)return toast("Đang làm việc trước, chờ xong đã");BAN=chu;ve();try{await viec();BAN="";A=await api("");LUC=Date.now();demCho()}catch(e){BAN="";toast("Lỗi: "+e.message)}ve()}
 
-const ngayVn=(d=new Date())=>new Date(d.getTime()+7*36e5).toISOString().slice(0,10);
-const gio=iso=>{const d=new Date(Date.parse(iso)+7*36e5).toISOString();return (d.slice(0,10)===ngayVn()?"":d.slice(8,10)+"/"+d.slice(5,7)+" ")+d.slice(11,16)};
-const NHOM_MAU={"Giặt giũ":"t1","Vệ sinh máy giặt":"t2","Lau sàn, rửa chén":"t3","Côn trùng (AiBio)":"t4","Làm đại lý":"t5"};
-const NHOM_NGAN={"Vệ sinh máy giặt":"Máy giặt","Lau sàn, rửa chén":"Lau sàn, rửa chén","Côn trùng (AiBio)":"Côn trùng","Làm đại lý":"Đại lý"};
-const baiCua=t=>t.bai&&A.bai.find(b=>b.ten===t.bai);
-/* Trạng thái một từ khóa: [chữ, lớp màu] */
-function ttTu(t){
-  if(t.tt==="cho")return["Chờ duyệt","s-cho"];if(t.tt==="bo")return["Đã bỏ","s-moi"];
-  if(t.tt==="viet")return["Agent đang viết","s-viet"];if(t.tt==="duyet")return[t.loi?"Chưa viết được, mai thử lại":"Đã duyệt, chờ viết","s-viet"];
-  const b=baiCua(t);if(!b)return["Bài đã xóa","s-moi"];
-  return b.tt==="Đã đăng"?["Đã đăng","s-dang"]:b.tt==="Đã duyệt"?["Bài đã duyệt","s-dang"]:["Chờ duyệt bài","s-cho"];
-}
-const LOCS=[["cho","Chờ duyệt"],["duyet","Đã duyệt, chờ viết"],["bai","Đã có bài"],["bo","Đã bỏ"],["","Tất cả"]];
+/* ---------- Giờ, nhóm, trạng thái ---------- */
+const vn=iso=>new Date(Date.parse(iso)+7*36e5).toISOString();
+const ngayVn=()=>vn(new Date().toISOString()).slice(0,10);
+const gio=iso=>{if(!iso)return"";const d=vn(iso);return (d.slice(0,10)===ngayVn()?"Hôm nay ":d.slice(8,10)+"/"+d.slice(5,7)+" ")+d.slice(11,16)};
+const NHOMC={"Vệ sinh máy giặt":["#fce7f3","#be185d"],"Giặt giũ":["#e0f2fe","#0369a1"],"Lau sàn, rửa chén":["#dcfce7","#15803d"],"Côn trùng (AiBio)":["#fef3c7","#b45309"],"Làm đại lý":["#ede9fe","#5b21b6"]};
+const tag=(chu,mau)=>`<span class="sx-tag" style="background:${mau[0]};color:${mau[1]}">${esc(chu)}</span>`;
+const tagN=n=>tag(n,NHOMC[n]||["#f1f5f9","#475569"]);
+function hinh(cl,w){const c=NHOMC[cl]||["#f1f5f9","#64748b"];
+  const v={"Vệ sinh máy giặt":`<rect x="34" y="14" width="52" height="56" rx="8" fill="#fff"/><circle cx="60" cy="46" r="16" fill="none" stroke="${c[1]}" stroke-width="5"/><circle cx="44" cy="23" r="3" fill="${c[1]}"/>`,
+   "Giặt giũ":`<path d="M38 22l12-8h20l12 8-7 12-6-4v38H51V30l-6 4z" fill="#fff" stroke="${c[1]}" stroke-width="3" stroke-linejoin="round"/>`,
+   "Lau sàn, rửa chén":`<path d="M60 12c12 18 20 28 20 40a20 20 0 0 1-40 0c0-12 8-22 20-40z" fill="#fff" stroke="${c[1]}" stroke-width="4"/>`,
+   "Côn trùng (AiBio)":`<rect x="48" y="26" width="24" height="44" rx="6" fill="#fff" stroke="${c[1]}" stroke-width="3"/><rect x="53" y="14" width="14" height="12" rx="3" fill="${c[1]}"/><path d="M76 18h10M76 24h14M76 30h10" stroke="${c[1]}" stroke-width="3" stroke-linecap="round"/>`,
+   "Làm đại lý":`<path d="M30 36h60v32H30z" fill="#fff" stroke="${c[1]}" stroke-width="3"/><path d="M26 36l8-18h52l8 18z" fill="${c[1]}"/><rect x="52" y="48" width="16" height="20" fill="${c[1]}"/>`}[cl]||`<rect x="40" y="18" width="40" height="48" rx="4" fill="#fff" stroke="${c[1]}" stroke-width="3"/>`;
+  return `<svg viewBox="0 0 120 80" width="${w}" style="display:block;border-radius:8px;background:${c[0]};flex:none" aria-hidden="true">${v}</svg>`}
+const anhBai=(b,w)=>b.coAnh?`<img src="/api/hub/seo/bai/${esc(b.ten)}/anh" alt="" style="width:${w}px;height:${Math.round(w*2/3)}px;object-fit:cover;border-radius:8px;flex:none">`:hinh(b.nhom,w);
+/* Trạng thái bài: viet | sua | cho | duyet | dang | nhap */
+const TTB={viet:["Agent đang viết","#efedff","#5b4fe0"],sua:["Agent đang sửa","#efedff","#5b4fe0"],cho:["Chờ chị duyệt","#fff4e0","#b45309"],duyet:["Đã duyệt, chờ đăng","#dcfce7","#15803d"],dang:["Đã đăng","#dcfce7","#15803d"],nhap:["Nháp (tự viết)","#f1f5f9","#475569"]};
+const ttBai=b=>b.viet?"viet":b.sua?"sua":b.tt==="Chờ duyệt"?"cho":b.tt==="Đã duyệt"?"duyet":b.tt==="Đã đăng"?"dang":"nhap";
+const tagTT=k=>tag(TTB[k][0],[TTB[k][1],TTB[k][2]]);
+/* Danh sách bài: bài đã có + dòng "đang viết" lấy từ từ khóa agent đang viết */
+const dsBai=()=>[...A.tk.filter(t=>t.tt==="viet").map(t=>({ten:"",viet:1,tieuDe:"Bài cho từ khóa “"+t.tu+"”",tuKhoa:t.tu,nhom:t.nhom,luc:new Date().toISOString(),d15:null})),...A.bai];
+const diemO=d=>d==null?'<span class="sx-mut">—</span>':`<b class="sx-sc ${d>=13?"ok":"no"}">${d}/15</b>`;
+function ring(d){const r=26,c=2*Math.PI*r;return `<svg viewBox="0 0 64 64" width="64" aria-label="${d} trên 15 điểm"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#ececf4" stroke-width="7"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="${d>=13?"#22c55e":"#f59e0b"}" stroke-width="7" stroke-dasharray="${c*d/15} ${c}" transform="rotate(-90 32 32)" stroke-linecap="round"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">${d}</text></svg>`}
+/* Khách muốn gì: agent đoán theo chữ trong từ khóa (bảng ý định tìm kiếm của tài liệu TAKI). */
+const yDinh=t=>/so sánh|loại nào|tốt nhất|review|có tốt|nên mua|nên dùng|hay không/.test(t)?["So sánh","Bài so sánh"]:/giá|mua ở|mua đâu|đại lý|nhập sỉ|sỉ|phân phối|kinh doanh/.test(t)?["Muốn mua / hợp tác","Trang sản phẩm, đối tác"]:["Tìm hiểu","Bài hướng dẫn"];
 
-function luong(){
-  const tk=A.tk,bai=A.bai,tuan=Date.now()-7*864e5,thu2=(()=>{const d=new Date(ngayVn()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)})();
-  const n=k=>tk.filter(t=>t.tt===k).length,cho=n("cho"),viet=n("viet"),hang=n("duyet");
-  const choBai=bai.filter(b=>b.tt==="Chờ duyệt").length,dang=bai.filter(b=>b.tt==="Đã đăng");
-  const o=(so,ten,phu,lop,di)=>`<div class="stt-st ${lop||""}"${di?` data-stt="di" data-p="${di}" role="button" tabindex="0"`:""}><small>${ten}</small><b>${so}</b><i>${phu}</i></div>`;
-  return `<div class="stt-flow">${o(tk.length,"1. Tìm từ khóa",`+${tk.filter(t=>Date.parse(t.luc)>tuan).length} từ khóa mới tuần này`)}
-    ${o(cho,"2. Chờ chị duyệt từ khóa",cho?"Cần chị bấm duyệt":"Không có từ đang chờ",cho?"cho":"")}
-    ${o(viet+hang,"3. Agent đang viết",viet?"Đang viết, xong trong vài phút":hang?`Viết lúc ${A.gio} sáng, ${A.baiNgay} bài/ngày`:"Chưa có từ khóa đã duyệt",viet+hang?"chay":"")}
-    ${o(choBai,"4. Chờ duyệt bài","Đã chấm 15 điểm + lọc từ cấm",choBai?"cho":"","seo_duyet")}
-    ${o(dang.length,"5. Đã đăng ailla.vn",`Tuần này ${dang.filter(b=>b.ngay>=thu2).length} bài`)}
-    ${o("—","6. Theo dõi thứ hạng","Chưa nối Google")}</div>`;
+/* ---------- Thanh agent trên mọi trang ---------- */
+const BUOC=["Nhận từ khóa","Lấy câu khách gõ","Viết bài","Tự chấm 15 điểm","Lọc từ cấm DNA","Gửi chị duyệt"];
+function thanhAgent(){
+  const viet=A.tk.find(t=>t.tt==="viet"),sua=A.bai.find(b=>b.sua&&b.sua.dang),choSua=A.bai.filter(b=>b.sua).length,hang=A.tk.filter(t=>t.tt==="duyet").length;
+  const dang=viet?`Đang viết bài “${viet.tu}”`:sua?`Đang sửa bài “${sua.tieuDe}” theo góp ý của chị`:A.dangChay?"Đang tìm từ khóa mới":"";
+  const st=A.tamDung?["Đang tạm dừng","#fff4e0","#b45309"]:dang?["Đang làm việc","#efedff","#5b4fe0"]:["Đang nghỉ","#f1f5f9","#475569"];
+  const viec=dang||(A.tamDung?"Agent không chạy cho tới khi chị bấm Chạy lại.":`Hàng chờ: ${hang} bài cần viết${choSua?`, ${choSua} bài chị góp ý cần sửa`:""}.`);
+  return `<div class="card sx-ag"><div class="sx-av">SEO<i class="${dang&&!A.tamDung?"on":""}"></i></div><div class="sx-agm">
+    <div class="sx-row"><b>Agent SEO</b>${tag(st[0],[st[1],st[2]])}<span class="sx-mut sx-sm">Lượt sau: ${A.gio} sáng mai · viết ${A.baiNgay} bài/ngày${choSua?" · bài góp ý sửa trong 15 phút":""}</span></div>
+    <div class="sx-viec">${esc(viec)}</div>
+    ${dang&&!A.dangChay?`<div class="sx-buoc">${BUOC.map((b,i)=>`<span class="${i<2?"xong":i===2?"dang":""}">${i<2?"✓ ":""}${b}</span>`).join("")}</div>`:""}</div>
+    <div class="sx-row"><button class="btn" data-sx="dung">${A.tamDung?"▶ Chạy lại":"Tạm dừng"}</button><button class="btn pri" data-sx="giao">Giao việc cho agent</button></div></div>
+  ${GIAO?khungGiao():""}${BAN?`<p class="sx-ban" role="status">${esc(BAN)}</p>`:""}`;
 }
-function oSo(){
-  return `<div class="stt-kpi">${["Từ khóa trong top 10 Google","Lượt hiện trên Google (7 ngày)","Lượt bấm vào web (7 ngày)","Đơn + đăng ký tư vấn từ Google"].map(t=>`<div><small>${t}</small><b class="chua">Chưa nối Google</b></div>`).join("")}</div>`;
+function khungGiao(){
+  const sua=A.bai.filter(b=>!b.sua);
+  return `<div class="card sx-giao"><div class="sx-hd"><h2>Giao việc cho agent</h2><button class="btn sm" data-sx="giao">Đóng</button></div>
+   <div class="sx-g3">
+    <div><h3>Viết bài mới</h3><p class="sx-mut sx-sm">Agent xếp lên đầu hàng, viết ở lượt ${A.gio} sáng.</p><input id="sxTu" placeholder="Từ khóa hoặc chủ đề, vd: cách tẩy mốc gioăng máy giặt" maxlength="120"><select id="sxNhom"><option value="">Nhóm: agent tự xếp</option>${A.nhom.map(n=>`<option>${esc(n)}</option>`).join("")}</select><button class="btn pri" data-sx="them">Giao viết bài</button></div>
+    <div><h3>Sửa một bài</h3><p class="sx-mut sx-sm">Agent sửa trong khoảng 15 phút, ra bản mới để chị duyệt lại.</p><select id="sxBai">${sua.map(b=>`<option value="${esc(b.ten)}">${esc(b.tieuDe)}</option>`).join("")||"<option value=''>Chưa có bài</option>"}</select><textarea id="sxGy" rows="2" placeholder="Chị dặn sửa gì"></textarea><button class="btn pri" data-sx="gyGiao">Giao sửa bài</button></div>
+    <div><h3>Tìm từ khóa ngay</h3><p class="sx-mut sx-sm">Không chờ tới ${A.gio} sáng. Khoảng nửa phút, từ mới vào mục Chờ duyệt.</p><button class="btn" data-sx="tim">Cho agent tìm ngay</button></div>
+   </div></div>`;
 }
-function bangTu(){
-  const ds=A.tk.filter(t=>!LOC||t.tt===LOC).slice().reverse().slice(0,150),nut=t=>t.tt==="cho"||t.tt==="bo"||t.tt==="duyet";
-  [...CHON].forEach(id=>{if(!A.tk.some(t=>t.id===id&&t.tt==="cho"))CHON.delete(id)});
-  const dong=ds.map(t=>{const [tt,lop]=ttTu(t);return `<tr><td>${t.tt==="cho"?`<input type="checkbox" data-chon="${esc(t.id)}"${CHON.has(t.id)?" checked":""} aria-label="Chọn ${esc(t.tu)}">`:""}</td>
-    <td class="wrap">${esc(t.tu)}<small class="stt-nguon">${esc(t.nguon)}</small></td><td><span class="stt-tag ${NHOM_MAU[t.nhom]||""}">${esc(NHOM_NGAN[t.nhom]||t.nhom)}</span></td>
-    <td class="stt-trong" title="Chưa có nguồn số thật">—</td><td class="stt-trong" title="Chưa có nguồn số thật">—</td><td class="stt-trong" title="Chưa nối Google">—</td>
-    <td><span class="stt-tag ${lop}"${t.loi?` title="${esc(t.loi)}"`:""}>${tt}</span></td>
-    <td class="stt-nut">${nut(t)?`${t.tt!=="duyet"?`<button class="stt-mini ok" data-stt="mot" data-tt="duyet" data-id="${esc(t.id)}">Duyệt</button>`:""}${t.tt!=="bo"?`<button class="stt-mini" data-stt="mot" data-tt="bo" data-id="${esc(t.id)}">Bỏ</button>`:""}`:""}</td></tr>`}).join("");
-  const nCho=A.tk.filter(t=>t.tt==="cho").length;
-  return `<div class="card"><div class="stt-h2"><h2>Từ khóa agent tìm được</h2><div class="stt-loc">
-    <label>Lọc: <select data-stt-loc>${LOCS.map(([k,t])=>`<option value="${k}"${k===LOC?" selected":""}>${t}</option>`).join("")}</select></label>
-    ${LOC==="cho"&&nCho?`<button class="btn sm" data-stt="tatca">${CHON.size===nCho?"Bỏ chọn":"Chọn tất cả"}</button>`:""}
-    <button class="btn sm pri" data-stt="nhieu"${CHON.size?"":" disabled"}>Duyệt ${CHON.size} dòng đã chọn</button></div></div>
-    <div class="tbl"><table class="stt-bang"><thead><tr><th></th><th>Từ khóa (khách gõ)</th><th>Nhóm</th><th>Lượt tìm/tháng</th><th>Độ khó</th><th>Hạng hiện tại</th><th>Trạng thái</th><th></th></tr></thead>
-    <tbody>${dong||`<tr><td colspan="8" class="empty">${A.tk.length?"Không có từ khóa ở mục này.":"Chưa có từ khóa. Bấm “Cho agent tìm từ khóa ngay”."}</td></tr>`}</tbody></table></div>
-    <p class="stt-note">Agent lấy từ: gợi ý tìm kiếm của Google (cả dạng câu hỏi: cách, tại sao, có nên) và câu khách hỏi qua Zalo. Lượt tìm, độ khó, hạng để trống vì chưa có số thật; sẽ có khi nối Google Search Console (sau khi chị cho mở Google cho ailla.vn). Từ khóa chị duyệt sẽ được viết bài, bài chấm 15 điểm và lọc từ cấm, rồi chờ chị duyệt ở trang Duyệt & đăng.</p></div>`;
+
+/* ---------- Bàn điều khiển ---------- */
+function hangViec(){
+  const l=[];
+  A.bai.filter(b=>b.sua).forEach(b=>l.push([`Sửa bài “${b.tieuDe}”: ${b.sua.gopY}`,"Chị góp ý "+gio(b.sua.luc),b.sua.dang?"Đang làm":"Trong 15 phút",!!b.sua.dang]));
+  A.tk.filter(t=>t.tt==="viet").forEach(t=>l.push([`Viết bài “${t.tu}”`,t.nguon,"Đang làm",true]));
+  const hang=A.tk.filter(t=>t.tt==="duyet"),daViet=A.tk.filter(t=>t.ngayViet===ngayVn()).length,qua=vn(new Date().toISOString()).slice(11,16)>="07:30";
+  let ngay=0,con=qua?0:Math.max(0,A.baiNgay-daViet);
+  hang.forEach(t=>{while(con<=0){ngay++;con=A.baiNgay}con--;const d=new Date(Date.now()+ngay*864e5+7*36e5).toISOString();l.push([`Viết bài “${t.tu}”`,t.nguon==="Chị giao"?"Chị giao":"Từ khóa chị duyệt",ngay?`Sáng ${d.slice(8,10)}/${d.slice(5,7)}`:`${A.gio} hôm nay`,false])});
+  return l;
 }
 function nhatKy(){
-  const ds=A.nk.slice().reverse().slice(0,12);
-  return `<div class="card"><h2>Agent đang làm gì</h2><div class="stt-log">${ds.map(x=>`<div><time>${gio(x.luc)}</time><span>${esc(x.chu)}</span></div>`).join("")||'<p class="hint">Chưa có việc nào.</p>'}</div></div>`;
+  let truoc="";const homNay=ngayVn(),homQua=vn(new Date(Date.now()-864e5).toISOString()).slice(0,10);
+  return A.nk.slice().reverse().map(x=>{const d=vn(x.luc),n=d.slice(0,10),ten=n===homNay?"Hôm nay":n===homQua?"Hôm qua":n.slice(8,10)+"/"+n.slice(5,7);const h=ten!==truoc?`<span class="sx-day">${ten}</span>`:"";truoc=ten;return h+`<div><time>${d.slice(11,16)}</time><span>${esc(x.chu)}</span></div>`}).join("")||'<p class="sx-mut">Chưa có việc nào.</p>';
 }
-function nhomChuDe(){
-  const dem=A.nhom.map(n=>[n,A.tk.filter(t=>t.nhom===n&&t.tt==="bai").length,A.tk.filter(t=>t.nhom===n&&t.tt!=="bo").length]),max=Math.max(1,...dem.map(x=>x[1]));
-  return `<div class="card"><h2>5 nhóm chủ đề</h2><div class="stt-nhom">${dem.map(([n,b,k])=>`<div><span>${esc(n)}</span><div class="stt-bar"><i style="width:${Math.round(100*b/max)}%"></i></div><b>${b} bài</b><small>${k} từ khóa</small></div>`).join("")}</div></div>`;
+function pTQ(){
+  const cho=A.tk.filter(t=>t.tt==="cho").length,bai=A.bai.filter(b=>ttBai(b)==="cho"),bs=A.bai.filter(b=>b.canBoSung>0&&["cho","nhap"].includes(ttBai(b)));
+  const o=(so,ten,phu,lop,p)=>`<button class="sx-st ${lop}" data-sx="di" data-p="${p}"><small>${ten}</small><b>${so}</b><i>${phu}</i></button>`;
+  const dangLam=A.tk.some(t=>t.tt==="viet")||A.bai.some(b=>b.sua&&b.sua.dang),viet=A.tk.filter(t=>t.tt==="viet").length+A.bai.filter(b=>b.sua).length,hang=A.tk.filter(t=>t.tt==="duyet").length,dang=A.bai.filter(b=>b.tt==="Đã đăng").length;
+  const hv=hangViec();
+  return `<div class="sx-hd"><div><h1>Bàn điều khiển agent</h1><div class="sx-mut sx-sm">Agent tự chạy mỗi sáng ${A.gio}. Chị chỉ duyệt và góp ý.</div></div></div>
+  <div class="sx-cho">
+   <div class="${cho?"":"ok"}"><span class="sx-mut sx-sm">Từ khóa chờ chị duyệt</span><b>${cho}</b><span class="sx-sm">${cho?"Duyệt từ nào thì agent viết bài từ đó":"Không có từ đang chờ"}</span><div><button class="btn ${cho?"pri":""}" data-sx="di" data-p="seo_tk">Xem từ khóa</button></div></div>
+   <div class="${bai.length?"":"ok"}"><span class="sx-mut sx-sm">Bài chờ chị duyệt</span><b>${bai.length}</b><span class="sx-sm">${bai.length?"Đã tự chấm 15 điểm và lọc từ cấm":"Không có bài đang chờ"}</span><div><button class="btn ${bai.length?"pri":""}" data-sx="di" data-p="seo_dy">Đọc và duyệt</button></div></div>
+   <div class="${bs.length?"":"ok"}"><span class="sx-mut sx-sm">Agent cần chị bổ sung thông tin</span><b>${bs.length}</b><span class="sx-sm">${bs.length?"Bài có chỗ [CẦN BỔ SUNG] vì DNA chưa có số liệu":"Không có chỗ nào thiếu"}</span>${bs.length?`<div><button class="btn" data-sx="mo" data-ten="${esc(bs[0].ten)}">Mở bài cần bổ sung</button></div>`:""}</div>
+  </div>
+  <div class="card"><div class="sx-hd"><h2>Luồng việc</h2><span class="sx-mut sx-sm">Bấm từng ô để mở phần đó</span></div><div class="sx-flow">
+   ${o(A.tk.length,"1. Tìm từ khóa",A.lanCuoi?"Tìm lần cuối "+gio(A.lanCuoi):"Chưa tìm","","seo_tk")}${o(cho,"2. Chờ chị duyệt từ khóa",cho?"Cần chị bấm duyệt":"Không có",cho?"w":"","seo_tk")}${o(viet+hang,"3. Agent viết, sửa",dangLam?"Đang làm":viet+hang?`${viet+hang} việc trong hàng`:"Hàng trống",dangLam?"a":"","seo_bv")}${o(bai.length,"4. Chờ chị duyệt bài","Đã chấm 15 điểm",bai.length?"w":"","seo_dy")}${o(dang,"5. Đã đăng","Sau khi chị duyệt","","seo_bv")}${o("—","6. Theo dõi thứ hạng","Chưa nối Google","","seo_do")}
+  </div></div>
+  <div class="sx-two sx-eqh">
+   <div class="card"><div class="sx-hd"><h2>Hàng việc của agent</h2><button class="btn sm" data-sx="giao">+ Giao thêm việc</button></div><div class="sx-cuon">${hv.map((h,i)=>`<div class="sx-q${h[3]?" now":""}"><span class="n">${i+1}</span><div>${esc(h[0])}<div class="sx-mut sx-sm">${esc(h[1])}</div></div>${tag(h[2],h[3]?["#efedff","#5b4fe0"]:["#f1f5f9","#475569"])}</div>`).join("")||'<p class="sx-mut">Hàng trống. Chị duyệt từ khóa hoặc giao việc thì agent có việc làm.</p>'}</div></div>
+   <div class="card"><div class="sx-hd"><h2>Agent đang làm gì</h2><span class="sx-mut sx-sm">Ghi theo giờ</span></div><div class="sx-log sx-cuon">${nhatKy()}</div></div>
+  </div>
+  <div class="card"><div class="sx-hd"><h2>Kết quả trên Google</h2><span class="sx-mut sx-sm">Có số khi nối Google Search Console</span></div><div class="sx-kpi">${["Từ khóa trong top 10","Lượt hiện trên Google, 7 ngày","Lượt bấm vào web, 7 ngày","Đơn và đăng ký tư vấn từ Google"].map(t=>`<div><small>${t}</small><b>Chưa nối Google</b></div>`).join("")}</div></div>`;
 }
-function lich(){
-  const homNay=ngayVn(),d0=new Date(homNay+"T00:00:00Z");d0.setUTCDate(d0.getUTCDate()-((d0.getUTCDay()+6)%7));
-  const hang=A.tk.filter(t=>t.tt==="duyet"),dangViet=A.tk.find(t=>t.tt==="viet");let k=0;
-  const o=Array.from({length:7},(_,i)=>{const d=new Date(d0);d.setUTCDate(d.getUTCDate()+i);const ngay=d.toISOString().slice(0,10),ten=(i<6?"T"+(i+2):"CN")+" "+ngay.slice(8,10)+"/"+ngay.slice(5,7);
-    const viet=A.tk.filter(t=>t.ngayViet===ngay&&t.tt==="bai");let lop="",chu=[];
-    viet.forEach(t=>{const b=baiCua(t);if(!b)return;if(b.tt==="Đã đăng"){lop="x";chu.push("Đã đăng: "+t.tu)}else{lop=lop||"z";chu.push((b.tt==="Đã duyệt"?"Bài đã duyệt: ":"Chờ chị duyệt: ")+t.tu)}});
-    /* Hôm nay đã qua giờ chạy thì lượt viết còn lại dời sang sáng mai. */
-    const quaGio=ngay===homNay&&new Date(Date.now()+7*36e5).toISOString().slice(11,16)>="07:30";
-    const con=ngay<homNay||quaGio?0:Math.max(0,A.baiNgay-viet.length);
-    if(ngay===homNay&&dangViet){lop="y";chu.push("Agent đang viết: "+dangViet.tu)}
-    else if(con&&A.tamDung)chu.push("Agent tạm dừng");
-    else if(con){const sap=hang.slice(k,k+con);k+=sap.length;if(sap.length){lop=lop||"y";chu.push(...sap.map(t=>"Agent sẽ viết: "+t.tu))}else if(!chu.length)chu.push("Trống, chờ chị duyệt từ khóa")}
-    if(!chu.length)chu.push("Không có bài");
-    return `<div class="${lop}"><b>${ten}</b>${chu.map(esc).join("<br>")}</div>`});
-  return `<div class="card"><div class="stt-h2"><h2>Lịch đăng tuần này</h2><div class="stt-loc"><span class="stt-note">Đang đặt: ${A.baiNgay} bài/ngày</span><button class="btn sm" data-stt="caidat">Cài đặt agent</button></div></div>
-    ${CAI?`<div class="stt-cai"><label>Số bài agent viết mỗi ngày <select data-stt-bai>${[1,2,3].map(n=>`<option value="${n}"${n===A.baiNgay?" selected":""}>${n} bài/ngày</option>`).join("")}</select></label><span class="stt-note">Agent chạy mỗi sáng lúc ${A.gio}: tìm từ khóa mới, rồi viết bài cho từ khóa chị đã duyệt. Bài không tự đăng lên web.</span></div>`:""}
-    <div class="stt-week">${o.join("")}</div></div>`;
+
+/* ---------- Kế hoạch & từ khóa ---------- */
+const TTK={cho:["Chờ duyệt","#fff4e0","#b45309"],duyet:["Đã duyệt, chờ viết","#efedff","#5b4fe0"],viet:["Agent đang viết","#efedff","#5b4fe0"],bai:["Đã có bài","#dcfce7","#15803d"],bo:["Đã bỏ","#f1f5f9","#475569"]};
+const chonLoc=(id,ten,ds,gt)=>`<label class="sx-dd"><span>${ten}:</span><select id="${id}">${ds.map(([v,t,n])=>`<option value="${esc(v)}"${v===gt?" selected":""}>${esc(t)}${n!=null?` (${n})`:""}</option>`).join("")}</select></label>`;
+function pTK(){
+  const tk=A.tk.filter(t=>(!LOCTT||t.tt===LOCTT)&&(!LOCCL||t.nhom===LOCCL)).slice().reverse();
+  [...SEL].forEach(id=>{if(!A.tk.some(t=>t.id===id&&t.tt==="cho"))SEL.delete(id)});
+  const the=A.nhom.map(n=>{const k=A.tk.filter(t=>t.nhom===n&&t.tt!=="bo").length,b=A.bai.filter(x=>x.nhom===n).length,d=A.bai.filter(x=>x.nhom===n&&x.tt==="Đã đăng").length;
+    return `<button class="sx-cl${LOCCL===n?" on":""}" data-sx="locCl" data-v="${esc(n)}">${tagN(n)}<div class="sx-clr"><span>Từ khóa</span><b>${k}</b></div><div class="sx-clr"><span>Bài đã viết</span><b>${b}</b></div><div class="sx-clr"><span>Đã đăng</span><b>${d}</b></div><div class="sx-bar"><i style="width:${k?Math.min(100,Math.round(100*b/k)):0}%"></i></div></button>`}).join("");
+  const nCho=A.tk.filter(t=>t.tt==="cho"&&(!LOCCL||t.nhom===LOCCL)).length;
+  return `<div class="sx-hd"><div><h1>Kế hoạch & từ khóa</h1><div class="sx-mut sx-sm">Mỗi nhóm chủ đề là một cụm bài. Agent tìm từ khóa mỗi sáng ${A.gio}, chị duyệt từ nào thì agent viết từ đó.</div></div><div class="sx-row"><button class="btn" data-sx="di" data-p="seo_kh">Sổ kế hoạch TAKI</button><button class="btn pri" data-sx="tim">Cho agent tìm từ khóa ngay</button></div></div>
+  <div class="sx-cls">${the}</div>
+  <div class="card"><div class="sx-hd"><div class="sx-row">${chonLoc("sxLocTT","Trạng thái",[["","Tất cả",A.tk.length],...Object.entries(TTK).map(([k,v])=>[k,v[0],A.tk.filter(t=>t.tt===k).length])],LOCTT)}${chonLoc("sxLocCL","Nhóm",[["","Tất cả"],...A.nhom.map(n=>[n,n,A.tk.filter(t=>t.nhom===n).length])],LOCCL)}${LOCTT||LOCCL?'<button class="btn sm" data-sx="xoaLoc">Xóa lọc</button>':""}</div><span class="sx-mut sx-sm">${tk.length} từ khóa</span></div>
+   ${SEL.size?`<div class="sx-bulk"><b>Đã chọn ${SEL.size} từ khóa</b><button class="btn pri sm" data-sx="nhieu" data-tt="duyet">Duyệt</button><button class="btn sm" data-sx="nhieu" data-tt="bo">Bỏ</button><button class="btn sm" data-sx="boChon">Bỏ chọn</button></div>`:""}
+   <div class="tbl"><table class="sx-tb"><colgroup><col style="width:36px"><col style="width:38%"><col style="width:15%"><col style="width:13%"><col style="width:14%"><col style="width:12%"><col style="width:130px"></colgroup>
+    <thead><tr><th>${LOCTT==="cho"&&nCho?`<input type="checkbox" data-sx="tatca" aria-label="Chọn tất cả"${SEL.size===nCho?" checked":""}>`:""}</th><th>Từ khóa khách gõ</th><th>Nhóm</th><th>Khách muốn</th><th>Nên làm</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>${tk.slice(0,200).map(t=>{const y=yDinh(t.tu),s=TTK[t.tt];return `<tr><td>${t.tt==="cho"?`<input type="checkbox" data-chon="${esc(t.id)}"${SEL.has(t.id)?" checked":""} aria-label="Chọn ${esc(t.tu)}">`:""}</td><td class="sx-wrap"><b class="sx-b">${esc(t.tu)}</b><span class="sx-why">${esc(t.nguon)} · ${gio(t.luc)}${t.loi?` · <span style="color:#b91c1c">Chưa viết được, agent thử lại sáng mai</span>`:""}</span></td><td>${tagN(t.nhom)}</td><td class="sx-sm">${y[0]}</td><td class="sx-sm">${y[1]}</td><td>${tag(s[0],[s[1],s[2]])}</td>
+     <td class="sx-nut">${t.tt==="cho"||t.tt==="bo"?`<button class="btn pri sm" data-sx="mot" data-tt="duyet" data-id="${esc(t.id)}">Duyệt</button>`:""}${t.tt==="cho"||t.tt==="duyet"?`<button class="btn sm" data-sx="mot" data-tt="bo" data-id="${esc(t.id)}">Bỏ</button>`:""}${t.tt==="bai"&&t.bai?`<button class="btn sm" data-sx="mo" data-ten="${esc(t.bai)}">Xem bài</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="7" class="empty">${A.tk.length?"Không có từ khóa ở mục này.":"Chưa có từ khóa. Bấm “Cho agent tìm từ khóa ngay”."}</td></tr>`}</tbody></table></div>
+   <p class="sx-mut sx-sm" style="margin:10px 0 0">Agent lấy từ gợi ý tìm kiếm của Google và câu khách hỏi qua Zalo. Cột "Khách muốn" agent đoán theo chữ trong từ khóa. Lượt tìm, độ khó, hạng chưa có số thật nên chưa hiện.</p></div>`;
 }
-function pTienTrinh(m){
-  /* Số cũ hơn nửa phút (vd. vừa duyệt bài ở trang Duyệt & đăng) thì hỏi lại ngầm. */
+
+/* ---------- Bài viết ---------- */
+const dauBang=(cot,ten)=>`<div class="tbl"><table class="sx-tb"><colgroup>${cot.map(w=>`<col style="width:${w}">`).join("")}</colgroup><thead><tr>${ten.map(t=>`<th>${t}</th>`).join("")}</tr></thead><tbody>`;
+function pBV(){
+  const all=dsBai(),ds=all.filter(b=>(!LOCB||ttBai(b)===LOCB)&&(!LOCBN||b.nhom===LOCBN)&&(!TIM||(b.tieuDe+" "+b.tuKhoa).toLowerCase().includes(TIM.toLowerCase())));
+  const ks=Object.keys(TTB).filter(k=>k!=="nhap"||all.some(b=>ttBai(b)==="nhap")),dem=k=>all.filter(b=>ttBai(b)===k).length;
+  const dong=b=>`<tr${b.ten?` data-sx="mo" data-ten="${esc(b.ten)}" tabindex="0"`:""} title="${esc(b.tieuDe)}"><td><div class="sx-t1">${anhBai(b,34)}<span>${esc(b.tieuDe)}</span>${b.viPham?`<i class="sx-dot" title="${b.viPham} từ cấm"></i>`:""}</div></td><td>${tagN(b.nhom)}</td><td class="sx-sm">${gio(b.luc)}</td><td>${diemO(b.d15)}</td><td>${tagTT(ttBai(b))}</td><td>${b.tt==="Đã đăng"?`<span class="sx-sm" title="${esc(b.url)}">${b.dangLuc?gio(b.dangLuc).replace(/ \d\d:\d\d$/,""):esc(b.ngay)}</span>`:'<span class="sx-mut">—</span>'}</td></tr>`;
+  const bang=dauBang(["40%","15%","11%","7%","17%","10%"],["Bài viết","Nhóm","Viết lúc","Điểm","Trạng thái","Đăng"])+(ds.map(dong).join("")||`<tr><td colspan="6" class="empty">Không có bài ở mục này.</td></tr>`)+"</tbody></table></div>";
+  const cot=`<div class="sx-board">${ks.map(k=>{const x=ds.filter(b=>ttBai(b)===k);return `<div class="sx-col"><h3>${TTB[k][0]}<span class="sx-mut">${x.length}</span></h3>${x.map(b=>`<button class="sx-bc" ${b.ten?`data-sx="mo" data-ten="${esc(b.ten)}"`:"disabled"}>${b.coAnh?`<img src="/api/hub/seo/bai/${esc(b.ten)}/anh" alt="">`:hinh(b.nhom,"100%")}<span class="t">${esc(b.tieuDe)}</span><span class="sx-row">${diemO(b.d15)}<span class="sx-mut sx-sm">${gio(b.luc)}</span></span></button>`).join("")||'<p class="sx-mut sx-sm" style="margin:6px 4px">Trống</p>'}</div>`}).join("")}</div>`;
+  return `<div class="sx-hd"><div><h1>Bài viết</h1><div class="sx-mut sx-sm">Agent viết, tự chấm, sửa theo ý chị. Bấm một bài để xem chi tiết.</div></div><div class="sx-row"><button class="btn" data-sx="di" data-p="seo_viet">Tự viết một bài</button><button class="btn pri" data-sx="giao">+ Nhờ agent viết bài</button></div></div>
+  <div class="sx-sum">${ks.map(k=>`<button class="sx-sumc${LOCB===k?" on":""}" data-sx="locB" data-v="${k}">${tagTT(k)}<b>${dem(k)}</b></button>`).join("")}</div>
+  <div class="card"><div class="sx-hd"><div class="sx-row">${chonLoc("sxLocB","Trạng thái",[["","Tất cả",all.length],...ks.map(k=>[k,TTB[k][0],dem(k)])],LOCB)}${chonLoc("sxLocBN","Nhóm",[["","Tất cả"],...A.nhom.map(n=>[n,n])],LOCBN)}<input id="sxTim" placeholder="Tìm tên bài, từ khóa" value="${esc(TIM)}">${LOCB||LOCBN||TIM?'<button class="btn sm" data-sx="xoaLocB">Xóa lọc</button>':""}</div>
+   <div class="sx-row"><span class="sx-mut sx-sm">${ds.length} bài</span><div class="sx-seg">${[["bang","Bảng"],["cot","Theo trạng thái"]].map(([k,t])=>`<button class="${VIEW===k?"on":""}" data-sx="view" data-v="${k}">${t}</button>`).join("")}</div></div></div>
+   ${VIEW==="bang"?bang:cot}</div>`;
+}
+
+/* ---------- Duyệt bài: danh sách chờ duyệt ---------- */
+function pDY(){
+  const ds=A.bai.filter(b=>ttBai(b)==="cho");
+  return `<div class="sx-hd"><div><h1>Duyệt bài</h1><div class="sx-mut sx-sm">Bài agent đã viết xong, tự chấm 15 điểm và lọc từ cấm. Chị bấm vào để đọc, rồi duyệt hoặc dặn sửa.</div></div>${tag(ds.length+" bài chờ chị",["#fff4e0","#b45309"])}</div>
+  ${ds.length?`<div class="card">${dauBang(["40%","15%","11%","7%","15%","12%"],["Bài chờ duyệt","Nhóm","Viết lúc","Điểm","Cần chị để ý",""])}${ds.map(b=>`<tr data-sx="mo" data-ten="${esc(b.ten)}" tabindex="0" title="${esc(b.tieuDe)}"><td><div class="sx-t1">${anhBai(b,34)}<span>${esc(b.tieuDe)}</span></div></td><td>${tagN(b.nhom)}</td><td class="sx-sm">${gio(b.luc)}</td><td>${diemO(b.d15)}</td><td>${b.viPham?tag(b.viPham+" từ cấm",["#fdecec","#b91c1c"]):b.canBoSung?tag(b.canBoSung+" chỗ bổ sung",["#fff4e0","#b45309"]):'<span class="sx-mut sx-sm">Không có</span>'}</td><td style="text-align:right"><span class="btn pri sm">Đọc, duyệt</span></td></tr>`).join("")}</tbody></table></div></div>`
+  :`<div class="card empty"><b>Không còn bài chờ duyệt</b><br>Agent viết xong bài mới sẽ hiện ở đây.</div>`}`;
+}
+
+/* ---------- Chi tiết một bài ---------- */
+const CONG=["Nguồn có xác nhận đúng từng câu đã viết","Giá, đơn vị, thời hạn khớp nhau giữa các tài liệu","Bài trả lời đúng câu hỏi, các đường dẫn mở đúng trang"];
+const moBai=ten=>{if(CTT!==ten){CT=null;CTT=ten;TAB="diem";TICK=[0,0,0];XEMCU=false}if(PAGE!=="seo_ct")BACK=PAGE;di("seo_ct")};
+let NAPCT=false;
+function napCT(){if(NAPCT)return;NAPCT=true;svApi("/api/hub/seo/bai/"+CTT).then(d=>{NAPCT=false;CT=d;ve()},e=>{NAPCT=false;toast("Lỗi: "+e.message);di(BACK)})}
+const soChu=s=>String(s).split(/\s+/).filter(Boolean).length.toLocaleString("vi");
+function quaTrinh(b,q){
+  const l=[[b.luc,`Agent viết xong bài cho từ khóa “${b.tuKhoa}”${q.agent?"":" (bài tự viết ở trang Viết bài)"}, tự chấm 15 điểm và lọc từ cấm DNA.`]];
+  (q.lich_su||[]).forEach(x=>l.push([x.luc,x.chu]));
+  if(q.sua)l.push([q.sua.dang||q.sua.luc,q.sua.dang?"Agent đang sửa theo góp ý.":"Agent sẽ sửa trong khoảng 15 phút."]);
+  return l.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+}
+function pCT(){
+  if(!CT||CT.ten!==CTT){napCT();return `<p class="sx-mut">Đang mở bài…</p>`}
+  const b=CT,q=b.quan_ly||{},s=A.bai.find(x=>x.ten===b.ten)||{nhom:"Khác"},k=q.sua?"sua":ttBai({tt:q.trang_thai||"Nháp"}),cho=k==="cho";
+  const d15=b.muoiLam.filter(m=>m.dat).length,vp=b.cham.viPham,ok=TICK.every(Boolean)&&!vp.length;
+  const info=[["Từ khóa",b.tuKhoa],["Agent viết lúc",gio(b.luc)],["Độ dài",soChu(b.bai.bai_viet)+" chữ"],["Điểm",d15+"/15"],["Đăng",q.url?gio(q.dang_luc)||"Đã đăng":"Chưa"]];
+  const van=XEMCU&&q.ban_truoc?q.ban_truoc:b.bai.bai_viet;
+  const html=(window.seoMd?seoMd(van):`<p>${esc(van)}</p>`).replace(/\[CẦN BỔ SUNG[^\]]*\]/g,m=>`<mark class="sx-bs">${m}</mark>`);
+  const tabs=[["diem","Chấm điểm"],["qt","Quá trình"],["gy","Góp ý, sửa"],...(cho?[["cong","Trước khi duyệt"]]:[])];
+  const phai=TAB==="diem"?`<div class="sx-row" style="gap:14px;margin-bottom:10px">${ring(d15)}<div><b>${d15}/15 điểm</b><div class="sx-mut sx-sm">Agent tự chấm theo 15 mục của tài liệu TAKI.</div></div></div>
+     ${vp.length?`<div class="sx-canh"><b>Có ${vp.length} từ cấm DNA:</b> ${vp.map(esc).join("; ")}.${k!=="sua"?'<br><button class="btn sm" data-sx="gyCam" style="margin-top:6px">Nhờ agent sửa từ cấm</button>':""}</div>`:""}
+     ${b.cham.canBoSung?`<div class="sx-canh vang">Còn ${b.cham.canBoSung} chỗ [CẦN BỔ SUNG]: DNA chưa có số liệu. Chị ghi số vào ô Góp ý để agent điền.</div>`:""}
+     ${b.muoiLam.map(m=>`<div class="sx-ck ${m.dat?"ok":"no"}"><i>${m.dat?"✓":"✕"}</i><span>${esc(m.ten)}</span></div>`).join("")}`
+   :TAB==="qt"?`<div class="sx-tl">${quaTrinh(b,q).map(([g,t])=>`<div><time>${esc(gio(g))}</time><span>${esc(t)}</span></div>`).join("")}</div>`
+   :TAB==="cong"?`<p class="sx-sm sx-mut" style="margin-top:0">Ba câu phải đạt theo tài liệu TAKI. Chị tích đủ thì nút Duyệt mới bấm được.</p>${CONG.map((c,i)=>`<label class="sx-tog"><input type="checkbox" data-tick="${i}"${TICK[i]?" checked":""}> ${c}</label>`).join("")}`
+   :`${q.sua?`<div class="sx-canh tim">Chị đã dặn: “${esc(q.sua.gopY)}”. ${q.sua.dang?"Agent đang sửa.":"Agent sửa trong khoảng 15 phút."}</div>`:""}
+     <div class="sx-chips">${["Viết ngắn lại","Thêm ví dụ thực tế","Đổi tiêu đề cho dễ bấm hơn","Viết lại đoạn mở đầu","Thêm câu hỏi thường gặp"].map(c=>`<button data-sx="chip" data-v="${c}">${c}</button>`).join("")}</div>
+     <textarea id="sxGyCT" rows="3" placeholder="${k==="dang"?"Chị muốn agent cập nhật gì trên bài đã đăng":"Chị dặn agent sửa gì (có thể ghi số liệu còn thiếu)"}"></textarea>
+     <div class="sx-row" style="margin-top:8px"><button class="btn pri" data-sx="gyGui">Gửi agent sửa</button><span class="sx-mut sx-sm">Sửa xong ra bản mới, chị duyệt lại.</span></div>`;
+  const act=cho?`<div class="sx-act"><button class="btn pri" data-sx="duyet"${ok?"":" disabled"}>Duyệt bài</button><button class="btn" data-sx="tab" data-v="gy">Yêu cầu sửa</button><button class="btn sx-do" data-sx="boBai">Bỏ bài</button><span class="sx-mut sx-sm">${vp.length?"Còn từ cấm, nhờ agent sửa trước":ok?"Đủ điều kiện duyệt":"Tích đủ 3 câu ở “Trước khi duyệt”"}</span></div>`
+   :k==="duyet"?`<div class="sx-act"><div style="flex:1"><div class="sx-sm"><b>Đã duyệt, chờ đăng.</b> Agent tự đăng lên ailla.vn chưa nối: tạm thời đăng tay rồi dán địa chỉ bài vào đây.</div><div class="sx-row" style="margin-top:6px"><input id="sxUrl" placeholder="https://ailla.vn/..." style="flex:1"><button class="btn pri" data-sx="dang">Ghi đã đăng</button></div></div></div>`
+   :k==="nhap"?`<div class="sx-act"><span class="sx-mut sx-sm" style="flex:1">Bài tự viết đang ở Nháp. Nhờ agent sửa thì bài sẽ vào Chờ duyệt.</span><button class="btn sx-do" data-sx="boBai">Bỏ bài</button></div>`:"";
+  const ve1={seo_dy:"Danh sách chờ duyệt",seo_tk:"Kế hoạch & từ khóa",seo_tt:"Bàn điều khiển"}[BACK]||"Danh sách bài";
+  return `<div class="sx-hd"><div><button class="btn sm" data-sx="di" data-p="${BACK}">‹ ${ve1}</button><h1 style="margin:10px 0 6px">${esc(b.bai.tieu_de)}</h1><div class="sx-row">${tagTT(k)}${tagN(s.nhom)}<span class="sx-mut sx-sm">Bản ${q.ver||1}</span>${q.ban_truoc?`<button class="btn sm" data-sx="cu">${XEMCU?"Xem bản mới":"Xem bản trước"}</button>`:""}</div></div>${q.url?`<a class="btn" href="${esc(q.url)}" target="_blank" rel="noopener">Xem trên web</a>`:""}</div>
+  <div class="sx-info">${info.map(([a,v])=>`<div><small>${a}</small><b>${esc(v)}</b></div>`).join("")}</div>
+  <div class="sx-rv"><div class="card">${b.coAnh?`<img class="sx-cover" src="/api/hub/seo/bai/${esc(b.ten)}/anh" alt="${esc(b.bai.tieu_de)}">`:""}
+    <div class="sx-gg"><i>ailla.vn › ${esc(b.bai.duong_dan||"")}</i><b>${esc(b.bai.tieu_de)}</b>${esc(b.bai.mo_ta||"")}</div>
+    ${XEMCU?'<p class="sx-canh tim">Đang xem bản trước khi agent sửa.</p>':""}<div class="sx-art">${html}${!XEMCU&&(b.bai.cau_hoi||[]).length?`<h3>Câu hỏi thường gặp</h3>${b.bai.cau_hoi.map(x=>`<h4>${esc(x.hoi)}</h4><p>${esc(x.dap)}</p>`).join("")}`:""}</div></div>
+   <div class="card sx-side"><div class="sx-tabs">${tabs.map(([t,n])=>`<button class="${TAB===t?"on":""}" data-sx="tab" data-v="${t}">${n}</button>`).join("")}</div>${phai}${act}</div></div>`;
+}
+
+/* ---------- Cài đặt agent ---------- */
+function pCD(){
+  return `<div class="sx-hd"><div><h1>Cài đặt agent</h1><div class="sx-mut sx-sm">Chị đổi ở đây, agent làm theo từ lượt sau.</div></div></div>
+  <div class="card sx-set">
+   <div><div><b>Agent tự chạy</b><div class="sx-mut sx-sm">Tạm dừng thì agent không tìm, không viết, không sửa.</div></div><button class="btn${A.tamDung?" pri":""}" data-sx="dung">${A.tamDung?"▶ Cho chạy lại":"Tạm dừng"}</button></div>
+   <div><div><b>Số bài agent viết mỗi ngày</b><div class="sx-mut sx-sm">Viết lúc ${A.gio} sáng, lấy từ khóa chị đã duyệt, cũ trước.</div></div><select id="sxBaiNgay">${[1,2,3].map(n=>`<option value="${n}"${n===A.baiNgay?" selected":""}>${n} bài/ngày</option>`).join("")}</select></div>
+   <div><div><b>Giờ chạy mỗi sáng</b><div class="sx-mut sx-sm">Tìm từ khóa mới rồi viết bài.</div></div><b>${A.gio}</b></div>
+   <div><div><b>Sửa bài theo góp ý</b><div class="sx-mut sx-sm">Chị góp ý xong, agent sửa ở lượt 15 phút kế tiếp, cả ngày.</div></div><b>Trong 15 phút</b></div>
+   <div><div><b>Nguồn tìm từ khóa</b><div class="sx-mut sx-sm">Gợi ý tìm kiếm Google và câu khách hỏi qua Zalo 7 ngày gần nhất. Bỏ từ không dấu, lạc chủ đề, tên hãng khác.</div></div><b>Miễn phí</b></div>
+   <div><div><b>Luật cứng khi viết</b><div class="sx-mut sx-sm">Viết theo DNA AILLA. Còn từ cấm thì không duyệt được. Phải tích đủ 3 câu kiểm tra TAKI. Không tự đăng lên web.</div></div><b>Luôn bật</b></div>
+  </div>`;
+}
+
+/* ---------- Gắn trang ---------- */
+const VE={seo_tt:pTQ,seo_tk:pTK,seo_bv:pBV,seo_dy:pDY,seo_ct:pCT,seo_cd:pCD};
+function trang(m){
   if(A&&!BAN&&Date.now()-LUC>30000)tai();
-  if(!A){tai();m.innerHTML=H("Tiến trình SEO · ailla.vn")+`<p class="hint">${BAN||"Đang tải…"}</p>`;return}
-  m.innerHTML=`<div class="stt-top"><h1>Tiến trình SEO · ailla.vn</h1><div class="stt-loc">
-    <button class="btn" data-stt="dung">${A.tamDung?"▶ Cho agent chạy lại":"⏸ Tạm dừng agent"}</button>
-    <button class="btn pri" data-stt="tim"${BAN?" disabled":""}>▶ Cho agent tìm từ khóa ngay</button></div></div>
-    ${BAN?`<p class="stt-ban" role="status">${esc(BAN)}</p>`:""}
-    <div class="card"><div class="stt-h2"><h2>Luồng việc của agent SEO</h2><span class="stt-note">${A.tamDung?"<b>Agent đang tạm dừng</b>":`Agent tự chạy mỗi sáng ${A.gio}`}${A.lanCuoi?` · lần tìm gần nhất ${gio(A.lanCuoi)}`:""}</span></div>${luong()}</div>
-    ${oSo()}
-    <div class="stt-hai"><div>${bangTu()}</div><div>${nhatKy()}${nhomChuDe()}</div></div>
-    ${lich()}`;
-  m.querySelectorAll("[data-stt]").forEach(x=>x.onclick=()=>VIEC[x.dataset.stt](x));
-  m.querySelectorAll("[data-chon]").forEach(x=>x.onchange=()=>{x.checked?CHON.add(x.dataset.chon):CHON.delete(x.dataset.chon);ve()});
-  const l=m.querySelector("[data-stt-loc]");if(l)l.onchange=()=>{LOC=l.value;ve()};
-  const b=m.querySelector("[data-stt-bai]");if(b)b.onchange=()=>lam("Đang lưu…",async()=>{await api("/cai-dat","PUT",{baiNgay:+b.value});toast("Đã đổi: "+b.value+" bài/ngày")});
+  if(!A){tai();m.innerHTML=`<p class="sx-mut">${esc(BAN)||"Đang tải…"}</p>`;return}
+  m.innerHTML=`<div class="sx">${thanhAgent()}${VE[PAGE]()}</div>`;
+  m.onclick=e=>{const t=e.target.closest("[data-sx]");if(t&&!t.disabled&&m.contains(t))VIEC[t.dataset.sx](t)};
+  m.onkeydown=e=>{const r=e.target.closest&&e.target.closest("tr[data-sx]");if(r&&e.key==="Enter")r.click()};
+  m.querySelectorAll("[data-chon]").forEach(x=>x.onchange=()=>{x.checked?SEL.add(x.dataset.chon):SEL.delete(x.dataset.chon);ve()});
+  m.querySelectorAll("[data-tick]").forEach(x=>x.onchange=()=>{TICK[+x.dataset.tick]=x.checked?1:0;ve()});
+  const on=(id,f)=>{const x=m.querySelector("#"+id);if(x)x.onchange=()=>f(x.value)};
+  on("sxLocTT",v=>{LOCTT=v;SEL.clear();ve()});on("sxLocCL",v=>{LOCCL=v;SEL.clear();ve()});on("sxLocB",v=>{LOCB=v;ve()});on("sxLocBN",v=>{LOCBN=v;ve()});
+  on("sxBaiNgay",v=>lam("Đang lưu…",async()=>{await api("/cai-dat","PUT",{baiNgay:+v});toast("Đã đổi: "+v+" bài/ngày")}));
+  const ti=m.querySelector("#sxTim");if(ti)ti.oninput=()=>{TIM=ti.value;clearTimeout(window._sxTi);window._sxTi=setTimeout(()=>{ve();const x=$("#sxTim");if(x){x.focus();x.setSelectionRange(TIM.length,TIM.length)}},350)};
 }
-const duyet=(ids,tt)=>lam("Đang lưu…",async()=>{const r=await api("/duyet","POST",{ids,tt});ids.forEach(i=>CHON.delete(i));toast(tt==="duyet"?`Đã duyệt ${r.n} từ khóa`:`Đã bỏ ${r.n} từ khóa`)});
+const duyetTu=(ids,tt)=>lam("Đang lưu…",async()=>{const r=await api("/duyet","POST",{ids,tt});ids.forEach(i=>SEL.delete(i));toast(tt==="duyet"?`Đã duyệt ${r.n} từ khóa`:`Đã bỏ ${r.n} từ khóa`)});
+const gopY=(ten,gy)=>lam("Đang gửi agent…",async()=>{await api("/gop-y","POST",{ten,gopY:gy});if(ten===CTT){CT=null;TAB="gy"}toast("Đã gửi. Agent sửa trong khoảng 15 phút")});
 const VIEC={
-  tim:()=>lam("Agent đang tìm từ khóa, khoảng nửa phút…",async()=>{const r=await api("/tim","POST");toast(r.them?`Tìm được ${r.them} từ khóa mới, chờ chị duyệt`:"Không có từ khóa mới so với bảng");LOC="cho"}),
-  dung:()=>lam("Đang lưu…",async()=>{const r=await api("/cai-dat","PUT",{tamDung:!A.tamDung});toast(r.tamDung?"Đã tạm dừng agent":"Agent chạy lại từ sáng mai")}),
-  mot:x=>duyet([x.dataset.id],x.dataset.tt),
-  nhieu:()=>CHON.size&&duyet([...CHON],"duyet"),
-  tatca:()=>{const ds=A.tk.filter(t=>t.tt==="cho").map(t=>t.id);if(CHON.size===ds.length)CHON.clear();else ds.forEach(i=>CHON.add(i));ve()},
-  caidat:()=>{CAI=!CAI;ve()},
-  di:x=>{PAGE=x.dataset.p;render()},
+  di:x=>di(x.dataset.p),
+  mo:x=>moBai(x.dataset.ten),
+  giao:()=>{GIAO=!GIAO;ve()},
+  dung:()=>lam("Đang lưu…",async()=>{const r=await api("/cai-dat","PUT",{tamDung:!A.tamDung});toast(r.tamDung?"Đã tạm dừng agent":"Agent chạy lại")}),
+  tim:()=>lam("Agent đang tìm từ khóa, khoảng nửa phút…",async()=>{const r=await api("/tim","POST");toast(r.them?`Tìm được ${r.them} từ khóa mới, chờ chị duyệt`:"Không có từ khóa mới so với bảng");LOCTT="cho";GIAO=false}),
+  them:()=>{const tu=$("#sxTu").value.trim();if(!tu)return toast("Ghi từ khóa trước đã");const nhom=$("#sxNhom").value;lam("Đang giao việc…",async()=>{await api("/them","POST",{tu,nhom});GIAO=false;toast("Đã giao. Agent viết ở lượt "+A.gio+" sáng")})},
+  gyGiao:()=>{const ten=$("#sxBai").value,gy=$("#sxGy").value.trim();if(!ten||!gy)return toast("Chọn bài và ghi góp ý");GIAO=false;gopY(ten,gy)},
+  mot:x=>duyetTu([x.dataset.id],x.dataset.tt),
+  nhieu:x=>SEL.size&&duyetTu([...SEL],x.dataset.tt),
+  boChon:()=>{SEL.clear();ve()},
+  tatca:()=>{const ds=A.tk.filter(t=>t.tt==="cho"&&(!LOCCL||t.nhom===LOCCL)).map(t=>t.id);if(SEL.size===ds.length)SEL.clear();else ds.forEach(i=>SEL.add(i));ve()},
+  locCl:x=>{LOCCL=LOCCL===x.dataset.v?"":x.dataset.v;SEL.clear();ve()},
+  xoaLoc:()=>{LOCTT="";LOCCL="";SEL.clear();ve()},
+  locB:x=>{LOCB=LOCB===x.dataset.v?"":x.dataset.v;ve()},
+  xoaLocB:()=>{LOCB="";LOCBN="";TIM="";ve()},
+  view:x=>{VIEW=x.dataset.v;ve()},
+  tab:x=>{TAB=x.dataset.v;ve()},
+  cu:()=>{XEMCU=!XEMCU;ve()},
+  chip:x=>{const t=$("#sxGyCT");t.value=(t.value?t.value+". ":"")+x.dataset.v;t.focus()},
+  gyGui:()=>{const v=$("#sxGyCT").value.trim();if(!v)return toast("Ghi góp ý trước đã");gopY(CTT,v)},
+  gyCam:()=>gopY(CTT,"Sửa các chỗ có từ cấm DNA ("+CT.cham.viPham.join("; ")+") bằng câu đúng DNA, giữ nguyên ý."),
+  duyet:()=>lam("Đang duyệt…",async()=>{await api("/bai","POST",{ten:CTT,viec:"duyet",cong:TICK.map(Boolean)});CT=null;toast("Đã duyệt bài")}),
+  dang:()=>{const url=$("#sxUrl").value.trim();lam("Đang lưu…",async()=>{await api("/bai","POST",{ten:CTT,viec:"dang",url});CT=null;toast("Đã ghi bài đã đăng")})},
+  boBai:()=>{if(!confirm("Bỏ bài này? Bài sẽ không hiện trong danh sách nữa."))return;const v=BACK;lam("Đang bỏ bài…",async()=>{await api("/bai","POST",{ten:CTT,viec:"bo"});CT=null;CTT="";toast("Đã bỏ bài")}).then(()=>di(v))},
 };
+
 const st=document.createElement("style");st.textContent=`
-.stt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.stt-top h1{margin:0;font-size:22px}
-.stt-loc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.stt-loc select{border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit;font-size:13px;background:#fff}
-.stt-ban{padding:10px 12px;border-radius:10px;background:#efedff;color:#4338ca;font-weight:600}
-.stt-h2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.stt-h2 h2{margin:0}
-.stt-note{font-size:12.5px;color:var(--muted)}
-.stt-flow{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.stt-st{border-radius:12px;padding:12px;background:#f7f7fd;border:1px solid #ececf7;position:relative}.stt-st[data-p]{cursor:pointer}
-.stt-st small{color:#6b7088;font-size:12px;display:block}.stt-st b{font-size:24px;display:block;margin:4px 0}.stt-st i{font-style:normal;font-size:12px;color:#5b4fe0;font-weight:600}
-.stt-st.chay{border-color:#5b4fe0;background:#efedff}.stt-st.cho{border-color:#f59e0b;background:#fff8eb}.stt-st.cho i{color:#b45309}
-.stt-st:not(:last-child)::after{content:'›';position:absolute;right:-9px;top:34%;font-size:20px;color:#a3a3c2}
-.stt-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.stt-kpi div{background:#fff;border-radius:12px;padding:13px 15px;border:1px solid var(--line)}
-.stt-kpi small{color:#6b7088;font-size:12px}.stt-kpi b{display:block;font-size:22px;margin-top:3px}.stt-kpi b.chua{font-size:15px;color:#9ca3af;font-weight:600}
-.stt-hai{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:14px;align-items:start}
-@media(max-width:1100px){.stt-flow{grid-template-columns:repeat(3,1fr)}.stt-hai{grid-template-columns:1fr}.stt-kpi{grid-template-columns:repeat(2,1fr)}.stt-st::after{display:none}}
-.stt-bang td{vertical-align:middle}.stt-bang td.wrap{white-space:normal;max-width:none;overflow:visible;text-overflow:clip;min-width:220px}.stt-loc label{display:flex;align-items:center;gap:6px;white-space:nowrap}.stt-nguon{display:block;color:var(--muted);font-size:11.5px}.stt-trong{color:#9ca3af}
-.stt-tag{font-size:11.5px;border-radius:8px;padding:2px 8px;font-weight:700;white-space:nowrap}
-.stt-tag.t1{background:#e0f2fe;color:#0369a1}.stt-tag.t2{background:#fce7f3;color:#be185d}.stt-tag.t3{background:#dcfce7;color:#15803d}.stt-tag.t4{background:#fef3c7;color:#92400e}.stt-tag.t5{background:#ede9fe;color:#5b21b6}
-.stt-tag.s-cho{background:#fff4e0;color:#b45309}.stt-tag.s-viet{background:#efedff;color:#5b4fe0}.stt-tag.s-dang{background:#dcfce7;color:#15803d}.stt-tag.s-moi{background:#f1f5f9;color:#475569}
-.stt-nut{white-space:nowrap}.stt-mini{border:1px solid #dcdcec;background:#fff;border-radius:7px;padding:3px 8px;font-size:12px;font-weight:600;margin-right:3px;cursor:pointer}.stt-mini.ok{background:#5b4fe0;color:#fff;border-color:#5b4fe0}
-.stt-log div{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #f2f2f6;font-size:13px}.stt-log time{color:#8a8fa8;min-width:44px;flex:none}
-.stt-nhom>div{display:grid;grid-template-columns:130px 1fr 44px;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid #f2f2f6;font-size:13px}.stt-nhom small{grid-column:1/-1;color:var(--muted);font-size:11.5px;margin-top:-4px}
-.stt-bar{height:8px;background:#eee;border-radius:5px;overflow:hidden}.stt-bar i{display:block;height:100%;background:#5b4fe0}
-.stt-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.stt-week>div{background:#f7f7fd;border-radius:10px;padding:8px;font-size:12px;min-height:78px}.stt-week b{display:block;font-size:12px;color:#6b7088;margin-bottom:4px}
-.stt-week .x{background:#dcfce7}.stt-week .y{background:#efedff}.stt-week .z{background:#fff8eb}
-@media(max-width:900px){.stt-week{grid-template-columns:repeat(2,1fr)}}
-.stt-cai{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f7f7fd;border-radius:10px;padding:10px 12px;margin-bottom:10px}.stt-cai select{margin-left:6px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit}`;
+.sx{--sxp:#5b4fe0}.sx h1{margin:0;font-size:20px}.sx h2{margin:0;font-size:16px}.sx h3{font-size:14px;margin:0 0 4px}
+.sx-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.sx-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sx-mut{color:var(--muted)}.sx-sm{font-size:12.5px}
+.sx-tag{font-size:12px;border-radius:8px;padding:2px 9px;font-weight:600;white-space:nowrap;display:inline-block}
+.sx-ag{display:flex;gap:14px;align-items:center;margin-bottom:14px}.sx-agm{flex:1;min-width:0}
+.sx-av{width:46px;height:46px;border-radius:50%;background:var(--sxp);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center;position:relative;flex:none}.sx-av i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#cbd5e1;border:2px solid #fff}.sx-av i.on{background:#22c55e}
+.sx-viec{margin:3px 0 5px;font-size:14px}.sx-buoc{display:flex;gap:5px;flex-wrap:wrap}.sx-buoc span{font-size:11.5px;border-radius:7px;padding:2px 8px;background:#f1f1f6;color:var(--muted)}.sx-buoc .xong{background:#dcfce7;color:#15803d}.sx-buoc .dang{background:var(--sxp);color:#fff}
+.sx-ban{padding:10px 12px;border-radius:10px;background:#efedff;color:#4338ca;font-weight:600}
+.sx-giao{margin-bottom:14px}.sx-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.sx-g3>div{display:flex;flex-direction:column;gap:7px;align-items:flex-start}.sx-g3 input,.sx-g3 select,.sx-g3 textarea{width:100%;box-sizing:border-box}.sx-g3 p{margin:0}
+.sx input:not([type=checkbox]),.sx select,.sx textarea{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font:inherit;font-size:14px;background:#fff}
+.sx-cho{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.sx-cho>div{background:#fff8eb;border:1px solid #f6d79b;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}.sx-cho>div.ok{background:#fff;border-color:var(--line)}.sx-cho b{font-size:26px}.sx-cho>div>div{margin-top:6px}
+.sx-flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.sx-st{border-radius:12px;padding:11px 12px;background:#f7f7fd;border:1px solid #ececf7;text-align:left;font:inherit;cursor:pointer}.sx-st small{display:block;color:#6b7088;font-size:12px}.sx-st b{display:block;font-size:22px;margin:3px 0}.sx-st i{font-style:normal;font-size:12px;color:var(--sxp);font-weight:600}.sx-st.w{background:#fff8eb;border-color:#f59e0b}.sx-st.w i{color:#b45309}.sx-st.a{background:#efedff;border-color:var(--sxp)}
+.sx-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:14px 0}.sx-eqh>.card{height:400px;display:flex;flex-direction:column;min-height:0;margin:0}.sx-cuon{flex:1;min-height:0;overflow-y:auto;padding-right:6px;scrollbar-width:thin}
+.sx-q{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #f2f2f6;font-size:14px}.sx-q>div{flex:1;min-width:0}.sx-q .n{width:22px;height:22px;border-radius:50%;background:#f1f1f6;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}.sx-q.now .n{background:var(--sxp);color:#fff}
+.sx-log>div{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #f2f2f6;font-size:13.5px}.sx-log time{color:#8a8fa8;min-width:42px;flex:none}.sx-day{display:block;font-weight:700;font-size:12.5px;color:#6b7088;margin:10px 0 2px}
+.sx-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.sx-kpi div{border:1px solid var(--line);border-radius:12px;padding:10px 13px}.sx-kpi small{display:block;color:var(--muted);font-size:12px}.sx-kpi b{color:#9ca3af;font-size:14px}
+.sx-cls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}.sx-cl{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:5px;align-items:stretch}.sx-cl .sx-tag{align-self:flex-start}.sx-cl.on{border-color:var(--sxp);box-shadow:0 0 0 2px #e3e1fb}.sx-clr{display:flex;justify-content:space-between;font-size:13px}.sx-clr span{color:var(--muted)}
+.sx-bar{height:6px;background:#eee;border-radius:4px;overflow:hidden;margin-top:4px}.sx-bar i{display:block;height:100%;background:var(--sxp)}
+.sx-dd{display:flex;align-items:center;gap:4px;font-size:13.5px;border:1px solid #d9d9ea;border-radius:10px;padding:1px 2px 1px 10px;background:#fff}.sx .sx-dd select{border:0;font-weight:700;padding:4px 6px;background:transparent}
+.sx-bulk{display:flex;gap:8px;align-items:center;background:#efedff;border-radius:10px;padding:8px 12px;margin-bottom:10px;flex-wrap:wrap}
+.sx-tb{table-layout:fixed;width:100%}.sx-tb td{vertical-align:middle;padding-top:8px;padding-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sx-tb td.sx-wrap{white-space:normal}.sx-b{font-weight:600}.sx-why{display:block;color:var(--muted);font-size:12px}.sx-nut{text-align:right}.sx-nut .btn{margin-left:4px}
+.sx tr[data-sx]{cursor:pointer}.sx tr[data-sx]:hover{background:#f8f7ff}
+.sx-t1{display:flex;align-items:center;gap:10px;min-width:0}.sx-t1 span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;font-weight:600;line-height:1.35}.sx-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#dc2626}
+.sx-sc.ok{color:#15803d}.sx-sc.no{color:#b45309}
+.sx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.sx-sumc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font:inherit;cursor:pointer}.sx-sumc b{font-size:20px}.sx-sumc.on{border-color:var(--sxp);box-shadow:0 0 0 2px #e3e1fb}
+.sx-seg{display:flex;border:1px solid #d9d9ea;border-radius:10px;overflow:hidden}.sx-seg button{border:0;background:#fff;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}.sx-seg button.on{background:var(--sxp);color:#fff}
+.sx-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.sx-col{background:#f7f7fd;border-radius:12px;padding:8px}.sx-col h3{display:flex;justify-content:space-between;font-size:13px;margin:2px 4px 8px}
+.sx-bc{display:flex;flex-direction:column;gap:6px;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;text-align:left;font:inherit;cursor:pointer}.sx-bc svg,.sx-bc img{width:100%;height:auto;border-radius:8px}.sx-bc .t{font-weight:600;font-size:13px}
+.sx-info{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}.sx-info div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 13px}.sx-info small{display:block;color:var(--muted);font-size:12px}.sx-info b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.sx-rv{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:14px;align-items:start}.sx-rv>.card{margin:0}.sx-side{position:sticky;top:12px}
+.sx-cover{width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.sx-gg{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;font-size:13.5px;color:#4d5156}.sx-gg i{display:block;color:#188038;font-style:normal;font-size:12.5px}.sx-gg b{display:block;color:#1a0dab;font-size:18px;font-weight:500}
+.sx-art{line-height:1.7;max-width:76ch;overflow-wrap:anywhere}.sx-art h2{font-size:20px}.sx-art h3{font-size:17px;margin-top:20px}.sx-bs{background:#fef08a;padding:0 3px;border-radius:4px}
+.sx-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}.sx-tabs button{border:0;background:none;padding:8px 10px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}.sx-tabs button.on{color:var(--sxp);border-color:var(--sxp)}
+.sx-ck{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #f2f2f6;font-size:13.5px}.sx-ck i{font-style:normal;font-weight:800;width:14px}.sx-ck.ok i{color:#15803d}.sx-ck.no i{color:#dc2626}
+.sx-canh{background:#fdecec;color:#991b1b;border-radius:10px;padding:10px;margin:0 0 10px;font-size:13.5px}.sx-canh.vang{background:#fff8eb;color:#92400e}.sx-canh.tim{background:#efedff;color:#4338ca}
+.sx-tl{border-left:2px solid #e3e1fb;margin-left:6px;padding-left:16px}.sx-tl div{position:relative;padding:0 0 14px;font-size:13.5px}.sx-tl div::before{content:'';position:absolute;left:-22px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--sxp)}.sx-tl time{display:block;color:var(--muted);font-size:12px}
+.sx-tog{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f2f2f6;font-size:14px}
+.sx-chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}.sx-chips button{border:1px solid #d9d9ea;background:#fff;border-radius:99px;padding:3px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.sx-side textarea{width:100%;box-sizing:border-box}
+.sx-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.sx-do{color:#b91c1c}
+.sx-set>div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid #f2f2f6}
+.sx td .sx-t1{display:flex!important}.sx .sx-dd select{width:auto;min-width:0}.sx .sx-dd span{white-space:nowrap}.sx #sxTim{width:220px}.sx .sx-dd{width:auto}
+@media(max-width:1100px){.sx-flow{grid-template-columns:repeat(3,minmax(0,1fr))}.sx-two,.sx-rv,.sx-g3,.sx-cho{grid-template-columns:minmax(0,1fr)}.sx-cls{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-info,.sx-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-side{position:static}.sx-eqh>.card{height:340px}}`;
 document.head.appendChild(st);
-window.NO_PP=window.NO_PP||new Set();NO_PP.add("seo_tt");
-PAGES.seo_tt=pTienTrinh;
+window.NO_PP=window.NO_PP||new Set();PG.forEach(k=>NO_PP.add(k));
+if(typeof NAV_AN_MO!=="undefined")["seo_ct","seo_kh","seo_viet","seo_duyet"].forEach(k=>NAV_AN_MO.add(k));
+PG.forEach(k=>PAGES[k]=trang);
 })();

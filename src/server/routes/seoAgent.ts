@@ -4,7 +4,7 @@ import type { AppEnv, Env } from '../env';
 import { badRequest, forbidden, ok } from '../lib/http';
 import { requirePermission } from '../middleware/rbac';
 import { slugHoa } from '../lib/seoLuat';
-import { goiY, moiBai, vietBai } from './seo';
+import { goiY, kem15, moiBai, vietBai } from './seo';
 
 /**
  * Agent SEO (trang "Tiến trình SEO", CEO duyệt bản xem thử 19/12/2026).
@@ -155,10 +155,50 @@ export async function vietTheoLich(env: Env): Promise<number> {
   return xong;
 }
 
+/** Ghi chú quá trình của một bài (hiện ở thẻ "Quá trình" khi mở bài). */
+type LichSu = Array<{ luc: string; chu: string }>;
+type YeuCauSua = { gopY: string; luc: string; dang?: string };
+
+/** Sửa một bài chị đã góp ý (cũ nhất trước). Agent viết lại theo góp ý, ra bản mới, để lại "Chờ duyệt". */
+export async function suaTheoGopY(env: Env): Promise<string | null> {
+  const ds = (await moiBai(env.DB)).filter((b) => {
+    const s = b.quan_ly?.sua as YeuCauSua | undefined;
+    return s && !b.quan_ly?.bo && !(s.dang && Date.now() - Date.parse(s.dang) < 10 * 60_000);
+  });
+  const b = ds.sort((x, y) => String((x.quan_ly!.sua as YeuCauSua).luc).localeCompare(String((y.quan_ly!.sua as YeuCauSua).luc)))[0];
+  if (!b) return null;
+  const ql = b.quan_ly!;
+  const sua1 = ql.sua as YeuCauSua;
+  const ls = (ql.lich_su as LichSu | undefined) ?? [];
+  await env.DB.prepare('UPDATE seo_bai SET data = ?, updated_at = ? WHERE id = ?')
+    .bind(JSON.stringify({ ...b, ten: undefined, coAnh: undefined, quan_ly: { ...ql, sua: { ...sua1, dang: nowIso() } } }), nowIso(), b.ten)
+    .run();
+  await sua(env.DB, (a) => ghi(a, `Đang sửa bài "${b.bai.tieu_de}" theo góp ý của chị.`));
+  const ver = Number(ql.ver ?? 1) + 1;
+  try {
+    const moi = await vietBai(env, {
+      tuKhoa: b.tuKhoa, web: b.web, sanPham: b.sanPham, thay: b.ten,
+      ghiChu: `Viết lại bài "${b.bai.tieu_de}" theo góp ý của người duyệt: ${sua1.gopY}\nGiữ những phần người duyệt không nhắc tới. Bài cũ:\n${b.bai.bai_viet.slice(0, 8000)}`,
+      quan_ly: {
+        ...ql, sua: undefined, trang_thai: 'Chờ duyệt', cong: [], ver, ban_truoc: b.bai.bai_viet.slice(0, 60_000), ngay_sua: ngayVn(),
+        lich_su: [...ls, { luc: nowIso(), chu: `Agent sửa xong theo góp ý, ra bản ${ver}. Gửi chị duyệt lại.` }].slice(-40),
+      },
+    });
+    await sua(env.DB, (a) => ghi(a, `Sửa xong "${moi.bai.tieu_de}" (bản ${ver}). Chờ chị duyệt lại.`));
+    return 'da sua ' + b.ten;
+  } catch (e) {
+    const loi = e instanceof Error ? e.message : String(e);
+    await sua(env.DB, (a) => ghi(a, `Chưa sửa được bài "${b.bai.tieu_de}": ${loi} Agent thử lại sau 15 phút.`));
+    return 'loi sua';
+  }
+}
+
 /** Cron 7:15 sáng giờ Việt Nam. */
 export async function cronSeo(env: Env, scheduledTime: number): Promise<string | null> {
   const d = new Date(scheduledTime + 7 * 3_600_000);
-  if (d.getUTCHours() !== 7 || d.getUTCMinutes() < 15 || d.getUTCMinutes() >= 30) return null;
+  const lich = d.getUTCHours() === 7 && d.getUTCMinutes() >= 15 && d.getUTCMinutes() < 30;
+  // Bài chị góp ý: agent sửa ở lượt 15 phút kế tiếp, không chờ tới sáng.
+  if (!lich) return (await doc(env.DB)).tamDung ? null : suaTheoGopY(env);
   const a = await doc(env.DB);
   if (a.tamDung) {
     await sua(env.DB, (b) => ghi(b, `Agent đang tạm dừng, bỏ lượt ${GIO_CHAY} sáng nay.`));
@@ -179,10 +219,16 @@ seoAgentRoutes.use('*', async (c, next) => {
 
 seoAgentRoutes.get('/', async (c) => {
   const a = await doc(c.env.DB);
-  const bai = (await moiBai(c.env.DB)).map((b) => ({
-    ten: b.ten, tieuDe: b.bai.tieu_de, tuKhoa: b.tuKhoa, tt: b.quan_ly?.trang_thai || 'Nháp', ngay: b.quan_ly?.ngay_sua || b.luc.slice(0, 10),
-    agent: !!b.quan_ly?.agent, viPham: b.cham.viPham.length,
-  }));
+  const nhomBai = new Map(a.tk.filter((t) => t.bai).map((t) => [t.bai!, t.nhom]));
+  const bai = (await moiBai(c.env.DB))
+    .filter((b) => !b.quan_ly?.bo)
+    .map((b) => ({
+      ten: b.ten, tieuDe: b.bai.tieu_de, tuKhoa: b.tuKhoa, tt: b.quan_ly?.trang_thai || 'Nháp', ngay: b.quan_ly?.ngay_sua || b.luc.slice(0, 10),
+      agent: !!b.quan_ly?.agent, viPham: b.cham.viPham.length, canBoSung: b.cham.canBoSung, luc: b.luc, coAnh: b.coAnh,
+      nhom: nhomBai.get(b.ten) ?? NHOM.find((n) => n.nhan.test(b.tuKhoa))?.ten ?? 'Khác',
+      d15: kem15(b).muoiLam.filter((m) => m.dat).length, sua: b.quan_ly?.sua ?? null, url: b.quan_ly?.url ?? '',
+      ver: Number(b.quan_ly?.ver ?? 1), duyetLuc: b.quan_ly?.duyet_luc ?? '', dangLuc: b.quan_ly?.dang_luc ?? '',
+    }));
   return ok(c, { ...a, baiNgay: a.baiNgay ?? 1, gio: GIO_CHAY, nhom: NHOM.map((n) => n.ten), bai });
 });
 
@@ -231,4 +277,72 @@ seoAgentRoutes.post('/duyet', async (c) => {
     if (n) ghi(a, b.tt === 'duyet' ? `Chị duyệt ${n} từ khóa, agent sẽ viết theo lịch.` : `Chị bỏ ${n} từ khóa.`);
   });
   return ok(c, { n });
+});
+
+// Chị giao từ khóa cho agent viết (đi thẳng vào hàng viết, lên đầu hàng).
+seoAgentRoutes.post('/them', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { tu?: string; nhom?: string };
+  const tu = chuan(String(b.tu ?? '')).slice(0, 120);
+  if (tu.length < 5) throw badRequest('EMPTY', 'Ghi từ khóa hoặc chủ đề bài muốn viết');
+  const nhom = NHOM.find((n) => n.ten === b.nhom)?.ten ?? NHOM.find((n) => n.nhan.test(tu))?.ten;
+  if (!nhom) throw badRequest('BAD', 'Chọn nhóm chủ đề cho bài này');
+  const id = slugHoa(tu);
+  await sua(c.env.DB, (a) => {
+    const co = a.tk.find((x) => x.id === id);
+    if (co && !['cho', 'bo', 'duyet'].includes(co.tt)) throw badRequest('DUP', 'Từ khóa này agent đã viết bài rồi');
+    a.tk = a.tk.filter((x) => x.id !== id);
+    const dau = a.tk.findIndex((x) => x.tt === 'duyet');
+    a.tk.splice(dau < 0 ? a.tk.length : dau, 0, { id, tu, nhom, nguon: 'Chị giao', luc: nowIso(), tt: 'duyet' });
+    ghi(a, `Chị giao viết bài "${tu}". Agent xếp lên đầu hàng, viết ở lượt ${GIO_CHAY} sáng.`);
+  });
+  return ok(c, { id });
+});
+
+// Chị góp ý một bài: agent sửa ở lượt 15 phút kế tiếp, ra bản mới.
+seoAgentRoutes.post('/gop-y', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { ten?: string; gopY?: string };
+  const gopY = String(b.gopY ?? '').trim().slice(0, 2000);
+  if (gopY.length < 3) throw badRequest('EMPTY', 'Ghi góp ý cho agent trước đã');
+  const bai = (await moiBai(c.env.DB)).find((x) => x.ten === b.ten);
+  if (!bai) throw badRequest('NOT_FOUND', 'Không còn bài này');
+  const ql = bai.quan_ly ?? {};
+  const ls = (ql.lich_su as LichSu | undefined) ?? [];
+  const moi = {
+    ...ql, sua: { gopY, luc: nowIso() }, trang_thai: ql.trang_thai === 'Đã đăng' ? 'Đã đăng' : 'Nháp',
+    lich_su: [...ls, { luc: nowIso(), chu: `Chị góp ý: "${gopY}". Agent sửa trong khoảng 15 phút.` }].slice(-40),
+  };
+  const { ten, coAnh, ...data } = bai;
+  await c.env.DB.prepare('UPDATE seo_bai SET data = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify({ ...data, quan_ly: moi }), nowIso(), ten).run();
+  await sua(c.env.DB, (a) => ghi(a, `Chị góp ý bài "${bai.bai.tieu_de}", agent nhận sửa.`));
+  return ok(c, { ok: true, coAnh });
+});
+
+// Duyệt hoặc bỏ một bài (ghi giờ duyệt, người duyệt, vào nhật ký agent).
+seoAgentRoutes.post('/bai', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { ten?: string; viec?: string; cong?: boolean[]; url?: string };
+  const bai = (await moiBai(c.env.DB)).find((x) => x.ten === b.ten);
+  if (!bai) throw badRequest('NOT_FOUND', 'Không còn bài này');
+  const ql = { ...(bai.quan_ly ?? {}) };
+  const ls = (ql.lich_su as LichSu | undefined) ?? [];
+  const ten1 = bai.bai.tieu_de;
+  let chu = '';
+  if (b.viec === 'duyet') {
+    if (bai.cham.viPham.length) throw badRequest('NOT_READY', 'Bài còn từ cấm, chưa duyệt được');
+    if (!(b.cong ?? []).slice(0, 3).every(Boolean) || (b.cong ?? []).length < 3) throw badRequest('NOT_READY', 'Chưa đủ 3 mục kiểm tra trước khi duyệt');
+    Object.assign(ql, { trang_thai: 'Đã duyệt', cong: [true, true, true], nguoi_duyet: c.get('auth').user.display_name || 'CEO', duyet_luc: nowIso() });
+    chu = `Chị duyệt bài "${ten1}".`;
+  } else if (b.viec === 'dang') {
+    if (ql.trang_thai !== 'Đã duyệt') throw badRequest('NOT_READY', 'Duyệt bài trước rồi mới ghi đã đăng');
+    if (!/^https:\/\//.test(String(b.url ?? ''))) throw badRequest('BAD', 'Ghi địa chỉ bài trên web (https://…)');
+    Object.assign(ql, { trang_thai: 'Đã đăng', url: String(b.url).slice(0, 300), dang_luc: nowIso() });
+    chu = `Bài "${ten1}" đã đăng: ${ql.url}.`;
+  } else if (b.viec === 'bo') {
+    Object.assign(ql, { bo: true, sua: undefined });
+    chu = `Chị bỏ bài "${ten1}".`;
+  } else throw badRequest('BAD', 'Việc không đúng');
+  ql.lich_su = [...ls, { luc: nowIso(), chu }].slice(-40);
+  const { ten, coAnh, ...data } = bai;
+  await c.env.DB.prepare('UPDATE seo_bai SET data = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify({ ...data, quan_ly: ql }), nowIso(), ten).run();
+  await sua(c.env.DB, (a) => ghi(a, chu));
+  return ok(c, { ok: true, coAnh });
 });
