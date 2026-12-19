@@ -3,8 +3,8 @@
    Sức khỏe web và Đo lường dùng trang có sẵn ở seo.js. Số Google (hạng, lượt hiện, lượt bấm) chưa nối nên ghi "Chưa nối Google", không đặt số mẫu.
    Dữ liệu ở /api/hub/seo/agent (seoAgent.ts) và /api/hub/seo/bai/:ten (seo.ts). */
 (()=>{
-let A=null,DANG=false,BAN="",LUC=0,CT=null,CTT="",TAB="diem",TICK=[0,0,0],BACK="seo_bv",VIEW="bang",LOCB="",LOCBN="",TIM="",LOCTT="cho",LOCCL="",XEMCU=false,GIAO=false;
-const SEL=new Set();
+let A=null,DANG=false,BAN="",LUC=0,CT=null,CTT="",TAB="diem",TICK=[0,0,0],BACK="seo_bv",VIEW="bang",LOCB="",LOCBN="",TIM="",LOCTT="cho",LOCCL="",LOCK="",XEMCU=false,GIAO=false;
+const SEL=new Set(),MOCUM=new Set();
 const PG=["seo_tt","seo_tk","seo_bv","seo_dy","seo_ct","seo_cd"];
 const api=(p,m,b)=>svApi("/api/hub/seo/agent"+p,m?{method:m,body:JSON.stringify(b||{})}:{});
 const ve=()=>{if(PG.includes(PAGE))render()};
@@ -17,7 +17,7 @@ async function lam(chu,viec){if(BAN)return toast("Đang làm việc trước, ch
 const vn=iso=>new Date(Date.parse(iso)+7*36e5).toISOString();
 const ngayVn=()=>vn(new Date().toISOString()).slice(0,10);
 const gio=iso=>{if(!iso)return"";const d=vn(iso);return (d.slice(0,10)===ngayVn()?"Hôm nay ":d.slice(8,10)+"/"+d.slice(5,7)+" ")+d.slice(11,16)};
-const NHOMC={"Vệ sinh máy giặt":["#fce7f3","#be185d"],"Giặt giũ":["#e0f2fe","#0369a1"],"Lau sàn, rửa chén":["#dcfce7","#15803d"],"Côn trùng (AiBio)":["#fef3c7","#b45309"],"Làm đại lý":["#ede9fe","#5b21b6"]};
+const NHOMC={"Tẩy lồng máy giặt":["#fce7f3","#be185d"],"Nước giặt":["#e0f2fe","#0369a1"],"Tinh dầu giặt sấy":["#dcfce7","#15803d"],"Xịt muỗi sinh học":["#fef3c7","#b45309"],"Xịt ruồi sinh học":["#ffedd5","#c2410c"],"Tuyển đại lý, NPP":["#ede9fe","#5b21b6"],"Vệ sinh máy giặt":["#fce7f3","#be185d"],"Giặt giũ":["#e0f2fe","#0369a1"],"Lau sàn, rửa chén":["#dcfce7","#15803d"],"Côn trùng (AiBio)":["#fef3c7","#b45309"],"Làm đại lý":["#ede9fe","#5b21b6"]};
 const tag=(chu,mau)=>`<span class="sx-tag" style="background:${mau[0]};color:${mau[1]}">${esc(chu)}</span>`;
 const tagN=n=>tag(n,NHOMC[n]||["#f1f5f9","#475569"]);
 function hinh(cl,w){const c=NHOMC[cl]||["#f1f5f9","#64748b"];
@@ -102,20 +102,28 @@ function pTQ(){
 const TTK={cho:["Chờ duyệt","#fff4e0","#b45309"],duyet:["Đã duyệt, chờ viết","#efedff","#5b4fe0"],viet:["Agent đang viết","#efedff","#5b4fe0"],bai:["Đã có bài","#dcfce7","#15803d"],bo:["Đã bỏ","#f1f5f9","#475569"]};
 const chonLoc=(id,ten,ds,gt)=>`<label class="sx-dd"><span>${ten}:</span><select id="${id}">${ds.map(([v,t,n])=>`<option value="${esc(v)}"${v===gt?" selected":""}>${esc(t)}${n!=null?` (${n})`:""}</option>`).join("")}</select></label>`;
 function pTK(){
-  const tk=A.tk.filter(t=>(!LOCTT||t.tt===LOCTT)&&(!LOCCL||t.nhom===LOCCL)).slice().reverse();
+  const cumOf=t=>t.cum&&A.cum.find(c=>c.ten===t.cum);
+  const tk=A.tk.filter(t=>(!LOCTT||t.tt===LOCTT)&&(!LOCCL||t.nhom===LOCCL)&&(!LOCK||(t.kenh||"")===LOCK)).slice().reverse().sort((a,b)=>(a.uu||9)-(b.uu||9));
   [...SEL].forEach(id=>{if(!A.tk.some(t=>t.id===id&&t.tt==="cho"))SEL.delete(id)});
-  const the=A.nhom.map(n=>{const k=A.tk.filter(t=>t.nhom===n&&t.tt!=="bo").length,b=A.bai.filter(x=>x.nhom===n).length,d=A.bai.filter(x=>x.nhom===n&&x.tt==="Đã đăng").length;
-    return `<button class="sx-cl${LOCCL===n?" on":""}" data-sx="locCl" data-v="${esc(n)}">${tagN(n)}<div class="sx-clr"><span>Từ khóa</span><b>${k}</b></div><div class="sx-clr"><span>Bài đã viết</span><b>${b}</b></div><div class="sx-clr"><span>Đã đăng</span><b>${d}</b></div><div class="sx-bar"><i style="width:${k?Math.min(100,Math.round(100*b/k)):0}%"></i></div></button>`}).join("");
+  const the=A.nhom.map(n=>{const cs=A.cum.filter(c=>c.nhom===n),k=cs.reduce((s,c)=>s+c.phu.length+1,0)||A.tk.filter(t=>t.nhom===n&&t.tt!=="bo").length,b=A.bai.filter(x=>x.nhom===n).length,d=A.bai.filter(x=>x.nhom===n&&x.tt==="Đã đăng").length;
+    return `<button class="sx-cl${LOCCL===n?" on":""}" data-sx="locCl" data-v="${esc(n)}">${tagN(n)}<div class="sx-clr"><span>Cụm (bài)</span><b>${cs.length}</b></div><div class="sx-clr"><span>Từ khóa</span><b>${k}</b></div><div class="sx-clr"><span>Bài đã viết · đăng</span><b>${b} · ${d}</b></div><div class="sx-bar"><i style="width:${cs.length?Math.min(100,Math.round(100*b/cs.length)):0}%"></i></div></button>`}).join("");
   const nCho=A.tk.filter(t=>t.tt==="cho"&&(!LOCCL||t.nhom===LOCCL)).length;
-  return `<div class="sx-hd"><div><h1>Kế hoạch & từ khóa</h1><div class="sx-mut sx-sm">Mỗi nhóm chủ đề là một cụm bài. Agent tìm từ khóa mỗi sáng ${A.gio}, chị duyệt từ nào thì agent viết từ đó.</div></div><div class="sx-row"><button class="btn" data-sx="di" data-p="seo_kh">Sổ kế hoạch TAKI</button><button class="btn pri" data-sx="tim">Cho agent tìm từ khóa ngay</button></div></div>
-  <div class="sx-cls">${the}</div>
-  <div class="card"><div class="sx-hd"><div class="sx-row">${chonLoc("sxLocTT","Trạng thái",[["","Tất cả",A.tk.length],...Object.entries(TTK).map(([k,v])=>[k,v[0],A.tk.filter(t=>t.tt===k).length])],LOCTT)}${chonLoc("sxLocCL","Nhóm",[["","Tất cả"],...A.nhom.map(n=>[n,n,A.tk.filter(t=>t.nhom===n).length])],LOCCL)}${LOCTT||LOCCL?'<button class="btn sm" data-sx="xoaLoc">Xóa lọc</button>':""}</div><span class="sx-mut sx-sm">${tk.length} từ khóa</span></div>
-   ${SEL.size?`<div class="sx-bulk"><b>Đã chọn ${SEL.size} từ khóa</b><button class="btn pri sm" data-sx="nhieu" data-tt="duyet">Duyệt</button><button class="btn sm" data-sx="nhieu" data-tt="bo">Bỏ</button><button class="btn sm" data-sx="boChon">Bỏ chọn</button></div>`:""}
-   <div class="tbl"><table class="sx-tb"><colgroup><col style="width:36px"><col style="width:38%"><col style="width:15%"><col style="width:13%"><col style="width:14%"><col style="width:12%"><col style="width:130px"></colgroup>
-    <thead><tr><th>${LOCTT==="cho"&&nCho?`<input type="checkbox" data-sx="tatca" aria-label="Chọn tất cả"${SEL.size===nCho?" checked":""}>`:""}</th><th>Từ khóa khách gõ</th><th>Nhóm</th><th>Khách muốn</th><th>Nên làm</th><th>Trạng thái</th><th></th></tr></thead>
-    <tbody>${tk.slice(0,200).map(t=>{const y=yDinh(t.tu),s=TTK[t.tt];return `<tr><td>${t.tt==="cho"?`<input type="checkbox" data-chon="${esc(t.id)}"${SEL.has(t.id)?" checked":""} aria-label="Chọn ${esc(t.tu)}">`:""}</td><td class="sx-wrap"><b class="sx-b">${esc(t.tu)}</b><span class="sx-why">${esc(t.nguon)} · ${gio(t.luc)}${t.loi?` · <span style="color:#b91c1c">Chưa viết được, agent thử lại sáng mai</span>`:""}</span></td><td>${tagN(t.nhom)}</td><td class="sx-sm">${y[0]}</td><td class="sx-sm">${y[1]}</td><td>${tag(s[0],[s[1],s[2]])}</td>
-     <td class="sx-nut">${t.tt==="cho"||t.tt==="bo"?`<button class="btn pri sm" data-sx="mot" data-tt="duyet" data-id="${esc(t.id)}">Duyệt</button>`:""}${t.tt==="cho"||t.tt==="duyet"?`<button class="btn sm" data-sx="mot" data-tt="bo" data-id="${esc(t.id)}">Bỏ</button>`:""}${t.tt==="bai"&&t.bai?`<button class="btn sm" data-sx="mo" data-ten="${esc(t.bai)}">Xem bài</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="7" class="empty">${A.tk.length?"Không có từ khóa ở mục này.":"Chưa có từ khóa. Bấm “Cho agent tìm từ khóa ngay”."}</td></tr>`}</tbody></table></div>
-   <p class="sx-mut sx-sm" style="margin:10px 0 0">Agent lấy từ gợi ý tìm kiếm của Google và câu khách hỏi qua Zalo. Cột "Khách muốn" agent đoán theo chữ trong từ khóa. Lượt tìm, độ khó, hạng chưa có số thật nên chưa hiện.</p></div>`;
+  const nap=!A.khaoSat&&A.coKhaoSat?`<div class="sx-canh tim sx-row" style="justify-content:space-between"><span><b>Bảng khảo sát từ khóa ${A.coKhaoSat.slice(8,10)}/${A.coKhaoSat.slice(5,7)} chưa nạp.</b> 31 cụm theo 5 sản phẩm bán chạy và tệp đại lý, NPP. Nạp xong, từ khóa cũ chuyển sang Đã bỏ (không xóa).</span><button class="btn pri" data-sx="napKS">Nạp bảng khảo sát</button></div>`:"";
+  const dong=t=>{const c=cumOf(t),s=TTK[t.tt],y=c?[c.pheu,c.trang]:yDinh(t.tu),moi=c?c.phu.filter(p=>p.moi).length:0,mo=MOCUM.has(t.id);
+    return `<tr><td>${t.tt==="cho"?`<input type="checkbox" data-chon="${esc(t.id)}"${SEL.has(t.id)?" checked":""} aria-label="Chọn ${esc(t.tu)}">`:""}</td>
+     <td class="sx-wrap">${c?`<b class="sx-b">${esc(c.ten)}</b><span class="sx-why">Từ khóa chính: ${esc(c.chinh)} · <button class="sx-lnk" data-sx="moCum" data-id="${esc(t.id)}">${mo?"Ẩn":"Xem"} ${c.phu.length+1} từ trong cụm</button>${moi?` · <b style="color:#15803d">+${moi} từ mới</b>`:""}</span>`:`<b class="sx-b">${esc(t.tu)}</b><span class="sx-why">${esc(t.nguon)} · ${gio(t.luc)}${t.luu?" · "+esc(t.luu):""}${t.loi?` · <span style="color:#b91c1c">Chưa viết được, agent thử lại sáng mai</span>`:""}</span>`}</td>
+     <td>${tagN(t.nhom)}</td><td class="sx-sm">${t.kenh==="B2B"?"B2B":t.kenh?"Bán lẻ":"—"}</td><td>${t.uu?tag(t.uu===1?"1 · Trước":"2 · Sau",t.uu===1?["#fdecec","#b91c1c"]:["#f1f5f9","#475569"]):'<span class="sx-mut">—</span>'}</td>
+     <td class="sx-sm sx-wrap">${esc(y[0])}<span class="sx-why">${esc(y[1])}</span></td><td class="sx-sm sx-mut sx-wrap" style="font-size:12px">Chưa nối Google</td><td>${tag(s[0],[s[1],s[2]])}</td>
+     <td class="sx-nut">${t.tt==="cho"||t.tt==="bo"?`<button class="btn pri sm" data-sx="mot" data-tt="duyet" data-id="${esc(t.id)}">Duyệt</button>`:""}${t.tt==="cho"||t.tt==="duyet"?`<button class="btn sm" data-sx="mot" data-tt="bo" data-id="${esc(t.id)}">Bỏ</button>`:""}${t.tt==="bai"&&t.bai?`<button class="btn sm" data-sx="mo" data-ten="${esc(t.bai)}">Xem bài</button>`:""}</td></tr>
+     ${c&&mo?`<tr class="sx-phu"><td></td><td colspan="8">${c.ghi?`<div class="sx-why" style="margin-bottom:6px">Lưu ý: ${esc(c.ghi)} · Dẫn tới: ${esc(c.dan)}</div>`:`<div class="sx-why" style="margin-bottom:6px">Dẫn tới: ${esc(c.dan)}</div>`}<div class="sx-chips">${[{tu:c.chinh},...c.phu].map(p=>`<span class="sx-chip${p.moi?" moi":""}" title="${esc([p.yd,p.pheu,p.nguon,p.moi?"Agent tìm "+gio(p.moi):""].filter(Boolean).join(" · "))}">${esc(p.tu)}</span>`).join("")}</div></td></tr>`:""}`};
+  return `<div class="sx-hd"><div><h1>Kế hoạch & từ khóa</h1><div class="sx-mut sx-sm">Mỗi cụm là 1 bài hoặc 1 trang (tài liệu TAKI Phần 4). Chị duyệt cụm nào thì agent viết cụm đó. Agent tìm từ mới mỗi sáng ${A.gio} và gắn vào cụm.</div></div><div class="sx-row"><button class="btn" data-sx="di" data-p="seo_kh">Sổ kế hoạch TAKI</button><button class="btn pri" data-sx="tim">Cho agent tìm từ khóa ngay</button></div></div>
+  ${nap}<div class="sx-cls">${the}</div>
+  <div class="card"><div class="sx-hd"><div class="sx-row">${chonLoc("sxLocTT","Trạng thái",[["","Tất cả",A.tk.length],...Object.entries(TTK).map(([k,v])=>[k,v[0],A.tk.filter(t=>t.tt===k).length])],LOCTT)}${chonLoc("sxLocCL","Sản phẩm",[["","Tất cả"],...A.nhom.map(n=>[n,n,A.tk.filter(t=>t.nhom===n).length])],LOCCL)}${chonLoc("sxLocK","Kênh",[["","Tất cả"],["Bán lẻ","Bán lẻ"],["B2B","Đối tác (B2B)"]],LOCK)}${LOCTT||LOCCL||LOCK?'<button class="btn sm" data-sx="xoaLoc">Xóa lọc</button>':""}</div><span class="sx-mut sx-sm">${tk.length} dòng</span></div>
+   ${SEL.size?`<div class="sx-bulk"><b>Đã chọn ${SEL.size}</b><button class="btn pri sm" data-sx="nhieu" data-tt="duyet">Duyệt</button><button class="btn sm" data-sx="nhieu" data-tt="bo">Bỏ</button><button class="btn sm" data-sx="boChon">Bỏ chọn</button></div>`:""}
+   <div class="tbl khb-tu"><table class="sx-tb"><colgroup><col style="width:34px"><col style="width:26%"><col style="width:14%"><col style="width:7%"><col style="width:9%"><col style="width:12%"><col style="width:7%"><col style="width:9%"><col style="width:120px"></colgroup>
+    <thead><tr><th>${LOCTT==="cho"&&nCho?`<input type="checkbox" data-sx="tatca" aria-label="Chọn tất cả"${SEL.size===nCho?" checked":""}>`:""}</th><th>Cụm (1 bài / 1 trang)</th><th>Sản phẩm</th><th>Kênh</th><th>Ưu tiên</th><th>Tầng phễu · loại trang</th><th>Lượng tìm</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>${tk.slice(0,200).map(dong).join("")||`<tr><td colspan="9" class="empty">${A.tk.length?"Không có dòng ở mục này.":"Chưa có từ khóa."}</td></tr>`}</tbody></table></div>
+   <p class="sx-mut sx-sm" style="margin:10px 0 0">Lượng tìm và độ cạnh tranh chưa có số thật: sẽ có khi nối Google. Từ khóa cũ không bị xóa, nằm ở mục Đã bỏ.</p></div>`;
 }
 
 /* ---------- Bài viết ---------- */
@@ -207,7 +215,7 @@ function trang(m){
   m.querySelectorAll("[data-chon]").forEach(x=>x.onchange=()=>{x.checked?SEL.add(x.dataset.chon):SEL.delete(x.dataset.chon);ve()});
   m.querySelectorAll("[data-tick]").forEach(x=>x.onchange=()=>{TICK[+x.dataset.tick]=x.checked?1:0;ve()});
   const on=(id,f)=>{const x=m.querySelector("#"+id);if(x)x.onchange=()=>f(x.value)};
-  on("sxLocTT",v=>{LOCTT=v;SEL.clear();ve()});on("sxLocCL",v=>{LOCCL=v;SEL.clear();ve()});on("sxLocB",v=>{LOCB=v;ve()});on("sxLocBN",v=>{LOCBN=v;ve()});
+  on("sxLocTT",v=>{LOCTT=v;SEL.clear();ve()});on("sxLocCL",v=>{LOCCL=v;SEL.clear();ve()});on("sxLocK",v=>{LOCK=v;SEL.clear();ve()});on("sxLocB",v=>{LOCB=v;ve()});on("sxLocBN",v=>{LOCBN=v;ve()});
   on("sxBaiNgay",v=>lam("Đang lưu…",async()=>{await api("/cai-dat","PUT",{baiNgay:+v});toast("Đã đổi: "+v+" bài/ngày")}));
   const ti=m.querySelector("#sxTim");if(ti)ti.oninput=()=>{TIM=ti.value;clearTimeout(window._sxTi);window._sxTi=setTimeout(()=>{ve();const x=$("#sxTim");if(x){x.focus();x.setSelectionRange(TIM.length,TIM.length)}},350)};
 }
@@ -226,7 +234,9 @@ const VIEC={
   boChon:()=>{SEL.clear();ve()},
   tatca:()=>{const ds=A.tk.filter(t=>t.tt==="cho"&&(!LOCCL||t.nhom===LOCCL)).map(t=>t.id);if(SEL.size===ds.length)SEL.clear();else ds.forEach(i=>SEL.add(i));ve()},
   locCl:x=>{LOCCL=LOCCL===x.dataset.v?"":x.dataset.v;SEL.clear();ve()},
-  xoaLoc:()=>{LOCTT="";LOCCL="";SEL.clear();ve()},
+  xoaLoc:()=>{LOCTT="";LOCCL="";LOCK="";SEL.clear();ve()},
+  moCum:x=>{MOCUM.has(x.dataset.id)?MOCUM.delete(x.dataset.id):MOCUM.add(x.dataset.id);ve()},
+  napKS:()=>lam("Đang nạp bảng khảo sát…",async()=>{const r=await api("/nap-khao-sat","POST");LOCTT="cho";toast(`Đã nạp ${r.cum} cụm. ${r.cu} từ khóa cũ chuyển sang Đã bỏ`)}),
   locB:x=>{LOCB=LOCB===x.dataset.v?"":x.dataset.v;ve()},
   xoaLocB:()=>{LOCB="";LOCBN="";TIM="";ve()},
   view:x=>{VIEW=x.dataset.v;ve()},
@@ -283,7 +293,7 @@ const st=document.createElement("style");st.textContent=`
 .sx-side textarea{width:100%;box-sizing:border-box}
 .sx-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.sx-do{color:#b91c1c}
 .sx-set>div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid #f2f2f6}
-.sx td .sx-t1{display:flex!important}.sx .sx-dd select{width:auto;min-width:0}.sx .sx-dd span{white-space:nowrap}.sx #sxTim{width:220px}.sx .sx-dd{width:auto}
+.sx td .sx-t1{display:flex!important}.sx-lnk{border:0;background:none;padding:0;font:inherit;color:var(--sxp);cursor:pointer;text-decoration:underline}.sx-phu td{background:#fafaff;white-space:normal!important}.sx-chip{display:inline-block;border:1px solid #e3e1fb;background:#fff;border-radius:99px;padding:2px 10px;font-size:12.5px;margin:0 4px 4px 0}.sx-chip.moi{border-color:#22c55e;background:#f0fdf4}.sx-cls{grid-template-columns:repeat(6,minmax(0,1fr))}.sx .sx-dd select{width:auto;min-width:0}.sx .sx-dd span{white-space:nowrap}.sx #sxTim{width:220px}.sx .sx-dd{width:auto}
 @media(max-width:1100px){.sx-flow{grid-template-columns:repeat(3,minmax(0,1fr))}.sx-two,.sx-rv,.sx-g3,.sx-cho{grid-template-columns:minmax(0,1fr)}.sx-cls{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-info,.sx-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-side{position:static}.sx-eqh>.card{height:340px}}`;
 document.head.appendChild(st);
 window.NO_PP=window.NO_PP||new Set();PG.forEach(k=>NO_PP.add(k));

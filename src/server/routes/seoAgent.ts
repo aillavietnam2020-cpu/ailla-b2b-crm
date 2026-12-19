@@ -5,6 +5,7 @@ import { badRequest, forbidden, ok } from '../lib/http';
 import { requirePermission } from '../middleware/rbac';
 import { slugHoa } from '../lib/seoLuat';
 import { goiY, kem15, moiBai, vietBai } from './seo';
+import khaoSat from '../lib/seoKhaoSat.json';
 
 /**
  * Agent SEO (trang "Tiến trình SEO", CEO duyệt bản xem thử 19/12/2026).
@@ -19,25 +20,54 @@ export type TuKhoa = {
   id: string; tu: string; nhom: string; nguon: string; luc: string;
   tt: 'cho' | 'duyet' | 'viet' | 'bai' | 'bo';
   bai?: string; ngayViet?: string; loi?: string;
+  /** Từ khóa chính của một cụm (bảng khảo sát TAKI Phần 4): tên cụm, kênh, ưu tiên 1 làm trước / 2 làm sau. */
+  cum?: string; kenh?: string; uu?: number; luu?: string;
+};
+/** Cụm từ khóa = 1 bài hoặc 1 trang. Từ phụ agent tìm thêm mỗi ngày gắn vào cụm (moi = lúc tìm thấy). */
+export type Cum = {
+  ten: string; nhom: string; kenh: string; chinh: string; pheu: string; trang: string; dan: string; sp: string; uu: number; ghi: string;
+  phu: Array<{ tu: string; yd?: string; pheu?: string; ghi?: string; moi?: string; nguon?: string }>;
 };
 export type AgentSeo = {
-  tamDung?: boolean; baiNgay?: number; lanCuoi?: string; dangChay?: string;
-  tk: TuKhoa[]; nk: Array<{ luc: string; chu: string }>;
+  tamDung?: boolean; baiNgay?: number; lanCuoi?: string; dangChay?: string; khaoSat?: string;
+  tk: TuKhoa[]; nk: Array<{ luc: string; chu: string }>; cum?: Cum[];
 };
 
-/** 5 nhóm chủ đề: câu gốc để hỏi gợi ý, chữ nhận ra câu khách hỏi, web và sản phẩm khi viết bài. */
+/** 6 nhóm theo 5 sản phẩm đang bán chạy và tệp B2B (DNA 5.2), chị Hoa chốt 19/12 theo bảng khảo sát TAKI Phần 4.
+ *  goc: câu gốc hỏi gợi ý Google (bỏ "tẩy lồng" vì Google không gợi ý gì); nhan: chữ phải có để đúng nhóm. */
 export const NHOM: Array<{ ten: string; goc: string[]; nhan: RegExp; web: string; sanPham: string }> = [
-  { ten: 'Vệ sinh máy giặt', goc: ['vệ sinh lồng máy giặt', 'máy giặt có mùi hôi', 'gioăng máy giặt bị mốc', 'bột tẩy lồng máy giặt', 'máy giặt cửa ngang bị bẩn', 'cặn bẩn máy giặt'], nhan: /máy giặt|lồng giặt|gioăng/, web: 'Bán lẻ', sanPham: 'Bột tẩy lồng máy giặt AILLA 300g' },
-  { ten: 'Giặt giũ', goc: ['quần áo bị hôi', 'quần áo phơi trong nhà', 'nước xả vải', 'giặt đồ em bé', 'quần áo bị ố vàng', 'cách giặt quần áo thơm lâu'], nhan: /quần áo|giặt|xả vải|phơi đồ/, web: 'Bán lẻ', sanPham: 'Nước giặt xả AILLA' },
-  { ten: 'Lau sàn, rửa chén', goc: ['nước lau sàn', 'lau nhà sạch', 'sàn nhà bị dính', 'nước rửa chén', 'rửa bát bị nhờn', 'tẩy bồn cầu'], nhan: /lau sàn|lau nhà|sàn nhà|rửa chén|rửa bát|bồn cầu/, web: 'Bán lẻ', sanPham: 'Nước lau sàn bệnh viện AILLA' },
-  { ten: 'Côn trùng (AiBio)', goc: ['đuổi muỗi', 'xịt muỗi', 'nhà nhiều muỗi', 'đuổi ruồi', 'muỗi trong phòng ngủ', 'xịt côn trùng sinh học'], nhan: /muỗi|ruồi|gián|côn trùng/, web: 'Bán lẻ', sanPham: 'Bình xịt muỗi sinh học AiBio' },
-  { ten: 'Làm đại lý', goc: ['làm đại lý nước giặt', 'đại lý hóa phẩm', 'kinh doanh nước giặt', 'nhập sỉ nước giặt', 'phân phối nước lau sàn', 'bán nước giặt online'], nhan: /đại lý|sỉ|cộng tác viên|phân phối|nhượng quyền|(kinh doanh|bán|mở cửa hàng).*(nước giặt|nước xả|hóa phẩm|tẩy rửa|lau sàn|gia dụng)/, web: 'Tuyển đối tác', sanPham: '' },
+  { ten: 'Tẩy lồng máy giặt', goc: ['bột tẩy lồng máy giặt', 'vệ sinh lồng máy giặt', 'máy giặt bị hôi', 'máy giặt có cặn bẩn', 'tẩy mốc gioăng cao su máy giặt', 'vệ sinh máy giặt cửa ngang'], nhan: /máy giặt|lồng giặt|gioăng/, web: 'Bán lẻ', sanPham: 'Bột tẩy lồng máy giặt AILLA 300g' },
+  { ten: 'Nước giặt', goc: ['nước giặt', 'nước giặt xả', 'nước giặt thơm lâu', 'nước giặt xả 2 trong 1', 'nước giặt cho bé', 'quần áo bị hôi'], nhan: /nước giặt|nước xả|xả vải|quần áo/, web: 'Bán lẻ', sanPham: 'Nước giặt xả AILLA' },
+  { ten: 'Tinh dầu giặt sấy', goc: ['tinh dầu giặt sấy', 'tinh dầu thơm quần áo', 'xả vải khô', 'cách giữ quần áo thơm lâu', 'nước hoa xịt quần áo', 'tinh dầu giặt'], nhan: /tinh dầu|xả vải khô|thơm quần áo|quần áo thơm|nước hoa/, web: 'Bán lẻ', sanPham: 'Tinh dầu giặt sấy AILLA' },
+  { ten: 'Xịt muỗi sinh học', goc: ['xịt đuổi muỗi', 'bình xịt muỗi', 'xịt muỗi sinh học', 'cách đuổi muỗi', 'xịt muỗi cho bé', 'nhà nhiều muỗi'], nhan: /muỗi/, web: 'Bán lẻ', sanPham: 'Bình xịt muỗi sinh học AiBio' },
+  { ten: 'Xịt ruồi sinh học', goc: ['xịt đuổi ruồi', 'bình xịt ruồi', 'xịt ruồi sinh học', 'cách đuổi ruồi', 'nhà nhiều ruồi', 'thuốc diệt ruồi'], nhan: /ruồi/, web: 'Bán lẻ', sanPham: 'Bình xịt ruồi sinh học AiBio' },
+  { ten: 'Tuyển đại lý, NPP', goc: ['nhập sỉ nước giặt', 'đại lý nước giặt', 'nhà phân phối nước giặt', 'nguồn hàng sỉ', 'kinh doanh online bán gì', 'tuyển đại lý', 'tuyển cộng tác viên bán hàng online', 'mở đại lý'], nhan: /nước giặt|gia dụng|online|đại lý|cộng tác viên|nguồn hàng|tuyển sỉ|nhà phân phối/, web: 'Tuyển đối tác', sanPham: '' },
 ];
-const DUOI = ['', ' cách', ' tại sao', ' có nên'];
+/** Cụm của một từ mới (luật của bảng khảo sát, phan-loai.mjs 19/12): thứ tự quan trọng, dòng cuối của mỗi nhóm hứng phần còn lại. */
+const CUM_LUAT: Record<string, Array<[RegExp, string]>> = {
+  'Tẩy lồng máy giặt': [[/hôi|mùi/, 'Máy giặt bị hôi: nguyên nhân và cách xử lý'], [/gioăng|mốc/, 'Gioăng cao su máy giặt bị mốc, bẩn'], [/cặn bẩn|bẩn/, 'Máy giặt có cặn bẩn, làm bẩn quần áo'],
+    [/bột|viên|nước vệ sinh|vệ sinh máy giặt loại nào|review vệ sinh/, 'Bột/viên vệ sinh lồng máy giặt loại nào tốt'], [/cửa ngang|cửa trước/, 'Cách vệ sinh máy giặt cửa ngang'], [/cửa trên|cửa đứng/, 'Cách vệ sinh máy giặt cửa trên'], [/./, 'Cách vệ sinh máy giặt tại nhà đúng cách']],
+  'Xịt ruồi sinh học': [[/ruồi giấm/, 'Ruồi giấm trong nhà: cách đuổi'], [/nhà.*nhiều ruồi|tại sao.*ruồi|ruồi.*do đâu|nhà có nhiều ruồi/, 'Nhà nhiều ruồi: vì sao và cách xử lý'], [/cách đuổi ruồi|xịt gì|cách làm|cách pha|cách sử dụng/, 'Cách đuổi ruồi tại nhà'], [/./, 'Bình xịt đuổi ruồi sinh học']],
+  'Xịt muỗi sinh học': [[/muỗi mắt/, 'Muỗi mắt trong nhà'], [/cho bé|sơ sinh|tuổi|tháng/, 'Xịt chống muỗi cho bé'], [/nhà.*nhiều muỗi|tại sao.*muỗi|muỗi.*do đâu|nhà tắm/, 'Nhà nhiều muỗi: vì sao và cách xử lý'], [/cách đuổi|cách làm/, 'Cách đuổi muỗi tự nhiên tại nhà'], [/./, 'Bình xịt muỗi sinh học an toàn']],
+  'Nước giặt': [[/sỉ|đại lý|nhà phân phối|tổng kho|công ty|gia công/, 'Nhập sỉ, làm đại lý nước giặt'], [/quần áo bị hôi|hôi/, 'Quần áo bị hôi sau khi giặt'], [/cho bé|trẻ sơ sinh/, 'Nước giặt xả cho bé'], [/thơm lâu/, 'Nước giặt thơm lâu'],
+    [/nước giặt xả|nước xả/, 'Nước giặt xả 2 trong 1: là gì, loại nào tốt'], [/giá|mua/, 'Nước giặt giá tốt, mua ở đâu'], [/tốt|so sánh|review|an toàn/, 'Nước giặt loại nào tốt'], [/./, 'Nước giặt: là gì, cách dùng đúng']],
+  'Tinh dầu giặt sấy': [[/xả vải khô/, 'Xả vải khô: là gì, cách dùng'], [/tinh dầu giặt|tinh dầu sấy/, 'Tinh dầu giặt sấy: là gì, cách dùng, loại nào tốt'], [/./, 'Cách giữ quần áo thơm lâu']],
+  'Tuyển đại lý, NPP': [[/nước giặt/, 'Nhập sỉ, làm đại lý nước giặt'], [/cộng tác viên/, 'Tuyển cộng tác viên bán hàng online'], [/kinh doanh online|bán hàng online|nên bán/, 'Kinh doanh online nên bán gì (không cần vốn lớn)'],
+    [/tuyển đại lý|tuyển sỉ|mở đại lý/, 'Tuyển đại lý bán hàng online'], [/nguồn hàng|nhập sỉ hàng gia dụng|gia dụng/, 'Nguồn hàng sỉ gia dụng bán online']],
+};
+export const cumCua = (tu: string, nhom: string) => (CUM_LUAT[nhom] ?? []).find(([re]) => re.test(tu))?.[1];
+// Đuôi mở rộng như bảng khảo sát; mỗi ngày dùng 4 đuôi (xoay vòng) để không gọi Google quá nhiều.
+const DUOI = ['', ' là gì', ' có tốt không', ' loại nào tốt', ' giá', ' mua ở đâu', ' cách', ' tại sao', ' có an toàn', ' review', ' so sánh', ' sỉ'];
 // Gợi ý phải đúng chủ đề nhóm, có dấu tiếng Việt (câu không dấu thường là gợi ý lạc), không mang tên hãng khác.
 const CO_DAU = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/;
-const HANG_KHAC = /sunlight|power100|tokyolife|sandokkaebi|omo|comfort|downy|ariel|tide|lix|mỹ hảo|gift|vim|raid|jumbo|hando|dnee|ecocare|surf|aba|vì dân|net|okay|swat|attack|maxkleen/;
-export const hopNhom = (tu: string, nhan: RegExp) => nhan.test(tu) && CO_DAU.test(tu) && !new RegExp(`(?<!\\p{L})(${HANG_KHAC.source})(?!\\p{L})`, 'u').test(tu);
+const HANG_KHAC = /sunlight|power100|tokyolife|sandokkaebi|omo|ô mô|comfort|downy|ariel|tide|lix|mỹ hảo|gift|vim|raid|jumbo|hando|dnee|ecocare|surf|aba|vì dân|net|okay|swat|attack|maxkleen|chante|vape|ars|remos|soffell|hygiene|aroma|pony|lavel|germa|saiza|booster|topgia|yomani|finora|avatar|doris|fily|joki|mompa|homey|lozzi|dimark|carefor|wincare|bio clean|bali|lord|đức giang|mosfly|falcon|con voi|huangka|rado|proly|perme|winmart/;
+// Lạc đề và tìm thợ dịch vụ (luật lọc của bảng khảo sát 19/12).
+const LAC_DE = /tiếng anh|tiếng trung|voz|tuyển sinh|xổ số|vé số|vé máy bay|vinfast|viettel|vietlott|vinamilk|sách giáo khoa|phế liệu|pháo hoa|ô tô|iphone|laptop|1688|taobao|trung quốc|thực phẩm chức năng|đồng giá|tẩy lông|van cấp nước|ống xả|xả nước máy giặt|xe máy|cách mở bình|cách tháo bình|giặt khô|đồ lót|quần lót|lực nước|giám đốc|y tế|nhập khẩu|ruồi trâu|ruồi lằng|ruồi vàng|ruồi xanh|quán ăn|ở vườn|thay gioăng|độc quyền|quần áo online|quần áo trẻ em|nguồn hàng sỉ quần áo|mỹ phẩm giá sỉ|tạp hóa giá sỉ/;
+const DICH_VU = /tại nhà giá|bao nhiêu tiền|bảng giá vệ sinh|giá vệ sinh|vệ sinh máy giặt .*giá|vệ sinh máy giặt giá|^vệ sinh máy giặt tại nhà$/;
+const KHONG_CHU = (re: RegExp) => new RegExp(`(?<!\\p{L})(${re.source})(?!\\p{L})`, 'u');
+const HANG_RE = KHONG_CHU(HANG_KHAC);
+export const hopNhom = (tu: string, nhan: RegExp, b2b = false) =>
+  nhan.test(tu) && CO_DAU.test(tu) && !HANG_RE.test(tu) && !LAC_DE.test(tu) && (b2b || !DICH_VU.test(tu));
 const MOI_NHOM = 6; // tối đa từ khóa mới mỗi nhóm mỗi lần chạy
 const GIO_CHAY = '7:15';
 
@@ -82,16 +112,18 @@ async function cauKhachHoi(db: D1Database): Promise<Array<{ tu: string; nhom: st
   return ra;
 }
 
-/** Tìm từ khóa mới, ghi vào bảng "Chờ duyệt". Mỗi ngày hỏi 2 câu gốc khác nhau của từng nhóm (xoay vòng). */
+/** Tìm từ khóa mới. Đã có bảng cụm (khảo sát 19/12): từ mới gắn vào cụm của nó làm từ phụ, không tạo bài riêng
+ *  (mỗi cụm 1 bài theo TAKI). Chưa có bảng cụm thì ghi vào bảng "Chờ duyệt" như trước. Mỗi ngày 2 câu gốc, 4 đuôi mỗi nhóm (xoay vòng). */
 export async function timTuKhoa(env: Env, luot: 'tay' | 'hang-ngay'): Promise<number> {
   const ngay = Math.floor(Date.now() / 86_400_000);
+  const duoi = [0, 1, 2, 3].map((i) => DUOI[(ngay * 4 + i) % DUOI.length]!);
   const tim: Array<{ tu: string; nhom: string; nguon: string }> = [];
   await Promise.all(
     NHOM.map(async (n) => {
-      const goc = [n.goc[(ngay * 2) % n.goc.length], n.goc[(ngay * 2 + 1) % n.goc.length]];
-      const ds = (await Promise.all(goc.flatMap((g) => DUOI.map((d) => goiY(g + d))))).flat().map(chuan);
+      const goc = [n.goc[(ngay * 2) % n.goc.length]!, n.goc[(ngay * 2 + 1) % n.goc.length]!];
+      const ds = (await Promise.all(goc.flatMap((g) => duoi.map((d) => goiY(g + d))))).flat().map(chuan);
       // Ưu tiên cụm dài (khách gõ cụ thể hơn, dễ lên hạng hơn).
-      const moi = [...new Set(ds)].filter((x) => x.length >= 10 && !goc.includes(x) && hopNhom(x, n.nhan)).sort((a, b) => b.length - a.length);
+      const moi = [...new Set(ds)].filter((x) => x.length >= 10 && !goc.includes(x) && hopNhom(x, n.nhan, n.web !== 'Bán lẻ')).sort((a, b) => b.length - a.length);
       moi.forEach((tu) => tim.push({ tu, nhom: n.ten, nguon: 'Gợi ý tìm kiếm Google' }));
     }),
   );
@@ -99,22 +131,76 @@ export async function timTuKhoa(env: Env, luot: 'tay' | 'hang-ngay'): Promise<nu
   khach.forEach((k) => tim.push({ ...k, nguon: 'Khách hỏi qua Zalo' }));
   let them = 0;
   await sua(env.DB, (a) => {
-    const co = new Set(a.tk.map((x) => x.id));
     const dem: Record<string, number> = {};
-    for (const t of tim) {
-      const id = slugHoa(t.tu);
-      if (!id || co.has(id) || (dem[t.nhom] ?? 0) >= MOI_NHOM) continue;
-      co.add(id);
-      dem[t.nhom] = (dem[t.nhom] ?? 0) + 1;
-      a.tk.push({ id, tu: t.tu, nhom: t.nhom, nguon: t.nguon, luc: nowIso(), tt: 'cho' });
-      them++;
+    const theoCum: Record<string, number> = {};
+    if (a.cum?.length) {
+      const co = new Set(a.cum.flatMap((c) => [chuan(c.chinh), ...c.phu.map((p) => chuan(p.tu))]));
+      for (const t of tim) {
+        const ten = cumCua(t.tu, t.nhom);
+        const c = ten && a.cum.find((x) => x.ten === ten);
+        if (!c || co.has(t.tu) || (dem[t.nhom] ?? 0) >= MOI_NHOM) continue;
+        co.add(t.tu);
+        dem[t.nhom] = (dem[t.nhom] ?? 0) + 1;
+        c.phu.push({ tu: t.tu, moi: nowIso(), nguon: t.nguon });
+        theoCum[c.ten] = (theoCum[c.ten] ?? 0) + 1;
+        them++;
+      }
+    } else {
+      const co = new Set(a.tk.map((x) => x.id));
+      for (const t of tim) {
+        const id = slugHoa(t.tu);
+        if (!id || co.has(id) || (dem[t.nhom] ?? 0) >= MOI_NHOM) continue;
+        co.add(id);
+        dem[t.nhom] = (dem[t.nhom] ?? 0) + 1;
+        a.tk.push({ id, tu: t.tu, nhom: t.nhom, nguon: t.nguon, luc: nowIso(), tt: 'cho' });
+        them++;
+      }
     }
     a.lanCuoi = nowIso();
     const theoNhom = Object.entries(dem).map(([k, v]) => `${k} ${v}`).join(', ');
-    ghi(a, them ? `Tìm được ${them} từ khóa mới (${theoNhom}). Chờ chị duyệt.` : 'Tìm từ khóa: không có từ mới so với bảng.');
+    ghi(a, !them ? 'Tìm từ khóa: không có từ mới so với bảng.'
+      : a.cum?.length ? `Tìm được ${them} từ khóa mới (${theoNhom}), đã gắn vào ${Object.keys(theoCum).length} cụm làm từ phụ.`
+      : `Tìm được ${them} từ khóa mới (${theoNhom}). Chờ chị duyệt.`);
     if (luot === 'tay') a.nk[a.nk.length - 1]!.chu += ' (chị bấm chạy ngay)';
   });
   return them;
+}
+
+/** Nạp bảng khảo sát từ khóa (TAKI Phần 4, chị Hoa bấm "Nạp vào web SEO" 19/12). Không xóa gì:
+ *  từ khóa cũ đang chờ duyệt / đã duyệt mà chưa viết chuyển sang "Đã bỏ" kèm ghi chú; từ khóa chính của mỗi cụm vào "Chờ duyệt". */
+export async function napKhaoSat(db: D1Database) {
+  const ds = khaoSat.cum as Cum[];
+  let cu = 0, moi = 0;
+  const a = await sua(db, (x) => {
+    const giu = new Map((x.cum ?? []).map((c) => [c.ten, c.phu.filter((p) => p.moi)]));
+    x.cum = ds.map((c) => {
+      const them = (giu.get(c.ten) ?? []).filter((p) => !c.phu.some((q) => q.tu === p.tu));
+      return { ...c, phu: [...c.phu, ...them] };
+    });
+    const ids = new Set(ds.map((c) => slugHoa(c.chinh)));
+    for (const t of x.tk) {
+      if (!t.cum && !ids.has(t.id) && (t.tt === 'cho' || t.tt === 'duyet')) {
+        t.tt = 'bo';
+        t.luu = 'Thay bằng bảng khảo sát 19/12';
+        cu++;
+      }
+    }
+    for (const c of [...ds].sort((p, q) => p.uu - q.uu)) {
+      const id = slugHoa(c.chinh);
+      const co = x.tk.find((t) => t.id === id);
+      const gan = { cum: c.ten, kenh: c.kenh, uu: c.uu, nhom: c.nhom };
+      if (co) {
+        Object.assign(co, gan);
+        if (co.tt === 'bo') Object.assign(co, { tt: 'cho', luu: undefined });
+      } else {
+        x.tk.push({ id, tu: c.chinh, nguon: 'Bảng khảo sát 19/12', luc: nowIso(), tt: 'cho', ...gan });
+        moi++;
+      }
+    }
+    x.khaoSat = khaoSat.ngay;
+    ghi(x, `Nạp bảng khảo sát từ khóa: ${ds.length} cụm (${ds.reduce((n, c) => n + c.phu.length + 1, 0)} từ khóa). ${moi} từ khóa chính chờ chị duyệt; ${cu} từ khóa cũ chuyển sang Đã bỏ.`);
+  });
+  return { cum: a.cum!.length, moi, cu };
 }
 
 /** Viết bài cho từ khóa đã duyệt, cũ nhất trước, tối đa số bài/ngày. Bài để "Chờ duyệt", không tự đăng. */
@@ -130,10 +216,13 @@ export async function vietTheoLich(env: Env): Promise<number> {
       ghi(b, `Đang viết bài "${t.tu}".`);
     });
     const n = NHOM.find((x) => x.ten === t.nhom) ?? NHOM[0]!;
+    const c = t.cum ? a.cum?.find((x) => x.ten === t.cum) : undefined;
     try {
       const bai = await vietBai(env, {
-        tuKhoa: t.tu, web: n.web, sanPham: n.sanPham,
-        ghiChu: `Bài cho web ailla.vn, nhóm chủ đề "${t.nhom}". Từ khóa lấy từ: ${t.nguon}.`,
+        tuKhoa: t.tu, web: c ? (c.kenh === 'B2B' ? 'Tuyển đối tác' : 'Bán lẻ') : n.web, sanPham: c ? c.sp : n.sanPham,
+        ghiChu: c
+          ? `Bài cho web ailla.vn, cụm "${c.ten}" (nhóm ${c.nhom}). Một bài trả lời cả cụm: dùng từ khóa phụ một cách tự nhiên, không nhồi. Loại trang: ${c.trang}. Tầng phễu: ${c.pheu}. Dẫn tới: ${c.dan}.${c.ghi ? ' Lưu ý: ' + c.ghi + '.' : ''}\nTừ khóa phụ trong cụm: ${c.phu.map((p) => p.tu).slice(0, 30).join('; ')}`
+          : `Bài cho web ailla.vn, nhóm chủ đề "${t.nhom}". Từ khóa lấy từ: ${t.nguon}.`,
         quan_ly: { trang_thai: 'Chờ duyệt', ngay_sua: ngayVn(), agent: true },
       });
       xong++;
@@ -229,7 +318,7 @@ seoAgentRoutes.get('/', async (c) => {
       d15: kem15(b).muoiLam.filter((m) => m.dat).length, sua: b.quan_ly?.sua ?? null, url: b.quan_ly?.url ?? '',
       ver: Number(b.quan_ly?.ver ?? 1), duyetLuc: b.quan_ly?.duyet_luc ?? '', dangLuc: b.quan_ly?.dang_luc ?? '',
     }));
-  return ok(c, { ...a, baiNgay: a.baiNgay ?? 1, gio: GIO_CHAY, nhom: NHOM.map((n) => n.ten), bai });
+  return ok(c, { ...a, baiNgay: a.baiNgay ?? 1, gio: GIO_CHAY, nhom: NHOM.map((n) => n.ten), bai, cum: a.cum ?? [], coKhaoSat: khaoSat.ngay });
 });
 
 // Nút "Cho agent tìm từ khóa ngay". Chặn bấm chồng khi lượt trước chưa xong.
@@ -346,3 +435,6 @@ seoAgentRoutes.post('/bai', async (c) => {
   await sua(c.env.DB, (a) => ghi(a, chu));
   return ok(c, { ok: true, coAnh });
 });
+
+// Nút "Nạp bảng khảo sát" (một lần; bấm lại thì cập nhật cụm, không nhân đôi, không xóa).
+seoAgentRoutes.post('/nap-khao-sat', async (c) => ok(c, await napKhaoSat(c.env.DB)));

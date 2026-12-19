@@ -32,7 +32,7 @@ const KHB={CAP:240,MIN:90,SO:/^[▲▼+\-−]?\s?[\d.,]+\s?(%|đ|k|tr|tỷ)?([\s
 /* Ô có phải số không (ngày 02/12 và số điện thoại 09… không tính là số). */
 const khbLaSo=s=>KHB.SO.test(s)&&!/^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(s)&&!/^0\d{8,}$/.test(s);
 function khbChon(w){
-  if(!w||w.closest(".edit,.sheet"))return null;
+  if(!w||w.closest(".edit,.sheet,.khb-tu"))return null;/* .khb-tu: bảng tự chia cột (có dòng mở rộng), không gập cột */
   const t=w.querySelector(":scope>table");if(!t||!t.tHead||t.tHead.rows.length!==1)return null;
   const th=[...t.tHead.rows[0].cells];if(th.length<3||th.some(c=>c.colSpan>1))return null;
   if(t.querySelector("tbody input:not([type=checkbox]),tbody textarea"))return null;

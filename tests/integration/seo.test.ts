@@ -78,7 +78,7 @@ describe('Agent SEO (Tiến trình SEO)', () => {
   it('tìm từ khóa vào Chờ duyệt, duyệt rồi 7:15 viết 1 bài Chờ duyệt, không bịa lượt tìm', async () => {
     const tim = await ctx.request('/api/hub/seo/agent/tim', { as: USERS.ceo, method: 'POST', body: {} });
     expect(tim.status).toBe(200);
-    expect(tim.body.data.them).toBe(30); // 5 nhóm, mỗi nhóm tối đa 6 từ mới
+    expect(tim.body.data.them).toBe(36); // 6 nhóm, mỗi nhóm tối đa 6 từ mới
     const a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
     expect(a.tk.every((t: { tt: string; luot?: number }) => t.tt === 'cho' && t.luot === undefined)).toBe(true);
 
@@ -111,7 +111,7 @@ describe('Agent SEO (Tiến trình SEO)', () => {
     await cronSeo(ctx.env, bayGio15);
     let a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
     const bai = a.bai[0];
-    expect(bai).toMatchObject({ tt: 'Chờ duyệt', nhom: 'Vệ sinh máy giặt', ver: 1 });
+    expect(bai).toMatchObject({ tt: 'Chờ duyệt', nhom: 'Tẩy lồng máy giặt', ver: 1 });
 
     expect((await r('/gop-y', { ten: bai.ten, gopY: 'Viết ngắn lại' })).status).toBe(200);
     a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
@@ -137,17 +137,54 @@ describe('Agent SEO (Tiến trình SEO)', () => {
   });
 });
 
+describe('Agent SEO: bảng khảo sát từ khóa', () => {
+  it('nạp 31 cụm, từ cũ chuyển Đã bỏ (không xóa), từ mới gắn vào cụm, viết bài theo cụm', async () => {
+    const goc = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(String(url));
+      if (u.hostname === 'suggestqueries.google.com') return new Response(JSON.stringify([u.searchParams.get('q'), [u.searchParams.get('q') + ' tại nhà']]));
+      return goc(url, init);
+    }));
+    const r = (p: string, body: unknown = {}) => ctx.request('/api/hub/seo/agent' + p, { as: USERS.ceo, method: 'POST', body });
+    await r('/tim'); // 36 từ cũ vào Chờ duyệt
+    const nap = await r('/nap-khao-sat');
+    expect(nap.body.data).toMatchObject({ cum: 31, moi: 31, cu: 36 });
+    let a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.tk).toHaveLength(67); // không xóa từ nào
+    expect(a.tk.filter((t: { tt: string; cum?: string }) => t.tt === 'cho' && t.cum)).toHaveLength(31);
+    expect(a.tk.filter((t: { luu?: string }) => t.luu)).toHaveLength(36);
+    expect(a.cum.reduce((n: number, c: { phu: unknown[] }) => n + c.phu.length + 1, 0)).toBe(415);
+    expect((await r('/nap-khao-sat')).body.data.moi).toBe(0); // bấm lại không nhân đôi
+
+    expect((await r('/tim')).body.data.them).toBeGreaterThan(0);
+    a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.tk).toHaveLength(67); // từ mới vào cụm, không thành dòng chờ duyệt
+    expect(a.cum.some((c: { phu: Array<{ moi?: string }> }) => c.phu.some((p) => p.moi))).toBe(true);
+
+    const t = a.tk.find((x: { tu: string }) => x.tu === 'nước giặt sỉ');
+    await r('/duyet', { ids: [t.id], tt: 'duyet' });
+    const { cronSeo } = await import('../../src/server/routes/seoAgent');
+    await cronSeo(ctx.env, Date.parse('2026-12-20T00:15:00Z'));
+    a = (await ctx.request('/api/hub/seo/agent', { as: USERS.ceo })).body.data;
+    expect(a.bai[0]).toMatchObject({ tt: 'Chờ duyệt', nhom: 'Tuyển đại lý, NPP' });
+    const bai = (await ctx.request('/api/hub/seo/bai/' + a.bai[0].ten, { as: USERS.ceo })).body.data;
+    expect(bai.web).toBe('Tuyển đối tác');
+  });
+});
+
 describe('Agent SEO: lọc gợi ý', () => {
   it('bỏ gợi ý lạc chủ đề, không dấu, tên hãng khác', async () => {
     const { hopNhom, NHOM } = await import('../../src/server/routes/seoAgent');
-    const maySay = NHOM.find((n) => n.ten === 'Vệ sinh máy giặt')!.nhan;
+    const maySay = NHOM.find((n) => n.ten === 'Tẩy lồng máy giặt')!.nhan;
     expect(hopNhom('cách làm sạch gioăng máy giặt bị mốc', maySay)).toBe(true);
     expect(hopNhom('may moc thiet bi chuyen dung', maySay)).toBe(false);
     expect(hopNhom('bột tẩy lồng máy giặt sandokkaebi 450g', maySay)).toBe(false);
-    const daiLy = NHOM.find((n) => n.ten === 'Làm đại lý')!.nhan;
-    expect(hopNhom('doanh nghiệp nước ngoài tại việt nam', daiLy)).toBe(false);
-    expect(hopNhom('giám đốc kinh doanh', daiLy)).toBe(false);
-    expect(hopNhom('có nên kinh doanh nước giặt', daiLy)).toBe(true);
-    expect(hopNhom('nhập nước giặt giá sỉ', daiLy)).toBe(true);
+    expect(hopNhom('vệ sinh máy giặt giá bao nhiêu tiền', maySay)).toBe(false); // tìm thợ, không mua sản phẩm
+    expect(hopNhom('nước giặt omo', NHOM.find((n) => n.ten === 'Nước giặt')!.nhan)).toBe(false);
+    const daiLy = NHOM.find((n) => n.ten === 'Tuyển đại lý, NPP')!.nhan;
+    expect(hopNhom('doanh nghiệp nước ngoài tại việt nam', daiLy, true)).toBe(false);
+    expect(hopNhom('giám đốc kinh doanh online', daiLy, true)).toBe(false);
+    expect(hopNhom('có nên kinh doanh nước giặt', daiLy, true)).toBe(true);
+    expect(hopNhom('nhập nước giặt giá sỉ', daiLy, true)).toBe(true);
   });
 });
