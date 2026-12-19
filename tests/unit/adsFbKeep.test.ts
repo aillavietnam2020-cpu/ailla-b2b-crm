@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanKeepAccounts, keepAccountRows } from '../../src/server/lib/adsFbKeep';
+import { cleanKeepAccounts, keepAccountRows, keepOldDays } from '../../src/server/lib/adsFbKeep';
 
 const rowA = { account: '111', campaign_id: 'a', spend: 1000 };
 const rowB = { account: '222', campaign_id: 'b', spend: 500 };
@@ -28,5 +28,19 @@ describe('keepAccountRows', () => {
   it('chỉ nhận mã tài khoản là số', () => {
     expect(cleanKeepAccounts(['1056409566271847', 'abc', "1'; drop", 12345678])).toEqual(['1056409566271847', '12345678']);
     expect(cleanKeepAccounts('x')).toEqual([]);
+  });
+});
+
+describe('keepOldDays', () => {
+  it('giữ ngày cũ đã rơi khỏi lần gửi mới, ngày trong lần gửi mới lấy số mới', () => {
+    const prev = { '2026-10-01': { fb: [rowA] }, '2026-10-05': { fb: [rowA] } };
+    const next = { '2026-10-05': { fb: [rowB] }, '2026-10-06': { fb: [rowB] } };
+    expect(keepOldDays(prev, next)).toBe(1);
+    expect(next['2026-10-01' as keyof typeof next]).toEqual({ fb: [rowA] });
+    expect(next['2026-10-05'].fb).toEqual([rowB]);
+  });
+  it('không có số cũ hoặc lần gửi trống thì không làm gì', () => {
+    expect(keepOldDays(undefined, { d: { fb: [] } })).toBe(0);
+    expect(keepOldDays({ a: { fb: [] } }, {})).toBe(0);
   });
 });
