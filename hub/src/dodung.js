@@ -62,10 +62,10 @@ function ddPickWire(id,L){const i=$("#"+id),box=i.nextElementSibling;
 function ddPickVal(id,L){const i=$("#"+id),v=i.value.trim();if(!v)return null;const u=i.dataset.u||(L.find(([,n])=>foldName(n)===foldName(v))||[])[0]||"";return {id:u,name:v}}
 
 /* ---------- khung chung ---------- */
-function ddFrame(m,title,sub,body){
+function ddFrame(m,title,sub,body,moiNoi){
   if(!DDS.d){m.innerHTML=(m.id==="dd-sub"?"":H(title,sub))+(DDS.err?`<div class="note red">${esc(DDS.err)}</div>`:`<p class="hint">Đang tải…</p>`);ddLoad().then(ddRerender).catch(()=>ddRerender());return false}
   const emb=m.id==="dd-sub";
-  m.innerHTML=emb?body():H(title,sub)+`<div class="filters" style="gap:6px;margin-bottom:12px">${Object.entries(DD_NOI).map(([k,t])=>`<button class="btn sm${DDS.noi===k?" pri":""}" data-ddnoi="${k}">${t}</button>`).join("")}<span class="hint" style="margin:0 0 0 6px">Đang xem đồ ở ${DD_NOI[DDS.noi]}</span></div>`+body();
+  m.innerHTML=emb?body():moiNoi?H(title,sub)+body():H(title,sub)+`<div class="filters" style="gap:6px;margin-bottom:12px">${Object.entries(DD_NOI).map(([k,t])=>`<button class="btn sm${DDS.noi===k?" pri":""}" data-ddnoi="${k}">${t}</button>`).join("")}<span class="hint" style="margin:0 0 0 6px">Đang xem đồ ở ${DD_NOI[DDS.noi]}</span></div>`+body();
   m.querySelectorAll("[data-ddnoi]").forEach(b=>b.onclick=()=>{DDS.noi=b.dataset.ddnoi;try{localStorage.setItem("dd_noi",DDS.noi)}catch(e){}renderMain()});
   m.querySelectorAll("[data-ddtab]").forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.ddtab.split(":");DDS.tab[k]=v;renderMain()});
   m.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{PAGE=b.dataset.go;render();scrollTo(0,0)});
@@ -76,7 +76,7 @@ const DD_CSS=`.ddview{overflow-x:auto;white-space:nowrap;min-width:0}
 .ddbar{display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;border-bottom:1px solid var(--line,#e6e8f0)}.ddbar .ddview{flex:1;flex-wrap:nowrap;margin:0;border-bottom:0;overflow-y:hidden;scrollbar-width:none}.ddbar .ddact{padding-bottom:6px}.ddact{display:flex;gap:6px;flex:none}
 .ddseg{display:inline-flex;border:1px solid var(--line,#e6e8f0);border-radius:10px;overflow:hidden;background:var(--surface,#fff)}.ddseg button{border:0;background:transparent;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}.ddseg button+button{border-left:1px solid var(--line,#e6e8f0)}.ddseg button.on{background:#ece9fd;color:#4b3fd1;font-weight:600}.ddsep{width:1px;align-self:stretch;background:var(--line,#e6e8f0);margin:0 4px}
 @media(max-width:760px){.ddbar{flex-wrap:wrap}.ddact{width:100%;justify-content:flex-end}}
-.ddpk{position:relative}.tbtq{cursor:pointer}.tbtq>.kpi{height:100%}.ddpk-l small{color:var(--muted);margin-left:6px;font-weight:400}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f1eefe}
+.ddpk{position:relative}.ddbuoc{display:flex!important;flex-wrap:wrap!important;gap:4px;overflow:visible!important;white-space:normal!important;max-width:none!important}table.ddt td:has(>.ddbuoc){white-space:normal!important;overflow:visible!important;text-overflow:clip!important;min-width:240px}.ddbuoc span{font-size:11.5px;padding:2px 8px;border-radius:99px;background:#f1f2f6;color:#8a8fa3;white-space:nowrap}.ddbuoc .ok{background:#e7f6ec;color:#1f8a4c}.ddbuoc .cur{background:#ece9fd;color:#4b3fd1;font-weight:600}.ddbuoc .tl{background:#fde8ec;color:#c2264b;font-weight:600}.ddtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;background:#f1f2f6;color:#555b70;margin-top:3px}.tbtq{cursor:pointer}.tbtq>.kpi{height:100%}.ddpk-l small{color:var(--muted);margin-left:6px;font-weight:400}.ddpk-l{position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:10px;box-shadow:0 8px 24px rgba(30,30,60,.12);max-height:260px;overflow:auto}.ddpk-l div{padding:9px 12px;cursor:pointer;font-weight:500}.ddpk-l div:hover{background:#f1eefe}
 .tbclk{cursor:pointer}.tbdot{width:9px;height:9px;border-radius:50%;flex:none!important;padding:0!important}
 .tbld{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}.tblist{background:var(--surface,#fff);border:1px solid var(--line,#e6e8f0);border-radius:18px;overflow:auto;max-height:70vh}
 .tbli{display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line,#eef0f5);cursor:pointer}.tbli:first-child{border-top:0}.tbli.on{background:#f0f1ff;box-shadow:inset 3px 0 #4b54d1}
@@ -94,6 +94,24 @@ const DD_CSS=`.ddview{overflow-x:auto;white-space:nowrap;min-width:0}
 const ddTabs=(k,L)=>L.map(([v,t,n])=>`<button class="btn sm${DDS.tab[k]===v?" pri":""}" data-ddtab="${k}:${v}">${t}${n?` <b>${n}</b>`:""}</button>`).join("");
 const ddOpen=html=>{$("#drawerIn").innerHTML=html;$("#drawer").hidden=false};
 const ddBtns=L=>L.map(([t,a,cls])=>`<button class="btn sm${cls?" "+cls:""}" data-dda="${a}">${t}</button>`).join(" ");
+/* ---------- Các bước của phiếu (chị Hoa duyệt demo 19/12/2026) ---------- */
+const ddCeoCan=x=>Math.round((+x.sl||0)*(+x.gia||0))>=((DDS.d&&DDS.d.nguong)||5e6);
+const ddChoCeo=x=>x.st==="ql"&&!!x.ql_at&&!x.ceo_at;
+const ddGiaoXong=x=>x.st==="huy"||(x.st==="xong"&&!!x.giao&&x.giao.nhan);
+function ddBuoc(k,x){let L,i;
+  if(k==="mau"){L=["Gửi","Lead duyệt","Kho xuất","HCNS nhận về","HCNS giao","Người xin nhận"];
+    i=x.st==="tl"?0:x.st==="lead"?1:x.st==="kho"?(x.xk?3:2):x.st==="xong"?(!x.giao?4:x.giao.nhan?6:5):-1}
+  else if(k==="mua"){const c=ddCeoCan(x)||!!x.ceo_at&&x.ceo_by!==x.user_id?1:0;L=["Gửi","Lead duyệt","Mua hàng duyệt"].concat(c?["CEO duyệt"]:[],["Mua về","HCNS giao","Người dùng nhận"]);
+    i=x.st==="tl"?0:x.st==="lead"?1:ddChoCeo(x)?3:x.st==="ql"?2:x.st==="mua"?3+c:x.st==="xong"?(!x.giao?4+c:x.giao.nhan?6+c:5+c):-1}
+  else{L=["Gửi","HCNS giao","Người mượn nhận","Trả đồ","HCNS nhận lại"];
+    i=x.st==="cho"?1:x.st==="dang"?(x.ky_nhan_at?3:2):x.st==="tra_cho"?4:x.st==="tra"?5:-1}
+  if(i<0)return `<div class="ddbuoc"><span class="tl">Đã hủy</span></div>`;
+  return `<div class="ddbuoc">${L.map((t,j)=>`<span class="${j<i?"ok":j===i?(x.st==="tl"?"tl":"cur"):""}">${j<i?"✓ ":""}${j===i&&x.st==="tl"?"Bị trả lại, sửa và gửi lại":t}</span>`).join("")}</div>`}
+/* Phiếu mới khi đang xem "Tất cả": hỏi lấy / nhận ở Văn phòng hay Nhà máy trước. */
+const ddNoiF=()=>DDS.noi||DDS.noiF||"vp";
+function ddNoiChon(fn){if(DDS.noi){fn();return}
+  ddOpen(`<h2>Văn phòng hay Nhà máy?</h2><div class="filters" style="gap:8px;margin-top:12px">${Object.entries(DD_NOI).map(([k,t])=>`<button class="btn pri" data-ddnf="${k}">${t}</button>`).join("")}<button class="btn" onclick="closeDrawer()">Đóng</button></div>`);
+  $$("[data-ddnf]").forEach(b=>b.onclick=()=>{DDS.noiF=b.dataset.ddnf;fn()})}
 function ddWireActs(m,fn){m.querySelectorAll("[data-dda]").forEach(b=>b.onclick=e=>{e.stopPropagation();fn(b.dataset.dda,b)})}
 
 /* ---------- 2. Danh mục & tồn ---------- */
@@ -163,7 +181,7 @@ async function ddThe(id){const i=ddIt(id),n=DDS.noi,hr=ddMe().hr,mu=ddMuon(id,n)
 const DD_LAY_ST={cho:["Chờ HCNS giao","amb"],dang:["Đang mượn","blu"],tra_cho:["Đã khai trả, chờ nhận lại","vio"],tra:["Đã trả","grn"],huy:["Đã hủy","gry"]};
 function pDdLay(m){
   const ok=ddFrame(m,"Lấy – trả đồ","Ai lấy, buổi quay nào, trả lại khi nào · ký nhận và trả trên web",()=>{
-    const d=DDS.d,n=DDS.noi,me=ddMe(),A=d.lay.filter(p=>p.noi===n&&(me.hr||p.user_id===me.id));
+    const d=DDS.d,n=DDS.noi,me=ddMe(),A=d.lay.filter(p=>(!n||p.noi===n)&&(me.hr||p.user_id===me.id));
     const T={cho:A.filter(p=>p.st==="cho"),dang:A.filter(p=>["dang","tra_cho"].includes(p.st)),tra:A.filter(p=>["tra","huy"].includes(p.st))},L=T[DDS.tab.lay]||T.dang;
     return `<div class="filters" style="gap:6px">${DDS.phBar||""}${ddTabs("lay",[["cho","Chờ giao",T.cho.length],["dang","Đang mượn",T.dang.length],["tra","Đã trả",T.tra.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-new">＋ Phiếu lấy đồ</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Phiếu</th><th>Người lấy</th><th>Buổi quay / việc</th><th>Đồ lấy</th><th>Hạn trả</th><th>Trạng thái</th><th></th></tr></thead><tbody>
@@ -172,9 +190,9 @@ function pDdLay(m){
       if(p.st==="dang"){if(chu&&!p.ky_nhan_at)acts.push(["Đã nhận đủ","ky:"+p.id,"pri"]);if(chu||me.hr)acts.push([me.hr?"Nhận lại đồ":"Trả đồ","tra:"+p.id,me.hr?"pri":""])}
       if(p.st==="tra_cho"&&me.hr)acts.push(["Nhận lại đồ","tra:"+p.id,"pri"]);
       acts.push(["In","in:"+p.id]);
-      return `<tr><td class="mono">${p.id}</td><td>${esc(p.user_name)}</td><td>${esc(p.shoot_txt||p.muc_dich||"")}</td><td style="font-size:13px">${p.lines.map(l=>`${ddN(l.sl)} ${esc(ddIt(l.item_id).ten)}${l.tra!=null&&p.st==="tra"?` <span class="hint">(trả ${ddN(l.tra)}${l.dung?", dùng hết "+ddN(l.dung):""}${l.tinh&&l.tinh!=="Tốt"?", "+esc(l.tinh.toLowerCase()):""})</span>`:""}`).join("<br>")}</td><td>${ddHan(p.han)}</td><td>${p.qua_han?pill("Quá hạn","red"):pill(...DD_LAY_ST[p.st])}${p.giao_name?`<div class="hint" style="margin:0">Giao: ${esc(p.giao_name)} ${ddHan(p.giao_at&&new Date(new Date(p.giao_at).getTime()+7*3600e3).toISOString())}</div>`:""}${p.st!=="cho"&&p.st!=="huy"?`<div class="hint" style="margin:0">${p.ky_nhan_at?"Người lấy đã ký nhận":"Người lấy chưa ký nhận"}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts)}</td></tr>`}).join("")||`<tr><td colspan="7" class="hint">Không có phiếu</td></tr>`}</tbody></table></div></section>`});
+      return `<tr><td class="mono">${p.id}${n?"":`<div class="hint" style="margin:0">${DD_NOI[p.noi]}</div>`}</td><td>${esc(p.user_name)}</td><td>${esc(p.shoot_txt||p.muc_dich||"")}</td><td style="font-size:13px">${p.lines.map(l=>`${ddN(l.sl)} ${esc(ddIt(l.item_id).ten)}${l.tra!=null&&p.st==="tra"?` <span class="hint">(trả ${ddN(l.tra)}${l.dung?", dùng hết "+ddN(l.dung):""}${l.tinh&&l.tinh!=="Tốt"?", "+esc(l.tinh.toLowerCase()):""})</span>`:""}`).join("<br>")}</td><td>${ddHan(p.han)}</td><td>${p.qua_han?pill("Quá hạn","red"):pill(...DD_LAY_ST[p.st])}${p.giao_name?`<div class="hint" style="margin:0">Giao: ${esc(p.giao_name)} ${ddHan(p.giao_at&&new Date(new Date(p.giao_at).getTime()+7*3600e3).toISOString())}</div>`:""}${p.st!=="cho"&&p.st!=="huy"?`<div class="hint" style="margin:0">${p.ky_nhan_at?"Người lấy đã ký nhận":"Người lấy chưa ký nhận"}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts)}</td></tr>`}).join("")||`<tr><td colspan="7" class="hint">Không có phiếu</td></tr>`}</tbody></table></div></section>`});
   if(!ok)return;
-  $("#dd-new").onclick=()=>ddPhieu();
+  $("#dd-new").onclick=()=>ddNoiChon(()=>ddPhieu());
   ddWireActs(m,async(a)=>{const[k,id]=a.split(":");const p=DDS.d.lay.find(x=>x.id===id);
     try{if(k==="giao"){await ddPost("/lay/"+id+"/giao");DDS.tab.lay="dang";ddRe("Đã giao, chờ người lấy ký nhận")}
       else if(k==="ky"){await ddPost("/lay/"+id+"/ky");ddRe("Đã ký nhận")}
@@ -182,7 +200,7 @@ function pDdLay(m){
       else if(k==="tra")ddTra(p);else if(k==="in")ddIn(p)}catch(er){ddErr(er)}});
 }
 function ddPhieu(pre){
-  const n=DDS.noi,me=ddMe(),S=ddShoots(),I=DDS.d.items.filter(i=>i.active&&(i.ton[n]||0)>0);
+  const n=ddNoiF(),me=ddMe(),S=ddShoots(),I=DDS.d.items.filter(i=>i.active&&(i.ton[n]||0)>0);
   if(!I.length){toast("Chưa có đồ nào trên kệ "+DD_NOI[n]);return}
   const row=(id,sl)=>`<tr><td><select class="ddp-i">${opt(I.map(i=>[i.id,`${i.ten} (còn ${ddN(i.ton[n])} ${i.dvt})`]),id)}</select></td><td class="n"><input type="number" class="ddp-s" value="${sl}" min="1" style="width:64px;text-align:right"></td><td><button class="btn sm" type="button" onclick="this.closest('tr').remove()">✕</button></td></tr>`;
   const han=ddToday()+"T18:00";
@@ -222,31 +240,35 @@ function ddIn(p){const t=s=>s?new Date(s).toLocaleString("vi-VN"):"—";
 }
 
 /* ---------- 4. Yêu cầu hàng mẫu từ xưởng ---------- */
-const DD_MAU_ST={lead:["Chờ Lead phòng duyệt","amb"],kho:["Chờ kho xuất","blu"],nhan:["Kho đã xuất, chờ HCNS nhận","vio"],xong:["Đã về","grn"],tl:["Trả lại","red"],huy:["Đã hủy","gry"]};
-const ddMauSt=x=>x.st==="kho"&&x.xk?"nhan":x.st;
+const DD_MAU_ST={lead:["Chờ Lead phòng duyệt","amb"],kho:["Chờ kho xuất","blu"],nhan:["Kho đã xuất, chờ HCNS nhận","vio"],xong:["Đã về, chờ HCNS giao","blu"],giao:["Đã giao, chờ người xin nhận","vio"],danhan:["Người xin đã nhận","grn"],tl:["Trả lại","red"],huy:["Đã hủy","gry"]};
+const ddMauSt=x=>x.st==="kho"&&x.xk?"nhan":x.st==="xong"&&x.giao?(x.giao.nhan?"danhan":"giao"):x.st;
 function pDdMau(m){
   const ok=ddFrame(m,"Yêu cầu hàng mẫu","Xin mẫu → Lead phòng duyệt → kho thành phẩm xuất (phiếu xuất kho thật) → HCNS nhận về",()=>{
     const d=DDS.d,n=DDS.noi,me=ddMe();
     const mine=x=>me.hr||me.kho||x.user_id===me.id||(me.lead&&x.pb===me.pb)||me.ceo;
-    const A=d.mau.filter(x=>x.noi===n&&mine(x)),T={cho:A.filter(x=>["lead","kho"].includes(x.st)),xong:A.filter(x=>["xong","tl","huy"].includes(x.st))},L=T[DDS.tab.mau]||T.cho;
+    const A=d.mau.filter(x=>(!n||x.noi===n)&&mine(x)),T={cho:A.filter(x=>!ddGiaoXong(x)),xong:A.filter(ddGiaoXong)},L=T[DDS.tab.mau]||T.cho;
     const acts=x=>{const s=ddMauSt(x),a=[];
       if(s==="lead"&&(me.ceo||(me.lead&&me.pb===x.pb&&x.user_id!==me.id)))a.push(["Duyệt","ok:"+x.id,"pri"],["Trả lại","tl:"+x.id]);
       if(s==="kho"&&me.kho)a.push(["Xuất kho","xk:"+x.id,"pri"]);
       if(s==="nhan"&&me.hr)a.push(["Đã nhận về","nh:"+x.id,"pri"]);
-      if(["lead","kho"].includes(s)&&(x.user_id===me.id||me.hr))a.push(["Hủy","huy:"+x.id]);return a};
+      if(s==="xong"&&me.hr)a.push(["Giao cho người xin","gx:"+x.id,"pri"]);
+      if(s==="tl"&&x.user_id===me.id)a.push(["Sửa và gửi lại","gl:"+x.id,"pri"]);
+      if(["lead","kho","tl"].includes(s)&&(x.user_id===me.id||me.hr))a.push(["Hủy","huy:"+x.id]);return a};
     return `<div class="filters" style="gap:6px">${DDS.phBar||""}${ddTabs("mau",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-ym">＋ Yêu cầu hàng mẫu</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Người xin</th><th>Hàng mẫu</th><th class="n">Số lượng</th><th>Dùng cho</th><th>Cần trước</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-    ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.kho_ten||x.kho_code)}</b><div class="hint" style="margin:0">${esc(x.kho_code)}${x.xk?" · phiếu xuất "+esc(x.xk.doc_no):""}</div></td><td class="n">${ddN(x.sl)} ${esc(x.kho_dvt)}${x.xk&&x.xk.sl!==x.sl?`<div class="hint" style="margin:0">kho xuất ${ddN(x.xk.sl)}</div>`:""}</td><td>${esc(x.shoot_txt||x.ghi_chu||"")}</td><td>${ddDmy(x.can_ngay)}</td><td>${pill(...DD_MAU_ST[ddMauSt(x)])}${x.lead_name&&x.st!=="lead"?`<div class="hint" style="margin:0">${x.st==="tl"?"Trả lại":"Duyệt"}: ${esc(x.lead_name)}</div>`:""}${x.ly_do?`<div class="hint" style="margin:0">${esc(x.ly_do)}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>`});
+    ${L.map(x=>`<tr><td class="mono">${x.id}${n?"":`<div class="hint" style="margin:0">${DD_NOI[x.noi]}</div>`}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.kho_ten||x.kho_code)}</b><div class="hint" style="margin:0">${esc(x.kho_code)}${x.xk?" · phiếu xuất "+esc(x.xk.doc_no):""}</div></td><td class="n">${ddN(x.sl)} ${esc(x.kho_dvt)}${x.xk&&x.xk.sl!==x.sl?`<div class="hint" style="margin:0">kho xuất ${ddN(x.xk.sl)}</div>`:""}</td><td>${esc(x.shoot_txt||x.ghi_chu||"")}</td><td>${ddDmy(x.can_ngay)}</td><td>${pill(...DD_MAU_ST[ddMauSt(x)])}${x.lead_name&&x.st!=="lead"?`<div class="hint" style="margin:0">${x.st==="tl"?"Trả lại":"Duyệt"}: ${esc(x.lead_name)}</div>`:""}${x.ly_do?`<div class="hint" style="margin:0">${esc(x.ly_do)}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>`});
   if(!ok)return;
-  $("#dd-ym").onclick=()=>ddFormMau();
+  $("#dd-ym").onclick=()=>ddNoiChon(()=>ddFormMau());
   ddWireActs(m,async a=>{const[k,id]=a.split(":"),x=DDS.d.mau.find(y=>y.id===id);
     try{if(k==="ok"){await ddPost("/mau/"+id+"/duyet",{});ddRe("Đã duyệt, chuyển kho xuất")}
       else if(k==="tl"){const ly=prompt("Lý do trả lại?");if(!ly)return;await ddPost("/mau/"+id+"/duyet",{ok:false,ly_do:ly});ddRe("Đã trả lại")}
       else if(k==="huy"){const ly=prompt("Lý do hủy?");if(ly===null)return;await ddPost("/mau/"+id+"/huy",{ly_do:ly});ddRe("Đã hủy")}
       else if(k==="nh"){await ddPost("/mau/"+id+"/nhan");ddRe("Đã nhận về "+DD_NOI[x.noi])}
+      else if(k==="gx"){if(!confirm(`Giao ${ddN(x.nhan_sl||x.sl)} ${x.kho_ten||x.kho_code} cho ${x.user_name}?`))return;await ddPost("/mau/"+id+"/giao");ddRe("Đã giao, chờ "+x.user_name+" bấm Đã nhận")}
+      else if(k==="gl")ddFormMau(x)
       else if(k==="xk")ddXuat(x)}catch(er){ddErr(er)}});
 }
-function ddFormMau(){const n=DDS.noi,S=ddShoots(),I=typeof KHO!=="undefined"&&KHO.items?[...KHO.items.values()].filter(x=>["TP","HH","COMBO"].includes(x.cls)&&x.active!==0):[];
+function ddFormMau(x){if(x){ddFormMauLai(x);return}const n=ddNoiF(),S=ddShoots(),I=typeof KHO!=="undefined"&&KHO.items?[...KHO.items.values()].filter(x=>["TP","HH","COMBO"].includes(x.cls)&&x.active!==0):[];
   const coSan=DDS.d.items.filter(i=>i.loai==="mau"&&i.ton[n]>0);
   ddOpen(`<h2>Yêu cầu hàng mẫu từ xưởng · về ${DD_NOI[n]}</h2><form class="frm" onsubmit="return false">
    <label class="field">Sản phẩm (mã kho thành phẩm)<input id="ym-ma" list="ym-l" placeholder="Gõ mã hoặc tên sản phẩm"><datalist id="ym-l">${I.map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join("")}</datalist></label>
@@ -260,6 +282,13 @@ function ddFormMau(){const n=DDS.noi,S=ddShoots(),I=typeof KHO!=="undefined"&&KH
     try{const r=await ddPost("/mau",{noi:n,kho_code:$("#ym-ma").value.trim(),sl:+$("#ym-sl").value,can_ngay:$("#ym-can").value,shoot_id:sq,shoot_txt:s?s.txt:"",ghi_chu:$("#ym-gc").value});
       closeDrawer();DDS.tab.mau="cho";ddRe(r.st==="lead"?"Đã gửi, chờ Lead phòng duyệt":"Đã gửi kho xuất")}catch(er){e.target.disabled=false;$("#ym-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
 }
+function ddFormMauLai(x){
+  ddOpen(`<h2>Sửa và gửi lại · ${x.id}</h2><p><b>${esc(x.kho_ten||x.kho_code)}</b> · ${DD_NOI[x.noi]}</p>${x.ly_do?`<div class="note amb">Lý do trả lại: ${esc(x.ly_do)}</div>`:""}<form class="frm" onsubmit="return false">
+   <div class="row4"><label class="field">Số lượng<input id="yl-sl" type="number" value="${x.sl}" min="1"></label></div>
+   <label class="field">Ghi chú / dùng làm gì<input id="yl-gc" value="${esc(x.ghi_chu||"")}"></label>
+   <div id="yl-e"></div><div class="filters" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDrawer()">Đóng</button><button class="btn pri" id="yl-ok">Gửi lại</button></div></form>`);
+  $("#yl-ok").onclick=async e=>{e.target.disabled=true;
+    try{const r=await ddPost("/mau/"+x.id+"/gui-lai",{sl:+$("#yl-sl").value,ghi_chu:$("#yl-gc").value});closeDrawer();ddRe(r.st==="lead"?"Đã gửi lại, chờ Lead phòng duyệt":"Đã gửi lại, chờ kho xuất")}catch(er){e.target.disabled=false;$("#yl-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}}}
 function ddXuat(x){
   ddOpen(`<h2>Xuất kho hàng mẫu · ${x.id}</h2><p>Web lập <b>Phiếu xuất kho</b> ở Kho thành phẩm:</p><div class="tbl"><table><tbody><tr><td>Lý do</td><td><b>Hàng mẫu Marketing</b></td></tr><tr><td>Sản phẩm</td><td>${esc(x.kho_code)} · ${esc(x.kho_ten)}</td></tr>
    <tr><td>Số lượng</td><td><input type="number" id="xk-sl" value="${x.sl}" style="width:80px"> ${esc(x.kho_dvt)} <span class="hint">(xin ${ddN(x.sl)})</span></td></tr><tr><td>Ngày xuất</td><td><input type="date" id="xk-d" value="${ddToday()}"></td></tr><tr><td>Nơi nhận</td><td>HCNS · ${DD_NOI[x.noi]} (${esc(x.user_name)} xin)</td></tr></tbody></table></div>
@@ -274,30 +303,34 @@ function ddXuat(x){
 }
 
 /* ---------- 5. Đề nghị mua đồ dùng ---------- */
-const DD_MUA_ST={lead:["Chờ Lead phòng duyệt","amb"],ql:["Chờ Quản lý mua hàng duyệt","amb"],mua:["Đã duyệt, chờ mua","blu"],xong:["Đã mua về","grn"],tl:["Cần sửa","red"],huy:["Đã hủy","gry"]};
+const DD_MUA_ST={lead:["Chờ Lead phòng duyệt","amb"],ql:["Chờ Quản lý mua hàng duyệt","amb"],ceo:["Chờ CEO duyệt","amb"],mua:["Đã duyệt, chờ mua","blu"],xong:["Đã mua về, chờ HCNS giao","blu"],giao:["Đã giao, chờ người dùng nhận","vio"],danhan:["Người dùng đã nhận","grn"],tl:["Cần sửa","red"],huy:["Đã hủy","gry"]};
+const ddMuaSt=x=>ddChoCeo(x)?"ceo":x.st==="xong"&&x.giao?(x.giao.nhan?"danhan":"giao"):x.st;
 function pDdMua(m){
   const ok=ddFrame(m,"Đề nghị mua đồ dùng","Gửi → Lead phòng duyệt → Quản lý mua hàng duyệt → mua về nhập tồn, phiếu chi vào Sổ chi phí",()=>{
     const d=DDS.d,n=DDS.noi,me=ddMe();
     const mine=x=>me.hr||me.ql||me.ceo||x.user_id===me.id||(me.lead&&x.pb===me.pb);
-    const A=d.mua.filter(x=>x.noi===n&&mine(x)),T={cho:A.filter(x=>["lead","ql","mua","tl"].includes(x.st)),xong:A.filter(x=>["xong","huy"].includes(x.st))},L=T[DDS.tab.mua]||T.cho;
+    const A=d.mua.filter(x=>(!n||x.noi===n)&&mine(x)),T={cho:A.filter(x=>!ddGiaoXong(x)),xong:A.filter(ddGiaoXong)},L=T[DDS.tab.mua]||T.cho;
     const acts=x=>{const a=[];
       if(x.st==="lead"&&(me.ceo||(me.lead&&me.pb===x.pb&&x.user_id!==me.id)))a.push(["Duyệt","ok:"+x.id,"pri"],["Cần sửa","tl:"+x.id]);
-      if(x.st==="ql"&&me.ql)a.push(["Duyệt","ok:"+x.id,"pri"],["Cần sửa","tl:"+x.id]);
+      if(x.st==="ql"&&!ddChoCeo(x)&&me.ql)a.push(["Duyệt","ok:"+x.id,"pri"],["Cần sửa","tl:"+x.id]);
+      if(ddChoCeo(x)&&me.ceo)a.push(["Duyệt","ok:"+x.id,"pri"],["Cần sửa","tl:"+x.id]);
       if(x.st==="mua"&&(me.hr||me.ql))a.push(["Đã mua về","nh:"+x.id,"pri"]);
+      if(x.st==="xong"&&!x.giao&&(me.hr||me.ql))a.push(["Giao cho người dùng","gx:"+x.id,"pri"]);
       if(x.st==="tl"&&x.user_id===me.id)a.push(["Sửa, gửi lại","gl:"+x.id,"pri"]);
       if(["lead","ql","mua","tl"].includes(x.st)&&(x.user_id===me.id||me.hr))a.push(["Hủy","huy:"+x.id]);return a};
     return `<div class="filters" style="gap:6px">${DDS.phBar||""}${ddTabs("mua",[["cho","Đang chạy",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" id="dd-dm">＋ Đề nghị mua</button></div>
     <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Mã</th><th>Người đề nghị</th><th>Đồ cần mua</th><th class="n">Số lượng</th><th class="n">Thành tiền</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-    ${L.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.ten)}</b>${x.link?`<div class="hint" style="margin:0">${/^https?:\/\//.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener">Link / báo giá</a>`:esc(x.link)}</div>`:""}</td><td class="n">${ddN(x.st==="xong"?x.thuc_sl:x.sl)} ${esc(x.dvt)}</td><td class="n">${ddN(x.st==="xong"?x.thuc_tien:x.sl*x.gia)}</td><td>${esc(x.ly_do)}</td><td>${pill(...DD_MUA_ST[x.st])}${x.lead_name?`<div class="hint" style="margin:0">Lead: ${esc(x.lead_name)}</div>`:""}${x.ql_name?`<div class="hint" style="margin:0">Mua hàng: ${esc(x.ql_name)}</div>`:""}${x.ly_do_tl?`<div class="hint" style="margin:0">${esc(x.ly_do_tl)}</div>`:""}${x.pc_id?`<div class="hint" style="margin:0">Có phiếu chi ở Sổ chi phí</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>`});
+    ${L.map(x=>`<tr><td class="mono">${x.id}${n?"":`<div class="hint" style="margin:0">${DD_NOI[x.noi]}</div>`}</td><td>${esc(x.user_name)}</td><td><b>${esc(x.ten)}</b>${x.link?`<div class="hint" style="margin:0">${/^https?:\/\//.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener">Link / báo giá</a>`:esc(x.link)}</div>`:""}</td><td class="n">${ddN(x.st==="xong"?x.thuc_sl:x.sl)} ${esc(x.dvt)}</td><td class="n">${ddN(x.st==="xong"?x.thuc_tien:x.sl*x.gia)}</td><td>${esc(x.ly_do)}</td><td>${pill(...DD_MUA_ST[ddMuaSt(x)])}${x.lead_name?`<div class="hint" style="margin:0">Lead: ${esc(x.lead_name)}</div>`:""}${x.ql_name?`<div class="hint" style="margin:0">Mua hàng: ${esc(x.ql_name)}</div>`:""}${x.ceo_name&&x.ceo_by!==x.user_id?`<div class="hint" style="margin:0">CEO: ${esc(x.ceo_name)}</div>`:""}${x.giao&&x.giao.kind==="tb"?`<div class="hint" style="margin:0">Mã máy: ${esc(x.giao.ma)}</div>`:""}${x.ly_do_tl?`<div class="hint" style="margin:0">${esc(x.ly_do_tl)}</div>`:""}${x.pc_id?`<div class="hint" style="margin:0">Có phiếu chi ở Sổ chi phí</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(x))}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">Không có</td></tr>`}</tbody></table></div></section>`});
   if(!ok)return;
-  $("#dd-dm").onclick=()=>ddFormMua();
+  $("#dd-dm").onclick=()=>ddNoiChon(()=>ddFormMua());
   ddWireActs(m,async a=>{const[k,id]=a.split(":"),x=DDS.d.mua.find(y=>y.id===id);
-    try{if(k==="ok"){const r=await ddPost("/mua/"+id+"/duyet",{});ddRe(r.st==="ql"?"Đã duyệt, chuyển Quản lý mua hàng":"Đã duyệt, chờ mua")}
+    try{if(k==="ok"){const r=await ddPost("/mua/"+id+"/duyet",{});ddRe(r.st==="ql"?"Đã duyệt, chuyển Quản lý mua hàng":r.st==="ceo"?"Đã duyệt, chuyển CEO duyệt":"Đã duyệt, chờ mua")}
+      else if(k==="gx")ddMuaGiao(x)
       else if(k==="tl"){const ly=prompt("Cần sửa gì?");if(!ly)return;await ddPost("/mua/"+id+"/duyet",{ok:false,ly_do:ly});ddRe("Đã trả lại")}
       else if(k==="huy"){const ly=prompt("Lý do hủy?");if(ly===null)return;await ddPost("/mua/"+id+"/huy",{ly_do:ly});ddRe("Đã hủy")}
       else if(k==="gl")ddFormMua(x);else if(k==="nh")ddMuaVe(x)}catch(er){ddErr(er)}});
 }
-function ddFormMua(x){const n=DDS.noi,I=DDS.d.items.filter(i=>i.active&&i.loai!=="mau");
+function ddFormMua(x){const n=x?x.noi:ddNoiF(),I=DDS.d.items.filter(i=>i.active&&i.loai!=="mau");
   ddOpen(`<h2>${x?"Sửa, gửi lại "+x.id:"Đề nghị mua đồ dùng · "+DD_NOI[n]}</h2><form class="frm" onsubmit="return false">
    ${x?`<p><b>${esc(x.ten)}</b> · cần sửa: ${esc(x.ly_do_tl||"")}</p>`:`<div class="row4"><label class="field" style="grid-column:span 2">Đồ cần mua<select id="dm-i">${opt([["","Đồ mới (chưa có trong danh mục)"]].concat(I.map(i=>[i.id,i.ten+" (còn "+ddN(i.ton[n])+" "+i.dvt+")"])),"")}</select></label>
    <label class="field" id="dm-tw" style="grid-column:span 2">Tên đồ mới<input id="dm-ten" placeholder="VD: Micro không dây cài áo"></label></div>
@@ -306,13 +339,13 @@ function ddFormMua(x){const n=DDS.noi,I=DDS.d.items.filter(i=>i.active&&i.loai!=
    <label class="field">Lý do<input id="dm-ly" value="${esc(x?x.ly_do:"")}" placeholder="VD: quay 2 người cùng lúc thiếu micro"></label>${x?"":`<label class="field">Link / báo giá (nếu có)<input id="dm-link" placeholder="Dán link sản phẩm"></label>`}
    <p class="hint" id="dm-h"></p><div id="dm-e"></div>
    <div class="filters" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDrawer()">Đóng</button><button class="btn pri" id="dm-ok">${x?"Gửi lại":"Gửi đề nghị"}</button></div></form>`);
-  const up=()=>{const t=(+$("#dm-sl").value||0)*(+$("#dm-g").value||0);$("#dm-h").innerHTML=`Thành tiền dự kiến <b>${ddN(t)} đ</b>. Lead phòng duyệt, rồi Quản lý mua hàng duyệt.`};
+  const up=()=>{const t=(+$("#dm-sl").value||0)*(+$("#dm-g").value||0);$("#dm-h").innerHTML=`Thành tiền dự kiến <b>${ddN(t)} đ</b>. Lead phòng duyệt, rồi Quản lý mua hàng duyệt${t>=((DDS.d&&DDS.d.nguong)||5e6)?", rồi CEO duyệt":""}.`};
   ["#dm-sl","#dm-g"].forEach(s=>$(s).oninput=up);up();
   if(!x){const sw=()=>{const moi=!$("#dm-i").value;$("#dm-tw").hidden=!moi;$("#dm-lw").hidden=!moi};$("#dm-i").onchange=()=>{sw();const it=DDS.d.items.find(i=>i.id===$("#dm-i").value);if(it&&it.gia){$("#dm-g").value=it.gia;up()}};sw()}
   $("#dm-ok").onclick=async e=>{e.target.disabled=true;
     try{const r=x?await ddPost("/mua/"+x.id+"/gui-lai",{sl:+$("#dm-sl").value,gia:+$("#dm-g").value,ly_do:$("#dm-ly").value})
       :await ddPost("/mua",{noi:n,item_id:$("#dm-i").value,ten:$("#dm-ten").value,loai:$("#dm-loai").value,dvt:$("#dm-dvt").value,sl:+$("#dm-sl").value,gia:+$("#dm-g").value,ly_do:$("#dm-ly").value,link:$("#dm-link").value});
-      closeDrawer();DDS.tab.mua="cho";ddRe({lead:"Đã gửi, chờ Lead phòng duyệt",ql:"Đã gửi, chờ Quản lý mua hàng duyệt",mua:"Đã gửi, chờ mua"}[r.st]||"Đã gửi")}catch(er){e.target.disabled=false;$("#dm-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
+      closeDrawer();DDS.tab.mua="cho";ddRe({lead:"Đã gửi, chờ Lead phòng duyệt",ql:"Đã gửi, chờ duyệt",mua:"Đã gửi, chờ mua"}[r.st]||"Đã gửi")}catch(er){e.target.disabled=false;$("#dm-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
 }
 /* Nhóm chi phí cho phiếu chi nháp: nhà máy → G16 (vật tư, đồ dùng xưởng); thiết bị / công cụ từ 2 triệu một cái → G28 (kế toán ghi tăng CCDC);
    thiết bị quay → G11 (công cụ Marketing); còn lại → G21 (văn phòng). */
@@ -337,24 +370,75 @@ function ddMuaVe(x){
       closeDrawer();DDS.tab.mua="xong";ddRe(pcId?"Đã nhập tồn, phiếu chi chờ kế toán xác nhận":"Đã nhập tồn")}catch(er){e.target.disabled=false;$("#mv-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}};
 }
 
+/* Giao đồ mua về cho người dùng: máy có mã riêng (mỗi cái một mã, dán tem) thêm ở Thiết bị và cấp phát luôn; đồ đếm số lượng lập phiếu lấy đồ đã giao. */
+function ddMuaGiao(x){const it=ddIt(x.item_id),sl=x.thuc_sl||x.sl,nh=TBS.d?TBS.d.nhom:["Khác"],maR=it.loai==="tb"||it.loai==="cc";
+  ddOpen(`<h2>Giao cho người dùng · ${x.id}</h2><p><b>${esc(x.ten)}</b> · ${ddN(sl)} ${esc(x.dvt)} · ${DD_NOI[x.noi]}</p><form class="frm" onsubmit="return false">
+   ${ddPickHtml("mg-u","Giao cho","Gõ tên để tìm",x.user_name,x.user_id)}
+   <label class="inl"><input type="checkbox" id="mg-ma"${maR?" checked":""}> Máy có mã riêng, dán tem QR (mỗi cái một mã)</label>
+   <div class="row4" id="mg-mw"><label class="field">Loại máy<select id="mg-nh">${nh.map(k=>`<option${k===(nh.includes("Thiết bị quay")?"Thiết bị quay":"Khác")?" selected":""}>${esc(k)}</option>`).join("")}</select></label></div>
+   <div class="row4" id="mg-sw"><label class="field">Số lượng giao<input type="number" id="mg-sl" value="${sl}" min="1"></label></div>
+   <div id="mg-e"></div><div class="filters" style="justify-content:flex-end"><button class="btn" type="button" onclick="closeDrawer()">Đóng</button><button class="btn pri" id="mg-ok">Giao</button></div></form>`);
+  ddPickWire("mg-u",ddCrm());
+  const sw=()=>{const m=$("#mg-ma").checked;$("#mg-mw").hidden=!m;$("#mg-sw").hidden=m};$("#mg-ma").onchange=sw;sw();
+  $("#mg-ok").onclick=async e=>{const u=ddPickVal("mg-u",ddCrm());if(!u||!u.id){$("#mg-e").innerHTML=`<div class="note red">Gõ tên rồi chọn người trong danh sách hiện ra</div>`;return}
+    e.target.disabled=true;
+    try{if($("#mg-ma").checked){const n=Math.min(Math.round(sl),50),ids=[];
+        for(let i=0;i<n;i++){const r=await tbPost("",{ten:x.ten,nhom:$("#mg-nh").value,noi:x.noi,item_id:x.item_id,ghi_chu:"Mua theo "+x.id});await tbPost("/"+r.id+"/cap",{giu_id:u.id});ids.push(r.id)}
+        await ddPost("/mua/"+x.id+"/giao",{tb_ids:ids});if(TBS)TBS.at=0;closeDrawer();ddRe(`Đã thêm ${ids.length} máy và cấp phát cho ${u.name}. In tem QR ở Thiết bị.`)}
+      else{await ddPost("/mua/"+x.id+"/giao",{user_id:u.id,sl:+$("#mg-sl").value});closeDrawer();ddRe("Đã giao, chờ "+u.name+" bấm Đã nhận")}}
+    catch(er){e.target.disabled=false;$("#mg-e").innerHTML=`<div class="note red">${esc(er.message)}</div>`}}}
+
+/* ---------- Phiếu chờ tôi duyệt (Lead, Quản lý mua hàng, CEO) ---------- */
+function ddChoToiDuyet(){const d=DDS.d,me=ddMe(),laLead=x=>me.ceo||(me.lead&&x.pb===me.pb&&x.user_id!==me.id);
+  return [...d.mau.filter(x=>x.st==="lead"&&laLead(x)).map(x=>({k:"mau",x})),
+    ...d.mua.filter(x=>(x.st==="lead"&&laLead(x))||(x.st==="ql"&&!ddChoCeo(x)&&me.ql)||(ddChoCeo(x)&&me.ceo)).map(x=>({k:"mua",x}))]}
+const ddNd=(k,x)=>k==="mau"?`<b>${ddN(x.sl)} ${esc(x.kho_ten||x.kho_code)}</b><div class="hint" style="margin:0">${esc(x.shoot_txt||x.ghi_chu||"")}</div>`
+  :k==="mua"?`<b>${esc(x.ten)}</b> · ${ddN(x.sl)} ${esc(x.dvt)}<div class="hint" style="margin:0">${ddN(Math.round(x.sl*x.gia))} đ · ${esc(x.ly_do||"")}</div>`
+  :`<b>${x.lines.map(l=>ddN(l.sl)+" "+esc(ddIt(l.item_id).ten)).join(", ")}</b><div class="hint" style="margin:0">${esc(x.shoot_txt||x.muc_dich||"")}${x.han?" · hạn trả "+ddHan(x.han):""}</div>`;
+const DD_KIND={mau:"Xin hàng mẫu",mua:"Đề nghị mua",lay:"Mượn đồ"};
+function pDdDuyet(m){
+  const ok=ddFrame(m,"Phiếu chờ tôi duyệt","Hàng mẫu, đề nghị mua đồ dùng, thiết bị",()=>{const L=ddChoToiDuyet();
+    return `<section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Phiếu</th><th>Người gửi</th><th>Nội dung</th><th>Đang đến bước nào</th><th></th></tr></thead><tbody>
+    ${L.map(({k,x})=>`<tr><td class="mono">${x.id}<div><span class="ddtag">${DD_KIND[k]}</span></div></td><td>${esc(x.user_name)}<div class="hint" style="margin:0">${DD_NOI[x.noi]}</div></td><td>${ddNd(k,x)}</td><td>${ddBuoc(k,x)}</td><td class="ddact" style="white-space:nowrap">${ddBtns([["Duyệt","ok:"+k+":"+x.id,"pri"],[k==="mua"?"Cần sửa":"Trả lại","tl:"+k+":"+x.id]])}</td></tr>`).join("")||`<tr><td colspan="5" class="hint">Không có phiếu chờ duyệt.</td></tr>`}</tbody></table></div></section>`},1);
+  if(!ok)return;
+  ddWireActs(m,async a=>{const[t,k,id]=a.split(":");
+    try{if(t==="ok"){const r=await ddPost(`/${k}/${id}/duyet`,{});ddRe({kho:"Đã duyệt, chuyển kho xuất",ql:"Đã duyệt, chuyển Quản lý mua hàng",ceo:"Đã duyệt, chuyển CEO duyệt",mua:"Đã duyệt, chờ mua"}[r.st]||"Đã duyệt")}
+      else{const ly=prompt(k==="mua"?"Cần sửa gì?":"Lý do trả lại?");if(!ly)return;await ddPost(`/${k}/${id}/duyet`,{ok:false,ly_do:ly});ddRe("Đã trả lại người gửi")}}catch(er){ddErr(er)}});
+}
+
 /* ---------- 6. Của tôi ---------- */
 function pDdToi(m){
   if(!TBS.d&&!TBS.busy&&!TBS.err)tbLoad().then(ddRerender).catch(()=>{});
-  const ok=ddFrame(m,"Đồ tôi đang giữ","Thiết bị được giao, đồ đang mượn, yêu cầu đã gửi, việc cần duyệt",()=>{
+  const ok=ddFrame(m,"Phiếu đồ dùng, hàng mẫu của tôi","Xin hàng mẫu, đề nghị mua thiết bị, mượn đồ đi quay · thiết bị được giao",()=>{
     const TB=TBS.d?TBS.d.tb.filter(t=>t.giu_id===ddMe().id):[];
     const d=DDS.d,me=ddMe(),mine=d.lay.filter(p=>p.user_id===me.id&&["cho","dang","tra_cho"].includes(p.st));
     const ym=d.mau.filter(x=>x.user_id===me.id&&["lead","kho"].includes(x.st)),dm=d.mua.filter(x=>x.user_id===me.id&&["lead","ql","mua","tl"].includes(x.st));
-    const duyet=[...d.mau.filter(x=>x.st==="lead"&&(me.ceo||(me.lead&&x.pb===me.pb&&x.user_id!==me.id))).map(x=>[`<b>${x.id}</b> ${esc(x.user_name)} xin ${ddN(x.sl)} ${esc(x.kho_ten)}`,"vp_mau"]),
+    const duyet=[...d.mau.filter(x=>x.st==="lead"&&(me.ceo||(me.lead&&x.pb===me.pb&&x.user_id!==me.id))).map(x=>[`<b>${x.id}</b> ${esc(x.user_name)} xin ${ddN(x.sl)} ${esc(x.kho_ten)}`,"vp_duyet"]),
       ...d.mau.filter(x=>x.st==="kho"&&!x.xk&&me.kho).map(x=>[`<b>${x.id}</b> chờ kho xuất ${ddN(x.sl)} ${esc(x.kho_ten)}`,"vp_mau"]),
-      ...d.mua.filter(x=>(x.st==="lead"&&(me.ceo||(me.lead&&x.pb===me.pb&&x.user_id!==me.id)))||(x.st==="ql"&&me.ql)).map(x=>[`<b>${x.id}</b> ${esc(x.user_name)} đề nghị mua ${esc(x.ten)} · ${ddN(x.sl*x.gia)} đ`,"vp_mua"])];
-    const it=p=>`<div class="ddrow"><div><b>${p.id}</b> · ${DD_NOI[p.noi]} · ${pill(...(p.qua_han?["Quá hạn","red"]:DD_LAY_ST[p.st]))} hạn ${ddHan(p.han)}<div style="font-size:13px">${p.lines.map(l=>ddN(l.sl)+" "+esc(ddIt(l.item_id).ten)).join(" · ")}</div></div>${p.st==="dang"&&!p.ky_nhan_at?`<button class="btn sm pri" data-dda="ky:${p.id}">Đã nhận đủ</button>`:""}${p.st==="dang"?`<button class="btn sm" data-dda="tra:${p.id}">Trả đồ</button>`:""}</div>`;
-    return `<div class="grid kpis">${kpi("Phiếu đang giữ",mine.length,mine.filter(p=>p.qua_han).length?mine.filter(p=>p.qua_han).length+" quá hạn":"")}${kpi("Yêu cầu hàng mẫu",ym.length)}${kpi("Đề nghị mua",dm.length)}${duyet.length?kpi("Cần tôi duyệt / xuất",duyet.length,"","var(--orange)"):""}</div>
+      ...d.mua.filter(x=>(x.st==="lead"&&(me.ceo||(me.lead&&x.pb===me.pb&&x.user_id!==me.id)))||(x.st==="ql"&&!ddChoCeo(x)&&me.ql)||(ddChoCeo(x)&&me.ceo)).map(x=>[`<b>${x.id}</b> ${esc(x.user_name)} đề nghị mua ${esc(x.ten)} · ${ddN(x.sl*x.gia)} đ`,"vp_duyet"])];
+    const lk=new Set([...d.mau,...d.mua].filter(x=>x.giao&&x.giao.kind==="lay").map(x=>x.giao.ids[0]));
+    const P=[...d.mau.filter(x=>x.user_id===me.id).map(x=>({k:"mau",x})),...d.mua.filter(x=>x.user_id===me.id).map(x=>({k:"mua",x})),...d.lay.filter(p=>p.user_id===me.id&&!lk.has(p.id)).map(x=>({k:"lay",x}))]
+      .sort((a,b)=>String(b.x.updated_at||b.x.created_at).localeCompare(String(a.x.updated_at||a.x.created_at)));
+    const xong=({k,x})=>k==="lay"?["tra","huy"].includes(x.st):ddGiaoXong(x);
+    const T={cho:P.filter(o=>!xong(o)),xong:P.filter(xong)},L=T[DDS.tab.toi]||T.cho;
+    const acts=({k,x})=>{const a=[];
+      if(x.st==="tl")a.push(["Sửa và gửi lại","gl:"+k+":"+x.id,"pri"]);
+      if(k!=="lay"&&x.st==="xong"&&x.giao&&!x.giao.nhan)a.push(["Đã nhận",(x.giao.kind==="tb"?"tbn:":"ky:")+x.giao.ids.join(","),"pri"]);
+      if(k==="lay"&&x.st==="dang"&&!x.ky_nhan_at)a.push(["Đã nhận đủ","ky:"+x.id,"pri"]);
+      if(k==="lay"&&x.st==="dang")a.push(["Trả đồ","tra:"+x.id]);
+      return a};
+    return `<div class="grid kpis">${kpi("Đang xử lý",T.cho.length)}${kpi("Cần tôi bấm",T.cho.filter(o=>acts(o).length).length,"","var(--orange)")}${kpi("Đã xong",T.xong.length)}${duyet.length?kpi("Cần tôi duyệt / xuất",duyet.length,"","var(--orange)"):""}</div>
     ${duyet.length?`<section class="card"><div class="card-h"><h2>Cần duyệt / xuất</h2></div>${duyet.map(([t,g])=>`<div class="ddrow"><div>${t}</div><button class="btn sm pri" data-go="${g}">Mở</button></div>`).join("")}</section>`:""}
     ${TB.length?`<section class="card"><div class="card-h"><h2>Thiết bị được giao</h2></div>${TB.map(t=>`<div class="ddrow"><div><b>${esc(t.ma)}</b> · ${esc(t.ten)}<div class="hint" style="margin:0">Giao ${ddDmy(t.giu_tu)}${t.nhan_at?" · đã xác nhận":""}</div></div>${t.nhan_at?"":`<button class="btn sm pri" data-dda="tbnhan:${t.id}">Đã nhận</button>`}</div>`).join("")}</section>`:""}
-    <section class="card"><div class="card-h"><h2>Đang giữ</h2><span class="sp"></span><button class="btn sm pri" data-go="vp_lay">＋ Lấy đồ</button><button class="btn sm" data-go="vp_mau">＋ Xin hàng mẫu</button><button class="btn sm" data-go="vp_mua">＋ Đề nghị mua</button></div>${mine.map(it).join("")||'<p class="hint">Không giữ đồ nào.</p>'}</section>
-    ${ym.length||dm.length?`<section class="card"><div class="card-h"><h2>Đã gửi</h2></div>${ym.map(x=>`<div class="ddrow"><div><b>${x.id}</b> ${ddN(x.sl)} ${esc(x.kho_ten)} · ${pill(...DD_MAU_ST[ddMauSt(x)])}</div></div>`).join("")}${dm.map(x=>`<div class="ddrow"><div><b>${x.id}</b> ${esc(x.ten)} · ${pill(...DD_MUA_ST[x.st])}</div></div>`).join("")}</section>`:""}`});
+    <div class="filters" style="gap:6px">${ddTabs("toi",[["cho","Đang xử lý",T.cho.length],["xong","Đã xong",T.xong.length]])}<span style="margin-left:auto"></span><button class="btn pri" data-ddmoi="mau">＋ Xin hàng mẫu</button><button class="btn pri" data-ddmoi="mua">＋ Đề nghị mua thiết bị</button><button class="btn pri" data-ddmoi="lay">＋ Mượn đồ đi quay</button></div>
+    <section class="card flush"><div class="tbl"><table class="ddt"><thead><tr><th>Phiếu</th><th>Nội dung</th><th>Đang đến bước nào</th><th></th></tr></thead><tbody>
+    ${L.map(o=>`<tr><td class="mono">${o.x.id}<div><span class="ddtag">${DD_KIND[o.k]}</span></div><div class="hint" style="margin:0">${DD_NOI[o.x.noi]}</div></td><td>${ddNd(o.k,o.x)}</td><td>${ddBuoc(o.k,o.x)}${o.x.st==="tl"&&(o.x.ly_do_tl||o.x.ly_do)?`<div class="hint" style="margin:4px 0 0">${esc(o.x.ly_do_tl||o.x.ly_do)}</div>`:""}</td><td class="ddact" style="white-space:nowrap">${ddBtns(acts(o))}</td></tr>`).join("")||`<tr><td colspan="4" class="hint">Chưa có phiếu.</td></tr>`}</tbody></table></div></section>`},1);
   if(!ok)return;
-  ddWireActs(m,async a=>{const[k,id]=a.split(":");try{if(k==="tbnhan"){await tbPost("/"+id+"/nhan");tbRe("Đã xác nhận nhận máy")}else if(k==="ky"){await ddPost("/lay/"+id+"/ky");ddRe("Đã ký nhận")}else if(k==="tra")ddTra(DDS.d.lay.find(p=>p.id===id))}catch(er){ddErr(er)}});
+  m.querySelectorAll("[data-ddmoi]").forEach(b=>b.onclick=()=>ddNoiChon(()=>({mau:()=>ddFormMau(),mua:()=>ddFormMua(),lay:()=>ddPhieu()})[b.dataset.ddmoi]()));
+  ddWireActs(m,async a=>{const[k,id,id2]=a.split(":");try{if(k==="tbnhan"){await tbPost("/"+id+"/nhan");tbRe("Đã xác nhận nhận máy")}
+    else if(k==="tbn"){for(const t of id.split(","))await tbPost("/"+t+"/nhan").catch(()=>{});TBS.at=0;ddRe("Đã xác nhận nhận máy")}
+    else if(k==="ky"){await ddPost("/lay/"+id+"/ky");ddRe("Đã ký nhận")}else if(k==="tra")ddTra(DDS.d.lay.find(p=>p.id===id))
+    else if(k==="gl"){const x=(id==="mau"?DDS.d.mau:id==="mua"?DDS.d.mua:[]).find(y=>y.id===id2);if(id==="mau")ddFormMau(x);else if(id==="mua")ddFormMua(x)}}catch(er){ddErr(er)}});
 }
 
 /* ---------- Thiết bị theo từng máy (chị Hoa duyệt demo 11/12/2026) ----------
@@ -582,7 +666,6 @@ function pDdHub(m){
   const sub=m.querySelector("#dd-sub");
   if(DD_VIEW_FN[v])return DD_VIEW_FN[v](sub);
   if(v==="ts"||v==="cc"||v==="th")return ddVLop(sub,v);
-  if(!DDS.noi){sub.innerHTML=`<section class="card"><p class="hint">Phần này xem theo từng nơi. Chọn Văn phòng hoặc Nhà máy ở menu.</p></section>`;return}
   const p=DD_PH.some(x=>x[0]===DDS.ph)?DDS.ph:"lay",cnt={lay:c.lay,mau:c.mau,mua:c.mua};
   DDS.phBar=`<span class="ddseg">${DD_PH.map(([k,x])=>`<button type="button" class="${p===k?"on":""}" data-ddph="${k}">${x}${cnt[k]?` <b>${cnt[k]}</b>`:""}</button>`).join("")}</span><span class="ddsep"></span>`;
   sub.innerHTML=`<div id="dd-sub2"></div>`;
@@ -600,7 +683,7 @@ function ddVLop(sub,v){TBS.lop=v;const coMa=new Set(TBS.d.tb.map(t=>t.item_id).f
 /* Chuông, nút cũ trỏ tới vp_lay / vp_mau / vp_mua / vp_ton: mở trang chung ở đúng phần, theo nơi đang chọn (mặc định Văn phòng). */
 const ddGo=v=>m=>{if(["lay","mau","mua"].includes(v)){DDS.view="ph";DDS.ph=v}else DDS.view=v;tbNoi(DDS.noi||"vp");pDdHub(m)};
 const ddPageNoi=n=>m=>{if(DDS.noi!==n){DDS.noi=n;try{localStorage.setItem("dd_noi",n)}catch(e){}}pDdHub(m)};
-Object.assign(PAGES,{vp_tq:ddPageNoi(""),vp_dvp:ddPageNoi("vp"),vp_dnm:ddPageNoi("nm"),vp_ton:ddGo("ton"),vp_lay:ddGo("lay"),vp_mau:ddGo("mau"),vp_mua:ddGo("mua"),vp_toi:pDdToi});
+Object.assign(PAGES,{vp_tq:ddPageNoi(""),vp_dvp:ddPageNoi("vp"),vp_dnm:ddPageNoi("nm"),vp_ton:ddGo("ton"),vp_lay:ddGo("lay"),vp_mau:ddGo("mau"),vp_mua:ddGo("mua"),vp_toi:pDdToi,vp_duyet:pDdDuyet});
 {
   const n=k=>()=>{const c=ddCho();return c&&c[k]||""};
   const tong=()=>{const c=ddCho();return c&&(c.lay+c.mau+c.mua)||""};
@@ -614,8 +697,14 @@ Object.assign(PAGES,{vp_tq:ddPageNoi(""),vp_dvp:ddPageNoi("vp"),vp_dnm:ddPageNoi
   const sx=MODULES.find(x=>x.k==="sx");
   if(sx){const g0=sx.groups;sx.groups=function(){const r=g0.apply(this,arguments)||[];const g=r.find(x=>x[0]==="Kho thành phẩm");
     const it=MI("vp_mau","Hàng mẫu cho Marketing",u=>u.role==="admin"||can(u,"sx.kiemke"),n("mau"));if(g&&!g[1].some(i=>i[0]==="vp_mau"))g[1]=g[1].concat([it]);return r}}
+  /* Phiếu chờ tôi duyệt: Lead, Quản lý mua hàng, CEO (chị Hoa duyệt demo 19/12/2026). */
+  const duyetVis=u=>!!u&&(u.role==="admin"||u.role==="lead"||can(u,"order.approve.normal")||!!(ddCho()||{}).duyet);
   const me=MODULES.find(x=>x.k==="me");
-  if(me){const g0=me.groups;me.groups=()=>{const G=g0();if(G[0]&&!G[0][1].some(i=>i[0]==="vp_toi"))G[0][1].push(MI("vp_toi","Đồ dùng của tôi",()=>true,n("toi")));return G}}
+  if(me){const g0=me.groups;me.groups=()=>{const G=g0();if(G[0]&&!G[0][1].some(i=>i[0]==="vp_toi"))G[0][1].push(MI("vp_toi","Đồ dùng của tôi",()=>true,n("toi")),MI("vp_duyet","Phiếu đồ dùng chờ tôi duyệt",duyetVis,n("duyet")));return G}}
+  /* Marketing tạo phiếu (hàng mẫu, mua thiết bị, mượn đồ đi quay), Hành chính nhân sự quản lý. */
+  const mk=MODULES.find(x=>x.k==="mkt");
+  if(mk){const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i[0]==="vp_toi")))return r;
+    return r.concat([["Đồ dùng, hàng mẫu",[MI("vp_toi","Phiếu đồ dùng, hàng mẫu",()=>true,n("toi")),MI("vp_duyet","Phiếu chờ tôi duyệt",duyetVis,n("duyet"))]]])}}
 }
 
 /* ---------- Ghi phiếu chi có món đồ (chị Hoa duyệt demo 02/12/2026) ----------

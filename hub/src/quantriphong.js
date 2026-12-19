@@ -43,7 +43,7 @@ const qpPend=()=>(QP.req||[]).filter(r=>r.status==="PENDING").length;
 const QP_CAP=["Thực tập sinh","Nhân viên","Chuyên viên"];
 const QP_KIND=["Thử việc","Chính thức","Thực tập"];
 /* Trang luôn có trong menu, Lead không tắt được. */
-const QP_ALWAYS=new Set(["cc_toi","np_toi","tu_toi","pl_toi","hr_me","hr_kpime","ketquatoi","thongbao","matkhau","anhdaidien","cv_v","vp_toi","qp_ns","qp_nk","qp_wf","qp_kpi"]);
+const QP_ALWAYS=new Set(["cc_toi","np_toi","tu_toi","pl_toi","hr_me","hr_kpime","ketquatoi","thongbao","matkhau","anhdaidien","cv_v","vp_toi","vp_duyet","qp_ns","qp_nk","qp_wf","qp_kpi"]);
 
 /* Quyền hoàn tác cho Quản lý: CEO bật ở Tài khoản & phân quyền. */
 {const g=PERMS.find(x=>x[0]==="Hệ thống");if(g&&!g[1].some(p=>p[0]==="qtpb.hoantac"))g[1].push(["qtpb.hoantac","Hoàn tác thay đổi của Lead ở Quản trị phòng (Quản lý)"]);}
