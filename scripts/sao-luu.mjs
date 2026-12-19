@@ -13,8 +13,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const OUT = process.env.SAO_LUU_DIR || 'F:\\SAO-LUU-WEB-AILLA';
-// VPS (bản hằng tuần lên Drive, chị Hoa duyệt 19/12/2026) giữ ít bản trên máy: SAO_LUU_GIU_NGAY.
-const KEEP_DAYS = Number(process.env.SAO_LUU_GIU_NGAY) || 60;
+// Chị Hoa 19/12/2026 không cho xóa dữ liệu: máy văn phòng giữ hết mọi bản (0 = không xóa).
+// Riêng VPS (bản tuần đã lên Drive giữ mãi) đặt SAO_LUU_GIU_NGAY để giữ ít bản trên máy.
+const KEEP_DAYS = Number(process.env.SAO_LUU_GIU_NGAY) || 0;
 const cfg = JSON.parse(readFileSync(process.env.SAO_LUU_CFG || join(homedir(), '.ailla-sao-luu.json'), 'utf8'));
 
 if (!existsSync(OUT)) mkdirSync(OUT, { recursive: true });
@@ -84,9 +85,9 @@ try {
   process.exit(1);
 }
 
-// Xoá bản cũ hơn 60 ngày.
+// Xoá bản cũ (chỉ khi có SAO_LUU_GIU_NGAY).
 const cutoff = Date.now() - KEEP_DAYS * 864e5;
-for (const f of readdirSync(OUT)) {
+if (KEEP_DAYS > 0) for (const f of readdirSync(OUT)) {
   const m = /^ailla-(\d{4}-\d{2}-\d{2})\.sql\.gz$/.exec(f);
   if (m && Date.parse(m[1]) < cutoff) {
     unlinkSync(join(OUT, f));
