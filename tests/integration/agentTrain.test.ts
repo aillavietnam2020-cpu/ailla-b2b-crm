@@ -429,9 +429,9 @@ describe('Hội thoại và thẻ', () => {
     expect((await ceo(`/convs/${id}`)).status).toBe(404);
   });
 
-  it('tin cũ hơn 90 ngày tự bị xóa', async () => {
+  it('tin cũ hơn 90 ngày vẫn giữ, không tự xóa (chị Hoa 19/12/2026)', async () => {
     await push('psid-old', [{ ext_id: 'o1', who: 'customer', text: 'tin rất cũ', at: '2026-01-01T00:00:00.000Z' }], 'Khách cũ');
-    expect((await convs()).some((x) => x.name === 'Khách cũ')).toBe(false);
+    expect((await convs()).some((x) => x.name === 'Khách cũ')).toBe(true);
   });
 });
 

@@ -19,17 +19,19 @@ function kocImport(u,res,quiet){
   const S=D().settings,pot=S.potential||30,old=new Map((D().kocVideos||[]).map(v=>[v.id,v]));
   const moi=recs.filter(r=>r.don>=pot&&(!old.has(r.id)||(old.get(r.id).don||0)<pot)&&!(old.get(r.id)||{}).st);
   const mR=String(res.range||"").match(/(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/),RG={f:mR?mR[1]:"",t:mR?mR[2]:""};
+  let bo=[];/* video bị đẩy khỏi top KOC_KEEP: cất vào kho lưu trữ trên máy chủ, không bỏ (chị Hoa 19/12/2026) */
   DB.mutate(u.name,`video KOC từ báo cáo "${res.name}": ${all.length} video`,dt=>{
     dt.kocVideos=dt.kocVideos||[];
     recs.forEach(r=>{const acc=String(r.acc).replace(/^@/,""),v=dt.kocVideos.find(x=>x.id===r.id),o={acc,ten:String(r.ten||"").slice(0,140),sp:String(r.sp||"").replace(/\(\d{10,}\)/g,"").slice(0,90),sku:guessSku(r.sp)||guessSku(r.ten)||"KHAC",tm:String(r.tm||"").slice(0,10),view:r.view,click:r.click,don:r.don,gmv:r.gmv,xh:r.xh,ky:res.range||res.name,at:dt.settings.today};
       const h={f:RG.f,t:RG.t,d:r.don,g:r.gmv,v:r.view,c:r.click};
       if(v){Object.assign(v,o);v.hist=(v.hist||[]).filter(x=>!(x.f===h.f&&x.t===h.t));if(h.f)v.hist.push(h)}else dt.kocVideos.push(Object.assign({id:r.id,st:"",hist:h.f?[h]:[]},o))});
     dt.kocVideos.sort((a,b)=>(b.don||0)-(a.don||0)||(b.gmv||0)-(a.gmv||0));
-    if(dt.kocVideos.length>KOC_KEEP)dt.kocVideos=dt.kocVideos.filter((v,i)=>i<KOC_KEEP||v.st);
+    if(dt.kocVideos.length>KOC_KEEP){bo=dt.kocVideos.filter((v,i)=>!(i<KOC_KEEP||v.st));dt.kocVideos=dt.kocVideos.filter((v,i)=>i<KOC_KEEP||v.st)}
     dt.kocImports=(dt.kocImports||[]).concat({at:new Date().toLocaleString("vi-VN"),by:u.name,file:res.name,range:res.range,f:RG.f,t:RG.t,accs:[...new Set(all.map(r=>String(r.acc).replace(/^@/,"")))],n:all.length,koc:new Set(all.map(r=>r.acc)).size,don:sum(all,r=>r.don),gmv:sum(all,r=>r.gmv)}).slice(-20);
     if(moi.length&&typeof notifyU==="function"){const win=moi.filter(r=>r.don>=(S.winnerOrders||100)).length;
       notifyU(dt,approvers().concat(admins()),`🏆 Báo cáo TikTok có ${moi.length} video KOC ra số${win?` (${win} video win)`:""}: check video win KOC, video nào đạt thì đưa vào kho video win để phân tích và nhân bản`,"page:win#koc")}
   });
+  if(bo.length&&typeof svApi==="function")svApi("/api/hub/luu-tru/koc_videos",{method:"POST",body:JSON.stringify({items:bo})}).catch(()=>{});
   if(moi.length){const ap=typeof hyApprover==="function"&&hyApprover();svApi("/api/hub/worker-tasks",{method:"POST",body:JSON.stringify({kind:"card_notify",ref:"koc",payload:{to:["chi"].concat(ap?[ap.name]:[]),text:`🏆 Báo cáo video KOC ${res.range||""}: ${moi.length} video KOC ra số (nhiều nhất ${nf(Math.max(...moi.map(r=>r.don)))} đơn). Check tại Video win › Video win KOC; video đạt thì đưa vào kho video win để phân tích và nhân bản.`}})}).catch(()=>{})}
   toast(`Đã nhập ${all.length} video KOC${moi.length?` · ${moi.length} video ra số mới, đã báo Lead Content & Media và CEO`:""}`);
   return {n:all.length,moi:moi.length};

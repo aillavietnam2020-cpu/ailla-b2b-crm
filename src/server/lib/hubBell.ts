@@ -1,4 +1,5 @@
 import { nowIso } from '@shared/datetime';
+import { catBotCuoi } from './khoHub';
 import { pack, unpack } from './pack';
 
 /**
@@ -23,7 +24,7 @@ export async function bellTo(db: D1Database, crmIds: string[], text: string, ref
     d.notifs = d.notifs ?? [];
     for (const id of new Set(to))
       d.notifs.push({ id: 'nt' + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 1e4).toString(36), to: id, text, at, ref, by: '', read: false });
-    if (d.notifs.length > NT_KEEP) d.notifs = d.notifs.slice(-NT_KEEP);
+    if (d.notifs.length > NT_KEEP) d.notifs = await catBotCuoi(db, 'main.notifs', d.notifs, NT_KEEP);
     const res = await db
       .prepare("UPDATE hub_state SET version = version + 1, data = ?, updated_at = ? WHERE id = 'main' AND version = ?")
       .bind(await pack(JSON.stringify(d)), at, row.version)

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { catPhanBot } from '../lib/khoHub';
 import { z } from 'zod';
 import { nowIso, vnDate } from '@shared/datetime';
 import type { AppEnv, AuthContext } from '../env';
@@ -120,6 +121,7 @@ export async function doc(db: D1Database): Promise<{ version: number; d: LuongDa
 export async function sua(db: D1Database, userId: string, f: (d: LuongData) => void): Promise<LuongData> {
   for (let i = 0; i < 4; i += 1) {
     const cur = await doc(db);
+    const truoc = structuredClone(cur.d);
     f(cur.d);
     const data = await pack(JSON.stringify(neutralizeTags(cur.d)));
     const res = cur.version
@@ -131,7 +133,11 @@ export async function sua(db: D1Database, userId: string, f: (d: LuongData) => v
           .prepare('INSERT INTO hub_state (id, version, data, updated_at, updated_by) VALUES (?, 1, ?, ?, ?) ON CONFLICT (id) DO NOTHING')
           .bind(ID, data, nowIso(), userId)
           .run();
-    if (res.meta.changes) return cur.d;
+    if (res.meta.changes) {
+      // Dòng bị bớt (nhật ký duyệt, phiếu cũ...) cất vào kho, không mất (chị Hoa 19/12/2026).
+      await catPhanBot(db, 'luong', truoc, cur.d).catch(() => 0);
+      return cur.d;
+    }
   }
   throw conflict('VERSION_CONFLICT', 'Đang có người sửa cùng lúc, thử lại sau ít giây');
 }
@@ -279,7 +285,7 @@ luongRoutes.post('/de-xuat/xu-ly', async (c) => {
     if (b.viec === 'duyet') x.ban.push({ ...p, duyetName: me.byName, duyetAt: me.at });
     const { cfg: _cfg, ...goc } = p;
     x.nk = [...x.nk, { ...goc, st: b.viec === 'duyet' ? ('ok' as const) : b.viec, tra: b.ly, duyetName: me.byName }].slice(-100);
-    x.ban = x.ban.slice(-24);
+    // Chị Hoa 19/12/2026: giữ mọi bản cấu hình lương đã duyệt (tính lại tháng cũ vẫn đúng), không cắt còn 24 bản.
     x.px = null;
   });
   if (leadXong) await bellTo(c.env.DB, await ceoIds(c.env.DB), `Phiếu cài đặt lương ${b.so} đã được người duyệt lương duyệt, chờ CEO duyệt`, 'page:hr_cdl');
@@ -555,7 +561,7 @@ export function tinhSoDigital(o: Record<string, number>): void {
 }
 const thangKpi = (x: LuongData, thang: string): KpiThang => (x.kpi[thang] ??= { o: {}, chot: null, nk: [] });
 export const ghiNk = (t: KpiThang, ai: Ai, viec: string) => {
-  t.nk = [...t.nk, `${ai.at.slice(0, 16).replace('T', ' ')} ${ai.byName}: ${viec}`].slice(-60);
+  t.nk = [...t.nk, `${ai.at.slice(0, 16).replace('T', ' ')} ${ai.byName}: ${viec}`];
 };
 const chanSoChot = (t: KpiThang) => {
   if (t.chot) throw conflict('SO_DA_CHOT', 'Số tháng này đã chốt. Mở lại số rồi mới sửa.');

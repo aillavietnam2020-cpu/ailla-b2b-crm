@@ -58,7 +58,7 @@
         ["Tài khoản",[["nhansu","Tài khoản & phân quyền"]]], /* 03/12: Phòng ban thành nút trên trang Tài khoản (phanquyen.js) */
         /* chị Hoa 03/12: bỏ nhóm Danh mục (Sản phẩm có ở vận hành, giá vốn ở Giá thành, Danh mục chi phí ở Sổ chi phí › Phân bổ, Tài khoản nhận tiền ở Kho bill giao dịch); Kênh bán & phí bỏ hẳn */
         /* chị Hoa 03/12: Chính sách bán hàng (bảng giá, giá điều chỉnh, thưởng NPP, giá OEM) chuyển sang web vận hành › Kinh doanh */
-        ["Dữ liệu & sao lưu",[/* chị Hoa 03/12: bỏ Nhập dữ liệu MKT (đã có ở vận hành › Digital › Nhập báo cáo Ads) và Nhập dữ liệu CRM */["caidat","Sao lưu dữ liệu"],["cr_audit","Nhật ký"]]],
+        ["Dữ liệu & sao lưu",[/* chị Hoa 03/12: bỏ Nhập dữ liệu MKT (đã có ở vận hành › Digital › Nhập báo cáo Ads) và Nhập dữ liệu CRM */["caidat","Sao lưu dữ liệu"],["kho_luu_tru","Kho lưu trữ"],["cr_audit","Nhật ký"]]] /* chị Hoa 19/12: Kho lưu trữ (kholuutru.js) */,
         /* Bot phòng ban là cấu hình (ai duyệt đề xuất, bot làm được gì): chị Hoa 28/10 chuyển từ vận hành về đây. */
         ["Agent & bot AI",[["bots","Bot AI phòng ban"],["agents","Quyền agent"]]]],
       /* Chị Hoa 30/10: mục AI Agent giống bên vận hành (Điều hành agent, hội thoại, huấn luyện, Trợ lý AI). */

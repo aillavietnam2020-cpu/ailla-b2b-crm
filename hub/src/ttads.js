@@ -4,6 +4,7 @@
 const TTA={s:null,at:0,data:null,key:"",busy:{},err:"",shop:"",acc:"",type:"gmvmax",draft:null,gd:"cong"};
 const TTA_VAT=1.1,TTA_IDS=["tta_tq","tta_vd","tta_gd","tta_mt"]; /* 08/12: "Shop & tài khoản QC" chuyển về Quản lý Kênh & TKQC › Tài khoản quảng cáo */
 const ttaCeo=u=>!!u&&u.role==="admin";
+const ttaXem=u=>ttaCeo(u)||(typeof ktXem==="function"&&ktXem(u));
 const ttaLead=u=>!!u&&((u.role==="lead"&&["CM","MKT",""].includes(u.phongBan||""))||(u.role==="truongphong"&&u.phongBan==="CM"));
 const ttaRedraw=()=>{if((TTA_IDS.includes(PAGE)||PAGE==="kq_kenh")&&!svTyping())renderMain()};
 async function ttaLoad(){
@@ -318,7 +319,7 @@ PAGE_SETS.push({n:"Vận hành TikTok Shop",ids:TTA_IDS,labels:["Tổng quan Ads
     const ORD=g=>{const ids=g[1].map(i=>i&&i[0]);return ids.some(k=>/^(cm_|mkt_tq|kehoach)/.test(k))?0:ids.includes("dg_tq")||ids.includes("dg_lib")?1:ids.some(k=>/^tta_/.test(k))?2:ids.includes("bc_koc")?3:ids.includes("live")?4:9};
     const srt=r=>r.map((g,i)=>[g,i]).sort((a,b)=>ORD(a[0])-ORD(b[0])||a[1]-b[1]).map(x=>x[0]);
     const r=g0.apply(this,arguments)||[];if(r.some(g=>g[1].some(i=>i[0]==="tta_vd")))return srt(r);
-    const g=["",[MI("tta_tq","Tổng quan Ads",ttaCeo),MI("tta_vd","Video cắn GMV",u=>ttaCeo(u)||ttaLead(u)),MI("tta_gd","Giao dịch thanh toán",ttaCeo),MI("tta_mt","Mục tiêu chi phí",ttaCeo)]];
+    const g=["",[MI("tta_tq","Tổng quan Ads",ttaXem),MI("tta_vd","Video cắn GMV",u=>ttaCeo(u)||ttaLead(u)),MI("tta_gd","Giao dịch thanh toán",ttaXem),MI("tta_mt","Mục tiêu chi phí",ttaXem)]];
     const j=r.findIndex(x=>x[1].some(i=>i[0]==="dg_tq"));r.splice(j<0?r.length:j,0,g);return srt(r)}}}
 
 function ttaConnectModal(replace){
@@ -338,6 +339,8 @@ document.addEventListener("click",async e=>{
   if(!b||b.dataset.tta!=="more")document.querySelector(".tta-menu")?.remove();
   if(!b)return;
   const a=b.dataset.tta,id=b.dataset.id;
+  /* Kế toán chỉ xem: chặn mọi nút sửa, đánh dấu, kéo số, cấp quyền (chị Hoa 19/12) */
+  if(typeof ktXem==="function"&&ktXem(ME)&&!["sx","go","type","dat","gd","csv","top10","copy","mo","vthem"].includes(a))return;
   try{
     if(a==="add")ttaConnectModal(id);
     else if(a==="connect"){b.disabled=true;const r=await ttaPost("connect",{replace:id});if(r.url){location.href=r.url;return}b.disabled=false;toast(r.error||"Chưa kết nối được")}

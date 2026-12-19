@@ -4,8 +4,9 @@ import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { adsCaps, adsPlans } from '../lib/adsCap';
 import { saveAdsVideo } from '../lib/adsVideo';
-import { cleanKeepAccounts, keepAccountRows, keepOldDays } from '../lib/adsFbKeep';
+import { cleanKeepAccounts, keepAccountRows, keepOldDays, mergeKenhFbPages } from '../lib/adsFbKeep';
 import { badRequest, ok, unauthorized } from '../lib/http';
+import { addDays, chuyenNgayCuVaoKho } from '../lib/khoThang';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
 /**
@@ -13,6 +14,8 @@ import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../ser
  *  - /ads-live: file "BÁO CÁO DIGITAL MKT 2026 FINAL" (3 tab Ads Việt Anh / Thảo / Duẩn), VPS đọc mỗi sáng 8h.
  */
 export const ingestRoutes = new Hono<AppEnv>();
+/** Số ngày chi phí quảng cáo Facebook giữ ở khối đang dùng; cũ hơn nằm ở kho tháng (không xóa). */
+export const ADS_FB_KEEP_DAYS = 150;
 
 ingestRoutes.use('*', async (c, next) => {
   const key = c.req.header('X-Ingest-Key') ?? '';
@@ -31,10 +34,11 @@ ingestRoutes.post('/ads-live', async (c) => {
   if (!body.tabs || typeof body.tabs !== 'object') throw badRequest('BAD_DATA', 'Thiếu dữ liệu các tab');
   const data = { at: nowIso(), tabs: body.tabs };
   await c.env.DB.prepare(
-    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('ads_live', ?, 0, ?, NULL)
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?1, ?2, 0, ?3, NULL), (?4, ?2, 0, ?3, NULL)
      ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
   )
-    .bind(await pack(JSON.stringify(data)), data.at)
+    // Bản chụp cuối mỗi tháng `ads_live@YYYY-MM`: sang năm file Sheet đổi sang năm mới thì số năm cũ vẫn còn (chị Hoa 19/12/2026).
+    .bind('ads_live', await pack(JSON.stringify(data)), data.at, `ads_live@${data.at.slice(0, 7)}`)
     .run();
   return ok(c, { ok: true, at: data.at });
 });
@@ -56,6 +60,9 @@ ingestRoutes.post('/ads-fb', async (c) => {
   } catch {
     /* đọc số cũ lỗi thì vẫn lưu số mới như bình thường */
   }
+  // Cả năm dồn một dòng sẽ vượt ~2 MB của D1 (khoảng 7/2027): ngày cũ hơn 150 ngày chuyển sang kho tháng ads_fb@YYYY-MM.
+  const newest = Object.keys(body.days).sort().pop();
+  if (newest) await chuyenNgayCuVaoKho(c.env.DB, 'ads_fb', body.days, addDays(newest, -ADS_FB_KEEP_DAYS)).catch(() => 0); // lỗi kho thì ngày cũ vẫn nằm ở khối đang dùng
   const data = {
     at: nowIso(),
     days: body.days,
@@ -117,10 +124,11 @@ ingestRoutes.post('/book-koc', async (c) => {
   if (!Array.isArray(body.values) || body.values.length < 3 || body.values.length > 5000) throw badRequest('BAD_DATA', 'Thiếu dòng của tab Book KOC');
   const data = { at: nowIso(), values: body.values };
   await c.env.DB.prepare(
-    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('book_koc', ?, 0, ?, NULL)
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?1, ?2, 0, ?3, NULL), (?4, ?2, 0, ?3, NULL)
      ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
   )
-    .bind(await pack(JSON.stringify(data)), data.at)
+    // Bản chụp cuối mỗi tháng `book_koc@YYYY-MM`: sang năm file Sheet đổi sang năm mới thì số năm cũ vẫn còn (chị Hoa 19/12/2026).
+    .bind('book_koc', await pack(JSON.stringify(data)), data.at, `book_koc@${data.at.slice(0, 7)}`)
     .run();
   return ok(c, { ok: true, at: data.at, rows: body.values.length });
 });
@@ -136,6 +144,14 @@ ingestRoutes.post('/kenh-fb', async (c) => {
   const body = JSON.parse(raw) as { pages?: Record<string, unknown>; metrics?: unknown };
   if (!body.pages || typeof body.pages !== 'object' || Array.isArray(body.pages)) throw badRequest('BAD_DATA', 'Thiếu danh sách page');
   if (Object.keys(body.pages).length > 100) throw badRequest('BAD_DATA', 'Quá nhiều page');
+  // Chị Hoa 19/12/2026: không xóa số cũ. VPS gửi 89 ngày gần nhất: gộp với số đã có, ngày cũ và page cũ giữ nguyên.
+  try {
+    const prevRow = await c.env.DB.prepare("SELECT data FROM hub_blobs WHERE key = 'kenh_fb'").first<{ data: string }>();
+    const prev = prevRow ? (JSON.parse(await unpack(prevRow.data)) as { pages?: Record<string, unknown> }) : null;
+    mergeKenhFbPages(prev?.pages, body.pages as Record<string, unknown>);
+  } catch {
+    /* đọc số cũ lỗi thì vẫn lưu số mới */
+  }
   const data = { at: nowIso(), metrics: Array.isArray(body.metrics) ? body.metrics.slice(0, 20) : [], pages: body.pages };
   await c.env.DB.prepare(
     `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('kenh_fb', ?, 0, ?, NULL)

@@ -28,6 +28,8 @@ async function svApi(path,opt={}){
   if(!r.ok){const e=new Error((j.error&&j.error.message)||("Lỗi máy chủ "+r.status));e.status=r.status;e.code=j.error&&j.error.code;throw e}
   return j.data;
 }
+/* Lưu bản hiện tại vào kho trước khi một nút thay cả bộ chạy (chị Hoa 19/12/2026: không mất dữ liệu cũ). Lỗi thì ném ra để nút dừng, chưa thay. */
+async function luuBanCu(what,data){return svApi("/api/hub/luu-tru-ban-cu",{method:"POST",body:JSON.stringify({what,data})})}
 const isCeo=()=>SV.me&&SV.me.role==="CEO";
 const foldName=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/\(.*?\)/g,"").trim();
 
@@ -352,6 +354,7 @@ function svAllowedMods(){
   if(["sx.dieuphoi","sx.xuong","sx.kiemke","sx.kythuat","sx.congthuc"].some(k=>can(ME,k))||ME.phongBan==="KT")s.add("sx");if(s.has("b2b")||s.has("b2c"))s.add("b2blink");
   // Ai được cấp quyền nhắn agent (Tài khoản › Quyền agent) thì thấy mục AI Agent (chị Hoa 02/11: Uyên có quyền mà không thấy menu).
   if(SV.agentChat&&SV.agentChat.length)s.add("agt");
+  if(typeof ktXem==="function"&&ktXem(ME))s.add("mkt");/* kế toán: vào khu Marketing chỉ để xem các trang quảng cáo (lọc ở modGroups) */
   // Quyền kiêm nhiệm CEO thêm cho người này (phanquyen.js) thì mở thêm khu của phòng kia trên menu.
   if(typeof pqMod==="function")(ME.kiem||[]).forEach(k=>{const mo=pqMod(k);if(mo)s.add(mo)});return s;
 }

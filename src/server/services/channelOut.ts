@@ -82,6 +82,21 @@ export async function saveChannelDays(
     const skip = new Set((have.results ?? []).map((r) => r.day).filter((d) => !minDay || d >= minDay));
     if (skip.size > 0) days = days.filter((d) => !skip.has(d.day));
   }
+  // Sheet / nạp tay gửi một ngày không có dòng nào mà web đã có số ngày đó: không xóa, giữ số cũ (chị Hoa 19/12/2026).
+  if (source !== 'POSCAKE' && days.length > 0) {
+    const empty = days.filter((d) => !d.lines.some((l) => l.qty > 0 && l.label.trim() && !/^bỏ qua$/i.test(l.label.trim())));
+    if (empty.length) {
+      const ds = empty.map((d) => d.day).sort();
+      const have = await db
+        .prepare(`SELECT DISTINCT day FROM channel_out WHERE channel = ?1 AND day BETWEEN ?2 AND ?3
+                  UNION SELECT DISTINCT day FROM channel_unmapped WHERE channel = ?1 AND day BETWEEN ?2 AND ?3`)
+        .bind(channel, ds[0], ds[ds.length - 1])
+        .all<{ day: string }>();
+      const want = new Set(ds);
+      const keep = new Set((have.results ?? []).map((r) => r.day).filter((d) => want.has(d)));
+      if (keep.size) days = days.filter((d) => !keep.has(d.day));
+    }
+  }
   let lines = 0;
   let mapped = 0;
   let unmappedQty = 0;

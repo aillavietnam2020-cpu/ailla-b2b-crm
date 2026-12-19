@@ -13,7 +13,7 @@ const apyStore=()=>{const p=D().adsPay||{};return {cards:p.cards||[],gan:p.gan||
 const apyMoney=v=>Math.round(+String(v==null?"":v).replace(/[^\d-]/g,""))||0;
 const apyVN=d=>d?d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4):"";
 const apyOn=c=>(!c.tu||c.tu<=apyToday())&&(!c.den||c.den>=apyToday());
-const apyCanEdit=()=>{try{return ME.role==="admin"||ME.role==="digital"||(typeof userTeam==="function"&&userTeam(ME)==="ads")||(typeof can==="function"&&can(ME,"chiphi.nhap"))}catch(e){return false}};
+const apyCanEdit=()=>{try{if(typeof ktXem==="function"&&ktXem(ME))return false;return ME.role==="admin"||ME.role==="digital"||(typeof userTeam==="function"&&userTeam(ME)==="ads")||(typeof can==="function"&&can(ME,"chiphi.nhap"))}catch(e){return false}};
 function apyEdit(msg,fn){DB.mutate(ME.name,msg,d=>{const p=d.adsPay=d.adsPay||{};["cards","gan","naps","trus","kt"].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});fn(p)});toast("Đã lưu");renderMain()}
 /* TKQC biết được từ nhật ký Facebook */
 function apyAccs(){const R=(typeof ADF!=="undefined"&&ADF.raw)||{},m={};(R.billing||[]).forEach(b=>{if(b.account)m[b.account]=b.name||m[b.account]||b.account});(R.acc_info||[]).forEach(i=>{if(i.account)m[i.account]=i.name||m[i.account]||i.account});apyStore().gan.forEach(g=>{if(g.acc&&!m[g.acc])m[g.acc]=g.accName||g.acc});return m}

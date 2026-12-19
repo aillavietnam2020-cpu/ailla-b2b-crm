@@ -93,9 +93,12 @@ function adfBoTk(r){
   if(r.acc_info)r.acc_info=r.acc_info.filter(i=>!ADF_BO[i.account]);
   return r;
 }
+/* ngày đầu cần số: đầu kỳ đang xem lùi 62 ngày (để so kỳ trước); ngày cũ hơn khối đang dùng máy chủ lấy thêm từ kho tháng (chị Hoa 19/12/2026) */
+const adfTu=()=>{try{return typeof PERIOD!=="undefined"&&PERIOD&&PERIOD.from?iso(addD(pdate(PERIOD.from),-62)):""}catch(e){return ""}};
 async function adfLoad(force){
-  if(typeof svApi!=="function"||ADF.busy||(!force&&Date.now()-ADF.at<1800000))return;ADF.busy=true;
-  try{const r=adfBoTk(await svApi("/api/hub/blob/ads_fb"));const ch=JSON.stringify(r)!==JSON.stringify(ADF.raw);ADF.raw=r;ADF.at=Date.now();if(ch&&(PAGE==="fb_ads"||PAGE==="dg_tq"||PAGE==="adshieuqua"||PAGE==="adssp"||PAGE==="bc_fb"||PAGE==="fb_sale"||PAGE==="dg_sale"||PAGE==="kq_kenh")&&!svTyping())renderMain()}catch(e){}finally{ADF.busy=false}
+  const tu=adfTu(),older=!!(tu&&ADF.tu&&tu<ADF.tu);
+  if(typeof svApi!=="function"||ADF.busy||(!force&&!older&&Date.now()-ADF.at<1800000))return;ADF.busy=true;
+  try{const r=adfBoTk(await svApi("/api/hub/blob/ads_fb"+(tu?"?tu="+tu:"")));ADF.tu=tu;const ch=JSON.stringify(r)!==JSON.stringify(ADF.raw);ADF.raw=r;ADF.at=Date.now();if(ch&&(PAGE==="fb_ads"||PAGE==="dg_tq"||PAGE==="adshieuqua"||PAGE==="adssp"||PAGE==="bc_fb"||PAGE==="fb_sale"||PAGE==="dg_sale"||PAGE==="kq_kenh")&&!svTyping())renderMain()}catch(e){}finally{ADF.busy=false}
 }
 /* Trang Facebook (Doanh thu, Hoạt động team Sale): Sheet Pancake chỉ có đến 29/9, nên ngày nào Sheet không có thì dựng từ số tự động (ads_fb).
    Đơn tạo = đơn; hủy = đơn hủy; chốt = đơn − hủy; Pancake chỉ trả doanh số hoàn nên số đơn hoàn là ước lượng (250 nghìn/đơn hoàn, hiệu chỉnh theo 8/8–29/9);
@@ -207,7 +210,7 @@ function adfAgg(D,days){
   const parts=(id,k)=>{const nm=D.names[id];if(!nm)return [["",1]];return adfCkChia(nm.account,k)||[[adfGiao("tk:"+nm.account,k),1]]};
   days.forEach(k=>{const d=D.days[k];if(!d)return;
     (d.fb||[]).forEach(c=>parts(c.campaign_id,k).forEach(([w,f])=>{const x=get(c.campaign_id,w);x.spend+=(c.spend||0)*adfCkTl(c.account,k)*f;/* tài khoản chiết khấu: tiền Ailla trả *//* Data: quảng cáo tin nhắn = số tin nhắn; quảng cáo chuyển đổi = số khách để lại thông tin (đăng ký hoàn tất) */x.msgs+=(x.typ==="Tin nhắn"?(c.messages||0):(c.leads!=null?c.leads:(c.messages||0)))*f}));
-    (d.pos||[]).forEach(p=>{const od=(p.orders||0)-(p.canceled||0);/* don chot = tru don huy, giong Pancake */if(p.campaign_id&&D.names[p.campaign_id]){parts(p.campaign_id,k).forEach(([w,f])=>{const x=get(p.campaign_id,w);x.orders+=od*f;x.rev+=(p.revenue||0)*f;if(p.source==="Webcake Landing"){MW[x.owner]=(MW[x.owner]||0)+(p.revenue||0)*f;MO[x.owner]=(MO[x.owner]||0)+od*f}})}else{unmatched+=p.revenue||0;unOrders+=od;const sn=p.source||"(chưa rõ nguồn)";const u=US[sn]||(US[sn]={name:sn,orders:0,rev:0});u.orders+=od;u.rev+=p.revenue||0}});
+    (d.pos||[]).filter(p=>p.source!=="CSKH"/* đơn chăm sóc khách lẻ thuộc CRM, không tính doanh số Digital (chị Hoa 19/12) */).forEach(p=>{const od=(p.orders||0)-(p.canceled||0);/* don chot = tru don huy, giong Pancake */if(p.campaign_id&&D.names[p.campaign_id]){parts(p.campaign_id,k).forEach(([w,f])=>{const x=get(p.campaign_id,w);x.orders+=od*f;x.rev+=(p.revenue||0)*f;if(p.source==="Webcake Landing"){MW[x.owner]=(MW[x.owner]||0)+(p.revenue||0)*f;MO[x.owner]=(MO[x.owner]||0)+od*f}})}else{unmatched+=p.revenue||0;unOrders+=od;const sn=p.source||"(chưa rõ nguồn)";const u=US[sn]||(US[sn]={name:sn,orders:0,rev:0});u.orders+=od;u.rev+=p.revenue||0}});
   });
   const SH=adfSheetMess();
   /* Đơn inbox: đơn nguồn Facebook không mang mã chiến dịch tính cho người phụ trách page đó (ADF_PAGE_OWNER, chị Hoa chốt 02/12, mọi sản phẩm).
@@ -268,7 +271,7 @@ function adsTranKenh(k,mo){
   return typeof scQcMax==="function"?scQcMax():0.38}
 /* CEO 08/12: trần TikTok tính trên tiền quảng cáo TRƯỚC thuế (số ads trên web là sau thuế). Facebook, Shopee giữ như cũ. */
 const adsSo=(k,ads)=>k==="tts"?(+ads||0)/(1+TT_ADS_VAT):ads,adsThue=k=>k==="tts"?" (trước thuế)":"";
-const adfCanPlan=()=>{try{return ME.role==="admin"||can(ME,"kehoach.duyet")||can(ME,"viec.giao")}catch(e){return false}};
+const adfCanPlan=()=>{try{if(typeof ktXem==="function"&&ktXem(ME))return false;return ME.role==="admin"||can(ME,"kehoach.duyet")||can(ME,"viec.giao")}catch(e){return false}};
 /* 08/12 CEO: CEO và Lead nhập mục tiêu tháng (adfCanPlan); nhân sự mở cùng bảng đó để xem */
 const ADP={modal:null};
 const adfHasPlan=mo=>{try{return !!((D().adsPlan||{})[mo]||(D().adsTargets||{})[mo])}catch(e){return false}};
@@ -557,6 +560,6 @@ PAGES.fb_gd=pFbGd;
   const st=PAGE_SETS.find(x=>x.n==="Digital Marketing");
   if(st&&!st.ids.includes("fb_gd")){const i=st.ids.indexOf("fb_ads")+1;st.ids.splice(i,0,"fb_gd");st.labels.splice(i,0,"Giao dịch thanh toán")}
   const mk=MODULES.find(x=>x.k==="mkt");
-  if(mk&&!mk._gd){mk._gd=1;const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments);r.forEach(gr=>{const arr=gr[1],j=arr.findIndex(it=>it&&it[0]==="fb_ads");if(j>=0&&!arr.some(it=>it&&it[0]==="fb_gd"))arr.splice(j+1,0,MI("fb_gd","Giao dịch thanh toán",tm("ads",dgOk)))});return r}}
+  if(mk&&!mk._gd){mk._gd=1;const g0=mk.groups;mk.groups=function(){const r=g0.apply(this,arguments);r.forEach(gr=>{const arr=gr[1],j=arr.findIndex(it=>it&&it[0]==="fb_ads");if(j>=0&&!arr.some(it=>it&&it[0]==="fb_gd"))arr.splice(j+1,0,MI("fb_gd","Giao dịch thanh toán",dgXem))});return r}}
 }catch(e){console.warn("menu giao dịch",e)}})();
 

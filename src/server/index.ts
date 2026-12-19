@@ -25,6 +25,9 @@ import { syncFbSaleDays } from './services/fbSales';
 import { backfillStep, syncCskhDays } from './services/cskh';
 import { autoSyncEnabled, syncDrivePermissions } from './services/driveSync';
 import { cronRefreshOne } from './services/driveIndex';
+import { cronBaoCaoThang } from './services/baoCaoThang';
+import { cronKiemSaoLuu } from './services/saoLuuKiem';
+import { cronSeo } from './routes/seoAgent';
 import { isAdminHost } from './lib/host';
 import { syncAccessEmails } from './lib/access-sync';
 import { readSessionCookie, resolveSession } from './lib/session';
@@ -112,6 +115,27 @@ export default {
           if (r) console.info('[cron] muc luc drive', JSON.stringify(r));
         } catch (error) {
           console.error('[cron] muc luc drive loi', error);
+        }
+        // Báo cáo tháng trước lên Drive: 9 giờ sáng ngày 2 (chị Hoa duyệt 19/12/2026).
+        try {
+          const r = await cronBaoCaoThang(env, event.scheduledTime);
+          if (r) console.info('[cron] bao cao thang len drive', r);
+        } catch (error) {
+          console.error('[cron] bao cao thang len drive loi', error);
+        }
+        // Sao lưu cả web lên Drive: quá 8 ngày chưa có lần nào xong thì chuông báo CEO (chị Hoa duyệt 19/12/2026).
+        try {
+          const r = await cronKiemSaoLuu(env, event.scheduledTime);
+          if (r) console.info('[cron] kiem sao luu', r);
+        } catch (error) {
+          console.error('[cron] kiem sao luu loi', error);
+        }
+        // Agent SEO: 7:15 sáng tìm từ khóa mới và viết bài cho từ khóa chị đã duyệt (trang Tiến trình SEO, chị Hoa duyệt 19/12/2026).
+        try {
+          const r = await cronSeo(env, event.scheduledTime);
+          if (r) console.info('[cron] agent seo', r);
+        } catch (error) {
+          console.error('[cron] agent seo loi', error);
         }
         if (new Date(event.scheduledTime).getUTCMinutes() >= 15) return;
         const config = await loadConfig(env.DB);

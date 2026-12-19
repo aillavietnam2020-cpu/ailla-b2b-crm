@@ -30,7 +30,7 @@ const dzRowsK=()=>DZB.rows.filter(r=>r.kenh===DZB.kenh);
 const dzDef=(k,f)=>DZB.A&&DZB.A[k]&&+DZB.A[k][f]||0;
 const dzBlank=(o)=>Object.assign({id:dzId(),ten:"",kenh:DZB.kenh,gia:null,giam:0,giamK:"%",gvSp:null,gvQua:null,aff:dzDef(DZB.kenh,"aff"),booking:dzDef(DZB.kenh,"booking"),cpqc:dzDef(DZB.kenh,"cpqc"),parts:null,mSp:false,mQua:false},o||{});
 function dzSave(){
-  const snap=JSON.parse(JSON.stringify({A:DZB.A,rows:DZB.rows,gvFile:DZB.file()}));
+  const du=(typeof D==="function"&&D().dutru)||{},snap=JSON.parse(JSON.stringify({A:DZB.A,rows:DZB.rows,gvFile:DZB.file(),gvKy:du.gvKy}));
   try{DB.mutate(ME&&ME.name||"",  "dự trù giá bán",d=>{d.dutru=snap})}catch(e){}
 }
 /* Bảng giá vốn hiện hành (mã chữ thường → {u,src}). */
@@ -274,7 +274,7 @@ function dzImport(file){
   const rd=new FileReader();rd.onload=()=>{try{
     const wb=XLSX.read(rd.result,{type:"array"}),aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""}),r=dzParseGiaThanh(aoa);
     if(r.err||!r.rows.length){toast(r.err||"Không đọc được dòng giá thành nào");return}
-    const d=D();d.dutru=d.dutru||{};d.dutru.gvFile={ky:r.ky,rows:r.rows,by:ME&&ME.name||"",at:new Date().toLocaleString("vi-VN")};
+    const d=D();d.dutru=d.dutru||{};gvLuuThang(d.dutru);d.dutru.gvFile={ky:r.ky,rows:r.rows,by:ME&&ME.name||"",at:new Date().toLocaleString("vi-VN")};
     dzSave();toast("Đã nạp "+r.rows.length+" mã giá thành");renderMain()}catch(e){toast("Không đọc được file: "+e.message)}};
   rd.readAsArrayBuffer(file);
 }

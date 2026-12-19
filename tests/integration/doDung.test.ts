@@ -273,3 +273,71 @@ describe('mua đồ → Thiết bị – đồ dùng, Tài sản & CCDC đọc c
     expect((await mon('Máy đóng nắp tự động')).ton.nm).toBe(0);
   });
 });
+
+/** Phiếu hàng mẫu / mua thiết bị / mượn đồ (chị Hoa duyệt demo 19/12/2026). */
+describe('phiếu đồ dùng: CEO duyệt khoản lớn, giao rồi nhận, gửi lại', () => {
+  it('đề nghị mua từ 5 triệu: Lead → Quản lý mua hàng → CEO duyệt rồi mới mua', async () => {
+    const id = (await req('/mua', NV, { noi: 'vp', ten: 'Đèn LED quay', loai: 'tb', sl: 2, gia: 3200000, ly_do: 'Đèn cũ hỏng' })).body.data.id;
+    expect((await req(`/mua/${id}/duyet`, LEAD, {})).body.data.st).toBe('ql');
+    expect((await req(`/mua/${id}/duyet`, QL, {})).body.data.st).toBe('ceo');
+    expect((await notifs()).some((n) => n.to === 'u_ceo' && n.text.includes(id) && n.text.includes('CEO duyệt'))).toBe(true);
+    expect((await req(`/mua/${id}/duyet`, QL, {})).status).toBe(403);
+    expect((await req(`/mua/${id}/xong`, HCNS, { thuc_sl: 2, thuc_tien: 6400000 })).body.error.code).toBe('SAI_BUOC');
+    expect((await req('/cho', USERS.ceo)).body.data.duyet).toBe(1);
+    expect((await req(`/mua/${id}/duyet`, USERS.ceo, {})).body.data.st).toBe('mua');
+    const x = (await all()).mua.find((m: { id: string }) => m.id === id);
+    expect([x.st, x.ceo_name !== null]).toEqual(['mua', true]);
+  });
+
+  it('dưới 5 triệu không qua CEO; Quản lý mua hàng tự gửi khoản lớn thì chờ CEO', async () => {
+    const id = (await req('/mua', NV, { noi: 'vp', ten: 'Micro', loai: 'tb', sl: 1, gia: 1200000, ly_do: 'x' })).body.data.id;
+    await req(`/mua/${id}/duyet`, LEAD, {});
+    expect((await req(`/mua/${id}/duyet`, QL, {})).body.data.st).toBe('mua');
+    expect((await req('/mua', QL, { noi: 'nm', ten: 'Máy dán màng', sl: 1, gia: 9000000, ly_do: 'xưởng' })).body.data.st).toBe('ql');
+    expect((await req('/cho', USERS.ceo)).body.data.duyet).toBe(1);
+  });
+
+  it('hàng mẫu: bị trả lại → sửa gửi lại → … → HCNS giao → người xin bấm Đã nhận', async () => {
+    const id = (await req('/mau', NV, { noi: 'vp', kho_code: 'TDGS500', sl: 6, shoot_txt: 'quay so sánh' })).body.data.id;
+    await req(`/mau/${id}/duyet`, LEAD, { ok: false, ly_do: 'ghi rõ buổi quay' });
+    expect((await req(`/mau/${id}/gui-lai`, LEAD, {})).status).toBe(403);
+    expect((await req(`/mau/${id}/gui-lai`, NV, { sl: 4, ghi_chu: 'quay thứ 5' })).body.data.st).toBe('lead');
+    await req(`/mau/${id}/duyet`, LEAD, {});
+    await ctx.request('/api/hub/kho/docs', { as: KHO, body: { type: 'XK', date: '2026-11-11', partner: 'HCNS', ref_no: id, kind: 'Hàng mẫu Marketing', lines: [{ item: 'TDGS500', qty: 4 }] } } as never);
+    await req(`/mau/${id}/nhan`, HCNS, {});
+    expect((await req(`/mau/${id}/giao`, NV, {})).status).toBe(403);
+    const lay = (await req(`/mau/${id}/giao`, HCNS, {})).body.data.lay_id;
+    expect((await req(`/mau/${id}/giao`, HCNS, {})).body.error.code).toBe('DA_GIAO');
+    let d = await all();
+    let x = d.mau.find((m: { id: string }) => m.id === id);
+    expect([x.giao.kind, x.giao.nhan]).toEqual(['lay', false]);
+    expect(d.items.find((i: { kho_code: string }) => i.kho_code === 'TDGS500').ton.vp).toBe(0);
+    expect((await req(`/lay/${lay}/ky`, NV, {})).status).toBe(200);
+    d = await all(NV);
+    x = d.mau.find((m: { id: string }) => m.id === id);
+    expect(x.giao.nhan).toBe(true);
+    // Trả về (chị Hoa 19/12): 1 chai còn nguyên, 2 chỉ còn vỏ, 1 hết. Vỏ cất lại kệ thành món riêng.
+    const lid = d.lay.find((p: { id: string }) => p.id === lay).lines[0].id;
+    expect((await req(`/lay/${lay}/tra`, HCNS, { lines: [{ id: lid, tra: 1, vo: 4 }] })).body.error.code).toBe('BAD_TRA');
+    expect((await req(`/lay/${lay}/tra`, NV, { lines: [{ id: lid, tra: 1, vo: 2 }] })).body.data.st).toBe('tra_cho');
+    expect((await req(`/lay/${lay}/tra`, HCNS, {})).body.data.st).toBe('tra');
+    d = await all();
+    const l = d.lay.find((p: { id: string }) => p.id === lay).lines[0];
+    expect([l.tra, l.dung, l.note]).toEqual([1, 1, 'Còn vỏ 2']);
+    expect(d.items.find((i: { kho_code: string }) => i.kho_code === 'TDGS500').ton.vp).toBe(1);
+    const vo = d.items.find((i: { ten: string }) => i.ten.startsWith('Vỏ chai '));
+    expect([vo.loai, vo.ton.vp]).toEqual(['mau', 2]);
+  });
+
+  it('đồ mua về: giao đồ đếm bằng phiếu lấy đồ, hoặc ghi máy có mã đã cấp phát', async () => {
+    const id = (await req('/mua', LEAD, { noi: 'vp', ten: 'Chân máy', loai: 'tb', sl: 1, gia: 800000, ly_do: 'x' })).body.data.id;
+    await req(`/mua/${id}/duyet`, QL, {});
+    expect((await req(`/mua/${id}/giao`, HCNS, {})).body.error.code).toBe('SAI_BUOC');
+    await req(`/mua/${id}/xong`, HCNS, { thuc_sl: 1, thuc_tien: 800000 });
+    expect((await req(`/mua/${id}/giao`, HCNS, { tb_ids: ['khong-co'] })).body.error.code).toBe('BAD_TB');
+    const r = await req(`/mua/${id}/giao`, HCNS, {});
+    expect(r.status).toBe(200);
+    const x = (await all()).mua.find((m: { id: string }) => m.id === id);
+    expect([x.giao.kind, x.giao.nhan]).toEqual(['lay', false]);
+  });
+});

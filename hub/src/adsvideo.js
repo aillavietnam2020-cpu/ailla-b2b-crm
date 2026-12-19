@@ -7,8 +7,10 @@ const AV_THUE=1.1;
 const AV_TEN={VA:"Việt Anh","TĐ":"Ngọc Thảo",TD:"Ngọc Thảo",DUAN:"Duẩn"};
 const avGr=c=>{const g=String(c||"").normalize("NFC").split("-")[0].trim().split(/\s+/)[0].toUpperCase()||"?";return AV_TEN[g]||g};
 async function avLoad(force){
-  if(typeof svApi!=="function"||AV.busy||(!force&&Date.now()-AV.at<600000))return;AV.busy=true;
-  try{const r=await svApi("/api/hub/blob/ads_video");const ch=JSON.stringify(r)!==JSON.stringify(AV.raw);AV.raw=r;AV.at=Date.now();AV.err="";if(ch&&PAGE==="dg_lib"&&!svTyping())renderMain()}
+  /* chọn ngày cũ hơn số đang có: máy chủ lấy thêm từ kho tháng ads_video@YYYY-MM (chị Hoa 19/12, không xóa số cũ) */
+  const tu=AV.rg==="c"&&AV.from?AV.from:"",older=!!(tu&&(!AV.tu||tu<AV.tu));
+  if(typeof svApi!=="function"||AV.busy||(!force&&!older&&Date.now()-AV.at<600000))return;AV.busy=true;
+  try{const r=await svApi("/api/hub/blob/ads_video"+(tu?"?tu="+tu:""));AV.tu=tu;const ch=JSON.stringify(r)!==JSON.stringify(AV.raw);AV.raw=r;AV.at=Date.now();AV.err="";if(ch&&PAGE==="dg_lib"&&!svTyping())renderMain()}
   catch(e){AV.err="Không tải được số từ máy chủ";if(PAGE==="dg_lib"&&!svTyping())renderMain()}finally{AV.busy=false}
 }
 /* sản phẩm đọc từ tên chiến dịch, dùng chung cách đọc của Báo cáo Ads theo ngày (adsday.js) */
@@ -70,7 +72,7 @@ function pAdsVideo(m){
   m.innerHTML=avStatus(R)+(hasD?`
   <div class="filters" style="margin:6px 0 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm${who?"":" pri"}" data-avw="">Tất cả</button>${gs.map(g=>`<button class="btn sm${who===g?" pri":""}" data-avw="${esc(g)}">${esc(g)}</button>`).join(" ")}<span style="flex:1"></span>
    <button class="btn sm${AV.nw==="w"?" pri":""}" data-avn="w" title="Video bắt đầu chạy trong 7 ngày gần nhất">Video mới tuần này</button><button class="btn sm${AV.nw==="m"?" pri":""}" data-avn="m" title="Video bắt đầu chạy trong tháng này">Video mới tháng này</button><span style="width:10px"></span>
-   ${RG.map(([k,t])=>`<button class="btn sm${AV.rg===k?" pri":""}" data-avr="${k}">${t}</button>`).join("")}${AV.rg==="c"?` <input type="date" data-avd="from" value="${rg.a}" min="${rg.first}" max="${rg.end}"> – <input type="date" data-avd="to" value="${rg.b}" min="${rg.first}" max="${rg.end}">`:""}</div>
+   ${RG.map(([k,t])=>`<button class="btn sm${AV.rg===k?" pri":""}" data-avr="${k}">${t}</button>`).join("")}${AV.rg==="c"?` <input type="date" data-avd="from" value="${rg.a}" max="${rg.end}"> – <input type="date" data-avd="to" value="${rg.b}" min="${rg.first}" max="${rg.end}">`:""}</div>
   <div class="filters" style="margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Lọc ROAS</b> từ <input type="number" step="0.1" min="0" data-avrr="rmin" value="${esc(AV.rmin)}" style="width:70px"> đến <input type="number" step="0.1" min="0" data-avrr="rmax" value="${esc(AV.rmax)}" style="width:70px">
    ${[["Trên 2","2",""],["Trên 3","3",""],["Dưới 2","","2"],["Dưới 1","","1"]].map(([t,a,b])=>`<button class="btn sm${AV.rmin===a&&AV.rmax===b?" pri":""}" data-avrp="${a}|${b}">${t}</button>`).join("")}${AV.rmin!==""||AV.rmax!==""?`<button class="btn sm ghost" data-avrp="|">Bỏ lọc</button>`:""}</div>
   <div class="grid kpis">${box("Video ra đơn",L.length)}${box("Đơn",avN(don))}${box("Tiền quảng cáo (gồm thuế)",avN(tien))}${box("Tiền / đơn",avN(tien/(don||1)))}${box("Doanh thu",avN(dt))}${box("ROAS",roas?roas.toFixed(1).replace(".",","):"—",roas?roasC(roas):"")}</div>

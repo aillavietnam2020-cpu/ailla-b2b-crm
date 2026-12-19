@@ -144,7 +144,8 @@ doanhthuRoutes.get('/b2b-orders', async (c) => {
 /** Tiền đơn Facebook đã gửi hàng theo ngày (giá vốn, ship Facebook do trang tính, services/fbCost.ts). */
 doanhthuRoutes.get('/fb-money', async (c) => {
   if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem');
-  return ok(c, await loadFbMoney(c.env.DB));
+  const tu = c.req.query('tu') ?? ''; // ngày đầu kỳ đang xem: tháng cũ lấy thêm từ kho lưu trữ
+  return ok(c, await loadFbMoney(c.env.DB, /^\d{4}-\d{2}-\d{2}$/.test(tu) ? tu : ''));
 });
 
 /** Kéo lại tiền đơn Facebook cho một khoảng ngày (tối đa 10 ngày mỗi lần), dùng khi nạp bù. Máy chủ tự kéo mỗi sáng 7 giờ. */

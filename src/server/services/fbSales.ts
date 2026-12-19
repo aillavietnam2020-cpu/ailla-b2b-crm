@@ -142,6 +142,11 @@ export async function syncFbSaleDays(
           hoanDt: num(x.returned_revenue),
         };
       });
+      // Pancake trả rỗng mà ngày này đã có số: giữ số cũ (chị Hoa 19/12/2026, không để một lần lỗi xóa số).
+      if (!rows.length && (blob.days[day]?.length ?? 0) > 0) {
+        out.push({ day, ok: false, note: 'Pancake trả rỗng, giữ số cũ' });
+        continue;
+      }
       blob.days[day] = rows;
       // Đơn xác nhận trong ngày: lỗi ở đây không làm mất số theo người ở trên.
       try {

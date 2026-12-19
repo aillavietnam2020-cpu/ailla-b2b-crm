@@ -260,12 +260,12 @@ async function qlkNap(k,files){if(typeof XLSX==="undefined"){toast("Chưa tải 
   for(const f of L){
     let wb;try{wb=XLSX.read(f.buf,/\.csv$/i.test(f.name)?{type:"array",raw:true}:{type:"array"})}catch(e){bad.push(f.name);continue}
     let any=false;wb.SheetNames.forEach(n=>{const r=qlkParseSheet(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}),today);
-      if(r.kind==="days"){got.days=qlkMergeDays(got.days,r.days,400);any=true}else if(r.kind==="vids"){got.vids.push(...r.vids);any=true}else if(r.kind==="shop"){got.shop=r;any=true}
+      if(r.kind==="days"){got.days=qlkMergeDays(got.days,r.days,Infinity);any=true}else if(r.kind==="vids"){got.vids.push(...r.vids);any=true}else if(r.kind==="shop"){got.shop=r;any=true}
       else if(r.kind==="act"){got.act=r.act;any=true}else if(r.kind==="dist"){got.dist[r.what]=r.rows;any=true}});
     if(!any)bad.push(f.name)}
   const nd=Object.keys(got.days).length;if(!nd&&!got.vids.length&&!got.shop&&!got.act&&!Object.keys(got.dist).length){toast("Không nhận ra file nào: "+bad.join(", ")+". Cần file tải từ TikTok Studio hoặc TikTok Shop.");return}
-  DB.mutate(ME.name,"nạp báo cáo TikTok kênh "+k,d=>{d.kenhTT=d.kenhTT||{};const o=d.kenhTT[k]=d.kenhTT[k]||{};if(nd)o.days=qlkMergeDays(o.days,got.days,120);
-    if(got.vids.length){const m={};(o.vids||[]).concat(got.vids).forEach(v=>m[v.id]=v);o.vids=Object.values(m).sort((a,b)=>String(b.t||"").localeCompare(String(a.t||""))).slice(0,200)}
+  DB.mutate(ME.name,"nạp báo cáo TikTok kênh "+k,d=>{d.kenhTT=d.kenhTT||{};const o=d.kenhTT[k]=d.kenhTT[k]||{};if(nd)o.days=qlkMergeDays(o.days,got.days,Infinity);/* chị Hoa 19/12/2026: giữ hết các ngày và video, không bỏ số cũ */
+    if(got.vids.length){const m={};(o.vids||[]).concat(got.vids).forEach(v=>m[v.id]=v);o.vids=Object.values(m).sort((a,b)=>String(b.t||"").localeCompare(String(a.t||"")))}
     if(got.shop){o.shop=got.shop.vids.slice(0,300);o.shopRg=[got.shop.tu,got.shop.den]}if(got.act)o.act=got.act;if(got.dist.gender)o.gender=got.dist.gender;if(got.dist.terr)o.terr=got.dist.terr.slice(0,8);o.at=new Date().toLocaleString("vi-VN");o.by=ME.name});
   toast(`Đã nạp: ${nd?nd+" ngày số liệu":""}${got.vids.length?(nd?", ":"")+got.vids.length+" video Studio":""}${got.shop?((nd||got.vids.length)?", ":"")+got.shop.vids.length+" video Shop":""}${got.act||Object.keys(got.dist).length?", số follower (giờ hoạt động, giới tính, khu vực)":""}${bad.length?". Bỏ qua: "+bad.join(", "):""}`);qlkDraw()}
 

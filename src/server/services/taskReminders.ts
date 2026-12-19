@@ -1,4 +1,5 @@
 import { pack, unpack } from '../lib/pack';
+import { catBotCuoi } from '../lib/khoHub';
 
 /**
  * Nhắc việc "Task giao việc" mỗi sáng 8 giờ (chạy từ cron mỗi giờ, chỉ làm việc lúc 8 giờ giờ Việt Nam):
@@ -215,7 +216,7 @@ export async function taskReminders(
       bell = { changed: 0 };
       break;
     }
-    if (d.notifs.length > NT_KEEP) d.notifs = d.notifs.slice(-NT_KEEP);
+    if (d.notifs.length > NT_KEEP) d.notifs = await catBotCuoi(db, 'main.notifs', d.notifs, NT_KEEP);
 
     const res = await db
       .prepare("UPDATE hub_state SET version = version + 1, data = ?, updated_at = ? WHERE id = 'main' AND version = ?")
