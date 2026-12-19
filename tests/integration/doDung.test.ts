@@ -316,6 +316,17 @@ describe('phiếu đồ dùng: CEO duyệt khoản lớn, giao rồi nhận, g�
     d = await all(NV);
     x = d.mau.find((m: { id: string }) => m.id === id);
     expect(x.giao.nhan).toBe(true);
+    // Trả về (chị Hoa 19/12): 1 chai còn nguyên, 2 chỉ còn vỏ, 1 hết. Vỏ cất lại kệ thành món riêng.
+    const lid = d.lay.find((p: { id: string }) => p.id === lay).lines[0].id;
+    expect((await req(`/lay/${lay}/tra`, HCNS, { lines: [{ id: lid, tra: 1, vo: 4 }] })).body.error.code).toBe('BAD_TRA');
+    expect((await req(`/lay/${lay}/tra`, NV, { lines: [{ id: lid, tra: 1, vo: 2 }] })).body.data.st).toBe('tra_cho');
+    expect((await req(`/lay/${lay}/tra`, HCNS, {})).body.data.st).toBe('tra');
+    d = await all();
+    const l = d.lay.find((p: { id: string }) => p.id === lay).lines[0];
+    expect([l.tra, l.dung, l.note]).toEqual([1, 1, 'Còn vỏ 2']);
+    expect(d.items.find((i: { kho_code: string }) => i.kho_code === 'TDGS500').ton.vp).toBe(1);
+    const vo = d.items.find((i: { ten: string }) => i.ten.startsWith('Vỏ chai '));
+    expect([vo.loai, vo.ton.vp]).toEqual(['mau', 2]);
   });
 
   it('đồ mua về: giao đồ đếm bằng phiếu lấy đồ, hoặc ghi máy có mã đã cấp phát', async () => {
