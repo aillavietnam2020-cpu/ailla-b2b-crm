@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { posDiscount } from '../../src/server/services/cskh';
 import {
   CSKH_DEFAULTS,
   attributeOrders,
@@ -122,5 +123,22 @@ describe('CSKH khách lẻ', () => {
     expect(m.has('B')).toBe(false); // quá 7 ngày
     expect(m.get('C')).toBe('z'); // đơn tạo trên web
     expect(m.has('D')).toBe(false); // đơn tạo trước cuộc gọi
+  });
+});
+
+describe('posDiscount (CEO 19/12: đơn giá sửa trên web phải sang Poscake)', () => {
+  const ny = new Map([['xc', 145000], ['tui', 50000]]);
+  it('giá giữ nguyên: chỉ gửi giảm giá của đơn', () => {
+    expect(posDiscount([{ vid: 'xc', q: 1, price: 145000 }], 13000, ny)).toBe(13000);
+  });
+  it('sale hạ đơn giá: phần chênh cộng vào tiền giảm', () => {
+    expect(posDiscount([{ vid: 'xc', q: 1, price: 0 }, { vid: 'tui', q: 2, price: 40000 }], 0, ny)).toBe(145000 + 20000);
+  });
+  it('sale nâng đơn giá: trừ bớt tiền giảm, không âm', () => {
+    expect(posDiscount([{ vid: 'tui', q: 1, price: 60000 }], 5000, ny)).toBe(0);
+    expect(posDiscount([{ vid: 'tui', q: 1, price: 60000 }], 30000, ny)).toBe(20000);
+  });
+  it('sản phẩm không có trong danh mục: không tính chênh', () => {
+    expect(posDiscount([{ vid: 'la', q: 1, price: 1 }], 7000, ny)).toBe(7000);
   });
 });

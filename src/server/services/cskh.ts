@@ -635,6 +635,15 @@ async function posPeople(db: D1Database, shop: string, key: string, byId: string
   return { userId: u?.id ?? null, sourceId: c.cskh };
 }
 
+/** Tiền giảm gửi Poscake = giảm giá của đơn + phần đơn giá sale hạ so với giá niêm yết Poscake. */
+export function posDiscount(items: Array<{ vid: string; q: number; price: number }>, discount: number, niemYet: Map<string, number>): number {
+  const lech = items.reduce((a, i) => {
+    const g = niemYet.get(i.vid);
+    return g ? a + (g - i.price) * i.q : a;
+  }, 0);
+  return Math.max(0, discount + lech);
+}
+
 /** Gửi đơn sang Poscake (trạng thái Mới). Trả mã đơn Poscake hoặc lỗi. */
 export async function sendOrderToPoscake(
   db: D1Database,
@@ -646,6 +655,10 @@ export async function sendOrderToPoscake(
   try {
     const { shop, key } = await openFacebook(db, secret);
     const who = await posPeople(db, shop, key, od.by_id ?? '', od.by_name ?? '');
+    // Poscake chỉ nhận mã sản phẩm + số lượng rồi tự lấy giá niêm yết. Đơn giá sale sửa trên web (thường hạ giá)
+    // được gửi sang thành tiền giảm của đơn, để tổng tiền Poscake khớp web, sale không phải sửa tay lần nữa (CEO 19/12).
+    const cat = await getSetting<{ list: Array<{ id: string; price: number }> }>(db, 'variations');
+    const niemYet = new Map((cat?.list ?? []).map((v) => [v.id, Number(v.price) || 0]));
     const body = {
       ...(who.userId ? { assigning_seller_id: who.userId, assigning_care_id: who.userId } : {}),
       ...(who.sourceId !== null ? { order_sources: who.sourceId } : {}),
@@ -654,7 +667,7 @@ export async function sendOrderToPoscake(
       shipping_address: { full_name: od.recv_name, phone_number: od.recv_phone, address: od.recv_addr, full_address: od.recv_addr },
       items: od.items.map((i) => ({ variation_id: i.vid, quantity: i.q })),
       shipping_fee: od.ship,
-      total_discount: od.discount,
+      total_discount: posDiscount(od.items, od.discount, niemYet),
       note: [`CSKH ${od.ref}`, od.paid ? `Khách đã chuyển khoản ${od.paid}` : '', od.note].filter(Boolean).join(' · '),
       note_print: od.note_print ?? '',
       transfer_money: od.paid ?? 0,
