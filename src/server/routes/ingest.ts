@@ -34,10 +34,11 @@ ingestRoutes.post('/ads-live', async (c) => {
   if (!body.tabs || typeof body.tabs !== 'object') throw badRequest('BAD_DATA', 'Thiếu dữ liệu các tab');
   const data = { at: nowIso(), tabs: body.tabs };
   await c.env.DB.prepare(
-    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('ads_live', ?, 0, ?, NULL)
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?1, ?2, 0, ?3, NULL), (?4, ?2, 0, ?3, NULL)
      ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
   )
-    .bind(await pack(JSON.stringify(data)), data.at)
+    // Bản chụp cuối mỗi tháng `ads_live@YYYY-MM`: sang năm file Sheet đổi sang năm mới thì số năm cũ vẫn còn (chị Hoa 19/12/2026).
+    .bind('ads_live', await pack(JSON.stringify(data)), data.at, `ads_live@${data.at.slice(0, 7)}`)
     .run();
   return ok(c, { ok: true, at: data.at });
 });
@@ -123,10 +124,11 @@ ingestRoutes.post('/book-koc', async (c) => {
   if (!Array.isArray(body.values) || body.values.length < 3 || body.values.length > 5000) throw badRequest('BAD_DATA', 'Thiếu dòng của tab Book KOC');
   const data = { at: nowIso(), values: body.values };
   await c.env.DB.prepare(
-    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES ('book_koc', ?, 0, ?, NULL)
+    `INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?1, ?2, 0, ?3, NULL), (?4, ?2, 0, ?3, NULL)
      ON CONFLICT (key) DO UPDATE SET data = excluded.data, admin_only = 0, updated_at = excluded.updated_at, updated_by = NULL`,
   )
-    .bind(await pack(JSON.stringify(data)), data.at)
+    // Bản chụp cuối mỗi tháng `book_koc@YYYY-MM`: sang năm file Sheet đổi sang năm mới thì số năm cũ vẫn còn (chị Hoa 19/12/2026).
+    .bind('book_koc', await pack(JSON.stringify(data)), data.at, `book_koc@${data.at.slice(0, 7)}`)
     .run();
   return ok(c, { ok: true, at: data.at, rows: body.values.length });
 });

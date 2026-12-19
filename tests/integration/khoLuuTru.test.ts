@@ -170,3 +170,34 @@ describe('Trang Kho lưu trữ', () => {
     expect((await ctx.request('/api/hub/kho-luu-tru', { as: USERS.huyen })).status).toBe(403);
   });
 });
+
+describe('Dòng bị bớt khỏi dữ liệu chung được cất vào kho', () => {
+  it('cắt nhật ký, xóa thẻ, bớt chat trong thẻ: phần mất cất vào kho_hub; ngăn không gửi lên thì không coi là mất', async () => {
+    const { catPhanBot } = await import('../../src/server/lib/khoHub');
+    const cu = { activity: [{ msg: 'a' }, { msg: 'b' }], cards: [{ id: 'c1', chat: [{ id: 'm1' }, { id: 'm2' }] }, { id: 'c2' }], chat: { p1: [{ id: 'x' }] }, costs: [{ id: 'k' }] };
+    const moi = { activity: [{ msg: 'b' }], cards: [{ id: 'c1', chat: [{ id: 'm2' }] }], chat: { p1: [] } };
+    expect(await catPhanBot(db(), 'main', cu, moi)).toBe(4);
+    const r = await ctx.db.prepare('SELECT path, data FROM kho_hub ORDER BY path').all<{ path: string; data: string }>();
+    expect(r.results.map((x) => `${x.path} ${x.data}`)).toEqual([
+      'main.activity {"msg":"a"}',
+      'main.cards {"id":"c2"}',
+      'main.cards.chat {"the":"c1","id":"m1"}',
+      'main.chat.p1 {"id":"x"}',
+    ]);
+    expect(await catPhanBot(db(), 'main', cu, moi)).toBe(4);
+    expect((await ctx.db.prepare('SELECT COUNT(*) AS n FROM kho_hub').first<{ n: number }>())?.n).toBe(4);
+  });
+
+  it('file Digital mỗi tháng giữ một bản chụp', async () => {
+    const env = { ...ctx.env, INGEST_KEY: 'khoa' };
+    const res = await ctx.app.fetch(
+      new Request('http://localhost/api/ingest/ads-live', { method: 'POST', headers: { 'X-Ingest-Key': 'khoa' }, body: JSON.stringify({ tabs: { a: [[1]] } }) }),
+      env,
+      { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext,
+    );
+    expect(res.status).toBe(200);
+    const k = await ctx.db.prepare("SELECT key FROM hub_blobs WHERE key LIKE 'ads_live@%'").first<{ key: string }>();
+    expect(k?.key).toMatch(/^ads_live@\d{4}-\d{2}$/);
+    expect((await blob(k!.key)).tabs).toEqual({ a: [[1]] });
+  });
+});

@@ -4,6 +4,7 @@ import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
 import { luuThang, themNgayTuKho } from '../lib/khoThang';
+import { catPhanBot } from '../lib/khoHub';
 import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { auditStatement } from '../lib/audit';
 import type { AuthContext } from '../env';
@@ -25,6 +26,23 @@ import { pushFromHub } from '../services/pushDispatch';
  * ai ghi sau mà cầm số cũ thì nhận 409, trình duyệt tự tải bản mới, áp lại thao tác rồi ghi lại.
  */
 export const hubRoutes = new Hono<AppEnv>();
+
+/**
+ * Không xóa dữ liệu (chị Hoa 19/12/2026): trước khi ghi đè một ngăn, đọc bản đang có; ghi xong thì cất mọi dòng bị bớt vào kho_hub (chạy nền).
+ */
+async function docBanCu(db: D1Database, id: string, version: number): Promise<string | null> {
+  const r = await db.prepare('SELECT data FROM hub_state WHERE id = ? AND version = ?').bind(id, version).first<{ data: string }>();
+  return r?.data ?? null;
+}
+function catNen(c: { env: { DB: D1Database }; executionCtx: { waitUntil(p: Promise<unknown>): void } }, ngan: string, cuPacked: string | null, moi: unknown) {
+  if (!cuPacked) return;
+  const job = (async () => catPhanBot(c.env.DB, ngan, JSON.parse(await unpack(cuPacked)), moi))().catch((e) => console.error('[kho_hub]', ngan, e));
+  try {
+    c.executionCtx.waitUntil(job);
+  } catch {
+    /* chạy thử không có executionCtx */
+  }
+}
 
 const STATE_ID = 'main';
 const MAX_JSON = 8 * 1024 * 1024; // 8 MB JSON gốc (nén xong còn khoảng 1/8)
@@ -231,6 +249,7 @@ hubRoutes.put('/state', async (c) => {
     // Đã trả lương cho ai thì chấm công chốt, KPI, phiếu lương tháng đó của người đó không đổi được nữa (CEO 05/12).
     const cuHr = await c.env.DB.prepare('SELECT data FROM hub_state WHERE id = ?').bind(HR_ID).first<{ data: string }>();
     if (cuHr) giuKyDaTra(JSON.parse(await unpack(cuHr.data)) as HrNgan, hrSec as HrNgan);
+    catNen(c, 'hr', cuHr?.data ?? null, hrSec);
     await c.env.DB.prepare(
       `INSERT INTO hub_state (id, version, data, updated_at, updated_by) VALUES (?, 1, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET version = hub_state.version + 1, data = excluded.data,
@@ -272,6 +291,7 @@ hubRoutes.put('/state', async (c) => {
     return ok(c, { version: 1, updated_at: now });
   }
 
+  const cuMain = await docBanCu(c.env.DB, STATE_ID, base);
   const res = await c.env.DB.prepare(
     `UPDATE hub_state SET version = version + 1, data = ?, updated_at = ?, updated_by = ?
      WHERE id = ? AND version = ?`,
@@ -279,6 +299,7 @@ hubRoutes.put('/state', async (c) => {
     .bind(packed, now, auth.user.id, STATE_ID, base)
     .run();
   if (!res.meta.changes) throw conflict('VERSION_CONFLICT', 'Có người vừa sửa trước, đang tải bản mới');
+  catNen(c, 'main', cuMain, data);
   await saveSecure();
   await saveHr();
   if (isCeo && Array.isArray(data.users)) await saveHrGrant(c.env.DB, hrGrantFromUsers(data.users as never), auth.user.id);
@@ -358,6 +379,7 @@ hubRoutes.put('/sx', async (c) => {
     if (!res.meta.changes) throw conflict('VERSION_CONFLICT', 'Đã có người khởi tạo trước, đang tải bản mới');
     return ok(c, { version: 1, updated_at: now });
   }
+  const cuSx = await docBanCu(c.env.DB, SX_ID, base);
   const res = await c.env.DB.prepare(
     `UPDATE hub_state SET version = version + 1, data = ?, updated_at = ?, updated_by = ?
      WHERE id = ? AND version = ?`,
@@ -365,6 +387,7 @@ hubRoutes.put('/sx', async (c) => {
     .bind(packed, now, auth.user.id, SX_ID, base)
     .run();
   if (!res.meta.changes) throw conflict('VERSION_CONFLICT', 'Có người vừa sửa trước, đang tải bản mới');
+  catNen(c, 'sx', cuSx, body.data);
   return ok(c, { version: base + 1, updated_at: now });
 });
 
@@ -512,10 +535,19 @@ hubRoutes.get('/kho-luu-tru', adminOnlyEndpoint, async (c) => {
     const u = await c.env.DB.prepare('SELECT display_name FROM users WHERE id = ?').bind(id).first<{ display_name: string }>();
     if (u) names.set(id, u.display_name);
   }
-  return ok(c, { kho, banCu: banCu.map((b) => ({ ...b, by: names.get(b.by) ?? '' })) });
+  const bang = await c.env.DB.prepare('SELECT path, COUNT(*) AS n, MAX(at) AS at FROM kho_hub GROUP BY path ORDER BY path').all<{ path: string; n: number; at: string }>();
+  return ok(c, { kho, banCu: banCu.map((b) => ({ ...b, by: names.get(b.by) ?? '' })), bot: bang.results ?? [] });
 });
 hubRoutes.get('/kho-luu-tru/tai', adminOnlyEndpoint, async (c) => {
   if (!canKho(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán tải kho lưu trữ');
+  const bot = c.req.query('bot');
+  if (bot) {
+    const r = await c.env.DB.prepare('SELECT at, data FROM kho_hub WHERE path = ? ORDER BY at').bind(bot).all<{ at: string; data: string }>();
+    const rows = (r.results ?? []).map((x) => ({ luc_cat: x.at, dong: JSON.parse(x.data) as unknown }));
+    return new Response(JSON.stringify(rows, null, 1), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${bot.replace(/[^\w.-]/g, '_')}.json"`, 'Cache-Control': 'private, no-store' },
+    });
+  }
   const key = c.req.query('key') ?? '';
   if (!/@\d{4}-\d{2}$/.test(key) && !key.startsWith('ban_cu@')) throw notFound();
   const row = await c.env.DB.prepare('SELECT data FROM hub_blobs WHERE key = ?').bind(key).first<{ data: string }>();
