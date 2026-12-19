@@ -690,22 +690,23 @@ export async function sendOrderToPoscake(
     const id = j.data?.id ?? j.data?.system_id;
     if (!r.ok || j.success === false || !id) return { pos_id: null, error: `Poscake không nhận đơn (${r.status}${j.message ? ': ' + j.message : ''})`.slice(0, 300) };
     // Poscake tự giảm thêm khi các món khớp một combo (đơn 94872 ngày 19/12 bị trừ thêm 93.000). Giảm giá trên web đã gồm
-    // giá combo, nên đọc lại đơn vừa tạo, trừ phần combo Poscake tự giảm ra khỏi ô Giảm giá để tổng tiền vẫn khớp web.
+    // giá combo, nên đọc lại đơn vừa tạo: tiền cần thu khác web thì chỉnh ô Giảm giá cho khớp.
     const url = `${API}/shops/${encodeURIComponent(shop)}/orders/${encodeURIComponent(String(id))}?api_key=${encodeURIComponent(key)}`;
-    const doc = async () => {
+    const canThu = async () => {
       try {
         const g = await fetch(url);
-        return g.ok ? ((JSON.parse(await g.text()) as { data?: { combo_discount?: number; total_price?: number } }).data ?? {}) : {};
+        const d = g.ok ? (JSON.parse(await g.text()) as { data?: { money_to_collect?: number } }).data : undefined;
+        return d && typeof d.money_to_collect === 'number' ? d.money_to_collect : null;
       } catch {
-        return {};
+        return null;
       }
     };
-    const combo = Number((await doc()).combo_discount) || 0;
-    if (combo > 0) {
-      const webTong = Math.max(0, od.items.reduce((a, i) => a + i.q * i.price, 0) + od.ship - od.discount);
-      const u = await postFn(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ discount: Math.max(0, giam - combo) }) });
-      const sau = Number((await doc()).total_price);
-      if (!u.ok || sau !== webTong) return { pos_id: String(id), error: `Poscake tự giảm combo ${combo}, tổng bên Poscake ${Number.isFinite(sau) ? sau : '?'} khác web ${webTong}: sửa tay ô Giảm giá (PUT ${u.status})`.slice(0, 300) };
+    const webThu = Math.max(0, od.items.reduce((a, i) => a + i.q * i.price, 0) + od.ship - od.discount - (od.paid ?? 0));
+    const truoc = await canThu();
+    if (truoc !== null && truoc !== webThu) {
+      const u = await postFn(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ discount: Math.max(0, giam - (webThu - truoc)) }) });
+      const sau = await canThu();
+      if (!u.ok || sau !== webThu) return { pos_id: String(id), error: `Poscake cần thu ${sau ?? truoc}, web ${webThu} (Poscake tự giảm combo): sửa tay ô Giảm giá`.slice(0, 300) };
     }
     return { pos_id: String(id), error: '' };
   } catch (e) {
