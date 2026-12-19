@@ -356,18 +356,15 @@ agentRelayRoutes.post('/pull', async (c) => {
   )
     .bind(SEEN_KEY, now, now)
     .run();
-  // Mỗi ngày một lần: xóa tin và ảnh quá 30 ngày khỏi web (Telegram và agent vẫn giữ nguyên).
+  // Mỗi ngày một lần: chỉ dọn file tải dở quá 1 ngày (chưa gắn vào tin nào).
+  // Chị Hoa 19/12/2026: tin, ảnh, tài liệu đã gửi giữ mãi trên web, không xóa sau 30 ngày nữa.
   const prune = await c.env.DB.prepare(`SELECT v FROM app_kv WHERE k = 'agent_chat_pruned'`).first<{ v: string }>();
   if (!prune || Date.now() - Date.parse(prune.v) > 86_400_000) {
-    const old = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    await c.env.DB.prepare(`DELETE FROM agent_chat_files WHERE chat_id IN (SELECT id FROM agent_chat WHERE created_at < ?)`).bind(old).run();
-    // File đính kèm quá 30 ngày, và file tải dở quá 1 ngày
     const stale = new Date(Date.now() - 86_400_000).toISOString();
     await c.env.DB.prepare(
-      `DELETE FROM agent_chat_doc_parts WHERE doc_id IN (SELECT id FROM agent_chat_docs WHERE created_at < ? OR (chat_id IS NULL AND created_at < ?))`,
-    ).bind(old, stale).run();
-    await c.env.DB.prepare(`DELETE FROM agent_chat_docs WHERE created_at < ? OR (chat_id IS NULL AND created_at < ?)`).bind(old, stale).run();
-    await c.env.DB.prepare(`DELETE FROM agent_chat WHERE created_at < ?`).bind(old).run();
+      `DELETE FROM agent_chat_doc_parts WHERE doc_id IN (SELECT id FROM agent_chat_docs WHERE chat_id IS NULL AND created_at < ?)`,
+    ).bind(stale).run();
+    await c.env.DB.prepare(`DELETE FROM agent_chat_docs WHERE chat_id IS NULL AND created_at < ?`).bind(stale).run();
     await c.env.DB.prepare(
       `INSERT INTO app_kv (k, v, updated_at) VALUES ('agent_chat_pruned', ?, ?)
        ON CONFLICT (k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at`,
