@@ -30,3 +30,45 @@ export function keepAccountRows(prev: Days | undefined, next: Days, accounts: st
   }
   return kept;
 }
+
+/**
+ * VPS chỉ gửi khoảng 75 ngày gần nhất mỗi sáng, web thay toàn bộ các ngày nên ngày cũ hơn bị rơi mất
+ * (19/12/2026: tháng 10 mất 01–04/10, chi phí quảng cáo Facebook T10 tụt 56,77 tr). Giữ lại các ngày cũ
+ * hơn ngày đầu tiên của lần gửi mới; ngày nằm trong lần gửi mới thì luôn lấy số mới.
+ */
+export function keepOldDays(prev: Days | undefined, next: Days): number {
+  if (!prev) return 0;
+  const first = Object.keys(next).sort()[0];
+  if (!first) return 0;
+  let kept = 0;
+  for (const [day, d] of Object.entries(prev)) {
+    if (day < first && !(day in next)) {
+      next[day] = d;
+      kept++;
+    }
+  }
+  return kept;
+}
+
+/** Số liệu page Facebook (kenh_fb): giữ ngày cũ của từng page và page không còn trong lần gửi mới (chị Hoa 19/12/2026). */
+export function mergeKenhFbPages(prev: Record<string, unknown> | undefined, next: Record<string, unknown>): number {
+  if (!prev) return 0;
+  let kept = 0;
+  for (const [id, p] of Object.entries(prev)) {
+    const o = p as { days?: Record<string, unknown> };
+    const n = next[id] as { days?: Record<string, unknown> } | undefined;
+    if (!n) {
+      next[id] = p;
+      kept++;
+      continue;
+    }
+    if (o?.days && typeof o.days === 'object') {
+      n.days = n.days && typeof n.days === 'object' ? n.days : {};
+      for (const [d, v] of Object.entries(o.days)) if (!(d in n.days)) {
+        n.days[d] = v;
+        kept++;
+      }
+    }
+  }
+  return kept;
+}

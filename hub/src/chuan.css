@@ -47,3 +47,8 @@ input[type=date].ngvn{position:relative}
 input[type=date].ngvn::-webkit-datetime-edit{opacity:0}
 input[type=date].ngvn::before{content:attr(data-vn);position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;white-space:nowrap}
 input[type=date].ngvn.ngtrong::before{color:#9aa3b2}
+
+/* CEO 18/12: chữ trong bảng dùng Roboto (gọn như Pancake, hiện đủ số điện thoại, tiền, ngày). */
+body #main table{font-family:Roboto,var(--f)}
+/* Giống ảnh 3 chị chọn 18/12: chữ trong ô bảng 13 (thay quy chuẩn 14 ngày 07/12), tiêu đề cột vẫn 13. */
+body #main table td,body #main table td :not(.pill){font-size:13px!important}

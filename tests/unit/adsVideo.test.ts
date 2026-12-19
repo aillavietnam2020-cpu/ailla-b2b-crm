@@ -44,3 +44,14 @@ describe('mergeAdsVideo', () => {
     expect(r.status.errors.length).toBe(1);
   });
 });
+
+describe('mergeAdsVideo: không xóa số cũ (19/12/2026)', () => {
+  it('ngày quá 120 ngày chuyển sang kho lưu, không mất', () => {
+    const ad2 = { ad_id: '1', ad: 'a', camp_id: 'c', camp: 'c', acc: 'x', video_id: 'v', story: '', thumb: 't' };
+    const prev = { at: '', since: '2026-01-01', until: '2026-01-01', ads: [ad2], days: { '2026-01-01': [['1', 5, 1, 10]] as [string, number, number, number][] }, orders_total: 0, status: { at: '', ok: true, errors: [] } };
+    const r = mergeAdsVideo(prev, { since: '2026-12-07', until: '2026-12-08', ok: true, ads: [ad2], days: { '2026-12-08': [['1', 2000, 4, 120000]] }, orders_total: 4 }, 'now');
+    expect(r.days['2026-01-01']).toBeUndefined();
+    expect(r.archive?.days['2026-01-01']).toEqual([['1', 5, 1, 10]]);
+    expect(r.archive?.ads.map((a) => a.ad_id)).toEqual(['1']);
+  });
+});

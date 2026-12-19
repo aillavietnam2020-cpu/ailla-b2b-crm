@@ -10,6 +10,7 @@
 //   KHÔNG có gửi tự động, gửi hàng loạt, tự kết bạn ở đợt này.
 //   Đợt 2 (27/11): gửi ảnh/tệp, trích dẫn, nhãn dán, thu hồi tin mình, thả cảm xúc, gửi / nhận lời mời kết bạn (người bấm),
 //   kéo danh bạ + nhóm + tin cũ (lệnh SYNC, tự chạy một lần sau khi quét QR), báo "đang gõ".
+//   18/12: Kho mẫu — gửi nhiều ảnh một lần (pl.files), tệp kho có mã "kho:..." (web không xóa sau khi gửi).
 //   18/12 (CEO duyệt): gửi video tới 50 MB kiểu khung xem được (uploadAttachment + sendVideo), lỗi thì gửi như tệp.
 //   Lệnh AGENT (27/11, chị Hoa đồng ý): khách kênh phân phối nhắn tới thì nhờ agent OpenClaw CSKH B2B soạn câu trả lời NHÁP
 //   (và đơn nháp nếu khách đặt). Agent không gửi Zalo, không tạo đơn; chương trình chỉ chuyển lời nhờ và trả nháp về web.
@@ -83,6 +84,30 @@ const hasSession = (id) => fs.existsSync(sessFile(id));
 const delSession = (id) => fs.rmSync(sessFile(id), { force: true });
 
 /* ------------------------------------------------------------------ gọi web */
+
+// Zalo cần biết kích thước ảnh trước khi gửi (lỗi "Missing imageMetadataGetter", 18/12). Đọc thẳng đầu tệp JPG/PNG/GIF/WEBP.
+function anhKichThuoc(p) {
+  const b = fs.readFileSync(p), size = b.length;
+  let width = 0, height = 0;
+  if (b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG') { width = b.readUInt32BE(16); height = b.readUInt32BE(20); }
+  else if (b.toString('ascii', 0, 3) === 'GIF') { width = b.readUInt16LE(6); height = b.readUInt16LE(8); }
+  else if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+    const k = b.toString('ascii', 12, 16);
+    if (k === 'VP8X') { width = 1 + b.readUIntLE(24, 3); height = 1 + b.readUIntLE(27, 3); }
+    else if (k === 'VP8L') { const v = b.readUInt32LE(21); width = (v & 0x3fff) + 1; height = ((v >> 14) & 0x3fff) + 1; }
+    else { width = b.readUInt16LE(26) & 0x3fff; height = b.readUInt16LE(28) & 0x3fff; }
+  } else if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) { height = b.readUInt16BE(i + 5); width = b.readUInt16BE(i + 7); break; }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return { width: width || 800, height: height || 800, size };
+}
+
 async function web(method, p, body) {
   const r = await fetch(URL_BASE + '/api/zalo-nick-relay' + p, {
     method,
@@ -443,7 +468,7 @@ async function startNick(id) {
   if (!cred) return;
   n.starting = true;
   try {
-    const zalo = new Zalo({ selfListen: true, checkUpdate: false, logging: false });
+    const zalo = new Zalo({ selfListen: true, checkUpdate: false, logging: false, imageMetadataGetter: anhKichThuoc });
     const api = await zalo.login(cred);
     attach(id, api);
     n.uid = String(await api.getOwnId());
@@ -475,7 +500,7 @@ async function loginQR(id) {
   n.qr = true;
   let expired = 0;
   let declined = false;
-  const zalo = new Zalo({ selfListen: true, checkUpdate: false, logging: false });
+  const zalo = new Zalo({ selfListen: true, checkUpdate: false, logging: false, imageMetadataGetter: anhKichThuoc });
   try {
     const api = await Promise.race([
       zalo.loginQR({}, async (ev) => {
@@ -556,7 +581,20 @@ async function sendCmd(c) {
   }
   let tmp = '';
   try {
-    if (pl.file || pl.url) {
+    if (Array.isArray(pl.files) && pl.files.length) {
+      // Nhiều ảnh từ Kho mẫu (CEO 18/12): tải hết về rồi gửi chung một lần.
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-'));
+      msg.attachments = [];
+      for (const [i, f] of pl.files.entries()) {
+        const r = await fetch(URL_BASE + '/api/zalo-nick-relay/file/' + encodeURIComponent(f.id), { headers: { 'X-Relay-Key': RELAY }, signal: AbortSignal.timeout(60_000) });
+        if (!r.ok) throw new Error('Không lấy được ảnh (' + r.status + ')');
+        const name = String(f.name || 'anh.jpg').replace(/[^\p{L}\d._ -]/gu, '_').slice(0, 80) || 'anh.jpg';
+        const p = path.join(dir, i + '-' + name);
+        fs.writeFileSync(p, Buffer.from(await r.arrayBuffer()));
+        msg.attachments.push(p);
+      }
+      tmp = msg.attachments[0];
+    } else if (pl.file || pl.url) {
       // Tệp: lấy từ web (sale tải lên) hoặc từ đường dẫn (chuyển tiếp), lưu tạm rồi gửi.
       const name = String((pl.file || pl.url).name || 'tep').replace(/[^\p{L}\d._ -]/gu, '_').slice(0, 80) || 'tep';
       const r = pl.file

@@ -63,6 +63,8 @@ function khbDeu(w,lan=0){
     const khac=[...t.querySelectorAll(":scope>tbody>tr,:scope>tfoot>tr")].filter(r=>!rows.includes(r));khac.forEach(r=>r.style.display="none");w.classList.remove("gon");/* dòng gộp ô (ghi chú dài) không được làm phình cột khi đo */
     th.forEach(c=>c.style.width="");t.style.width="max-content";t.style.tableLayout="auto";rows.forEach(r=>r.style.whiteSpace="nowrap");
     const mw=th.map(c=>Math.ceil(c.getBoundingClientRect().width));
+    /* lề ô thật sự bớt được khi chuyển kiểu gọn (trang có thể tự đặt lề riêng, 18/12: số điện thoại CSKH bị cắt vì tưởng bớt 16) */
+    const pd=()=>{const st=getComputedStyle(rows[0].cells[0]);return parseFloat(st.paddingLeft)+parseFloat(st.paddingRight)},pd0=pd();w.classList.add("gon");const PG=Math.max(0,pd0-pd());w.classList.remove("gon");
     t.tHead.style.display="none";const cw=[...rows[0].cells].map(c=>Math.ceil(c.getBoundingClientRect().width));t.tHead.style.display="";/* độ rộng riêng phần thân, không tính tiêu đề */
     t.style.width=t.style.tableLayout="";rows.forEach(r=>r.style.whiteSpace="");khac.forEach(r=>r.style.display="");
     const rg=document.createRange(),tatca=[...t.querySelectorAll(":scope>tbody>tr,:scope>tfoot>tr")];/* cột số: chỉ tính ô là số, ô ghi chú lẫn trong cột (vd "chưa có số") thì hiện "…"; tính cả dòng tổng có ô gộp */
@@ -71,7 +73,7 @@ function khbDeu(w,lan=0){
       rg.selectNodeContents(th[i]);const sh=getComputedStyle(th[i]);mw[i]=Math.max(cw[i],Math.ceil(rg.getBoundingClientRect().width+parseFloat(sh.paddingLeft)+parseFloat(sh.paddingRight))+1)});
     const mot=th.map((_,i)=>{const x=rows.map(r=>r.cells[i].textContent.trim()).filter(Boolean);return x.length>0&&x.filter(s=>!/\s/.test(s)).length>=x.length*.7});
     const nut=th.map((_,i)=>rows.some(r=>r.cells[i].querySelector("button,a.btn")));
-    let P=0,H=false;
+    let P=0,H=false,G=false;
     const chu=i=>!so[i]&&!nut[i]&&!(mot[i]&&mw[i]<=KHB.CAP&&!H);/* cột chữ: được co lại, hiện "…" */
     /* P: phần lề bớt đi khi chuyển sang kiểu gọn; H: tiêu đề cột số được co ("…") để nhường chỗ cho cột chữ */
     const can=(i,L)=>(chu(i)?Math.min(mw[i],L):H?Math.max(cw[i],Math.min(mw[i],70)):Math.max(cw[i],Math.min(mw[i],L)))-P;/* tiêu đề dài của cột số cũng co theo, hiện "…" */
@@ -83,11 +85,11 @@ function khbDeu(w,lan=0){
     const coChu=i=>rows.some(r=>r.cells[i].textContent.trim()),chinh=th.findIndex((_,i)=>!so[i]&&!nut[i]&&rows.some(r=>r.cells[i].textContent.trim().length>2));/* chinh: cột tên chính, không bao giờ gập */
     const gapDuoc=i=>i>0&&i!==chinh&&hien[i]&&!so[i]&&!nut[i]&&coChu(i);
     const gap=()=>{const cu=[...hien];for(let i=n-1;i>0&&tong(L)>avail;i--)if(gapDuoc(i)){hien[i]=false;L=ha(140)}if(tong(L)>avail){hien=cu;L=ha(140)}};/* gập cột chữ từ phải sang (giữ cột đầu và cột tên), bấm dòng để xem */
-    if(tong(L)>avail){P=16;L=ha(140)}/* chật: thu lề trong ô từ 14 xuống 6 */
+    if(tong(L)>avail){G=true;P=PG;L=ha(140)}/* chật: thu lề trong ô từ 14 xuống 6 */
     if(tong(L)>avail&&!rows.some(r=>r.parentElement.tagName==="TBODY"&&khbCoBam(r)))gap();/* dòng không có việc bấm riêng: gập cột phụ để cột tên còn đủ rộng */
     if(tong(L)>avail)L=ha(KHB.MIN);
     for(let i=n-1;i>0&&tong(L)>avail;i--)if(gapDuoc(i)){hien[i]=false;L=ha(KHB.MIN)}/* vẫn chật: gập nốt */
-    w.classList.toggle("gon",P>0);
+    w.classList.toggle("gon",G);
     const dat=th.map((_,i)=>can(i,L));let du=avail-tong(L);
     if(du>0){th.forEach((_,i)=>{if(hien[i]&&chu(i)){const x=Math.min(mw[i]-P-dat[i],du);dat[i]+=x;du-=x}});
       for(let k=0;k<9&&du>1;k++){const thieu=th.map((_,i)=>i).filter(i=>hien[i]&&!chu(i)&&mw[i]-P-dat[i]>.5);if(!thieu.length)break;/* còn chỗ thì chia đều cho tiêu đề cột số đang bị co */
@@ -119,7 +121,9 @@ function khbChay(){
   let q=0;const hen=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;khbChay()})};
   new MutationObserver(hen).observe(document.body,{childList:true,subtree:true});
   addEventListener("resize",()=>{document.querySelectorAll(".khb").forEach(w=>delete w.dataset.khb);hen()});
-  document.addEventListener("dblclick",()=>setTimeout(hen,0));/* bấm đúp mép cột (keocot.js) trả về độ rộng tự động */
+  document.addEventListener("dblclick",()=>setTimeout(hen,0));
+  /* chữ trong bảng (Roboto, 18/12) tải xong sau lần đo đầu: đo lại cho đúng độ rộng */
+  if(document.fonts)document.fonts.addEventListener("loadingdone",()=>{document.querySelectorAll(".khb").forEach(w=>delete w.dataset.khb);hen()});/* bấm đúp mép cột (keocot.js) trả về độ rộng tự động */
   /* cột bị gập: bấm vào dòng mở một dòng nhỏ hiện các cột đó */
   document.addEventListener("click",e=>{const r=e.target.closest(".khb tr.mo");if(!r||e.target.closest("a,button,select,input"))return;
     const nx=r.nextElementSibling;if(nx&&nx.classList.contains("ct")){nx.remove();r.classList.remove("ra");return}
