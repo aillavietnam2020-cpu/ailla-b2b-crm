@@ -28,6 +28,8 @@ async function svApi(path,opt={}){
   if(!r.ok){const e=new Error((j.error&&j.error.message)||("Lỗi máy chủ "+r.status));e.status=r.status;e.code=j.error&&j.error.code;throw e}
   return j.data;
 }
+/* Lưu bản hiện tại vào kho trước khi một nút thay cả bộ chạy (chị Hoa 19/12/2026: không mất dữ liệu cũ). Lỗi thì ném ra để nút dừng, chưa thay. */
+async function luuBanCu(what,data){return svApi("/api/hub/luu-tru-ban-cu",{method:"POST",body:JSON.stringify({what,data})})}
 const isCeo=()=>SV.me&&SV.me.role==="CEO";
 const foldName=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/\(.*?\)/g,"").trim();
 

@@ -78,6 +78,18 @@ describe('Kho lưu trữ theo tháng', () => {
   });
 });
 
+describe('Bản cũ trước nút thay cả bộ', () => {
+  it('lưu thành một dòng riêng, chỉ CEO/kế toán, không đọc qua đường blob thường', async () => {
+    const r = await ctx.request('/api/hub/luu-tru-ban-cu', { as: USERS.ceo, body: { what: 'Bảng lương T11 trước khi mở lại', data: { rows: [1, 2] } } });
+    expect(r.status).toBe(200);
+    expect(r.body.data.key).toMatch(/^ban_cu@/);
+    const row = await ctx.db.prepare('SELECT admin_only FROM hub_blobs WHERE key = ?').bind(r.body.data.key).first<{ admin_only: number }>();
+    expect(row?.admin_only).toBe(1);
+    expect((await blob(r.body.data.key)).data).toEqual({ rows: [1, 2] });
+    expect((await ctx.request('/api/hub/luu-tru-ban-cu', { as: USERS.ceo, body: { what: '' } })).status).toBe(400);
+  });
+});
+
 describe('Lấy số bị lỗi thì giữ số cũ', () => {
   it('Poscake trả 0 đơn cho ngày đã có đơn: chưa ghi đè', async () => {
     await ctx.db.prepare("INSERT INTO channel_runs (channel, day, orders, lines, received_at, source) VALUES ('TIKTOK', '2026-12-01', 2, 2, 'x', 'POSCAKE')").run();

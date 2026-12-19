@@ -455,6 +455,30 @@ hubRoutes.post('/luu-tru/:key', async (c) => {
   return ok(c, { saved: items.length, month });
 });
 
+/**
+ * Bản cũ trước khi một nút thay cả bộ chạy (khôi phục file sao lưu, nạp file nhân sự, mở lại kỳ lương, thay bảng giá sàn...).
+ * Mỗi lần một dòng riêng `ban_cu@<thời điểm>`, chỉ CEO và kế toán mở lại được (trang Kho lưu trữ). Không bao giờ xóa.
+ */
+hubRoutes.post('/luu-tru-ban-cu', async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > MAX_JSON) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: { what?: unknown; data?: unknown };
+  try {
+    body = JSON.parse(raw) as { what?: unknown; data?: unknown };
+  } catch {
+    throw badRequest('BAD_JSON', 'Dữ liệu gửi lên không đúng định dạng');
+  }
+  const what = typeof body.what === 'string' ? body.what.trim().slice(0, 200) : '';
+  if (!what || body.data === undefined) throw badRequest('BAD_DATA', 'Thiếu nội dung bản cũ');
+  const at = nowIso();
+  const key = `ban_cu@${at}-${Math.random().toString(36).slice(2, 6)}`;
+  const by = c.get('auth').user.id;
+  await c.env.DB.prepare('INSERT INTO hub_blobs (key, data, admin_only, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)')
+    .bind(key, await pack(JSON.stringify({ at, what, by, data: body.data })), at, by)
+    .run();
+  return ok(c, { key, at });
+});
+
 /** CEO nạp file số quảng cáo theo video (cùng dạng VPS gửi). Đi qua cùng luật "giữ số tốt gần nhất". */
 hubRoutes.post('/ads-video-upload', async (c) => {
   const auth = c.get('auth');

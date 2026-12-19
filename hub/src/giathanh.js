@@ -197,7 +197,9 @@ function gtKpi(S,R,Tt){
   if(!P)k.push(["So tháng trước","Chưa có","có khi web có số tháng trước","mu"]);
   else{const a=Tt.tong/sl,ps=P.P.reduce((x,o)=>x+o.sl,0),b=P.T.tong/ps,c=(a-b)/b*100;k.push(["So tháng trước (1 SP bình quân)",(c>0?"+":"")+c.toFixed(1).replace(".",",")+"%",`${gtF(b)} → ${gtF(a)} đ`,c>0?"up":"dn"])}
   return k}
-function gtMisa(S){const f=(D().dutru||{}).gvFile,m={};if(f&&f.ky===S.ky)(f.rows||[]).forEach(r=>m[String(r.code).toLowerCase()]=r.dv);return {m,file:f&&f.ky===S.ky?f:null}}
+/* chị Hoa 19/12/2026: nạp file tháng mới không làm mất file các tháng trước (giữ theo tháng ở dutru.gvKy) */
+function gvLuuThang(du){const f=du.gvFile;if(f&&f.ky){du.gvKy=du.gvKy||{};du.gvKy[f.ky]=f}}
+function gtMisa(S){const du=D().dutru||{},f=du.gvFile&&du.gvFile.ky===S.ky?du.gvFile:(du.gvKy||{})[S.ky],m={};if(f&&f.ky===S.ky)(f.rows||[]).forEach(r=>m[String(r.code).toLowerCase()]=r.dv);return {m,file:f&&f.ky===S.ky?f:null}}
 
 function pGiaThanh(m){
   const T="Giá thành sản xuất";
@@ -295,7 +297,7 @@ function gtImport(file,S){
     if(!r.ky&&S)r.ky=S.ky;
     if(S&&r.ky!==S.ky&&!confirm(`File là giá thành tháng ${gtKy(r.ky)}, trang đang xem tháng ${gtKy(S.ky)}. Vẫn nạp?`))return;
     /* Dùng chung chỗ lưu với Dự trù giá bán (một file MISA cho cả hai trang) */
-    DB.mutate(ME.name,"nạp bảng giá thành MISA tháng "+gtKy(r.ky),d=>{d.dutru=d.dutru||{};d.dutru.gvFile={ky:r.ky,rows:r.rows,by:ME&&ME.name||"",at:new Date().toLocaleString("vi-VN")}});
+    DB.mutate(ME.name,"nạp bảng giá thành MISA tháng "+gtKy(r.ky),d=>{d.dutru=d.dutru||{};gvLuuThang(d.dutru);d.dutru.gvFile={ky:r.ky,rows:r.rows,by:ME&&ME.name||"",at:new Date().toLocaleString("vi-VN")}});
     toast("Đã nạp "+r.rows.length+" mã giá thành MISA");renderMain();
     gtUp({ky:r.ky,loai:"goc",name:file.name,mime:file.type||"application/octet-stream",data:await bcB64(file)},"File MISA")}catch(e){toast("Không đọc được file: "+e.message)}};
   rd.readAsArrayBuffer(file)}

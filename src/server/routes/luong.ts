@@ -279,7 +279,7 @@ luongRoutes.post('/de-xuat/xu-ly', async (c) => {
     if (b.viec === 'duyet') x.ban.push({ ...p, duyetName: me.byName, duyetAt: me.at });
     const { cfg: _cfg, ...goc } = p;
     x.nk = [...x.nk, { ...goc, st: b.viec === 'duyet' ? ('ok' as const) : b.viec, tra: b.ly, duyetName: me.byName }].slice(-100);
-    x.ban = x.ban.slice(-24);
+    // Chị Hoa 19/12/2026: giữ mọi bản cấu hình lương đã duyệt (tính lại tháng cũ vẫn đúng), không cắt còn 24 bản.
     x.px = null;
   });
   if (leadXong) await bellTo(c.env.DB, await ceoIds(c.env.DB), `Phiếu cài đặt lương ${b.so} đã được người duyệt lương duyệt, chờ CEO duyệt`, 'page:hr_cdl');

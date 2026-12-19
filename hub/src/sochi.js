@@ -198,7 +198,7 @@ function scDuyet(id){const p=scCho().find(x=>x.id===id);if(!p)return;
   toast("Đã duyệt "+p.ct);closeDrawer();renderMain()}
 function scTuChoi(id,ly){const p=scCho().find(x=>x.id===id);if(!p)return;if(p.ceoCho&&!scIsCeo()){toast("Phiếu này đang chờ CEO duyệt");return}DB.mutate(ME.name,"trả lại phiếu chi "+p.ct,dt=>{const r=(dt.pcCho||[]).find(x=>x.id===id);dt.pcCho=(dt.pcCho||[]).filter(x=>x.id!==id);
     /* giữ lại phiếu bị trả để người lập thấy ở Công việc › Chờ duyệt › Tôi gửi (Cần sửa + lý do) */
-    if(r){dt.pcTra=(dt.pcTra||[]).filter(x=>x.id!==id);dt.pcTra.unshift({...r,st:"Cần sửa",traBy:ME.name,traAt:Date.now(),lyDo:ly||""});dt.pcTra=dt.pcTra.slice(0,100)}});toast("Đã trả lại "+p.ct);closeDrawer();renderMain()}
+    if(r){dt.pcTra=(dt.pcTra||[]).filter(x=>x.id!==id);dt.pcTra.unshift({...r,st:"Cần sửa",traBy:ME.name,traAt:Date.now(),lyDo:ly||""})}});toast("Đã trả lại "+p.ct);closeDrawer();renderMain()}
 /* Sửa ngày chi (chị Hoa 18/11: phiếu Thảo nhập không đổi được ngày). Ô trống hoặc sai dạng thì giữ ngày cũ. */
 /* Ô Shop trong cửa sổ phiếu: kênh không có từ 2 shop thì bỏ shop; khoản cũ Shopee Mall / thường lưu lại thành Shopee + shop. */
 const scShopV=x=>{const e=$("#scp-sh");if(!e)return {};const v=!e.hidden?e.value:"";return v?{shop:v}:(x.shop?{shop:""}:{})};
