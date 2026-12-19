@@ -301,7 +301,10 @@ doDungRoutes.post('/hong', async (c) => {
 
 /* ================= Phiếu lấy đồ ================= */
 type LayRow = { id: string; noi: Noi; user_id: string; user_name: string; st: string; han: string | null };
-type LineRow = { id: number; lay_id: string; item_id: string; sl: number; tra: number | null; dung: number | null; tinh: string | null };
+type LineRow = { id: number; lay_id: string; item_id: string; sl: number; tra: number | null; dung: number | null; tinh: string | null; note?: string | null };
+/** Hàng mẫu trả về chỉ còn vỏ chai (chị Hoa 19/12/2026): số vỏ ghi ở ghi chú dòng "Còn vỏ N", vỏ cất lại kệ hàng mẫu thành món riêng. */
+const voOf = (note: string | null | undefined) => Number(/Còn vỏ ([\d.]+)/.exec(note ?? '')?.[1] ?? 0);
+const voTen = (ten: string) => `Vỏ chai ${ten} (đã dùng)`;
 async function layGet(db: D1Database, id: string) {
   const p = await db.prepare('SELECT * FROM dd_lay WHERE id = ?').bind(id).first<LayRow>();
   if (!p) throw notFound('Không có phiếu này');
@@ -418,14 +421,18 @@ doDungRoutes.post('/lay/:id/tra', async (c) => {
   if (!chu && !v.hr) throw forbidden('Chỉ người lấy hoặc HCNS ghi trả đồ');
   if (!['dang', 'tra_cho'].includes(p.st)) throw conflict('SAI_BUOC', 'Phiếu chưa giao hoặc đã trả xong');
   if (p.st === 'tra_cho' && !v.hr) throw conflict('DA_KHAI', 'Đã khai trả, chờ HCNS nhận lại');
-  const b = ((await c.req.json().catch(() => null)) ?? {}) as { lines?: Array<{ id?: unknown; tra?: unknown; tinh?: unknown; note?: unknown }> };
+  const b = ((await c.req.json().catch(() => null)) ?? {}) as { lines?: Array<{ id?: unknown; tra?: unknown; tinh?: unknown; note?: unknown; vo?: unknown }> };
   const got = new Map((b.lines ?? []).map((l) => [Number(l.id), l]));
   const kq = lines.map((l) => {
     const g = got.get(l.id);
     const tra = g ? num(g.tra) : l.tra ?? (muonTra(l.loai) ? l.sl : 0);
     const r = traDong(l.loai, l.sl, tra, str(g?.tinh ?? l.tinh ?? '', 20));
     if (r.err) throw badRequest('BAD_TRA', `${l.ten}: ${r.err}`);
-    return { l, r, note: str(g?.note, 200) };
+    // Hàng mẫu: phần không trả nguyên chai có thể còn vỏ (dùng hết ruột); còn lại là hết.
+    const vo = l.loai === 'mau' ? r6(g && 'vo' in g ? num(g.vo) || 0 : voOf(l.note)) : 0;
+    if (vo < 0 || vo > r.dung + 1e-9) throw badRequest('BAD_TRA', `${l.ten}: số vỏ chai không đúng (tối đa ${r.dung})`);
+    const ghi = str(g?.note, 200).replace(/^Còn vỏ [\d.]+( · )?/, '');
+    return { l, r: { ...r, dung: r6(r.dung - vo) }, vo, note: (vo > 0 ? `Còn vỏ ${vo}` + (ghi ? ' · ' : '') : '') + ghi };
   });
   const now = nowIso();
   const xong = v.hr;
@@ -433,6 +440,19 @@ doDungRoutes.post('/lay/:id/tra', async (c) => {
   if (xong) {
     for (const { l, r } of kq)
       if (r.tra > 0) st.push(db.prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at) VALUES (?, ?, ?, 'tra', ?, ?, ?, ?, ?, ?)").bind(l.item_id, p.noi, r.tra, p.id, vnDate(), 'Trả lại từ ' + p.user_name, v.id, v.name, now));
+    const coVo = kq.filter((x) => x.vo > 0);
+    const daCo = coVo.length ? ((await db.prepare('SELECT ma FROM dd_item').all<{ ma: string }>()).results ?? []).map((x) => x.ma) : [];
+    for (const { l, vo } of coVo) {
+      const ten = voTen(l.ten);
+      let it = await db.prepare("SELECT id FROM dd_item WHERE ten = ? AND loai = 'mau'").bind(ten).first<{ id: string }>();
+      if (!it) {
+        it = { id: idNew() };
+        const ma = maMoi('mau', daCo);
+        daCo.push(ma);
+        st.push(db.prepare("INSERT INTO dd_item (id, ma, ten, loai, dvt, gia, created_by, created_at, updated_at) VALUES (?, ?, ?, 'mau', 'vỏ', 0, ?, ?, ?)").bind(it.id, ma, ten, v.id, now, now));
+      }
+      st.push(db.prepare("INSERT INTO dd_move (item_id, noi, qty, kind, ref, ngay, note, by_id, by_name, created_at) VALUES (?, ?, ?, 'tra', ?, ?, ?, ?, ?, ?)").bind(it.id, p.noi, vo, p.id, vnDate(), 'Vỏ chai trả lại từ ' + p.user_name, v.id, v.name, now));
+    }
     st.push(db.prepare("UPDATE dd_lay SET st = 'tra', tra_by = ?, tra_name = ?, tra_at = ?, tra_khai_at = COALESCE(tra_khai_at, ?), updated_at = ? WHERE id = ?").bind(v.id, v.name, now, now, now, p.id));
   } else st.push(db.prepare("UPDATE dd_lay SET st = 'tra_cho', tra_khai_at = ?, updated_at = ? WHERE id = ?").bind(now, now, p.id));
   await db.batch(st);
