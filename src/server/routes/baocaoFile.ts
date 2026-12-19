@@ -63,7 +63,7 @@ baocaoFileRoutes.get('/fb-orders', async (c) => {
   if (!canMoney(c.get('auth'))) throw forbidden('Chỉ CEO hoặc kế toán xem đối soát Facebook');
   const ky = c.req.query('ky') ?? '';
   if (!KY.test(ky)) throw badRequest('BAD_KY', 'Chọn tháng');
-  const fm = await loadFbMoney(c.env.DB);
+  const fm = await loadFbMoney(c.env.DB, `${ky}-01`); // đơn tạo trong tháng ky gửi từ ngày 01 trở đi; tháng cũ lấy cả kho lưu trữ
   const list = Object.entries(fm.o)
     .filter(([, v]) => (v[4] ?? '').slice(0, 7) === ky)
     .map(([id, v]) => ({ id, track: v[3] ?? '', cod: v[1], ship: v[2], day: v[4] ?? '' }));

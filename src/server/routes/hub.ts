@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { nowIso } from '@shared/datetime';
 import type { AppEnv } from '../env';
 import { pack, unpack } from '../lib/pack';
+import { luuThang, themNgayTuKho } from '../lib/khoThang';
 import { AppError, badRequest, conflict, forbidden, notFound, ok } from '../lib/http';
 import { auditStatement } from '../lib/audit';
 import type { AuthContext } from '../env';
@@ -411,7 +412,47 @@ hubRoutes.get('/blob/:key', async (c) => {
     ip: c.req.header('CF-Connecting-IP') ?? null,
     requestId: c.get('requestId'),
   }).run();
-  return ok(c, JSON.parse(await unpack(row.data)));
+  const data = JSON.parse(await unpack(row.data)) as { days?: Record<string, unknown>; ads?: Array<{ ad_id?: string }> } | null;
+  // Kỳ đang xem cũ hơn khối đang dùng: lấy thêm các ngày từ kho tháng `<key>@YYYY-MM` (chị Hoa 19/12/2026, không xóa số cũ).
+  const tu = c.req.query('tu') ?? '';
+  if (tu && (key === 'ads_fb' || key === 'ads_video') && data?.days) {
+    const { khos } = await themNgayTuKho(c.env.DB, key, data.days, tu);
+    if (key === 'ads_video' && Array.isArray(data.ads)) {
+      const have = new Set(data.ads.map((a) => a.ad_id));
+      for (const k of khos) for (const a of (k.ads as Array<{ ad_id?: string }> | undefined) ?? []) if (!have.has(a.ad_id)) {
+        have.add(a.ad_id);
+        data.ads.push(a);
+      }
+    }
+  }
+  return ok(c, data);
+});
+
+/**
+ * Kho lưu trữ cho phần trang hub phải bớt khỏi dữ liệu chung (chị Hoa 19/12/2026: không xóa).
+ * Video KOC xếp sau top 400 bị đẩy ra khỏi trang thì cất vào `koc_videos@YYYY-MM` (tháng cất), gộp theo mã video.
+ */
+const LUU_TRU_KEYS = ['koc_videos'] as const;
+hubRoutes.post('/luu-tru/:key', async (c) => {
+  const key = c.req.param('key');
+  if (!(LUU_TRU_KEYS as readonly string[]).includes(key)) throw notFound();
+  const raw = await c.req.text();
+  if (raw.length > 1_500_000) throw badRequest('TOO_LARGE', 'Dữ liệu quá lớn');
+  let body: { items?: unknown };
+  try {
+    body = JSON.parse(raw) as { items?: unknown };
+  } catch {
+    throw badRequest('BAD_JSON', 'Dữ liệu gửi lên không đúng định dạng');
+  }
+  const items = Array.isArray(body.items) ? body.items.filter((x): x is { id: string } => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string').slice(0, 2000) : [];
+  if (!items.length) return ok(c, { saved: 0 });
+  const month = nowIso().slice(0, 7);
+  await luuThang<{ items: Record<string, unknown> }>(c.env.DB, key, month, (old) => {
+    const m = { ...(old.items ?? {}) };
+    for (const x of items) m[x.id] = x;
+    return { items: m };
+  });
+  return ok(c, { saved: items.length, month });
 });
 
 /** CEO nạp file số quảng cáo theo video (cùng dạng VPS gửi). Đi qua cùng luật "giữ số tốt gần nhất". */

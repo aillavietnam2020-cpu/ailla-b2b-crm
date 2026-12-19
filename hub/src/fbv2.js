@@ -26,9 +26,9 @@ function fbvRate(){
 const FBM={raw:null,at:0,busy:0,lines:null,lk:"",cost:null,days:null,miss:[],ver:0};
 const FBM_FROM="2026-10-01";/* CEO 13/12: giá vốn Facebook = giá thành web (Giá vốn SKU) cho mọi đơn từ 01/10, bỏ giá vốn Sheet Pancake */
 const FBM_P_FROM="2026-10-21";/* số theo sản phẩm Sheet Pancake có tới 20/10; từ 21/10 lấy từ dòng đơn web (chị Hoa 16/11/2026) */
-async function fbmLoad(){if(FBM.busy||(FBM.raw&&Date.now()-FBM.at<600000)||typeof svApi!=="function")return;FBM.busy=1;
-  try{const t=iso(new Date()),k=FBM_FROM+"|"+t;
-    const [raw,sh]=await Promise.all([svApi("/api/hub/dieuhanh/doanhthu/fb-money").catch(()=>null),FBM.lk===k&&FBM.lines?FBM.lines:kApi(`/online/sheet?channel=FACEBOOK&from=${FBM_FROM}&to=${t}`).then(r=>r.lines||[]).catch(()=>null)]);
+async function fbmLoad(){const tu=typeof adfTu==="function"?adfTu():"",older=!!(tu&&FBM.tu&&tu<FBM.tu);if(FBM.busy||(FBM.raw&&!older&&Date.now()-FBM.at<600000)||typeof svApi!=="function")return;FBM.busy=1;
+  try{const t=iso(new Date()),k=FBM_FROM+"|"+t;FBM.tu=tu;/* kỳ cũ hơn 160 ngày: máy chủ lấy thêm từ kho tháng */
+    const [raw,sh]=await Promise.all([svApi("/api/hub/dieuhanh/doanhthu/fb-money"+(tu?"?tu="+tu:"")).catch(()=>null),FBM.lk===k&&FBM.lines?FBM.lines:kApi(`/online/sheet?channel=FACEBOOK&from=${FBM_FROM}&to=${t}`).then(r=>r.lines||[]).catch(()=>null)]);
     if(!FBM.cost){const [map,cat,costs,on]=await Promise.all([kApi("/online/map?channel=FACEBOOK").catch(()=>[]),kApi("/catalog").catch(()=>null),kApi("/costs").catch(()=>[]),kApi("/online").catch(()=>null)]);
       const items=new Map(((cat&&cat.items)||[]).map(i=>[String(i.code).toLowerCase(),i])),isPack=code=>{const it=items.get(String(code).toLowerCase());return !!it&&/đóng gói|hộp|thùng|bao bì/i.test((it.grp||"")+" "+(it.name||""))&&it.cls==="NVL"};
       FBM.cost={map:Array.isArray(map)?map:[],kho:Object.fromEntries((costs||[]).map(c=>[c.item,c.avg])),alias:(on&&on.aliases)||[],isPack}}

@@ -6,6 +6,7 @@ import { adsCaps, adsPlans } from '../lib/adsCap';
 import { saveAdsVideo } from '../lib/adsVideo';
 import { cleanKeepAccounts, keepAccountRows, keepOldDays, mergeKenhFbPages } from '../lib/adsFbKeep';
 import { badRequest, ok, unauthorized } from '../lib/http';
+import { addDays, chuyenNgayCuVaoKho } from '../lib/khoThang';
 import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../services/channelOut';
 
 /**
@@ -13,6 +14,8 @@ import { CHANNELS, saveChannelDays, type Channel, type ChannelDay } from '../ser
  *  - /ads-live: file "BÁO CÁO DIGITAL MKT 2026 FINAL" (3 tab Ads Việt Anh / Thảo / Duẩn), VPS đọc mỗi sáng 8h.
  */
 export const ingestRoutes = new Hono<AppEnv>();
+/** Số ngày chi phí quảng cáo Facebook giữ ở khối đang dùng; cũ hơn nằm ở kho tháng (không xóa). */
+export const ADS_FB_KEEP_DAYS = 150;
 
 ingestRoutes.use('*', async (c, next) => {
   const key = c.req.header('X-Ingest-Key') ?? '';
@@ -56,6 +59,9 @@ ingestRoutes.post('/ads-fb', async (c) => {
   } catch {
     /* đọc số cũ lỗi thì vẫn lưu số mới như bình thường */
   }
+  // Cả năm dồn một dòng sẽ vượt ~2 MB của D1 (khoảng 7/2027): ngày cũ hơn 150 ngày chuyển sang kho tháng ads_fb@YYYY-MM.
+  const newest = Object.keys(body.days).sort().pop();
+  if (newest) await chuyenNgayCuVaoKho(c.env.DB, 'ads_fb', body.days, addDays(newest, -ADS_FB_KEEP_DAYS)).catch(() => 0); // lỗi kho thì ngày cũ vẫn nằm ở khối đang dùng
   const data = {
     at: nowIso(),
     days: body.days,

@@ -348,7 +348,7 @@ export async function guardDay(db: D1Database, channel: string, day: string, ord
     throw new Error(`BẤT THƯỜNG: ngày ${day} có ${orders} đơn, bình thường khoảng ${typical}. Có thể Poscake vừa đồng bộ lại hàng loạt nên chưa ghi.`);
   }
   const before = prev?.orders ?? 0;
-  if (before >= 5 && orders < before * 0.5) {
+  if ((before >= 5 && orders < before * 0.5) || (before > 0 && orders === 0)) {
     throw new Error(`BẤT THƯỜNG: ngày ${day} lần trước có ${before} đơn, lần này chỉ ${orders}. Có thể Poscake đã đổi ngày của đơn nên chưa ghi đè.`);
   }
 }
