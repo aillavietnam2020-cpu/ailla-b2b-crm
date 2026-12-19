@@ -227,3 +227,19 @@ describe('Sao lưu cả web hằng tuần lên Drive', () => {
     expect(await cronKiemSaoLuu(env, Math.floor(at / 864e5 + 10) * 864e5 + 2 * 36e5)).not.toBeNull();
   });
 });
+
+describe('Nút Xóa không làm mất dữ liệu', () => {
+  it('xóa dòng ở bảng nghiệp vụ thì dòng cũ tự vào kho trước; mã khóa trang Facebook không chép', async () => {
+    await ctx.db.prepare("INSERT INTO kho_items (code, name, unit, cls, grp, min_stock, active, created_at) VALUES ('NVL9', 'Hương chanh', 'kg', 'NVL', '', 0, 1, '2026-12-19')").run();
+    await ctx.db.prepare("INSERT INTO kho_map (crm_sku, misa_code, factor, note) VALUES ('SKU1', 'NVL9', 1, 'ghi chú')").run();
+    await ctx.db.prepare('DELETE FROM kho_map').run();
+    const r = await ctx.db.prepare("SELECT path, data FROM kho_hub WHERE path = 'xoa.kho_map'").all<{ path: string; data: string }>();
+    expect(r.results).toHaveLength(1);
+    expect(JSON.parse(r.results[0].data)).toEqual({ crm_sku: 'SKU1', misa_code: 'NVL9', factor: 1, note: 'ghi chú' });
+    await ctx.db.prepare("INSERT INTO fp_pages (page_id, name, token, is_test, active, created_at, created_by) VALUES ('p1', 'Trang', 'BI-MAT', 0, 1, '2026-12-19', NULL)").run();
+    await ctx.db.prepare("DELETE FROM fp_pages WHERE page_id = 'p1'").run();
+    const f = await ctx.db.prepare("SELECT data FROM kho_hub WHERE path = 'xoa.fp_pages'").first<{ data: string }>();
+    expect(f!.data).toContain('Trang');
+    expect(f!.data).not.toContain('BI-MAT');
+  });
+});
