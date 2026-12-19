@@ -659,6 +659,7 @@ export async function sendOrderToPoscake(
     // được gửi sang thành tiền giảm của đơn, để tổng tiền Poscake khớp web, sale không phải sửa tay lần nữa (CEO 19/12).
     const cat = await getSetting<{ list: Array<{ id: string; price: number }> }>(db, 'variations');
     const niemYet = new Map((cat?.list ?? []).map((v) => [v.id, Number(v.price) || 0]));
+    const giam = posDiscount(od.items, od.discount, niemYet);
     const body = {
       ...(who.userId ? { assigning_seller_id: who.userId, assigning_care_id: who.userId } : {}),
       ...(who.sourceId !== null ? { order_sources: who.sourceId } : {}),
@@ -668,7 +669,7 @@ export async function sendOrderToPoscake(
       items: od.items.map((i) => ({ variation_id: i.vid, quantity: i.q })),
       shipping_fee: od.ship,
       // Ô Giảm giá của đơn trên Poscake là "discount"; "total_discount" do Poscake tự tính, gửi vào bị bỏ qua (thử đơn 94723, 19/12).
-      discount: posDiscount(od.items, od.discount, niemYet),
+      discount: giam,
       note: [`CSKH ${od.ref}`, od.paid ? `Khách đã chuyển khoản ${od.paid}` : '', od.note].filter(Boolean).join(' · '),
       note_print: od.note_print ?? '',
       transfer_money: od.paid ?? 0,
@@ -680,7 +681,7 @@ export async function sendOrderToPoscake(
       body: JSON.stringify(body),
     });
     const text = await r.text();
-    let j: { success?: boolean; data?: { id?: string | number; system_id?: string | number }; message?: string } = {};
+    let j: { success?: boolean; data?: { id?: string | number; system_id?: string | number; combo_discount?: number }; message?: string } = {};
     try {
       j = JSON.parse(text);
     } catch {
@@ -688,6 +689,17 @@ export async function sendOrderToPoscake(
     }
     const id = j.data?.id ?? j.data?.system_id;
     if (!r.ok || j.success === false || !id) return { pos_id: null, error: `Poscake không nhận đơn (${r.status}${j.message ? ': ' + j.message : ''})`.slice(0, 300) };
+    // Poscake tự giảm thêm khi các món khớp một combo (đơn 94872 ngày 19/12 bị trừ thêm 93.000). Giảm giá trên web đã gồm
+    // giá combo, nên trừ phần combo Poscake tự giảm ra khỏi ô Giảm giá để tổng tiền vẫn khớp web.
+    const combo = Number(j.data?.combo_discount) || 0;
+    if (combo > 0) {
+      const u = await postFn(`${API}/shops/${encodeURIComponent(shop)}/orders/${encodeURIComponent(String(id))}?api_key=${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ discount: Math.max(0, giam - combo) }),
+      });
+      if (!u.ok) return { pos_id: String(id), error: `Đã lên đơn nhưng Poscake tự giảm combo ${combo}, cần sửa tay ô Giảm giá` };
+    }
     return { pos_id: String(id), error: '' };
   } catch (e) {
     return { pos_id: null, error: (e instanceof Error ? e.message : 'lỗi').slice(0, 300) };
